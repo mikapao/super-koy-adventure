@@ -1,4 +1,4 @@
-# Design — M1 Foundation
+﻿# Design â€” M1 Foundation
 
 Status: **Draft** (2026-12-02). Plan: `team/01_plan.md` (Gate 1 passed). Branch `milestone/m1-foundation`.
 M1 goal: a playable grey-box magical forest with the real game structure, installable as an APK
@@ -10,7 +10,7 @@ package.json, vite.config.js (base "./"), index.html, capacitor.config.json
 src/
   main.js              boot: title screen -> stage -> stage clear -> next stage
   core/engine.js       Babylon engine + scene + resize; quality settings (hardware scaling)
-  core/loop.js         PURE fixed-step loop (1/120 s accumulator, max 24 steps, pendingJump) —
+  core/loop.js         PURE fixed-step loop (1/120 s accumulator, max 24 steps, pendingJump) â€”
                        extracted from proto main.js so tests import the real code, not a copy
   core/input.js        keyboard + touch joystick/buttons + gamepad (from proto input.js)
   logic/controller.js  from proto (unchanged contract)
@@ -47,7 +47,7 @@ signing/debug.keystore  committed on purpose: same signature every build -> upda
 - Checkpoints: stone pillars; passing one lights it (colour change) and stores it. Respawn refills nothing
   except when hearts hit 0.
 - Magic shot: button / gamepad B / keyboard J. Cooldown 0.3 s. Bolt speed 18 m/s, range 14 m, radius 0.3.
-  **Aim assist:** pick the nearest alive enemy within 14 m and within 35° of Mikoy's facing; the bolt flies
+  **Aim assist:** pick the nearest alive enemy within 14 m and within 35Â° of Mikoy's facing; the bolt flies
   at it. No target -> straight ahead.
 - Enemy (placeholder blob): states `idle -> wobble (0.6 s telegraph) -> hop toward player (if within 6 m,
   1.5 m/s) -> idle`; patrols between two points otherwise. 2 HP; a hit flashes it; 0 HP -> `poof`
@@ -97,9 +97,12 @@ On push to `main` and `milestone/**`, and manual run:
 2. Web: deploy `dist/` to GitHub Pages (needs Pages enabled with "GitHub Actions" source).
 3. Android: `npx cap add android`, set landscape + fullscreen in the manifest, `./gradlew assembleDebug`
    signed with `signing/debug.keystore`, upload the APK to a GitHub Release `build-<run number>`.
-Repo is private: GitHub Pages on a private repo needs a paid plan — see Open question.
+Repo is private: GitHub Pages on a private repo needs a paid plan â€” see Open question.
 
-## Open question for the owner (ask before T10)
+## Decided (owner, 2026-12-02): APK only for now
+Repo stays private and free; no GitHub Pages in M1. The web app is added later, when an iPhone is in use.
+
+## Former open question
 - GitHub Pages for a **private** repo requires GitHub Pro/Team. Options: make the repo public, pay for
   Pro, or skip the web app until an iPhone is in use (APK only).
 
