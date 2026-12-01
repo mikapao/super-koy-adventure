@@ -1,0 +1,39 @@
+{
+ "player": {
+  "height": 1.2,
+  "radius": 0.35,
+  "walkSpeed": 4,
+  "sprintSpeed": 7,
+  "accel": 30,
+  "decel": 40,
+  "jumpHeight": 1.6,
+  "gravity": 25,
+  "fallGravityMultiplier": 1.6,
+  "jumpCutMultiplier": 0.5,
+  "coyoteTime": 0.12,
+  "jumpBuffer": 0.15,
+  "turnSpeedDeg": 720,
+  "color": "#ff9ec7"
+ },
+ "camera": {
+  "distance": 7,
+  "height": 3.5,
+  "lookAhead": 3,
+  "lookHeight": 0.8,
+  "lateralFollow": 0.5,
+  "smoothing": 8,
+  "minDistance": 2,
+  "wallMargin": 0.3,
+  "fov": 60
+ },
+ "world": {
+  "lightDirection": [
+   -0.4,
+   -1,
+   -0.3
+  ],
+  "lightColor": "#fff4e0",
+  "shadowRadius": 0.5,
+  "shadowAlpha": 0.35
+ }
+}

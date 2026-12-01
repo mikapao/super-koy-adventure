@@ -1,11 +1,12 @@
-// Logic tests for proto/babylon/src/logic/rail.js (T01).
+// Logic tests for src/logic/rail.js (T01).
 // Run: node --test tests/rail.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { closestOnRail, cameraTarget } from "../proto/babylon/src/logic/rail.js";
+import { closestOnRail, cameraTarget } from "../src/logic/rail.js";
 
-const spec = JSON.parse(readFileSync(new URL("../proto/spec.json", import.meta.url), "utf8"));
+const spec = JSON.parse(readFileSync(new URL("../src/config.json", import.meta.url), "utf8"));
+const RAIL = JSON.parse(readFileSync(new URL("../public/stages/proto.json", import.meta.url), "utf8")).rail.map((p) => [p.x, p.y || 0, p.z]);
 const EPS = 1e-6;
 const near = (a, b, tol = EPS) => Math.abs(a - b) <= tol;
 
@@ -62,7 +63,7 @@ test("closestOnRail: corner, point outside the turn snaps to the corner", () => 
 });
 
 test("closestOnRail: spec corridor, point on the 90 degree turn gives arc length 80.4996 at x=-30", () => {
-  const pts = spec.rail.points;
+  const pts = RAIL;
   // Arc length to (-12,0,51.5) = 62.499587 (see segment sums); then 18 m more along -x to x=-30.
   const seg3 = Math.hypot(-0.5 - 0, 50.8 - 48);
   const seg4 = Math.hypot(-2 - -0.5, 51.5 - 50.8);
@@ -73,12 +74,12 @@ test("closestOnRail: spec corridor, point on the 90 degree turn gives arc length
 });
 
 test("closestOnRail: spec, point in the first straight gives t = z", () => {
-  const r = closestOnRail(spec.rail.points, { x: 0.2, y: 0, z: 12 });
+  const r = closestOnRail(RAIL, { x: 0.2, y: 0, z: 12 });
   assert.ok(near(r.t, 12), `t=${r.t}`);
 });
 
 test("closestOnRail: spec, point at the corridor entrance (z=45) is on the straight x=0", () => {
-  const r = closestOnRail(spec.rail.points, { x: 0.2, y: 0, z: 45 });
+  const r = closestOnRail(RAIL, { x: 0.2, y: 0, z: 45 });
   assert.ok(near(r.t, 45), `t=${r.t}`);
   assert.ok(near(r.point.x, 0));
 });
@@ -94,8 +95,8 @@ test("cameraTarget: straight rail, player at z=30 sits 7 m back and 3.5 m up", (
 });
 
 test("cameraTarget: accepts the whole spec or spec.camera", () => {
-  const a = cameraTarget(spec.rail.points, { x: 0, y: 0, z: 30 }, spec);
-  const b = cameraTarget(spec.rail.points, { x: 0, y: 0, z: 30 }, spec.camera);
+  const a = cameraTarget(RAIL, { x: 0, y: 0, z: 30 }, spec);
+  const b = cameraTarget(RAIL, { x: 0, y: 0, z: 30 }, spec.camera);
   assert.deepEqual(a, b);
 });
 
@@ -124,7 +125,7 @@ test("cameraTarget: walking backwards does not spin the camera (forward stays +z
   // Walk backwards from z=30 to z=10 in small steps along the spec's first straight.
   let prevZ = Infinity;
   for (let z = 30; z >= 10; z -= 0.5) {
-    const t = cameraTarget(spec.rail.points, { x: 0, y: 0, z }, spec);
+    const t = cameraTarget(RAIL, { x: 0, y: 0, z }, spec);
     assert.ok(near(t.lookAt.x - t.position.x, 0, 1e-9), `x offset at z=${z}`);
     assert.ok(t.lookAt.z - t.position.z > 0, `forward flipped at z=${z}`);
     assert.ok(t.position.z < prevZ, `camera did not retreat at z=${z}`);
@@ -140,7 +141,7 @@ test("cameraTarget: walking backwards across the spec corridor keeps forward dir
   ];
   let prev = null;
   for (const p of samples) {
-    const t = cameraTarget(spec.rail.points, { x: p.x, y: 0, z: p.z }, spec);
+    const t = cameraTarget(RAIL, { x: p.x, y: 0, z: p.z }, spec);
     const f = { x: t.lookAt.x - t.position.x, z: t.lookAt.z - t.position.z };
     if (prev) {
       const dot = f.x * prev.x + f.z * prev.z;
@@ -159,6 +160,6 @@ test("cameraTarget: corner, camera sits 7 m back on the previous leg, looks roun
 
 test("cameraTarget: spec start, camera may extend behind the start (recorded behaviour)", () => {
   // At the spawn point z=2 the camera wants t=-5. railPointAt extrapolates backwards, so z=-5.
-  const t = cameraTarget(spec.rail.points, { x: 0, y: 0, z: 2 }, spec);
+  const t = cameraTarget(RAIL, { x: 0, y: 0, z: 2 }, spec);
   assert.ok(near(t.position.z, -5), `camera z=${t.position.z}`);
 });

@@ -1,10 +1,10 @@
-// ?stats overlay logic in proto/babylon/src/stats.js (T02, criterion 4).
+// ?stats overlay logic in src/core/stats.js (T02, criterion 4).
 // stats.js reads location and document when createStats() runs, so this file stubs them. The overlay text is
 // read back from the stub element. What the overlay looks like on screen is NOT covered here.
 // Run: node --test tests/stats.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createStats } from "../proto/babylon/src/stats.js";
+import { createStats } from "../src/core/stats.js";
 
 const made = [];
 globalThis.document = {

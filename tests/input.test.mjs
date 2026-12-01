@@ -1,4 +1,4 @@
-// Input helpers in proto/babylon/src/input.js (T02): touch joystick dead zone, touch buttons, keyboard, gamepad.
+// Input helpers in src/core/input.js (T02): touch joystick dead zone, touch buttons, keyboard, gamepad.
 // input.js reads window, document and navigator when it loads, so this file stubs those globals first and
 // drives the handlers it registers. Real touch, real gamepad hardware and the touch-button flash are NOT
 // covered here (see the report's browser checklist).
@@ -34,7 +34,7 @@ Object.defineProperty(globalThis, "navigator", {
 
 let readInput;
 before(async () => {
-  ({ readInput } = await import("../proto/babylon/src/input.js"));
+  ({ readInput } = await import("../src/core/input.js"));
 });
 
 const fire = (type, ev) => (listeners[type] || []).forEach((fn) => fn(ev));

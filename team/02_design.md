@@ -115,3 +115,6 @@ Repo stays private and free; no GitHub Pages in M1. The web app is added later, 
 | T08 | Magic shot + aim assist + placeholder blob enemy | `src/logic/shot.js`, `src/logic/enemy.js`, `src/actors/**`, `src/main.js`, `src/core/input.js` | Sonnet |
 | T09 | Code-built chibi Mikoy + animations (idle, run, sprint, jump, fall, shoot, hurt) | `src/actors/mikoy.js`, `src/main.js` | Opus (art-heavy) |
 | T10 | Capacitor + cloud build (APK release, Pages) + debug keystore | `capacitor.config.json`, `.github/workflows/build.yml`, `signing/**`, `package.json`, `scripts/**` | Sonnet |
+
+## Decisions during the build
+- 2026-12-02 (T05): accepted stage-JSON details: rail points `{x,y,z}` (y optional, default 0); ramps `{type:"ramp", from:{x,y,z}, to:{x,y,z}, w, h}`; checkpoints optional `radius` (3); goal optional `radius` (1.5) and `height` (2). `createWorld({player, pieces})`. `src/core/stats.js` added for `?stats`.

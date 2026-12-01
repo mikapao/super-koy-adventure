@@ -1,27 +1,35 @@
-// Jump apex vs frame rate, using the fixed-step accumulator from proto/babylon/src/main.js (T02, criterion 7).
-// main.js imports Babylon and cannot run in Node, so the frame loop below is a copy of main.js.
-// The last test reads main.js and checks the constants and lines this copy relies on.
+// Jump apex vs frame rate, using the real fixed-step loop in src/core/loop.js (T02 criterion 7, T05 criterion 3).
+// The frame loop is no longer a copy: each frame goes through createLoop().frame(), exactly as main.js does.
+// The physics is the real src/logic/controller.js and src/world/collision.js, fed the stage JSON pieces.
 // Run: node --test tests/jump-fixed-step.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createController, step } from "../proto/babylon/src/logic/controller.js";
-import { createWorld } from "../proto/babylon/src/collision.js";
+import { createLoop } from "../src/core/loop.js";
+import { createController, step } from "../src/logic/controller.js";
+import { createWorld } from "../src/world/collision.js";
 
-const spec = JSON.parse(readFileSync(new URL("../proto/spec.json", import.meta.url), "utf8"));
-const mainSrc = readFileSync(new URL("../proto/babylon/src/main.js", import.meta.url), "utf8");
+const config = JSON.parse(readFileSync(new URL("../src/config.json", import.meta.url), "utf8"));
+const stage = JSON.parse(readFileSync(new URL("../public/stages/proto.json", import.meta.url), "utf8"));
+const mainSrc = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 
-// Same values as main.js.
 const FIXED_DT = 1 / 120;
 const MAX_STEPS = 24;
 const FPS_LIST = [30, 60, 120, 144, 240];
 
 function freshSim() {
-  const [x, y, z] = spec.checkpoints[0].position; // start pad: flat, nothing overhead
-  return { world: createWorld(spec), ctrl: createController(spec), pos: { x, y, z }, subSteps: 0, jumps: 0 };
+  const { x, y, z } = stage.spawn; // start pad: flat, nothing overhead
+  return {
+    world: createWorld({ player: config.player, pieces: stage.pieces }),
+    ctrl: createController(config),
+    pos: { x, y, z },
+    subSteps: 0,
+    jumps: 0,
+  };
 }
 
-// One physics sub-step, as physicsStep() in main.js does it (no camera-relative movement, no stick).
+// One physics sub-step, as the stepFn in main.js does it (no camera-relative movement, no stick).
+// Returns the feet y after the step.
 function physicsStep(sim, inp, dt) {
   const grounded = sim.world.groundedAt(sim.pos);
   const out = step(sim.ctrl, { moveX: 0, moveY: 0, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded);
@@ -31,40 +39,15 @@ function physicsStep(sim, inp, dt) {
   return sim.pos.y;
 }
 
-// One rendered frame, as the render callback in main.js does it. Returns the highest feet y reached in
-// any sub-step. `state` holds the accumulator and the pendingJump flag, kept across frames like main.js.
-// fixed=false runs one step with the raw frame dt (the behaviour before T02), for comparison only.
-function frameLoop(sim, state, inp, frameDt, fixed) {
-  let peak = -Infinity;
-  if (fixed) {
-    // A press is stored in pendingJump and copied into this frame's input, so it survives zero-step frames.
-    if (inp.jumpPressed) state.pendingJump = true;
-    inp.jumpPressed = state.pendingJump;
-    state.acc += frameDt;
-    let n = 0;
-    while (state.acc >= FIXED_DT && n < MAX_STEPS) {
-      peak = Math.max(peak, physicsStep(sim, inp, FIXED_DT));
-      state.pendingJump = false; // a jump press fires on the first sub-step only
-      inp.jumpPressed = false;
-      state.acc -= FIXED_DT;
-      n++;
-    }
-    if (n === MAX_STEPS) state.acc = 0;
-    state.lastSteps = n;
-  } else {
-    peak = physicsStep(sim, inp, frameDt);
-    inp.jumpPressed = false;
-    state.lastSteps = 1;
-  }
-  return peak;
-}
-
 // Settle on the pad, then press jump (held the whole time, so no variable-height cut) and measure.
+// fixed=false is the control: one physics step per frame with the raw frame dt, no loop.
 function jump({ fps, seconds = 1.5, fixed = true }) {
   const frameDt = 1 / fps;
   const sim = freshSim();
-  const state = { acc: 0, lastSteps: 0, pendingJump: false };
-  for (let i = 0; i < 240; i++) frameLoop(sim, { acc: 0, lastSteps: 0, pendingJump: false }, { jumpPressed: false, jumpHeld: false }, FIXED_DT, true);
+  const loop = createLoop({ fixedDt: FIXED_DT, maxSteps: MAX_STEPS });
+  for (let i = 0; i < 240; i++) {
+    loop.frame(FIXED_DT, { jumpPressed: false, jumpHeld: false }, (inp, dt) => physicsStep(sim, inp, dt));
+  }
   const baseY = sim.pos.y;
   sim.subSteps = 0;
   sim.jumps = 0;
@@ -72,22 +55,24 @@ function jump({ fps, seconds = 1.5, fixed = true }) {
   const frames = Math.round(seconds * fps);
   for (let f = 0; f < frames; f++) {
     const inp = { jumpPressed: f === 0, jumpHeld: true };
-    subPeak = Math.max(subPeak, frameLoop(sim, state, inp, frameDt, fixed));
+    if (fixed) {
+      loop.frame(frameDt, inp, (i2, dt) => {
+        subPeak = Math.max(subPeak, physicsStep(sim, i2, dt));
+      });
+    } else {
+      subPeak = Math.max(subPeak, physicsStep(sim, inp, frameDt));
+    }
     framePeak = Math.max(framePeak, sim.pos.y);
   }
   return { apex: subPeak - baseY, frameApex: framePeak - baseY, jumps: sim.jumps };
 }
 
-test("main.js still has the fixed-step constants and loop lines this test copies", () => {
-  assert.ok(mainSrc.includes("const FIXED_DT = 1 / 120;"), "FIXED_DT");
-  assert.ok(mainSrc.includes("const MAX_STEPS = 24;"), "MAX_STEPS");
-  assert.ok(mainSrc.includes("accumulator -= FIXED_DT;"), "accumulator subtract");
-  assert.ok(mainSrc.includes("if (steps === MAX_STEPS) accumulator = 0;"), "stall reset");
-  assert.ok(mainSrc.includes("inp.jumpPressed = false;"), "jump press first sub-step only");
-  assert.ok(mainSrc.includes("let pendingJump = false;"), "pendingJump declared");
-  assert.ok(mainSrc.includes("if (inp.jumpPressed) pendingJump = true;"), "press stored in pendingJump");
-  assert.ok(mainSrc.includes("inp.jumpPressed = pendingJump;"), "pendingJump copied into the frame input");
-  assert.ok(mainSrc.includes("pendingJump = false;"), "pendingJump cleared after a sub-step");
+test("main.js uses the shared loop from src/core/loop.js and has no hand-rolled accumulator", () => {
+  assert.ok(mainSrc.includes('import { createLoop } from "./core/loop.js";'), "main.js imports createLoop");
+  assert.ok(mainSrc.includes("const loop = createLoop();"), "main.js creates the loop");
+  assert.ok(mainSrc.includes("loop.frame(dt, readInput(), physicsStep);"), "main.js calls loop.frame with physicsStep");
+  assert.ok(!mainSrc.includes("accumulator"), "no accumulator left in main.js");
+  assert.ok(!mainSrc.includes("pendingJump"), "no pendingJump left in main.js");
 });
 
 test("fixed step: jump apex is identical at 30, 60 and 120 fps (the T02 criterion)", () => {
@@ -100,7 +85,7 @@ test("fixed step: jump apex is identical at 30, 60 and 120 fps (the T02 criterio
   }
 });
 
-// FAILS on the current code, see the report (jump press lost on frames with zero sub-steps).
+// High refresh rates: some frames run zero physics steps, and the press must survive them (loop.js pendingJump).
 test("fixed step: jump apex is identical at 144 and 240 fps (high refresh rates)", () => {
   const runs = [144, 240].map((fps) => [fps, jump({ fps }).apex]);
   const shown = runs.map(([fps, a]) => `${fps}fps=${a.toFixed(4)}`).join(" ");
@@ -138,11 +123,9 @@ test("control: without the fixed step (one step per frame) the apex changes with
 
 test("a 0.25 s frame stall runs at most 24 sub-steps, and the accumulator then resets", () => {
   const sim = freshSim();
-  const state = { acc: 0, lastSteps: 0, pendingJump: false };
-  frameLoop(sim, state, { jumpPressed: false, jumpHeld: false }, 0.25, true);
-  assert.equal(state.lastSteps, MAX_STEPS);
-  assert.equal(state.acc, 0);
+  const loop = createLoop({ fixedDt: FIXED_DT, maxSteps: MAX_STEPS });
+  const run = (dt) => loop.frame(dt, { jumpPressed: false, jumpHeld: false }, (inp, d) => physicsStep(sim, inp, d));
+  assert.equal(run(0.25), MAX_STEPS);
   // Next normal frame (1/120 s) gives exactly one sub-step, so no backlog is carried.
-  frameLoop(sim, state, { jumpPressed: false, jumpHeld: false }, FIXED_DT, true);
-  assert.equal(state.lastSteps, 1);
+  assert.equal(run(FIXED_DT), 1);
 });

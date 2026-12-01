@@ -1,11 +1,11 @@
-// Logic tests for proto/babylon/src/logic/controller.js (T01).
+// Logic tests for src/logic/controller.js (T01).
 // Run: node --test tests/controller.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createController, step } from "../proto/babylon/src/logic/controller.js";
+import { createController, step } from "../src/logic/controller.js";
 
-const spec = JSON.parse(readFileSync(new URL("../proto/spec.json", import.meta.url), "utf8"));
+const spec = JSON.parse(readFileSync(new URL("../src/config.json", import.meta.url), "utf8"));
 const DT = 1 / 60;
 const EPS = 1e-6;
 

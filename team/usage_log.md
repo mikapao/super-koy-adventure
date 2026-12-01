@@ -4,3 +4,6 @@
 |---|---|---|---|
 
 | 2026-12-02 | Rule added (fork) | 5h 28%, weekly 72% | |
+| 2026-12-02 | M1 T05 in flight (Coder) | 5h 32%, weekly 73% (5h resets in 3h 9m) | |
+| 2026-12-02 | T05 built; before Tester | 5h 33%, weekly 73% | |
+| 2026-12-02 | T05 done; before T06 | 5h 34%, weekly 73% | |
