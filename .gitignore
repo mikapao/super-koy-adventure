@@ -3,3 +3,4 @@ dist/
 .env
 .godot/
 proto/godot/build/
+android/

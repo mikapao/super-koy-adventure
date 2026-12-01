@@ -18,20 +18,24 @@ Agent team rules are in `.claude/rules/team-charter.md`; roles in `.claude/agent
 All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
 
 ## Status
-Milestone "concept", branch `milestone/team-setup`. **Stack decided 2026-12-02: Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app on
-GitHub Pages. Movement slice in `proto/babylon` (T01-T02 done). Next: plan the real game.
+Stack: **Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app (decided 2026-12-02).
+Game v1 plan approved (`team/01_plan.md`): milestones M1 Foundation → M2 Forest → M3 Snow + Candy → M4 Polish.
+Current: **M1 Foundation** on branch `milestone/m1-foundation`, design `team/02_design.md`, tasks T05-T10.
+`proto/` is the earlier movement prototype, kept as reference only (don't edit).
 
-## Commands (bake-off)
+## Commands (repo root, from T05 on)
 ```
-cd proto/babylon
 npm install          # once
-npm run dev          # Vite dev server (--host)
-npm run build        # production build into proto/babylon/dist
-cd ../..
-node --test tests/   # logic tests (Node built-in runner, no deps)
+npm run dev          # Vite dev server (--host); phone on same Wi-Fi uses the Network URL
+npm run build        # production build into dist/
+npm test             # node --test tests/ (Node built-in runner, *.mjs, no deps)
 ```
+URL options: `?stats` fps overlay, `?stage=<id>` load a stage, `?pose=<state>` freeze Mikoy's pose.
 
 ## Rules
-- No top-level `await` in the Babylon prototype.
+- No top-level `await`. Babylon imports are deep (`@babylonjs/core/...`) to keep the bundle small.
+- Pure game logic lives in `src/core/loop.js` and `src/logic/*` (no Babylon/DOM) so it can be tested in Node.
 - Original character designs only; never recreate licensed characters.
-- `dist/`, `node_modules/`, Godot `.godot/` and export output are generated — never commit them.
+- Calm for a 7-year-old: no score or timer pressure on screen, no game over, gentle feedback.
+- `dist/`, `node_modules/`, `android/` and other build output are generated — never commit them.
+- `signing/debug.keystore` is committed on purpose (stable APK signature so updates install over).

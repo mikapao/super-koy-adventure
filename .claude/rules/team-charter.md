@@ -96,7 +96,10 @@ When you write `team/00_brief.md` from an interview:
 
 - Read the reference code deeply once, through the Analyst, then work from the feature map.
 - Keep tasks small so that hitting a usage limit mid-task loses little.
-- At the start and end of each step, ask the user for the usage percentages from Settings → Usage and note them in `team/usage_log.md`. Skip this if the user says not to bother.
+- **5-hour limit watch (owner rule, 2026-12-02).** The Commander checks the plan's 5-hour usage itself with the `get_usage` tool (no need to ask the user): before every delegation to a subagent, and at the start and end of each step. Log each reading in `team/usage_log.md` (date/time, step, 5-hour %, weekly %).
+  - **At 80% or more:** do not start a new task. Finish only the task in flight, update `team/`, and tell the user the reading and when the limit resets.
+  - **At 90% or more:** stop at once, even mid-task. Write where the work stands in the task file and `team/`, and wait for the reset. Never let usage reach 100%.
+  - Also mention the weekly % when it is at 80% or more.
 - If the user says the limit is close, finish the current task, update `team/`, and stop cleanly.
 
 ## When things go wrong
