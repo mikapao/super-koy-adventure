@@ -10,9 +10,12 @@
     "test": "node --test tests/"
   },
   "dependencies": {
-    "@babylonjs/core": "^7.0.0"
+    "@babylonjs/core": "^7.0.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "vite": "^6.0.0"
   }
 }

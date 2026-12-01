@@ -14,3 +14,7 @@
 | 2026-12-02 | T08 built; before Tester | 5h 45%, weekly 75% | |
 | 2026-12-02 | T08 done; before T09 (Opus) | 5h 47%, weekly 75% | |
 | 2026-12-02 | T09 built (Opus); before Tester | 5h 55%, weekly 76% | |
+| 2026-12-02 | T09 done; before T10 | 5h 55%, weekly 76% | |
+| 2026-12-02 | T10 built; before Tester dry-run | 5h 57%, weekly 76% | |
+| 2026-12-02 | T10 test FAIL; before Coder rework | 5h 57%, weekly 76% | |
+| 2026-12-02 | T10 rework done; before Tester re-run | 5h 58%, weekly 76% | |

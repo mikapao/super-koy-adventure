@@ -38,4 +38,4 @@ URL options: `?stats` fps overlay, `?stage=<id>` load a stage, `?pose=<state>` f
 - Original character designs only; never recreate licensed characters.
 - Calm for a 7-year-old: no score or timer pressure on screen, no game over, gentle feedback.
 - `dist/`, `node_modules/`, `android/` and other build output are generated — never commit them.
-- `signing/debug.keystore` is committed on purpose (stable APK signature so updates install over).
+- `signing/debug.p12` (PKCS12, alias superkoydebug, password android) is committed on purpose (stable APK signature so updates install over).

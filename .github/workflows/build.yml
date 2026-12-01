@@ -1,0 +1,71 @@
+# Tests + build on every push, then an Android debug APK attached to a Release "build-<run number>".
+# No web deploy for now (private repo, free plan).
+name: Build
+
+on:
+  push:
+    branches: [main, "milestone/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Tests
+        run: node --test tests/
+
+      - name: Build the game
+        run: npm run build
+
+      - name: Create the Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-android.mjs
+          node scripts/immersive.mjs
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../super-koy-adventure-${{ github.run_number }}.apk
+
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs super-koy-adventure-${{ github.run_number }}.apk | tee sig.txt
+          grep -q "certificate DN: .*CN=Super Koy Debug" sig.txt || { echo "APK is not signed with signing/debug.p12"; exit 1; }
+          P12="openssl pkcs12 -in signing/debug.p12 -passin pass:android -nokeys"
+          EXPECTED=$( ($P12 -legacy 2>/dev/null || $P12) | openssl x509 -outform der | sha256sum | cut -d" " -f1)
+          grep -qi "certificate SHA-256 digest: $EXPECTED" sig.txt || { echo "Signer certificate SHA-256 mismatch"; exit 1; }
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Super Koy Adventure - build ${{ github.run_number }}
+          body: "Open this page on the tablet and tap the .apk file below to install or update."
+          files: super-koy-adventure-${{ github.run_number }}.apk
+          prerelease: ${{ github.ref_name != 'main' }}
+          make_latest: ${{ github.ref_name == 'main' }}
