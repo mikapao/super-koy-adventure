@@ -1,4 +1,6 @@
-import { buildPiece, buildGoal } from "./pieces.js";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
+import { createWorld } from "./collision.js";
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -7,12 +9,39 @@ export async function fetchStage(id) {
   return res.json();
 }
 
-// Builds the meshes of a stage and returns the data the game needs.
-// rail points are converted to [x, y, z] arrays for logic/rail.js.
-export function buildStage(scene, stage) {
+// Builds a stage from its JSON. `playerSpec` is config.player (for the collision world).
+// Static pieces (floors, ramps, walls) are merged into one mesh per material, so a whole stage is a
+// handful of draw calls. Returns:
+//   { world, rail, checkpoints, goal, enemyDefs, dispose(), id, name, theme, spawn, killY, pieces }
+// rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
+// goal = { x, y, z, radius, height }; enemyDefs = the stage's enemy spawn definitions (built in T08).
+export function buildStage(scene, stage, playerSpec) {
   const theme = stage.theme;
-  stage.pieces.forEach((p, i) => buildPiece(scene, p, theme, i));
-  buildGoal(scene, stage.goal);
+  const nodes = [];
+
+  // One mesh per piece first, then merge by material.
+  const byMaterial = new Map();
+  stage.pieces.forEach((p, i) => {
+    const m = buildPiece(scene, p, theme, i);
+    if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
+    byMaterial.get(m.material).push(m);
+  });
+  let n = 0;
+  for (const [material, meshes] of byMaterial) {
+    const merged = Mesh.MergeMeshes(meshes, true, false, undefined, false, false);
+    merged.name = `stage-${stage.id}-${n++}`;
+    merged.material = material;
+    merged.metadata = { track: true };
+    merged.freezeWorldMatrix();
+    merged.computeWorldMatrix(true); // so rays work before the first render
+    nodes.push(merged);
+  }
+
+  const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c));
+  checkpoints.forEach((c) => nodes.push(...c.meshes));
+  const goalVisual = buildGoal(scene, stage.goal);
+  nodes.push(...goalVisual.meshes, goalVisual.root);
+
   return {
     id: stage.id,
     name: stage.name,
@@ -21,8 +50,14 @@ export function buildStage(scene, stage) {
     killY: stage.killY,
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
     pieces: stage.pieces,
-    checkpoints: stage.checkpoints.map((c) => ({ radius: 3, ...c })),
+    world: createWorld({ player: playerSpec, pieces: stage.pieces }),
+    checkpoints,
     goal: { radius: 1.5, height: 2, ...stage.goal },
+    enemyDefs: stage.enemies || [],
+    dispose() {
+      nodes.forEach((m) => m.dispose());
+      goalVisual.materials.forEach((m) => m.dispose());
+    },
   };
 }
 

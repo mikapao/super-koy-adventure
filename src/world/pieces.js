@@ -3,6 +3,9 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 
 const matCache = new Map();
 export function flatMaterial(scene, hex) {
@@ -53,12 +56,49 @@ export function buildPiece(scene, piece, theme, index = 0) {
   return mesh;
 }
 
-// Goal flag (visual only; the touch check is in main.js)
+// Checkpoint: a small stone pillar that is grey until the player passes it, then glows warm yellow.
+// Visual only (no collision, not pickable). Returns { x, y, z, radius, lit, setLit(on), meshes }.
+export function buildCheckpoint(scene, c) {
+  const unlit = flatMaterial(scene, "#9aa5a0");
+  const lit = flatMaterial(scene, "#ffe27a");
+  const pillar = CreateBox("cp-pillar", { width: 0.5, height: 1.6, depth: 0.5 }, scene);
+  pillar.position.set(c.x, c.y + 0.8, c.z);
+  const cap = CreateBox("cp-cap", { width: 0.75, height: 0.2, depth: 0.75 }, scene);
+  cap.parent = pillar;
+  cap.position.y = 0.9;
+  const cp = { x: c.x, y: c.y, z: c.z, radius: c.radius ?? 3, lit: false, meshes: [pillar, cap] };
+  cp.setLit = (on) => {
+    cp.lit = !!on;
+    pillar.material = cap.material = on ? lit : unlit;
+  };
+  pillar.isPickable = cap.isPickable = false;
+  cp.setLit(false);
+  return cp;
+}
+
+// Goal portal: a glowing ring (with a faint inner disc) standing on the goal point, facing along
+// `goal.yaw` (radians around y; 0 = ring plane faces +z). Visual only; the touch check is in main.js.
 export function buildGoal(scene, goal) {
-  const pole = CreateBox("goal-pole", { width: 0.12, height: 2.4, depth: 0.12 }, scene);
-  pole.position.set(goal.x, goal.y + 1.2, goal.z);
-  pole.material = flatMaterial(scene, "#ffffff");
-  const flag = CreateBox("goal-flag", { width: 0.9, height: 0.6, depth: 0.05 }, scene);
-  flag.position.set(goal.x + 0.5, goal.y + 2.0, goal.z);
-  flag.material = flatMaterial(scene, "#ff7aa8");
+  const glow = new StandardMaterial("goal-glow", scene);
+  glow.diffuseColor = Color3.Black();
+  glow.emissiveColor = Color3.FromHexString("#ffe9a8");
+  glow.specularColor = Color3.Black();
+  const veil = new StandardMaterial("goal-veil", scene);
+  veil.diffuseColor = Color3.Black();
+  veil.emissiveColor = Color3.FromHexString("#fff3c4");
+  veil.specularColor = Color3.Black();
+  veil.alpha = 0.3;
+  veil.backFaceCulling = false;
+  const root = new TransformNode("goal", scene);
+  root.position.set(goal.x, goal.y + 1.3, goal.z);
+  root.rotation.y = goal.yaw || 0;
+  const ring = CreateTorus("goal-ring", { diameter: 2.4, thickness: 0.28, tessellation: 28 }, scene);
+  ring.parent = root;
+  ring.rotation.x = Math.PI / 2;
+  ring.material = glow;
+  const disc = CreateDisc("goal-disc", { radius: 1.1, tessellation: 28 }, scene);
+  disc.parent = root;
+  disc.material = veil;
+  ring.isPickable = disc.isPickable = false;
+  return { root, meshes: [ring, disc], materials: [glow, veil] };
 }

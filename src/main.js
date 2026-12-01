@@ -14,7 +14,6 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget } from "./logic/rail.js";
 import { buildLight, flatMaterial } from "./world/pieces.js";
-import { createWorld } from "./world/collision.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 
 const stats = createStats(0); // 0 = page-open time on the performance clock
@@ -22,8 +21,8 @@ const canvas = document.getElementById("game");
 const { engine, scene } = createEngine(canvas);
 
 async function boot() {
-  const stageId = new URLSearchParams(location.search).get("stage") || "proto";
-  const stage = buildStage(scene, await fetchStage(stageId));
+  const stageId = new URLSearchParams(location.search).get("stage") || "forest";
+  const stage = buildStage(scene, await fetchStage(stageId), config.player);
   applyTheme(stage.theme);
   buildLight(scene, config.world);
 
@@ -53,7 +52,7 @@ async function boot() {
 
   // Only stage pieces are hit by rays (camera, shadow). Movement uses collision.js.
   const solid = (m) => !!(m.metadata && m.metadata.track);
-  const world = createWorld({ player: P, pieces: stage.pieces });
+  const world = stage.world;
   const pos = { x: 0, y: 0, z: 0 }; // feet position; the capsule mesh is half a body higher
 
   // ---- Camera ----
@@ -82,6 +81,7 @@ async function boot() {
   }
   function restart() {
     checkpoint = 0;
+    stage.checkpoints.forEach((c) => c.setLit(false));
     finished = false;
     goalEl.style.display = "none";
     yaw = 0;
@@ -168,7 +168,7 @@ async function boot() {
     // Checkpoints
     const feetY = player.position.y - half;
     stage.checkpoints.forEach((c, i) => {
-      if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) checkpoint = i;
+      if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) { checkpoint = i; c.setLit(true); }
     });
 
     // Goal

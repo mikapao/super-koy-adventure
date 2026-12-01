@@ -17,17 +17,26 @@ function segments(points) {
 }
 
 // Point on the rail at arc length t (extrapolated straight beyond both ends).
-function railPointAt(segs, t) {
+function railPointAt(segs, t, points) {
+  if (!segs.length) { // degenerate rail (fewer than 2 distinct points): stay at the first point
+    const a = points[0] || [0, 0, 0];
+    return { x: a[0], y: a[1], z: a[2], tx: 0, tz: 1 };
+  }
   const last = segs[segs.length - 1];
   let s = segs[0];
   if (t >= last.start) s = last;
   else if (t > 0) s = segs.find((q) => t < q.start + q.len) || last;
   const u = t - s.start;
-  return { x: s.a[0] + s.dx * u, y: s.a[1], z: s.a[2] + s.dz * u, tx: s.dx, tz: s.dz };
+  const f = Math.max(0, Math.min(1, u / s.len)); // y is clamped at the rail ends
+  return { x: s.a[0] + s.dx * u, y: s.a[1] + (s.b[1] - s.a[1]) * f, z: s.a[2] + s.dz * u, tx: s.dx, tz: s.dz };
 }
 
 export function closestOnRail(points, pos) {
   const segs = segments(points);
+  if (!segs.length) { // fewer than 2 distinct points: nothing to project onto
+    const a = points[0] || [0, 0, 0];
+    return { t: 0, point: { x: a[0], y: a[1], z: a[2] }, tangent: { x: 0, y: 0, z: 1 } };
+  }
   let best = null;
   for (const s of segs) {
     const px = pos.x - s.a[0], pz = pos.z - s.a[2];
@@ -51,8 +60,8 @@ export function cameraTarget(points, playerPos, fullOrCamSpec) {
   const spec = fullOrCamSpec.camera || fullOrCamSpec;
   const segs = segments(points);
   const c = closestOnRail(points, playerPos);
-  const back = railPointAt(segs, c.t - spec.distance);
-  const ahead = railPointAt(segs, c.t + spec.lookAhead);
+  const back = railPointAt(segs, c.t - spec.distance, points);
+  const ahead = railPointAt(segs, c.t + spec.lookAhead, points);
   const lx = (playerPos.x - c.point.x) * spec.lateralFollow;
   const lz = (playerPos.z - c.point.z) * spec.lateralFollow;
   return {
