@@ -12,3 +12,5 @@
 | 2026-12-02 | T07 built; before Tester | 5h 42%, weekly 74% | |
 | 2026-12-02 | T07 done; before T08 | 5h 43%, weekly 74% | |
 | 2026-12-02 | T08 built; before Tester | 5h 45%, weekly 75% | |
+| 2026-12-02 | T08 done; before T09 (Opus) | 5h 47%, weekly 75% | |
+| 2026-12-02 | T09 built (Opus); before Tester | 5h 55%, weekly 76% | |

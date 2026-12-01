@@ -3,8 +3,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Ray } from "@babylonjs/core/Culling/ray";
-import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
@@ -18,13 +17,14 @@ import { createShooter, tryShoot, pickTarget } from "./logic/shot.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
 import { createEnemies } from "./actors/enemyBlob.js";
+import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
 import { createHud } from "./ui/hud.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
-import { buildLight, flatMaterial } from "./world/pieces.js";
+import { buildLight } from "./world/pieces.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 
 const stats = createStats(0); // 0 = page-open time on the performance clock
@@ -37,14 +37,11 @@ async function boot() {
   // ---- Player (built once, reused by every stage) ----
   const P = config.player;
   const half = P.height / 2;
-  const player = CreateCapsule("player", { height: P.height, radius: P.radius }, scene);
-  player.material = flatMaterial(scene, P.color);
-  player.isPickable = false;
-  const nose = CreateBox("nose", { width: 0.18, height: 0.18, depth: 0.25 }, scene);
-  nose.parent = player;
-  nose.position.set(0, 0.25, P.radius);
-  nose.material = flatMaterial(scene, "#ffffff");
-  nose.isPickable = false;
+  // `player` sits half a body above the feet (as the old capsule did); Mikoy's feet are at its bottom.
+  const player = new TransformNode("player", scene);
+  const mikoy = createMikoy(scene, { pose: new URLSearchParams(location.search).get("pose") });
+  mikoy.root.parent = player;
+  mikoy.root.position.y = -half;
 
   // Blob shadow
   const shadow = CreateDisc("shadow", { radius: config.world.shadowRadius, tessellation: 20 }, scene);
@@ -60,7 +57,7 @@ async function boot() {
 
   // Only stage pieces are hit by rays (camera, shadow). Movement uses collision.js.
   const solid = (m) => !!(m.metadata && m.metadata.track);
-  const pos = { x: 0, y: 0, z: 0 }; // feet position; the capsule mesh is half a body higher
+  const pos = { x: 0, y: 0, z: 0 }; // feet position; the player node is half a body higher
 
   // ---- Camera ----
   const cam = new UniversalCamera("cam", new Vector3(0, 5, -7), scene);
@@ -86,6 +83,8 @@ async function boot() {
   let checkpoint = -1; // -1 = the stage spawn point
   let shootHeld = false;
   let gameTime = 0; // seconds of unpaused play; drives the invulnerability timer
+  let airTime = 0; // seconds since the feet last touched the ground (animation only)
+  let hurtTime = 0, shootTime = 0; // remaining seconds of the hurt flinch / shoot pose
   const padEdges = createPadEdges();
 
   // ---- Screens ----
@@ -187,6 +186,7 @@ async function boot() {
     player.position.set(c.x, pos.y + half, c.z);
     ctrl.vx = ctrl.vy = ctrl.vz = 0;
     ctrl.jumping = false;
+    airTime = hurtTime = shootTime = 0;
     snapCamera = true;
   }
 
@@ -204,6 +204,7 @@ async function boot() {
   function damagePlayer() {
     if (state !== "playing" || !stage) return "ignored";
     const result = hit(health, gameTime);
+    if (result === "hurt") hurtTime = 0.4;
     applyHealthResult(result);
     return result;
   }
@@ -266,6 +267,7 @@ async function boot() {
       const from = { x: pos.x + fx * 0.5, y: pos.y + half, z: pos.z + fz * 0.5 };
       const aim = target ? { x: target.x, y: target.y + 0.6, z: target.z } : null;
       bolts.fire(from, fx, fz, aim);
+      shootTime = 0.3;
     }
     enemies.update(dt, feet);
     bolts.update(dt, enemies.list, (e) => enemies.damage(e, 1));
@@ -277,6 +279,22 @@ async function boot() {
         if (state !== "playing") return;
       }
     }
+  }
+
+  // Picks Mikoy's animation state from the controller (ignored when ?pose= froze a pose).
+  function animateMikoy(dt) {
+    hurtTime = Math.max(0, hurtTime - dt);
+    shootTime = Math.max(0, shootTime - dt);
+    const speed = Math.hypot(ctrl.vx, ctrl.vz);
+    let anim;
+    if (hurtTime > 0) anim = "hurt";
+    else if (shootTime > 0) anim = "shoot";
+    else if (ctrl.jumping || airTime > 0.08) anim = ctrl.vy > 0 ? "jump" : "fall";
+    else if (speed > P.walkSpeed + 0.5) anim = "sprint";
+    else if (speed > 0.3) anim = "run";
+    else anim = "idle";
+    mikoy.setState(anim);
+    mikoy.update(dt, speed / P.sprintSpeed);
   }
 
   function physicsStep(inp, dt) {
@@ -291,6 +309,7 @@ async function boot() {
     const mz = fz * inp.y - fx * inp.x;
 
     const grounded = stage.world.groundedAt(pos);
+    airTime = grounded ? 0 : airTime + dt;
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: inp.sprint }, dt, grounded);
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     player.position.set(pos.x, pos.y + half, pos.z);
@@ -337,6 +356,7 @@ async function boot() {
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
     updateShadow();
     updateCamera(Math.min(dt, 0.05));
+    animateMikoy(dt);
   });
 
   engine.runRenderLoop(() => {

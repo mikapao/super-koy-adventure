@@ -119,3 +119,4 @@ Repo stays private and free; no GitHub Pages in M1. The web app is added later, 
 ## Decisions during the build
 - 2026-12-02 (T05): accepted stage-JSON details: rail points `{x,y,z}` (y optional, default 0); ramps `{type:"ramp", from:{x,y,z}, to:{x,y,z}, w, h}`; checkpoints optional `radius` (3); goal optional `radius` (1.5) and `height` (2). `createWorld({player, pieces})`. `src/core/stats.js` added for `?stats`.
 - 2026-12-02 (T06): ramps in collision.js only run along x (path turns at the meadow). Forest walk-through is ~1 min (259 m rail) instead of ~3 min — lengthen in M2 with art. Walls 0.8 m (camera passes over) — Mikoy can jump over them; kill plane catches it. **M2: add invisible taller collision walls on edges where falling feels unfair.**
+- 2026-12-02 (T09): Mikoy reads small and dark from the game camera (7 m behind, sun from the front). **M2: move the camera closer (~5 m) and add a soft back/rim light.** Also guard mikoy.update() against NaN inputs.
