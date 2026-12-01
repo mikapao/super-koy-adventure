@@ -10,3 +10,5 @@
 | 2026-12-02 | T06 built; before Tester | 5h 37%, weekly 74% | |
 | 2026-12-02 | T06 done; before T07 | 5h 39%, weekly 74% | |
 | 2026-12-02 | T07 built; before Tester | 5h 42%, weekly 74% | |
+| 2026-12-02 | T07 done; before T08 | 5h 43%, weekly 74% | |
+| 2026-12-02 | T08 built; before Tester | 5h 45%, weekly 75% | |

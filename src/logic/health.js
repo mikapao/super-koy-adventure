@@ -24,6 +24,12 @@ export function fall(h, now) {
   return h.hearts === 0 ? "depleted" : "respawn";
 }
 
+// Starts the invulnerability window without taking a heart (used right after a respawn).
+export function grantInvuln(h, now) {
+  h.invulnUntil = now + h.invulnTime;
+  return h;
+}
+
 export function refill(h) {
   h.hearts = h.max;
   h.invulnUntil = -Infinity;

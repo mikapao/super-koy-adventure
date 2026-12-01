@@ -13,7 +13,11 @@ import { readInput } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { createHealth, hit, fall, refill, isInvulnerable } from "./logic/health.js";
+import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
+import { createShooter, tryShoot, pickTarget } from "./logic/shot.js";
+import { canHurt, ENEMY } from "./logic/enemy.js";
+import { createBoltPool, createSparklePool } from "./actors/bolt.js";
+import { createEnemies } from "./actors/enemyBlob.js";
 import { createProgress, isUnlocked, completeStage, nextStage } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
 import { createHud } from "./ui/hud.js";
@@ -70,12 +74,17 @@ async function boot() {
   const ctrl = createController(config);
   const loop = createLoop();
   const health = createHealth();
+  const shooter = createShooter();
+  const sparkles = createSparklePool(scene);
+  const bolts = createBoltPool(scene, sparkles);
+  let enemies = null; // blob enemies of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
   let state = "title"; // "title" | "playing" | "paused" | "clear"
   let stage = null;
   let yaw = 0;
   let checkpoint = -1; // -1 = the stage spawn point
+  let shootHeld = false;
   let gameTime = 0; // seconds of unpaused play; drives the invulnerability timer
   const padEdges = createPadEdges();
 
@@ -98,6 +107,9 @@ async function boot() {
   }
 
   function unloadStage() {
+    if (enemies) { enemies.dispose(); enemies = null; }
+    bolts.clear();
+    sparkles.clear();
     if (stage) { stage.dispose(); stage = null; }
     player.setEnabled(false);
     shadow.setEnabled(false);
@@ -127,6 +139,7 @@ async function boot() {
     stage = buildStage(scene, data, config.player);
     applyTheme(stage.theme);
     placeCheckpointPillars(stage);
+    enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5);
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);
@@ -180,7 +193,10 @@ async function boot() {
   // Result of hit()/fall(): at 0 hearts the player comes back at the checkpoint with full hearts.
   function applyHealthResult(result) {
     if (result === "depleted") refill(health);
-    if (result === "depleted" || result === "respawn") respawn(checkpoint);
+    if (result === "depleted" || result === "respawn") {
+      respawn(checkpoint);
+      grantInvuln(health, gameTime); // a fresh 1.5 s window so nothing hurts right after coming back
+    }
     hud.setHearts(health.hearts);
   }
 
@@ -241,9 +257,32 @@ async function boot() {
     cam.setTarget(camLook);
   }
 
+  // Magic shot, bolts, enemies and enemy contact. Runs once per rendered frame while playing.
+  function updateCombat(dt) {
+    const feet = { x: pos.x, y: pos.y, z: pos.z };
+    if (shootHeld && tryShoot(shooter, gameTime)) {
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const target = pickTarget(feet, yaw, enemies.list);
+      const from = { x: pos.x + fx * 0.5, y: pos.y + half, z: pos.z + fz * 0.5 };
+      const aim = target ? { x: target.x, y: target.y + 0.6, z: target.z } : null;
+      bolts.fire(from, fx, fz, aim);
+    }
+    enemies.update(dt, feet);
+    bolts.update(dt, enemies.list, (e) => enemies.damage(e, 1));
+    sparkles.update(dt);
+    for (const e of enemies.list) {
+      if (!canHurt(e)) continue;
+      if (Math.hypot(e.x - pos.x, e.z - pos.z) < ENEMY.radius + P.radius && pos.y < e.y + 1.2 && pos.y + P.height > e.y) {
+        damagePlayer();
+        if (state !== "playing") return;
+      }
+    }
+  }
+
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
     gameTime += dt;
+    shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     // Camera-relative movement: stick up = away from camera.
     let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
     const fl = Math.hypot(fx, fz) || 1;
@@ -291,6 +330,8 @@ async function boot() {
     if (state === "playing" && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) return; // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
+    if (state !== "playing") return;
+    updateCombat(dt);
     if (state !== "playing") return;
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
