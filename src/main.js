@@ -12,7 +12,14 @@ import { createLoop } from "./core/loop.js";
 import { readInput } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
-import { cameraTarget } from "./logic/rail.js";
+import { cameraTarget, closestOnRail } from "./logic/rail.js";
+import { createHealth, hit, fall, refill, isInvulnerable } from "./logic/health.js";
+import { createProgress, isUnlocked, completeStage, nextStage } from "./logic/progress.js";
+import { createTitle } from "./ui/title.js";
+import { createHud } from "./ui/hud.js";
+import { createStageClear } from "./ui/stageClear.js";
+import { createPadEdges } from "./ui/util.js";
+import "./ui/ui.css";
 import { buildLight, flatMaterial } from "./world/pieces.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 
@@ -21,12 +28,9 @@ const canvas = document.getElementById("game");
 const { engine, scene } = createEngine(canvas);
 
 async function boot() {
-  const stageId = new URLSearchParams(location.search).get("stage") || "forest";
-  const stage = buildStage(scene, await fetchStage(stageId), config.player);
-  applyTheme(stage.theme);
   buildLight(scene, config.world);
 
-  // ---- Player ----
+  // ---- Player (built once, reused by every stage) ----
   const P = config.player;
   const half = P.height / 2;
   const player = CreateCapsule("player", { height: P.height, radius: P.radius }, scene);
@@ -52,7 +56,6 @@ async function boot() {
 
   // Only stage pieces are hit by rays (camera, shadow). Movement uses collision.js.
   const solid = (m) => !!(m.metadata && m.metadata.track);
-  const world = stage.world;
   const pos = { x: 0, y: 0, z: 0 }; // feet position; the capsule mesh is half a body higher
 
   // ---- Camera ----
@@ -66,37 +69,136 @@ async function boot() {
   // ---- State ----
   const ctrl = createController(config);
   const loop = createLoop();
+  const health = createHealth();
+  let progress;
+  try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
+  let state = "title"; // "title" | "playing" | "paused" | "clear"
+  let stage = null;
   let yaw = 0;
-  let checkpoint = 0;
-  let finished = false;
-  const goalEl = document.getElementById("goal");
+  let checkpoint = -1; // -1 = the stage spawn point
+  let gameTime = 0; // seconds of unpaused play; drives the invulnerability timer
+  const padEdges = createPadEdges();
+
+  // ---- Screens ----
+  const title = createTitle({ isUnlocked: (id) => isUnlocked(progress, id), onPlay: (id) => startStage(id) });
+  const hud = createHud({
+    max: health.max,
+    onPause: () => pause(),
+    onResume: () => resume(),
+    onTitle: () => toTitle(),
+  });
+  const clearScreen = createStageClear({
+    onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else toTitle(); },
+    onTitle: () => toTitle(),
+  });
+
+  function setState(s) {
+    state = s;
+    document.body.classList.toggle("menu", s !== "playing");
+  }
+
+  function unloadStage() {
+    if (stage) { stage.dispose(); stage = null; }
+    player.setEnabled(false);
+    shadow.setEnabled(false);
+  }
+
+  function toTitle(message) {
+    unloadStage();
+    hud.hidePause();
+    hud.hide();
+    clearScreen.hide();
+    setState("title");
+    title.show(message);
+  }
+
+  async function startStage(id) {
+    let data;
+    try {
+      data = await fetchStage(id);
+    } catch (e) {
+      toTitle("Coming soon!");
+      return;
+    }
+    unloadStage();
+    title.hide();
+    clearScreen.hide();
+    hud.hidePause();
+    stage = buildStage(scene, data, config.player);
+    applyTheme(stage.theme);
+    placeCheckpointPillars(stage);
+    player.setEnabled(true);
+    refill(health);
+    hud.setHearts(health.hearts);
+    hud.show();
+    gameTime = 0;
+    checkpoint = -1;
+    yaw = 0;
+    player.rotation.y = 0;
+    respawn(-1);
+    setState("playing");
+  }
+
+  // Pillars stand ~2 m beside the path (on the side the checkpoint point already leans to, left of the
+  // rail when it is on the centre line), so they never sit on the player's route or respawn spot.
+  function placeCheckpointPillars(st) {
+    for (const c of st.checkpoints) {
+      const r = closestOnRail(st.rail, c);
+      let nx = c.x - r.point.x, nz = c.z - r.point.z;
+      const len = Math.hypot(nx, nz);
+      if (len > 0.3) { nx /= len; nz /= len; }
+      else { nx = -r.tangent.z; nz = r.tangent.x; }
+      c.placeBeside(nx, nz, 2);
+    }
+  }
+
+  function pause() {
+    if (state !== "playing") return;
+    setState("paused");
+    hud.showPause();
+  }
+  function resume() {
+    if (state !== "paused") return;
+    hud.hidePause();
+    setState("playing");
+  }
+
+  // Esc toggles pause while playing (the pause menu handles Esc itself while it is open).
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape" && state === "playing") { e.preventDefault(); pause(); }
+  });
 
   function respawn(index) {
-    const c = stage.checkpoints[index] || stage.spawn;
+    const c = (index >= 0 && stage.checkpoints[index]) || stage.spawn;
     pos.x = c.x; pos.y = c.y + 0.05; pos.z = c.z;
     player.position.set(c.x, pos.y + half, c.z);
     ctrl.vx = ctrl.vy = ctrl.vz = 0;
     ctrl.jumping = false;
     snapCamera = true;
   }
-  function restart() {
-    checkpoint = 0;
-    stage.checkpoints.forEach((c) => c.setLit(false));
-    finished = false;
-    goalEl.style.display = "none";
-    yaw = 0;
-    player.rotation.y = 0;
-    respawn(0);
+
+  // Result of hit()/fall(): at 0 hearts the player comes back at the checkpoint with full hearts.
+  function applyHealthResult(result) {
+    if (result === "depleted") refill(health);
+    if (result === "depleted" || result === "respawn") respawn(checkpoint);
+    hud.setHearts(health.hearts);
   }
-  document.getElementById("restart").addEventListener("click", restart);
-  respawn(0);
+
+  // Called by enemies (T08). Returns "hurt" | "ignored" | "depleted".
+  function damagePlayer() {
+    if (state !== "playing" || !stage) return "ignored";
+    const result = hit(health, gameTime);
+    applyHealthResult(result);
+    return result;
+  }
+  window.skaGame = { damagePlayer };
 
   function updateShadow() {
-    const hit = scene.pickWithRay(new Ray(player.position, Vector3.Down(), 30), solid);
-    if (!hit.hit) { shadow.setEnabled(false); return; }
+    const hitInfo = scene.pickWithRay(new Ray(player.position, Vector3.Down(), 30), solid);
+    if (!hitInfo.hit) { shadow.setEnabled(false); return; }
     shadow.setEnabled(true);
-    const h = Math.max(0, player.position.y - half - hit.pickedPoint.y);
-    shadow.position.set(player.position.x, hit.pickedPoint.y + 0.03, player.position.z);
+    const h = Math.max(0, player.position.y - half - hitInfo.pickedPoint.y);
+    shadow.position.set(player.position.x, hitInfo.pickedPoint.y + 0.03, player.position.z);
     const s = Math.max(0.4, 1 - h * 0.15);
     shadow.scaling.set(s, s, s);
   }
@@ -120,9 +222,9 @@ async function boot() {
     const dist = to.length();
     if (dist > 1e-4) {
       const dir = to.scale(1 / dist);
-      const hit = scene.pickWithRay(new Ray(head, dir, dist), solid);
-      if (hit.hit) {
-        const d = Math.max(config.camera.minDistance, hit.distance - config.camera.wallMargin);
+      const rayHit = scene.pickWithRay(new Ray(head, dir, dist), solid);
+      if (rayHit.hit) {
+        const d = Math.max(config.camera.minDistance, rayHit.distance - config.camera.wallMargin);
         desired = head.add(dir.scale(Math.min(d, dist)));
       }
     }
@@ -140,7 +242,8 @@ async function boot() {
   }
 
   function physicsStep(inp, dt) {
-    if (finished) return;
+    if (state !== "playing") return;
+    gameTime += dt;
     // Camera-relative movement: stick up = away from camera.
     let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
     const fl = Math.hypot(fx, fz) || 1;
@@ -148,9 +251,9 @@ async function boot() {
     const mx = fx * inp.y + fz * inp.x;
     const mz = fz * inp.y - fx * inp.x;
 
-    const grounded = world.groundedAt(pos);
+    const grounded = stage.world.groundedAt(pos);
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: inp.sprint }, dt, grounded);
-    world.move(pos, out.vx, out.vy, out.vz, dt);
+    stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     player.position.set(pos.x, pos.y + half, pos.z);
 
     // Face the movement direction at turnSpeedDeg per second.
@@ -162,27 +265,35 @@ async function boot() {
       player.rotation.y = yaw;
     }
 
-    // Fall -> last checkpoint
-    if (player.position.y < stage.killY) respawn(checkpoint);
+    // Fall: -1 heart, back to the last checkpoint (full hearts if that was the last one).
+    if (player.position.y < stage.killY) applyHealthResult(fall(health, gameTime));
 
-    // Checkpoints
+    // Checkpoints: light and store
     const feetY = player.position.y - half;
     stage.checkpoints.forEach((c, i) => {
       if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) { checkpoint = i; c.setLit(true); }
     });
 
-    // Goal
+    // Goal -> stage clear
     const g = stage.goal;
     if (Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
-      finished = true;
-      goalEl.style.display = "flex";
+      completeStage(progress, stage.id);
+      setState("clear");
+      clearScreen.show({ hasNext: !!nextStage(stage.id) });
     }
   }
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.25);
     if (dt <= 0) return;
+    // Gamepad Start = pause (A / B are jump / shoot while playing).
+    const pressed = padEdges.poll();
+    if (state === "playing" && pressed.includes(9)) pause();
+    if (state !== "playing" || !stage) return; // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
+    if (state !== "playing") return;
+    // Blink while invulnerable after a hit.
+    player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
     updateShadow();
     updateCamera(Math.min(dt, 0.05));
   });
@@ -191,6 +302,12 @@ async function boot() {
     scene.render();
     stats.frame();
   });
+
+  // ---- Start ----
+  unloadStage();
+  const direct = new URLSearchParams(location.search).get("stage");
+  if (direct) startStage(direct);
+  else toTitle();
 }
 
 boot().catch((e) => {

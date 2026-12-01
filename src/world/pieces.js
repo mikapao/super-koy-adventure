@@ -66,12 +66,24 @@ export function buildCheckpoint(scene, c) {
   const cap = CreateBox("cp-cap", { width: 0.75, height: 0.2, depth: 0.75 }, scene);
   cap.parent = pillar;
   cap.position.y = 0.9;
-  const cp = { x: c.x, y: c.y, z: c.z, radius: c.radius ?? 3, lit: false, meshes: [pillar, cap] };
+  // A small stone slab under the pillar, so it still stands on something when it sits just off the path.
+  const base = CreateBox("cp-base", { width: 1.3, height: 1, depth: 1.3 }, scene);
+  base.position.set(c.x, c.y - 0.5, c.z);
+  base.material = flatMaterial(scene, "#7d8782");
+  const cp = { x: c.x, y: c.y, z: c.z, radius: c.radius ?? 3, lit: false, meshes: [pillar, cap, base] };
+  // Moves the pillar `dist` metres from the checkpoint point along the unit direction (nx, nz), so it stands
+  // beside the path instead of on it. The checkpoint point (x, z) used for the trigger does not move.
+  cp.placeBeside = (nx, nz, dist = 2) => {
+    pillar.position.x = c.x + nx * dist;
+    pillar.position.z = c.z + nz * dist;
+    base.position.x = pillar.position.x;
+    base.position.z = pillar.position.z;
+  };
   cp.setLit = (on) => {
     cp.lit = !!on;
     pillar.material = cap.material = on ? lit : unlit;
   };
-  pillar.isPickable = cap.isPickable = false;
+  pillar.isPickable = cap.isPickable = base.isPickable = false;
   cp.setLit(false);
   return cp;
 }
