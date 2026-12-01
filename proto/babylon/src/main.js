@@ -14,7 +14,9 @@ import { cameraTarget } from "./logic/rail.js";
 import { buildTrack, buildLight, flatMaterial } from "./track.js";
 import { readInput } from "./input.js";
 import { createWorld } from "./collision.js";
+import { createStats } from "./stats.js";
 
+const stats = createStats(0); // 0 = page-open time on the performance clock
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { alpha: true });
 const scene = new Scene(engine);
@@ -134,11 +136,13 @@ function updateCamera(dt) {
   cam.setTarget(camLook);
 }
 
-scene.onBeforeRenderObservable.add(() => {
-  const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-  if (dt <= 0) return;
-  const inp = readInput();
+// Physics runs at a fixed step so jump height does not depend on frame rate.
+const FIXED_DT = 1 / 120;
+const MAX_STEPS = 24; // at most 0.2 s of catch-up per frame
+let accumulator = 0;
+let pendingJump = false;
 
+function physicsStep(inp, dt) {
   if (!finished) {
     // Camera-relative movement: stick up = away from camera.
     let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
@@ -178,10 +182,35 @@ scene.onBeforeRenderObservable.add(() => {
       goalEl.style.display = "flex";
     }
   }
+}
+
+scene.onBeforeRenderObservable.add(() => {
+  const dt = Math.min(engine.getDeltaTime() / 1000, 0.25);
+  if (dt <= 0) return;
+  const inp = readInput();
+
+  // A press survives frames that run no sub-step (refresh rate above 120 Hz).
+  if (inp.jumpPressed) pendingJump = true;
+  inp.jumpPressed = pendingJump;
+
+  accumulator += dt;
+  let steps = 0;
+  while (accumulator >= FIXED_DT && steps < MAX_STEPS) {
+    physicsStep(inp, FIXED_DT);
+    // A jump press fires once, on the first sub-step only.
+    pendingJump = false;
+    inp.jumpPressed = false;
+    accumulator -= FIXED_DT;
+    steps++;
+  }
+  if (steps === MAX_STEPS) accumulator = 0;
 
   updateShadow();
-  updateCamera(dt);
+  updateCamera(Math.min(dt, 0.05));
 });
 
-engine.runRenderLoop(() => scene.render());
+engine.runRenderLoop(() => {
+  scene.render();
+  stats.frame();
+});
 window.addEventListener("resize", () => engine.resize());
