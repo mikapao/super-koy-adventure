@@ -18,8 +18,8 @@ Agent team rules are in `.claude/rules/team-charter.md`; roles in `.claude/agent
 All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
 
 ## Status
-Milestone "concept", branch `milestone/team-setup`. Gate 1 passed: **stack bake-off** between
-Babylon.js and Godot 4 (`team/01_plan.md`, `team/02_design.md`, tasks T01-T04).
+Milestone "concept", branch `milestone/team-setup`. **Stack decided 2026-12-02: Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app on
+GitHub Pages. Movement slice in `proto/babylon` (T01-T02 done). Next: plan the real game.
 
 ## Commands (bake-off)
 ```
@@ -30,7 +30,6 @@ npm run build        # production build into proto/babylon/dist
 cd ../..
 node --test tests/   # logic tests (Node built-in runner, no deps)
 ```
-Godot: Godot 4.x, Compatibility renderer, single-threaded web export (see T03).
 
 ## Rules
 - No top-level `await` in the Babylon prototype.

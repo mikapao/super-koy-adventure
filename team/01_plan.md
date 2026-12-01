@@ -35,5 +35,10 @@ If the owner prefers to skip the bake-off: go straight to **Babylon.js + Capacit
 **GATE 1 passed 2026-12-02.** Owner chose "Bake-off first" (Babylon.js vs Godot 4 movement slice).
 Test device named by the owner: **Samsung S23+ (Android phone)**. Note: the S23+ is a high-end phone,
 so 30 fps on it does not prove mid-range performance. Download-size limit: not given.
+**Revision 1 (owner, 2026-12-02): "go with babylon".** Bake-off stopped after the Babylon slice (T01,
+T02 done); Godot slice T03 cancelled. **Stack decided: Babylon.js + Vite + Capacitor** (APK) and a
+Home-Screen web app on GitHub Pages (iPhone). T04 narrows to publishing the Babylon build only.
+Known Babylon trade-offs accepted: hand-written collision (`proto/babylon/src/collision.js`), iPhone
+web performance still unverified.
 **No iPhone available yet (owner, 2026-12-02).** The bake-off is judged on the S23+ only; the iPhone web
 risk (worst for Godot) stays open and must be re-checked when an iPhone is available, before release.
