@@ -83,6 +83,15 @@ Local desktop check: Babylon `npm run dev`; Godot via the editor or a local expo
 fps avg/min on S23+, start time, download size, jump feel (1-5), camera readability (1-5),
 touch comfort (1-5), "which one would Mikoy enjoy more?".
 
+## Decisions during the build
+- 2026-12-02 (T01): Babylon's `moveWithCollisions` misbehaved in headless tests, so the Babylon slice
+  uses a hand-written `src/collision.js`. Accepted for the prototype and noted on the scorecard as a
+  point against Babylon. **T03 uses Godot's own CharacterBody3D collision**, not a copy of collision.js,
+  so each engine is judged on its own tools.
+- Tester findings to fix in T02: jump height depends on frame rate (1.675 m at 60 fps vs 1.6 m design;
+  dt cap 0.05 s makes slow devices jump higher) — use a fixed physics step; rail `point.y` not
+  interpolated (unused today).
+
 ## Task list
 | Task | What | Files | Model |
 |---|---|---|---|

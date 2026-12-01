@@ -1,0 +1,164 @@
+// Logic tests for proto/babylon/src/logic/rail.js (T01).
+// Run: node --test tests/rail.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { closestOnRail, cameraTarget } from "../proto/babylon/src/logic/rail.js";
+
+const spec = JSON.parse(readFileSync(new URL("../proto/spec.json", import.meta.url), "utf8"));
+const EPS = 1e-6;
+const near = (a, b, tol = EPS) => Math.abs(a - b) <= tol;
+
+// Simple left-turn rail: straight +z for 10 m, then -x for 10 m.
+const CORNER = [[0, 0, 0], [0, 0, 10], [-10, 0, 10]];
+const STRAIGHT = [[0, 0, 0], [0, 0, 20]];
+
+// ---- closestOnRail ----
+
+test("closestOnRail: straight rail, point beside the rail", () => {
+  const r = closestOnRail(STRAIGHT, { x: 3, y: 1, z: 5 });
+  assert.ok(near(r.t, 5), `t=${r.t}`);
+  assert.ok(near(r.point.x, 0) && near(r.point.z, 5), JSON.stringify(r.point));
+  assert.deepEqual(r.tangent, { x: 0, y: 0, z: 1 });
+});
+
+test("closestOnRail: point before the start clamps to t=0", () => {
+  const r = closestOnRail(STRAIGHT, { x: 0, y: 0, z: -5 });
+  assert.ok(near(r.t, 0), `t=${r.t}`);
+  assert.ok(near(r.point.z, 0));
+});
+
+test("closestOnRail: point past the end clamps to the last point", () => {
+  const r = closestOnRail(STRAIGHT, { x: 0, y: 0, z: 25 });
+  assert.ok(near(r.t, 20), `t=${r.t}`);
+  assert.ok(near(r.point.z, 20));
+});
+
+test("closestOnRail: tangent is a unit vector with y = 0", () => {
+  const r = closestOnRail(CORNER, { x: -2, y: 0, z: 12 });
+  const len = Math.hypot(r.tangent.x, r.tangent.z);
+  assert.ok(near(len, 1), `len=${len}`);
+  assert.equal(r.tangent.y, 0);
+});
+
+test("closestOnRail: corner, point on the first leg", () => {
+  const r = closestOnRail(CORNER, { x: 1, y: 0, z: 4 });
+  assert.ok(near(r.t, 4), `t=${r.t}`);
+  assert.deepEqual(r.tangent, { x: 0, y: 0, z: 1 });
+});
+
+test("closestOnRail: corner, point on the second leg (turned left, -x)", () => {
+  const r = closestOnRail(CORNER, { x: -5, y: 0, z: 12 });
+  assert.ok(near(r.t, 15), `t=${r.t}`);
+  assert.ok(near(r.point.x, -5) && near(r.point.z, 10), JSON.stringify(r.point));
+  assert.ok(near(r.tangent.x, -1) && near(r.tangent.z, 0), JSON.stringify(r.tangent));
+});
+
+test("closestOnRail: corner, point outside the turn snaps to the corner", () => {
+  // Beyond the corner on the outside of the turn: nearest point is the corner (0,0,10), t=10.
+  const r = closestOnRail(CORNER, { x: 4, y: 0, z: 14 });
+  assert.ok(near(r.t, 10), `t=${r.t}`);
+  assert.ok(near(r.point.x, 0) && near(r.point.z, 10), JSON.stringify(r.point));
+});
+
+test("closestOnRail: spec corridor, point on the 90 degree turn gives arc length 80.4996 at x=-30", () => {
+  const pts = spec.rail.points;
+  // Arc length to (-12,0,51.5) = 62.499587 (see segment sums); then 18 m more along -x to x=-30.
+  const seg3 = Math.hypot(-0.5 - 0, 50.8 - 48);
+  const seg4 = Math.hypot(-2 - -0.5, 51.5 - 50.8);
+  const expected = 20 + 20 + 8 + seg3 + seg4 + 10 + 18;
+  const r = closestOnRail(pts, { x: -30, y: 0, z: 51.5 });
+  assert.ok(near(r.t, expected, 1e-6), `t=${r.t} expected ${expected}`);
+  assert.ok(near(r.point.x, -30) && near(r.point.z, 51.5), JSON.stringify(r.point));
+});
+
+test("closestOnRail: spec, point in the first straight gives t = z", () => {
+  const r = closestOnRail(spec.rail.points, { x: 0.2, y: 0, z: 12 });
+  assert.ok(near(r.t, 12), `t=${r.t}`);
+});
+
+test("closestOnRail: spec, point at the corridor entrance (z=45) is on the straight x=0", () => {
+  const r = closestOnRail(spec.rail.points, { x: 0.2, y: 0, z: 45 });
+  assert.ok(near(r.t, 45), `t=${r.t}`);
+  assert.ok(near(r.point.x, 0));
+});
+
+// ---- cameraTarget ----
+
+test("cameraTarget: straight rail, player at z=30 sits 7 m back and 3.5 m up", () => {
+  const t = cameraTarget(STRAIGHT, { x: 0, y: 0, z: 10 }, spec);
+  assert.ok(near(t.position.x, 0) && near(t.position.z, 3), JSON.stringify(t.position));
+  assert.ok(near(t.position.y, 3.5), `y=${t.position.y}`);
+  assert.ok(near(t.lookAt.z, 13), `lookAt z=${t.lookAt.z}`);
+  assert.ok(near(t.lookAt.y, 0.8));
+});
+
+test("cameraTarget: accepts the whole spec or spec.camera", () => {
+  const a = cameraTarget(spec.rail.points, { x: 0, y: 0, z: 30 }, spec);
+  const b = cameraTarget(spec.rail.points, { x: 0, y: 0, z: 30 }, spec.camera);
+  assert.deepEqual(a, b);
+});
+
+test("cameraTarget: player height raises camera and look point by the same amount", () => {
+  const t = cameraTarget(STRAIGHT, { x: 0, y: 1, z: 10 }, spec);
+  assert.ok(near(t.position.y, 4.5), `y=${t.position.y}`);
+  assert.ok(near(t.lookAt.y, 1.8), `lookY=${t.lookAt.y}`);
+});
+
+test("cameraTarget: lateral offset is half the player's offset from the rail", () => {
+  const t = cameraTarget(STRAIGHT, { x: 1, y: 0, z: 10 }, spec);
+  assert.ok(near(t.position.x, 0.5), `camX=${t.position.x}`);
+  assert.ok(near(t.lookAt.x, 0.5), `lookX=${t.lookAt.x}`);
+});
+
+test("cameraTarget: camera is always behind the player and looks forward (straight rail)", () => {
+  for (const z of [5, 10, 15, 25, 30]) {
+    const t = cameraTarget(STRAIGHT, { x: 0, y: 0, z }, spec);
+    const fwd = t.lookAt.z - t.position.z;
+    assert.ok(fwd > 0, `at z=${z} forward z=${fwd}`);
+    assert.ok(t.position.z < z, `at z=${z} camera z=${t.position.z} not behind`);
+  }
+});
+
+test("cameraTarget: walking backwards does not spin the camera (forward stays +z)", () => {
+  // Walk backwards from z=30 to z=10 in small steps along the spec's first straight.
+  let prevZ = Infinity;
+  for (let z = 30; z >= 10; z -= 0.5) {
+    const t = cameraTarget(spec.rail.points, { x: 0, y: 0, z }, spec);
+    assert.ok(near(t.lookAt.x - t.position.x, 0, 1e-9), `x offset at z=${z}`);
+    assert.ok(t.lookAt.z - t.position.z > 0, `forward flipped at z=${z}`);
+    assert.ok(t.position.z < prevZ, `camera did not retreat at z=${z}`);
+    prevZ = t.position.z;
+  }
+});
+
+test("cameraTarget: walking backwards across the spec corridor keeps forward direction consistent", () => {
+  // Samples along the spec rail, from the goal side back toward the start, through the corner.
+  const samples = [
+    { x: -20, z: 51.5 }, { x: -12, z: 51.5 }, { x: -2, z: 51.5 }, { x: -1, z: 50.9 },
+    { x: 0, z: 48 }, { x: 0, z: 44 }, { x: 0, z: 40 }, { x: 0, z: 30 },
+  ];
+  let prev = null;
+  for (const p of samples) {
+    const t = cameraTarget(spec.rail.points, { x: p.x, y: 0, z: p.z }, spec);
+    const f = { x: t.lookAt.x - t.position.x, z: t.lookAt.z - t.position.z };
+    if (prev) {
+      const dot = f.x * prev.x + f.z * prev.z;
+      assert.ok(dot > 0, `forward reversed at (${p.x},${p.z}): ${JSON.stringify(f)} vs ${JSON.stringify(prev)}`);
+    }
+    prev = f;
+  }
+});
+
+test("cameraTarget: corner, camera sits 7 m back on the previous leg, looks round the corner", () => {
+  // Player at (-5,0,10) on the second leg, arc t=15. Camera at t=8 -> (0,z=8). Look at t=18 -> (-8,z=10).
+  const t = cameraTarget(CORNER, { x: -5, y: 0, z: 10 }, spec);
+  assert.ok(near(t.position.x, 0) && near(t.position.z, 8), JSON.stringify(t.position));
+  assert.ok(near(t.lookAt.x, -8) && near(t.lookAt.z, 10), JSON.stringify(t.lookAt));
+});
+
+test("cameraTarget: spec start, camera may extend behind the start (recorded behaviour)", () => {
+  // At the spawn point z=2 the camera wants t=-5. railPointAt extrapolates backwards, so z=-5.
+  const t = cameraTarget(spec.rail.points, { x: 0, y: 0, z: 2 }, spec);
+  assert.ok(near(t.position.z, -5), `camera z=${t.position.z}`);
+});
