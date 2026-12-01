@@ -34,5 +34,6 @@ If the owner prefers to skip the bake-off: go straight to **Babylon.js + Capacit
 ## Approval
 **GATE 1 passed 2026-12-02.** Owner chose "Bake-off first" (Babylon.js vs Godot 4 movement slice).
 Test device named by the owner: **Samsung S23+ (Android phone)**. Note: the S23+ is a high-end phone,
-so 30 fps on it does not prove mid-range performance; no iPhone or tablet named yet (ask before the
-iPhone test). Download-size limit: not given.
+so 30 fps on it does not prove mid-range performance. Download-size limit: not given.
+**No iPhone available yet (owner, 2026-12-02).** The bake-off is judged on the S23+ only; the iPhone web
+risk (worst for Godot) stays open and must be re-checked when an iPhone is available, before release.
