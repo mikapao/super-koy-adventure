@@ -223,7 +223,7 @@ test("no state pushes any vertex below the ground by more than 1 cm", async () =
   console.log("  lowest y per state: " + results.join(" "));
 });
 
-test("faces +Z: eyes and chest gem are in front of the root", async () => {
+test("faces +Z: eyes are in front of the root", async () => {
   const env = await makeMikoy();
   env.mikoy.root.computeWorldMatrix(true);
   const rootZ = env.mikoy.root.getAbsolutePosition().z;

@@ -46,3 +46,8 @@ npm test
 
 **For the user's browser checklist**
 - Run the game with `?pose=run` and `?pose=idle` and check that the cape looks right in each pose (the test only checks that it moves, not how it looks).
+
+## T15 test update
+- Removed the `mikoy-gem` check from "faces +Z" in `tests/mikoy.test.mjs` (the gold star clasp was removed by the owner on 2026-12-02).
+- Renamed that test to "faces +Z: eyes are in front of the root"; the two eye checks are unchanged.
+- `npm test`: 293 pass, 0 fail (the renamed test passes).
