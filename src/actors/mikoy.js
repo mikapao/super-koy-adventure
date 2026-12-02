@@ -15,7 +15,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 //   update   dt in seconds; speed01 = horizontal speed / sprint speed (0..1), scales the run cycle.
 //            Non-finite or negative dt / speed are treated as 0.
 //   pose     optional state name: freezes that pose (for screenshots, ?pose=<state>); setState is ignored.
-// About 1.15 m to the top of the hair (1.3 m to the bunny-ear tips), 4 materials, ~4.7k triangles.
+// About 1.15 m to the top of the hair (1.3 m to the bunny-ear tips), 4 materials, ~5.0k triangles.
 
 export const MIKOY_STATES = ["idle", "run", "sprint", "jump", "fall", "shoot", "hurt"];
 
@@ -36,8 +36,8 @@ const C = {
   stick: "#7a5236",
   eye: "#3f3c46",     // soft dark grey, as in the reference
   mouth: "#3a2a2e",
-  blush: "#ee9a9e",
-  blushSoft: "#f0b8ac", // blush edge, halfway to the skin
+  blush: "#e98f93",  // blush centre; fades to the skin at the edge
+  nose: "#dcae90",    // small soft shade for the nose; fades to the skin
   white: "#ffffff",   // glow meshes: the colour comes from the material
   gold: "#e0b340",
 };
@@ -53,7 +53,9 @@ const COL = Object.fromEntries(Object.entries(C).map(([k, v]) => [k, rgb(v)]));
 function geo() { return { p: [], n: [], c: [] }; }
 
 // Adds triangle a,b,c. If `expect` is given, the winding is flipped when needed so the normal points along it.
+// col: one [r,g,b] for the whole facet, or [[r,g,b] x 3] per vertex (soft gradients: blush, nose).
 function tri(g, a, b, c, col, expect) {
+  let cols = Array.isArray(col[0]) ? col : [col, col, col];
   // Babylon's face normal (left-handed): cross(a - b, c - b)
   const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2];
   const vx = c[0] - b[0], vy = c[1] - b[1], vz = c[2] - b[2];
@@ -63,14 +65,15 @@ function tri(g, a, b, c, col, expect) {
   nx /= len; ny /= len; nz /= len;
   if (expect && nx * expect[0] + ny * expect[1] + nz * expect[2] < 0) {
     [b, c] = [c, b];
+    cols = [cols[0], cols[2], cols[1]];
     nx = -nx; ny = -ny; nz = -nz;
   }
   const s = 0.82 + 0.16 * ny + 0.08 * nx + 0.03 * nz;
-  for (const v of [a, b, c]) {
+  [a, b, c].forEach((v, i) => {
     g.p.push(v[0], v[1], v[2]);
     g.n.push(nx, ny, nz);
-    g.c.push(col[0] * s, col[1] * s, col[2] * s, 1);
-  }
+    g.c.push(cols[i][0] * s, cols[i][1] * s, cols[i][2] * s, 1);
+  });
 }
 
 const sp = (v, n) => Math.sign(v) * Math.abs(v) ** (2 / n); // superellipse: n = 2 ellipse, n > 2 boxier
@@ -217,6 +220,35 @@ function paint(g, facets, poly, colName, lift, dir) {
   }
   return g;
 }
+// Soft round patch: solid colIn inside `core` (0..1 of the radius), then fading linearly to colOut at the
+// ellipse rim (rx, ry). Built as k wedges from the centre (each split into a solid core triangle and a fading
+// quad), clipped to the facets; the fade is exact because it is linear inside each quad.
+// With colOut = skin and the skin material, the rim melts into the face (no visible edge, no ring).
+function paintSoft(g, facets, cx, cy, rx, ry, k, colIn, colOut, lift, dir, core = 0) {
+  const A = COL[colIn], B = COL[colOut];
+  const rim = ellipse(rx, ry, k).map(([x, y]) => [cx + x, cy + y]);
+  const at = (p, s) => [cx + (p[0] - cx) * s, cy + (p[1] - cy) * s];
+  for (let i = 0; i < k; i++) {
+    const p = rim[i], q = rim[(i + 1) % k];
+    const ux = p[0] - cx, uy = p[1] - cy, vx = q[0] - cx, vy = q[1] - cy, det = ux * vy - uy * vx;
+    const mix = ([x, y]) => {
+      const dx = x - cx, dy = y - cy;
+      const r = (dx * vy - dy * vx) / det + (ux * dy - uy * dx) / det; // 0 centre .. 1 rim, linear in x, y
+      const t = Math.min(1, Math.max(0, (r - core) / (1 - core)));
+      return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+    };
+    const parts = core > 0 ? [[[cx, cy], at(p, core), at(q, core)], [at(p, core), p, q, at(q, core)]] : [[[cx, cy], p, q]];
+    for (const poly of parts) {
+      for (const f of facets) {
+        const piece = clipXY(poly, f.a, f.b, f.c);
+        if (!piece.length) continue;
+        const v = piece.map(([x, y]) => [x + dir[0] * lift, y + dir[1] * lift, onPlane(f, x, y) + dir[2] * lift]);
+        for (let j = 1; j < v.length - 1; j++) tri(g, v[0], v[j], v[j + 1], [mix(piece[0]), mix(piece[j]), mix(piece[j + 1])], f.n);
+      }
+    }
+  }
+  return g;
+}
 // A thin brush stroke along pts (XY) as convex quads; width w(u) with u = 0..1 along the stroke.
 function stroke(pts, w) {
   const nrm = pts.map((_, i) => {
@@ -309,20 +341,22 @@ export function createMikoy(scene, opts = {}) {
   // Two separate tiers. Each: soft pleated shell, then a flatter ruffled frill whose scallops dip where they
   // swell out, then tucked under (darker underside). The upper tier overlaps the top of the lower one.
   const SK = 96, PL = 8, RF = 16; // 12 sides per pleat, 6 per ruffle
-  const tier = (y0, r0, y1, r1, hem, ph, rzK) => {
+  // o.top: colour of the band just under the top (shadow of the tier above); o.frill: colour of the ruffle frill.
+  const tier = (y0, r0, y1, r1, hem, ph, rzK, o = {}) => {
     const h = y0 - y1, rz = (r) => r * rzK;
     const ruf = (r) => wavy(r, [[0.04, PL, ph], [0.035, RF]]);
     return [
       { y: y0, rx: r0[0], rz: r0[1] },
-      { y: y0 - h * 0.35, rx: wavy(r0[0] + (r1 - r0[0]) * 0.5, [[0.018, PL, ph]]), rz: wavy(rz(r0[0] + (r1 - r0[0]) * 0.5), [[0.018, PL, ph]]) },
+      { y: y0 - h * 0.35, rx: wavy(r0[0] + (r1 - r0[0]) * 0.5, [[0.018, PL, ph]]), rz: wavy(rz(r0[0] + (r1 - r0[0]) * 0.5), [[0.018, PL, ph]]), c: o.top },
       { y: y0 - h * 0.75, rx: wavy(r0[0] + (r1 - r0[0]) * 0.85, [[0.03, PL, ph]]), rz: wavy(rz(r0[0] + (r1 - r0[0]) * 0.85), [[0.03, PL, ph]]) },
-      { y: y1, rx: wavy(r1, [[0.04, PL, ph]]), rz: wavy(rz(r1), [[0.04, PL, ph]]) },
+      { y: y1, rx: wavy(r1, [[0.04, PL, ph]]), rz: wavy(rz(r1), [[0.04, PL, ph]]), c: o.frill },
       { y: (th) => y1 - hem * (0.6 + 0.4 * Math.cos(RF * th)), rx: ruf(r1 * 1.08), rz: ruf(rz(r1 * 1.08)), c: "under" },
       { y: y1 + 0.006, rx: r1 * 0.86, rz: rz(r1 * 0.86), c: "under" },
     ];
   };
-  lathe(bodyCloth, tier(0.568, [0.112, 0.088], 0.43, 0.222, 0.016, 0, 0.8), { sides: SK, c: "dress", capStart: true });
-  lathe(bodyCloth, tier(0.48, [0.16, 0.135], 0.372, 0.248, 0.016, Math.PI, 0.81), { sides: SK, c: "dress", capEnd: true, capColor: "under" });
+  // Upper tier: wider hem that stands out over the lower tier, lighter frill; the lower tier is shaded just under it.
+  lathe(bodyCloth, tier(0.568, [0.112, 0.088], 0.425, 0.245, 0.02, 0, 0.74, { frill: "trim" }), { sides: SK, c: "dress", capStart: true });
+  lathe(bodyCloth, tier(0.48, [0.15, 0.125], 0.372, 0.25, 0.016, Math.PI, 0.81, { top: "under" }), { sides: SK, c: "dress", capEnd: true, capColor: "under" });
   // Cape collar around the neck, open at the front
   lathe(bodyCloth, [
     { y: 0.79, rx: 0.06, rz: 0.055 },
@@ -330,7 +364,7 @@ export function createMikoy(scene, opts = {}) {
     { y: 0.73, rx: 0.115, rz: 0.092 },
   ], { sides: 10, a0: 0.6, a1: Math.PI * 2 - 0.6, loop: true, closeEnds: true, c: "cape" });
   build("bodyCloth", bodyCloth, body, mat.cloth);
-  build("neck", lathe(geo(), [{ y: 0.79, r: 0.038 }, { y: 0.73, r: 0.042 }], { sides: 6, c: "skin" }), body, mat.skin);
+  build("neck", lathe(geo(), [{ y: 0.81, r: 0.038 }, { y: 0.73, r: 0.042 }], { sides: 6, c: "skin" }), body, mat.skin);
   // Small star brooch at the collar
   const gem = build("gem", plate(geo(), starPts(0.022), -0.006, 0.006, "white", { bulge: 0.006 }), body, mat.glow, 0, 0.735, 0.09);
   gem.rotation.x = -0.25;
@@ -346,8 +380,8 @@ export function createMikoy(scene, opts = {}) {
     { y: 0.775, rx: 0.095, rz: 0.08, a0: 2.2, a1: 4.08 },
     { y: 0.7, rx: 0.15, rz: 0.108, a0: 2.15, a1: 4.13 },
     { y: 0.56, rx: 0.2, rz: flat(0.115, 0.158, 2.0), a0: 2.0, a1: Math.PI * 2 - 2.0 },
-    { y: 0.44, rx: 0.27, rz: flat(0.19, 0.222, 1.95), a0: 1.95, a1: Math.PI * 2 - 1.95 },
-    { y: 0.32, rx: pleat(0.315, 0.02, 8), rz: flat(0.218, 0.256, 1.9), a0: 1.9, a1: Math.PI * 2 - 1.9 },
+    { y: 0.44, rx: 0.28, rz: flat(0.19, 0.236, 1.95), a0: 1.95, a1: Math.PI * 2 - 1.95 },
+    { y: 0.32, rx: pleat(0.32, 0.02, 8), rz: flat(0.222, 0.266, 1.9), a0: 1.9, a1: Math.PI * 2 - 1.9 },
   ];
   const inset = (v) => (typeof v === "function" ? (th) => v(th) - 0.012 : v - 0.012);
   const capeG = geo();
@@ -401,12 +435,14 @@ export function createMikoy(scene, opts = {}) {
   wandStar.rotation.y = 0.75; // turned towards her side, so the star shows its face in the side views too (as in the reference)
 
   // ---- Head (head space: y from the neck pivot, before HEAD_SCALE) ----
-  // Narrower, tapered jaw; 12 sides so the cheeks turn towards the sides (face paint shows in profile).
+  // Short, wide face as in the reference: chin raised (a little neck shows), wide soft rounded jaw.
+  // 12 sides so the cheeks turn towards the sides (face paint shows in profile).
   const HEAD_RINGS = [
-    { y: 0.0, rx: 0.074, rz: 0.092 },
-    { y: 0.035, rx: 0.104, rz: 0.114 },
-    { y: 0.08, rx: 0.123, rz: 0.123 },
-    { y: 0.15, rx: 0.13, rz: 0.127 },
+    { y: 0.03, rx: 0.078, rz: 0.088 },
+    { y: 0.046, rx: 0.108, rz: 0.108 },
+    { y: 0.072, rx: 0.125, rz: 0.12 },
+    { y: 0.105, rx: 0.132, rz: 0.126 },
+    { y: 0.15, rx: 0.133, rz: 0.127 },
     { y: 0.22, rx: 0.128, rz: 0.124 },
     { y: 0.29, rx: 0.11, rz: 0.105 },
     { y: 0.33, rx: 0.06, rz: 0.06 },
@@ -415,45 +451,56 @@ export function createMikoy(scene, opts = {}) {
   build("headSkin", skinG, head, mat.skin);
   const facets = frontFacets(skinG);
 
-  // Face paint (as in the reference): oval eyes with a small highlight, thin brows, soft blush, thin smile.
-  const EYE_Y = 0.172, EYE_X = 0.062;
+  // Face paint (as in the reference): oval eyes with a small highlight, thin brows just under the fringe,
+  // soft blush, a tiny nose shade, thin smile. Placed on the short face (fringe y 0.19, chin y 0.03).
+  const EYE_Y = 0.151, EYE_X = 0.058;
   const eyes = [];
   for (const s of [-1, 1]) {
     const ex = s * EYE_X;
     const c = surfaceAt(facets, ex, EYE_Y);
     // eye + highlight in one mesh with its origin at the eye centre, so the blink squashes both
-    const eg = paint(geo(), facets, ellipse(0.0115, 0.0185, 16).map(([x, y]) => [ex + x, EYE_Y + y]), "eye", 0.0012, c.n);
+    const eg = paint(geo(), facets, ellipse(0.0118, 0.019, 16).map(([x, y]) => [ex + x, EYE_Y + y]), "eye", 0.0012, c.n);
     paint(eg, facets, ellipse(0.003, 0.0036, 8).map(([x, y]) => [ex + s * 0.0035 + x, EYE_Y + 0.0075 + y]), "white", 0.0019, c.n);
     eyes.push(build("eye", recentre(eg, c.p), head, mat.cloth, ...c.p));
     // thin brow, slightly arched, just under the fringe
-    const bp = Array.from({ length: 7 }, (_, i) => { const u = i / 6 - 0.5; return [ex + s * u * 0.03, 0.205 + 0.004 * (1 - 4 * u * u) - s * u * 0.003]; });
+    const bp = Array.from({ length: 7 }, (_, i) => { const u = i / 6 - 0.5; return [ex + s * u * 0.03, 0.18 + 0.004 * (1 - 4 * u * u) - s * u * 0.003]; });
     const bg = geo();
     for (const q of stroke(bp, (u) => 0.0045 * (0.55 + 0.45 * Math.sin(Math.PI * u)))) paint(bg, facets, q, "eye", 0.0012, c.n);
     build("brow", bg, head, mat.cloth);
-    // soft round blush on the cheek: a pale edge under a stronger centre
-    const bx = s * 0.086, by = 0.118, bn = surfaceAt(facets, bx, by).n;
-    const blg = paint(geo(), facets, ellipse(0.026, 0.019, 16).map(([x, y]) => [bx + x, by + y]), "blushSoft", 0.001, bn);
-    paint(blg, facets, ellipse(0.018, 0.013, 12).map(([x, y]) => [bx + x, by + y]), "blush", 0.0016, bn);
-    build("blush", blg, head, mat.cloth);
+    // soft round blush on the cheek: strongest in the middle, fading into the skin (no edge, no ring)
+    const bx = s * 0.084, by = 0.104;
+    build("blush", paintSoft(geo(), facets, bx, by, 0.034, 0.025, 16, "blush", "skin", 0.0012, surfaceAt(facets, bx, by).n, 0.4), head, mat.skin);
   }
+  // Tiny nose: a small soft shade between the eyes and the smile
+  build("nose", paintSoft(geo(), facets, 0, 0.113, 0.011, 0.01, 10, "nose", "skin", 0.0012, [0, 0, 1]), head, mat.skin);
   // Smile: a thin curved line, thinner at the ends
-  const smile = Array.from({ length: 11 }, (_, i) => { const x = -0.036 + 0.0072 * i; return [x, 0.095 + 10 * x * x]; });
+  const smile = Array.from({ length: 11 }, (_, i) => { const x = -0.036 + 0.0072 * i; return [x, 0.077 + 10 * x * x]; });
   const mg = geo();
   for (const q of stroke(smile, (u) => 0.005 * (0.45 + 0.55 * Math.sin(Math.PI * u)))) paint(mg, facets, q, "mouth", 0.0012, [0, 0, 1]);
   build("mouth", mg, head, mat.cloth);
 
   // ---- Hair: rounded crown with a blunt, even fringe close over the face, plus a curtain down the back (swings) ----
-  const BANGS = 0.226, HAIR_Z = -0.012, HAIR_N = 2.4;
+  // The fringe sits low, just above the brows (short face). The dome is a rounded half-ellipse (narrower on top).
+  const BANGS = 0.19, HAIR_Z = -0.012, HAIR_N = 2.4;
   const DOME = [
-    { y: 0.372, rx: 0.042, rz: 0.04 },
-    { y: 0.366, rx: 0.082, rz: 0.077 },
-    { y: 0.352, rx: 0.117, rz: 0.11 },
-    { y: 0.33, rx: 0.144, rz: 0.136 },
-    { y: 0.3, rx: 0.158, rz: 0.148 },
-    { y: 0.265, rx: 0.165, rz: 0.15 },
+    { y: 0.374, rx: 0.035, rz: 0.031 },
+    { y: 0.3615, rx: 0.0736, rz: 0.066 },
+    { y: 0.336, rx: 0.1124, rz: 0.1004 },
+    { y: 0.3014, rx: 0.1425, rz: 0.127 },
+    { y: 0.26, rx: 0.1615, rz: 0.144 },
+    { y: 0.215, rx: 0.168, rz: 0.15 },
     { y: BANGS, rx: 0.168, rz: 0.15 },
   ];
-  build("hairTop", lathe(geo(), DOME, { sides: 24, n: HAIR_N, z: HAIR_Z, c: "hair", capStart: true, capEnd: true, capStartColor: "hair", capColor: "hairIn" }), head, mat.hair);
+  // Fringe edge: a strand split on her left (-X, the viewer's right from the front): one vertex lifted into
+  // a small notch, the strands beyond it a little longer, as in the reference.
+  const SPLIT = -Math.PI / 8; // vertex 28 of 32 (x about -0.064)
+  const fringeY = (th) => {
+    const d = Math.atan2(Math.sin(th), Math.cos(th));
+    if (Math.abs(d - SPLIT) < 0.01) return BANGS + 0.014;
+    return d < SPLIT && d > -1.3 ? BANGS - 0.006 : BANGS;
+  };
+  build("hairTop", lathe(geo(), [...DOME.slice(0, -1), { ...DOME[DOME.length - 1], y: fringeY }],
+    { sides: 32, n: HAIR_N, z: HAIR_Z, c: "hair", capStart: true, capEnd: true, capStartColor: "hair", capColor: "hairIn" }), head, mat.hair);
   const hairBottom = (th) => {
     const u = (1 - Math.cos(th)) / 2; // 0 front .. 1 back
     return -0.02 - 0.06 * Math.max(0, (u - 0.2) / 0.8) ** 1.3;
