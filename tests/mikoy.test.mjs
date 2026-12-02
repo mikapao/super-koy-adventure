@@ -233,9 +233,6 @@ test("faces +Z: eyes are in front of the root", async () => {
     e.computeWorldMatrix(true);
     assert.ok(e.getAbsolutePosition().z > rootZ + 0.1, "eye not in front");
   }
-  const gem = env.scene.getMeshByName("mikoy-gem");
-  gem.computeWorldMatrix(true);
-  assert.ok(gem.getAbsolutePosition().z > rootZ + 0.05, "chest gem not in front");
 });
 
 // ---- Long run: no NaN ----
