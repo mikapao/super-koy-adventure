@@ -34,7 +34,8 @@ const C = {
   brow: "#3a3234",
   mouth: "#3a2a2e",
   blush: "#e9979a",  // blush centre; fades to the skin at the edge
-  nose: "#dcae90",    // small soft shade for the nose; fades to the skin
+  nose: "#dcae90",    // nose sides below the tip, and the soft shadow under it (fades to the skin)
+  noseUnder: "#c58f74", // underside of the nose
   white: "#ffffff",   // glow meshes: the colour comes from the material
   gold: "#e0b340",
 };
@@ -323,14 +324,27 @@ export function createMikoy(scene, opts = {}) {
 
   // ---- Body: bodice, two-tier ruffled skirt, collar ----
   const bodyCloth = geo();
-  lathe(bodyCloth, [
+  const BODICE = [
     { y: 0.765, rx: 0.045, rz: 0.04 },
     { y: 0.748, rx: 0.075, rz: 0.062 },
     { y: 0.72, rx: 0.118, rz: 0.086 },
     { y: 0.66, rx: 0.12, rz: 0.088 },
     { y: 0.56, rx: 0.106, rz: 0.082 },
     { y: 0.5, rx: 0.106, rz: 0.082 },
-  ], { sides: 12, n: 2.4, rot: Math.PI / 12, c: "dress", capStart: true, capEnd: true });
+  ];
+  lathe(bodyCloth, BODICE, { sides: 12, n: 2.4, rot: Math.PI / 12, c: "dress", capStart: true, capEnd: true });
+  // Bodice radii [rx, rz] at height y (between its rings), so the collar can lie on it.
+  const bodiceAt = (y) => {
+    const b = BODICE;
+    if (y >= b[0].y) return [b[0].rx, b[0].rz];
+    for (let i = 0; i < b.length - 1; i++) {
+      if (y <= b[i].y && y >= b[i + 1].y) {
+        const k = (b[i].y - y) / (b[i].y - b[i + 1].y);
+        return [b[i].rx + (b[i + 1].rx - b[i].rx) * k, b[i].rz + (b[i + 1].rz - b[i].rz) * k];
+      }
+    }
+    return [b[b.length - 1].rx, b[b.length - 1].rz];
+  };
   // Two separate tiers. Each: soft pleated shell, then a flatter ruffled frill whose scallops dip where they
   // swell out, then tucked under (darker underside). The upper tier overlaps the top of the lower one.
   const SK = 96, PL = 8, RF = 16; // 12 sides per pleat, 6 per ruffle
@@ -350,37 +364,78 @@ export function createMikoy(scene, opts = {}) {
   // Upper tier: wider hem that stands out over the lower tier, lighter frill; the lower tier is shaded just under it.
   lathe(bodyCloth, tier(0.568, [0.112, 0.088], 0.425, 0.245, 0.02, 0, 0.74, { frill: "trim" }), { sides: SK, c: "dress", capStart: true });
   lathe(bodyCloth, tier(0.48, [0.15, 0.125], 0.372, 0.25, 0.016, Math.PI, 0.81, { top: "under" }), { sides: SK, c: "dress", capEnd: true, capColor: "under" });
-  // Cape collar: one continuous purple wrap around the neckline, dipping a little at the front (neck shows above it)
-  const dip = (y, d) => (th) => y - d * Math.max(0, Math.cos(th)) ** 2;
+  // Cape collar: a thin, soft purple wrap lying on the shoulders around the base of the neck. It follows the bodice
+  // surface (a sheet about 1 cm thick), reaches further out at the shoulder edges, and dips in a soft V at the front
+  // centre so the dress neckline and a little neck show. At the back it runs into the top of the cape.
+  const front = (th) => Math.max(0, Math.cos(th));
+  const side = (th) => Math.sin(th) ** 2;
+  const colTop = (th) => 0.769 - 0.024 * front(th) ** 8;
+  const colBot = (th) => 0.717 + 0.01 * front(th) ** 2;
+  const colMid = (th) => colTop(th) + (colBot(th) - colTop(th)) * 0.45;
+  // ring on the bodice at height yf(th), `off` metres out from it (+ `wide` more at the shoulder edges)
+  const onBodice = (yf, off, wide = 0) => ({
+    y: yf,
+    rx: (th) => bodiceAt(yf(th))[0] + off + wide * side(th),
+    rz: (th) => bodiceAt(yf(th))[1] + off + wide * side(th),
+  });
   lathe(bodyCloth, [
-    { y: dip(0.79, 0.03), rx: 0.06, rz: 0.055 },
-    { y: dip(0.738, 0.012), rx: 0.145, rz: 0.12 },
-    { y: dip(0.73, 0.012), rx: 0.115, rz: 0.092 },
-  ], { sides: 16, loop: true, c: "cape" });
+    onBodice(colTop, 0.01),
+    onBodice(colMid, 0.013, 0.005),
+    onBodice(colBot, 0.012, 0.013),
+    onBodice(colBot, 0.004, 0.01),
+    onBodice(colMid, 0.004, 0.004),
+    onBodice(colTop, 0.003),
+  ], { sides: 24, n: 2.4, loop: true, c: "cape" });
   build("bodyCloth", bodyCloth, body, mat.cloth);
   build("neck", lathe(geo(), [{ y: 0.81, r: 0.038 }, { y: 0.73, r: 0.042 }], { sides: 6, c: "skin" }), body, mat.skin);
 
 
-  // ---- Cape: purple shell behind the arms, a broad A-line that flares past the sides and the hem; swings from the neck ----
-  // The edges come forward to the sides of the skirt (seen beside the dress from the front); it ends below the lower hem.
-  // flat(): depth from the edges (zEdge at angle a0) to the centre of the back (zBack), as a lathe radius.
-  const flat = (zEdge, zBack, a0) => (th) => {
-    const c0 = -Math.cos(a0), c = -Math.cos(th);
-    return (zEdge + (zBack - zEdge) * (c - c0) / (1 - c0)) / c;
-  };
-  const capeRings = [
-    { y: 0.775, rx: 0.095, rz: 0.08, a0: 2.2, a1: 4.08 },
-    { y: 0.7, rx: 0.15, rz: 0.108, a0: 2.15, a1: 4.13 },
-    { y: 0.56, rx: 0.22, rz: flat(0.1, 0.165, 1.8), a0: 1.8, a1: Math.PI * 2 - 1.8 },
-    { y: 0.44, rx: 0.29, rz: flat(0.11, 0.245, 1.7), a0: 1.7, a1: Math.PI * 2 - 1.7 },
-    { y: 0.29, rx: pleat(0.34, 0.02, 8), rz: flat(0.12, 0.28, 1.62), a0: 1.62, a1: Math.PI * 2 - 1.62 },
+  // ---- Cape: a thin purple sheet hanging behind her from the neck, a broad A-line trapezoid ----
+  // Only slightly curved, so it reads as a thin sheet in profile; it flares wider than the skirt (seen on both
+  // sides of the dress from the front) and ends below the lower hem. Swings from the neck (the cape node).
+  // rows: y, half width w, depth of the centre zc, bend = how far the edges curve forward. u = -1..1 across.
+  const CAPE_ROWS = [
+    { y: 0.758, w: 0.085, zc: -0.08, bend: 0.026 },
+    { y: 0.7, w: 0.12, zc: -0.105, bend: 0.03 },
+    { y: 0.56, w: 0.22, zc: -0.165, bend: 0.02 },
+    { y: 0.44, w: 0.27, zc: -0.222, bend: 0.014 },
+    { y: 0.29, w: 0.322, zc: -0.29, bend: 0.01 },
   ];
-  const inset = (v) => (typeof v === "function" ? (th) => v(th) - 0.012 : v - 0.012);
+  const CAPE_COLS = 10, CAPE_THICK = 0.009;
   const capeG = geo();
-  lathe(capeG, [
-    ...capeRings.map((r) => ({ ...r, c: "cape" })),
-    ...capeRings.slice().reverse().map((r) => ({ ...r, rx: inset(r.rx), rz: inset(r.rz), c: "capeIn" })),
-  ], { sides: 13, a0: 2.2, a1: 4.08, loop: true, closeEnds: true, c: "cape" });
+  {
+    const last = CAPE_ROWS.length - 1;
+    // outer (back) surface; the inner surface is CAPE_THICK in front of it
+    const P = CAPE_ROWS.map((r, i) => Array.from({ length: CAPE_COLS + 1 }, (_, j) => {
+      const u = (2 * j) / CAPE_COLS - 1;
+      // the hem dips a little at the corners
+      return [r.w * u, r.y - (i === last ? 0.012 * u * u : 0), r.zc + r.bend * u * u];
+    }));
+    const inner = (v) => [v[0], v[1], v[2] + CAPE_THICK];
+    for (let i = 0; i < last; i++) {
+      for (let j = 0; j < CAPE_COLS; j++) {
+        const a = P[i][j], b = P[i][j + 1], c = P[i + 1][j + 1], d = P[i + 1][j];
+        tri(capeG, a, b, c, COL.cape, [0, 0, -1]);
+        tri(capeG, a, c, d, COL.cape, [0, 0, -1]);
+        tri(capeG, inner(a), inner(b), inner(c), COL.capeIn, [0, 0, 1]);
+        tri(capeG, inner(a), inner(c), inner(d), COL.capeIn, [0, 0, 1]);
+      }
+      // side edges
+      for (const [j, sx] of [[0, -1], [CAPE_COLS, 1]]) {
+        const a = P[i][j], d = P[i + 1][j];
+        tri(capeG, a, d, inner(d), COL.cape, [sx, 0, 0]);
+        tri(capeG, a, inner(d), inner(a), COL.cape, [sx, 0, 0]);
+      }
+    }
+    // top and bottom edges
+    for (const [i, sy] of [[0, 1], [last, -1]]) {
+      for (let j = 0; j < CAPE_COLS; j++) {
+        const a = P[i][j], b = P[i][j + 1];
+        tri(capeG, a, b, inner(b), COL.capeIn, [0, sy, 0]);
+        tri(capeG, a, inner(b), inner(a), COL.capeIn, [0, sy, 0]);
+      }
+    }
+  }
   build("cape", capeG, cape, mat.cloth, -CAPE_PIVOT[0], -CAPE_PIVOT[1], -CAPE_PIVOT[2]);
 
   // ---- Legs: leggings, ankle, Mary-Jane shoe with a strap ----
@@ -462,8 +517,21 @@ export function createMikoy(scene, opts = {}) {
     const bx = s * 0.084, by = 0.103;
     build("blush", paintSoft(geo(), facets, bx, by, 0.039, 0.021, 16, "blush", "skin", 0.0012, surfaceAt(facets, bx, by).n, 0.3), head, mat.skin);
   }
-  // Tiny nose: a small soft shade between the eyes and the smile
-  build("nose", paintSoft(geo(), facets, 0, 0.113, 0.011, 0.01, 10, "nose", "skin", 0.0012, [0, 0, 1]), head, mat.skin);
+  // Small low-poly nose between the eyes and the smile, a little below eye level: a faceted wedge standing out of
+  // the face (two skin side facets catch the light differently), a darker underside, and a soft shadow below it.
+  {
+    const ng = geo();
+    const on = (x, y, out = 0) => { const s = surfaceAt(facets, x, y); return [x + s.n[0] * out, y + s.n[1] * out, s.p[2] - 0.001 + s.n[2] * out]; };
+    const top = on(0, 0.136), l = on(-0.0125, 0.108), r = on(0.0125, 0.108);
+    const tip = on(0, 0.111, 0.015), bl = on(-0.007, 0.104), br = on(0.007, 0.104);
+    tri(ng, top, l, tip, COL.skin, [-0.7, 0.2, 0.7]);
+    tri(ng, top, tip, r, COL.skin, [0.7, 0.2, 0.7]);
+    tri(ng, l, bl, tip, COL.nose, [-0.4, -0.6, 0.7]);
+    tri(ng, r, tip, br, COL.nose, [0.4, -0.6, 0.7]);
+    tri(ng, bl, br, tip, COL.noseUnder, [0, -1, 0.3]);
+    paintSoft(ng, facets, 0, 0.1, 0.016, 0.007, 10, "nose", "skin", 0.0012, [0, 0, 1], 0.2);
+    build("nose", ng, head, mat.skin);
+  }
   // Smile: a small, narrow U-curve, thinner at the ends
   const smile = Array.from({ length: 11 }, (_, i) => { const x = -0.025 + 0.005 * i; return [x, 0.078 + 16 * x * x]; });
   const mg = geo();
@@ -491,15 +559,19 @@ export function createMikoy(scene, opts = {}) {
     const u = (1 - Math.cos(th)) / 2; // 0 front .. 1 back
     return -0.02 - 0.06 * Math.max(0, (u - 0.2) / 0.8) ** 1.3;
   };
+  // Same shape and centre as the dome (superellipse HAIR_N around HAIR_Z), starting inside the dome and coming out
+  // just over its surface, so the dome flows into the curtain without a ledge.
   const curtain = geo();
   lathe(curtain, [
-    { y: 0.26, rx: 0.162, rz: 0.163, c: "hair" },
-    { y: 0.14, rx: 0.168, rz: 0.172, c: "hair" },
-    { y: (th) => (0.14 + hairBottom(th)) / 2, rx: 0.172, rz: 0.176, c: "hair" },
-    { y: hairBottom, rx: 0.184, rz: 0.178, c: "hairIn" }, // the lower ends flare out towards the shoulders
-    { y: hairBottom, rx: 0.162, rz: 0.154, c: "hairIn" },
-    { y: 0.2, rx: 0.138, rz: 0.13, c: "hairIn" },
-  ], { sides: 20, a0: 1.45, a1: Math.PI * 2 - 1.45, loop: true, closeEnds: true, c: "hair" });
+    { y: 0.3014, rx: 0.1405, rz: 0.125, c: "hair" },
+    { y: 0.26, rx: 0.1625, rz: 0.1452, c: "hair" },
+    { y: 0.215, rx: 0.1692, rz: 0.1512, c: "hair" },
+    { y: 0.14, rx: 0.1712, rz: 0.1545, c: "hair" },
+    { y: (th) => (0.14 + hairBottom(th)) / 2, rx: 0.175, rz: 0.158, c: "hair" },
+    { y: hairBottom, rx: 0.186, rz: 0.16, c: "hairIn" }, // the lower ends flare out towards the shoulders
+    { y: hairBottom, rx: 0.164, rz: 0.138, c: "hairIn" },
+    { y: 0.2, rx: 0.14, rz: 0.118, c: "hairIn" },
+  ], { sides: 20, n: HAIR_N, z: HAIR_Z, a0: 1.45, a1: Math.PI * 2 - 1.45, loop: true, closeEnds: true, c: "hair" });
   build("hairBack", curtain, hairSway, mat.hair, -HAIR_PIVOT[0], -HAIR_PIVOT[1], -HAIR_PIVOT[2]);
 
   // ---- Two bunny ears rising out of the hair (the hairband itself stays hidden inside the hair volume) ----
