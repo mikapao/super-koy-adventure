@@ -20,3 +20,4 @@
 | 2026-12-02 | T10 rework done; before Tester re-run | 5h 58%, weekly 76% | |
 | 2026-12-02 | M1 build tasks T05-T10 done | | 5h 59%, weekly 76% |
 | 2026-12-02 | before T11 (Opus) | 5h 13%, weekly 78% (weekly resets in 8h 32m) | |
+| 2026-12-02 | T11 done; STOP new work (weekly >= 80%) | | 5h 30%, weekly 81% (weekly resets 2026-12-02 14:00 UTC, in ~8h) |
