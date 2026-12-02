@@ -68,3 +68,65 @@ Repo layout from M1: `src/` (game), `public/stages/*.json`, `tests/`, `.github/w
 - Sound: **effects now (synthesized), music later** (M4).
 - Gameplay rules in Decision 3 accepted as proposed.
 Work continues on branch `milestone/m1-foundation`.
+
+---
+
+## Revision 1 — owner requirements of 2026-12-02 (draft, waiting for approval)
+
+### What changed
+1. **Stage length:** at least **2 minutes** of play between checkpoints at the fastest; 5 checkpoints →
+   at least **10 minutes per stage** (was 3-5 minutes).
+2. **Colours:** retro arcade palettes like the owner's reference sheet (bold, saturated 4-6 colour schemes).
+3. **Shooting:** if Mikoy faces an enemy, the shot always hits.
+4. **Art:** the owner supplies a 360° turnaround of Mikoy and enemy drawings; the team makes the 3D assets.
+
+### How the team will handle each
+**1. Length.** At sprint speed that is roughly 300-500 m of path per checkpoint once jumps and enemies
+slow you down, so about 1.5-2.5 km per stage — 7-10x today's grey-box. Needed for that:
+- **Set-piece library:** stages are assembled from reusable sections (gap run, stepping stones, moving
+  platform, winding path, enemy clearing, ramp climb, bridge, side area with gems), each written once.
+- **Chunk streaming:** only the sections near Mikoy are built and drawn, so a long stage still runs
+  smoothly on a phone.
+- **Length check test:** the speed-run bot (sprint + jump, no detours) must take **≥ 120 s per checkpoint
+  segment**; the test fails if a segment is too short.
+- **Gentle falls (proposal):** with checkpoints 2 minutes apart, a fall respawning at the checkpoint would
+  cost up to 2 minutes of replay. Proposal: **a fall puts Mikoy back on the last safe ground she stood on**
+  (costs 1 heart); only losing all hearts sends her back to the checkpoint.
+
+**2. Palette.** One palette per stage, applied by a theme system (ground, walls, props, sky, enemies,
+UI accents). Proposed picks from the sheet:
+| Stage | Palette | Why |
+|---|---|---|
+| Magical forest | "Polybius" (black, mint, pale mint, aqua) + magenta accents from "Fizzy Drink" | Glowing mystical greens |
+| Magic snow mountain | "Claw Machine" (ice white, cyan, blue, lilac, deep grey) | Icy and bright |
+| Candyland | "Sugar Rush" (pinks, blue, teal, lemon) | Sweet and bold |
+| Menus / hearts | "Neon Hearts" (purple → hot pink) | Friendly UI |
+Calm rule kept: bold colours, but no flashing or strobing.
+
+**3. Shooting.** Aim assist becomes **guaranteed-hit homing**: if an enemy is within 16 m and within
+±45° of where Mikoy faces, the bolt locks on and steers until it hits. Nothing in front → bolt flies
+straight. A small marker over the locked enemy shows who will be hit.
+
+**4. Art from your drawings.** When the turnaround and enemy drawings arrive, options:
+| Option | Result | Cost |
+|---|---|---|
+| **A. Rebuild in code from your drawings** (recommended first) | Faithful in shapes and colours, stylised, animated in code like today | Free; the team can do it all |
+| B. AI image-to-3D tool (e.g. Tripo, Meshy) + auto-rig | Closer likeness, real 3D mesh (GLB) | You create an account on the tool and run it; we import the GLB |
+| C. Artist / Blender | Best | Money or Blender skills |
+The game already lets a GLB replace the code-built model later, so A can be upgraded to B or C.
+Every design is checked to stay original (no resemblance to licensed characters).
+
+### Milestones (revised)
+| Milestone | Contents |
+|---|---|
+| **M1 Foundation** (built, awaiting first cloud build + your play test) | unchanged |
+| **M2a Systems** | palette/theme system, homing shot + lock marker, safe-ground fall respawn, chunk streaming, set-piece library, length-check test, camera closer + back light |
+| **M2b Magical forest** | full ≥10-minute forest from set pieces in the Polybius palette, Mikoy and enemies rebuilt from your drawings, forest animals, gems, sound effects, stage-clear with gems |
+| M3 Snow + candy | two more ≥10-minute stages |
+| M4 Polish | tuning after watching Mikoy play, music, settings, iPhone check |
+
+### Approval
+Not yet approved (owner, 2026-12-02: "Not yet"). Decided so far:
+- **Falls:** back to the last safe ground, costs 1 heart; all hearts lost → checkpoint.
+- **Palettes:** as proposed (Polybius + Fizzy Drink accents / Claw Machine / Sugar Rush / Neon Hearts).
+- **3D assets:** owner will attach a turnaround image reference first; the method is decided after the team sees it.
