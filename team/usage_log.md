@@ -31,3 +31,4 @@
 | 2026-12-02 | T15 done (owner override) | | 5h 70%, weekly 86% |
 | 2026-12-02 | before T16; owner override of 80% AND 90% rules ('dont mind the usage limit') | 5h 70%, weekly 86% | |
 | 2026-12-02 | before T17 (owner override) | 5h 81%, weekly 87% | |
+| 2026-12-02 | T17 done (owner override) | | 5h 86%, weekly 88% |

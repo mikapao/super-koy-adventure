@@ -364,28 +364,30 @@ export function createMikoy(scene, opts = {}) {
   // Upper tier: wider hem that stands out over the lower tier, lighter frill; the lower tier is shaded just under it.
   lathe(bodyCloth, tier(0.568, [0.112, 0.088], 0.425, 0.245, 0.02, 0, 0.74, { frill: "trim" }), { sides: SK, c: "dress", capStart: true });
   lathe(bodyCloth, tier(0.48, [0.15, 0.125], 0.372, 0.25, 0.016, Math.PI, 0.81, { top: "under" }), { sides: SK, c: "dress", capEnd: true, capColor: "under" });
-  // Cape collar: a thin, soft purple wrap lying on the shoulders around the base of the neck. It follows the bodice
-  // surface (a sheet about 1 cm thick), reaches further out at the shoulder edges, and dips in a soft V at the front
-  // centre so the dress neckline and a little neck show. At the back it runs into the top of the cape.
+  // Cape collar: a soft, rounded purple wrap around the base of the neck. It follows the bodice surface (a sheet
+  // about 1 cm thick with a rolled lower edge), is an even-ish band at the front with a shallow dip at the centre
+  // (the dress neckline shows), and rises at the sides onto the shoulder tops so it tucks in under the sleeve puffs.
+  // No corners: top and bottom edges are smooth curves. At the back it runs into the top of the cape.
   const front = (th) => Math.max(0, Math.cos(th));
   const side = (th) => Math.sin(th) ** 2;
-  const colTop = (th) => 0.769 - 0.024 * front(th) ** 8;
-  const colBot = (th) => 0.717 + 0.01 * front(th) ** 2;
-  const colMid = (th) => colTop(th) + (colBot(th) - colTop(th)) * 0.45;
-  // ring on the bodice at height yf(th), `off` metres out from it (+ `wide` more at the shoulder edges)
-  const onBodice = (yf, off, wide = 0) => ({
+  const colTop = (th) => 0.769 - 0.012 * front(th) ** 4;
+  const colBot = (th) => 0.727 + 0.021 * side(th) ** 4 + 0.004 * front(th) ** 6;
+  const colAt = (k) => (th) => colTop(th) + (colBot(th) - colTop(th)) * k;
+  // ring on the bodice at height yf(th), `off` metres out from it
+  const onBodice = (yf, off) => ({
     y: yf,
-    rx: (th) => bodiceAt(yf(th))[0] + off + wide * side(th),
-    rz: (th) => bodiceAt(yf(th))[1] + off + wide * side(th),
+    rx: (th) => bodiceAt(yf(th))[0] + off,
+    rz: (th) => bodiceAt(yf(th))[1] + off,
   });
   lathe(bodyCloth, [
-    onBodice(colTop, 0.01),
-    onBodice(colMid, 0.013, 0.005),
-    onBodice(colBot, 0.012, 0.013),
-    onBodice(colBot, 0.004, 0.01),
-    onBodice(colMid, 0.004, 0.004),
-    onBodice(colTop, 0.003),
-  ], { sides: 24, n: 2.4, loop: true, c: "cape" });
+    onBodice(colTop, 0.004),
+    onBodice(colAt(0.08), 0.009),
+    onBodice(colAt(0.5), 0.012),
+    onBodice(colAt(0.88), 0.011),
+    onBodice(colBot, 0.007),
+    onBodice(colAt(0.92), 0.003),
+    onBodice(colAt(0.4), 0.003),
+  ], { sides: 32, n: 2.4, loop: true, c: "cape" });
   build("bodyCloth", bodyCloth, body, mat.cloth);
   build("neck", lathe(geo(), [{ y: 0.81, r: 0.038 }, { y: 0.73, r: 0.042 }], { sides: 6, c: "skin" }), body, mat.skin);
 
