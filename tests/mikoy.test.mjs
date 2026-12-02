@@ -8,7 +8,7 @@ import { makeMikoy } from "./babylon-node.mjs";
 const STATES = ["idle", "run", "sprint", "jump", "fall", "shoot", "hurt"];
 const DT = 1 / 60;
 // Node transforms that carry the pose (blink on the eyes is left out on purpose).
-const JOINTS = ["mikoy-body", "mikoy-head", "mikoy-hairSway", "mikoy-legL", "mikoy-legR", "mikoy-armL", "mikoy-armR", "mikoy-wand"];
+const JOINTS = ["mikoy-body", "mikoy-head", "mikoy-hairSway", "mikoy-cape", "mikoy-legL", "mikoy-legR", "mikoy-armL", "mikoy-armR", "mikoy-wand"];
 
 function jointSig(scene) {
   const out = [];
@@ -124,6 +124,20 @@ test("setState to the current state does not restart its timer", async () => {
   assert.equal(maxDiff(jointSig(a.scene), jointSig(b.scene)), 0);
 });
 
+test("mikoy-cape moves between idle and run (it is part of the animation)", async () => {
+  const idle = await makeMikoy();
+  const run = await makeMikoy();
+  idle.mikoy.setState("idle");
+  run.mikoy.setState("run");
+  for (let i = 0; i < 60; i++) { idle.mikoy.update(DT, 0.8); run.mikoy.update(DT, 0.8); }
+  const capeIdle = idle.scene.getTransformNodeByName("mikoy-cape");
+  const capeRun = run.scene.getTransformNodeByName("mikoy-cape");
+  assert.ok(capeIdle && capeRun, "missing mikoy-cape node");
+  const d = Math.abs(capeIdle.rotation.x - capeRun.rotation.x);
+  console.log(`  mikoy-cape rotation.x idle=${capeIdle.rotation.x.toFixed(4)} run=${capeRun.rotation.x.toFixed(4)}`);
+  assert.ok(d > 1e-3, `cape rotation barely changes between idle and run (diff ${d})`);
+});
+
 // ---- Frozen pose (?pose=<state>) ----
 
 for (const frozen of STATES) {
@@ -154,16 +168,16 @@ test("unknown pose name is ignored: the character is not frozen", async () => {
 
 // ---- Budgets and build ----
 
-test("triangle count is at most about 3.1k", async () => {
+test("triangle count is at most 6000 (T12/T13 budget)", async () => {
   const { mikoy } = await makeMikoy();
   let tris = 0;
   for (const m of mikoy.meshes) tris += m.getTotalIndices() / 3;
   console.log(`  Mikoy: ${mikoy.meshes.length} meshes, ${tris} triangles`);
   assert.ok(tris > 0);
-  assert.ok(tris <= 3100, `${tris} triangles is over 3.1k`);
+  assert.ok(tris <= 6000, `${tris} triangles is over 6000`);
 });
 
-test("at most 6 materials, every mesh has one", async () => {
+test("at most 8 materials (T12/T13 budget), every mesh has one", async () => {
   const { mikoy } = await makeMikoy();
   const mats = new Set();
   for (const m of mikoy.meshes) {
@@ -172,10 +186,10 @@ test("at most 6 materials, every mesh has one", async () => {
   }
   const names = [...mats].map((x) => x.name).sort();
   console.log(`  Mikoy materials (${mats.size}): ${names.join(", ")}`);
-  assert.ok(mats.size <= 6, `${mats.size} materials`);
+  assert.ok(mats.size <= 8, `${mats.size} materials`);
 });
 
-test("smooth shading: every mesh carries vertex normals", async () => {
+test("flat shading: every mesh still carries vertex normals (needed for lighting)", async () => {
   const env = await makeMikoy();
   for (const m of env.mikoy.meshes) {
     assert.ok(m.isVerticesDataPresent(env.VertexBuffer.NormalKind), `mesh ${m.name} has no normals`);

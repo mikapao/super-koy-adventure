@@ -23,3 +23,4 @@
 | 2026-12-02 | T11 done; STOP new work (weekly >= 80%) | | 5h 30%, weekly 81% (weekly resets 2026-12-02 14:00 UTC, in ~8h) |
 | 2026-12-02 | Owner override: start T12 despite weekly >= 80% (90% hard stop still applies) | 5h 31%, weekly 81% | |
 | 2026-12-02 | T12 done (owner override) | | 5h 40%, weekly 82% |
+| 2026-12-02 | before Tester budget update + T13 (owner override) | 5h 41%, weekly 82% | |
