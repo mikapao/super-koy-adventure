@@ -15,7 +15,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 //   update   dt in seconds; speed01 = horizontal speed / sprint speed (0..1), scales the run cycle.
 //            Non-finite or negative dt / speed are treated as 0.
 //   pose     optional state name: freezes that pose (for screenshots, ?pose=<state>); setState is ignored.
-// About 1.15 m to the top of the hair (1.3 m to the bunny-ear tips), 4 materials, ~2.9k triangles.
+// About 1.15 m to the top of the hair (1.3 m to the bunny-ear tips), 4 materials, ~4.7k triangles.
 
 export const MIKOY_STATES = ["idle", "run", "sprint", "jump", "fall", "shoot", "hurt"];
 
@@ -34,8 +34,8 @@ const C = {
   shoe: "#5b72b8",
   strap: "#4a5d9e",
   stick: "#7a5236",
-  eye: "#2b2730",
-  mouth: "#7a3b3e",
+  eye: "#3f3c46",     // soft dark grey, as in the reference
+  mouth: "#3a2a2e",
   blush: "#ee9a9e",
   blushSoft: "#f0b8ac", // blush edge, halfway to the skin
   white: "#ffffff",   // glow meshes: the colour comes from the material
@@ -169,6 +169,75 @@ function fromMesh(g, src, colName) {
   return g;
 }
 
+// Lathe radius with several cosine waves around: parts = [[amp, count, phase?], ...] (pleats + ruffles).
+const wavy = (r, parts) => (th) => r * (1 + parts.reduce((s, [a, k, ph = 0]) => s + a * Math.cos(k * th + ph), 0));
+
+// ---- Face paint: flat shapes laid onto the head skin facets (no relief, like paint on the surface) ----
+// Convex polygon `poly` (XY) clipped to triangle a,b,c (XY), Sutherland-Hodgman.
+function clipXY(poly, a, b, c) {
+  if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) [b, c] = [c, b];
+  let out = poly;
+  for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+    const side = (v) => (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]);
+    const inp = out;
+    out = [];
+    for (let i = 0; i < inp.length; i++) {
+      const u = inp[i], v = inp[(i + 1) % inp.length], su = side(u), sv = side(v);
+      if (su >= 0) out.push(u);
+      if ((su >= 0) !== (sv >= 0)) { const k = su / (su - sv); out.push([u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k]); }
+    }
+    if (out.length < 3) return [];
+  }
+  return out;
+}
+// Front-facing facets of a geometry: [{ a, b, c, n }]
+const frontFacets = (s) => {
+  const out = [];
+  for (let i = 0; i < s.p.length; i += 9) {
+    if (s.n[i + 2] < 0.15) continue;
+    const v = (k) => [s.p[i + k], s.p[i + k + 1], s.p[i + k + 2]];
+    out.push({ a: v(0), b: v(3), c: v(6), n: [s.n[i], s.n[i + 1], s.n[i + 2]] });
+  }
+  return out;
+};
+const onPlane = (f, x, y) => f.a[2] - (f.n[0] * (x - f.a[0]) + f.n[1] * (y - f.a[1])) / f.n[2];
+// Surface point and facet normal of the skin seen straight from the front at (x, y).
+function surfaceAt(facets, x, y) {
+  const d = 0.0005, sq = [[x - d, y - d], [x + d, y - d], [x + d, y + d], [x - d, y + d]];
+  for (const f of facets) if (clipXY(sq, f.a, f.b, f.c).length) return { p: [x, y, onPlane(f, x, y)], n: f.n };
+  return { p: [x, y, 0], n: [0, 0, 1] };
+}
+// Paints convex XY polygon `poly` onto the facets, moved `lift` along `dir` (one direction for all pieces, so they stay joined).
+function paint(g, facets, poly, colName, lift, dir) {
+  for (const f of facets) {
+    const piece = clipXY(poly, f.a, f.b, f.c);
+    if (!piece.length) continue;
+    const v = piece.map(([x, y]) => [x + dir[0] * lift, y + dir[1] * lift, onPlane(f, x, y) + dir[2] * lift]);
+    for (let k = 1; k < v.length - 1; k++) tri(g, v[0], v[k], v[k + 1], COL[colName], f.n);
+  }
+  return g;
+}
+// A thin brush stroke along pts (XY) as convex quads; width w(u) with u = 0..1 along the stroke.
+function stroke(pts, w) {
+  const nrm = pts.map((_, i) => {
+    const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+    const h = w(i / (pts.length - 1)) / 2;
+    return [(-dy / l) * h, (dx / l) * h];
+  });
+  const quads = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p = pts[i], q = pts[i + 1], np = nrm[i], nq = nrm[i + 1];
+    quads.push([[p[0] + np[0], p[1] + np[1]], [p[0] - np[0], p[1] - np[1]], [q[0] - nq[0], q[1] - nq[1]], [q[0] + nq[0], q[1] + nq[1]]]);
+  }
+  return quads;
+}
+// Moves a geometry so `c` becomes its origin (the mesh is then placed at c).
+function recentre(g, c) {
+  for (let i = 0; i < g.p.length; i += 3) { g.p[i] -= c[0]; g.p[i + 1] -= c[1]; g.p[i + 2] -= c[2]; }
+  return g;
+}
+
 export function createMikoy(scene, opts = {}) {
   // ---- Materials: colours come from the vertices; the material sets how much self-light each part gets ----
   const material = (name, emissive) => {
@@ -237,20 +306,23 @@ export function createMikoy(scene, opts = {}) {
     { y: 0.56, rx: 0.106, rz: 0.082 },
     { y: 0.5, rx: 0.106, rz: 0.082 },
   ], { sides: 12, n: 2.4, rot: Math.PI / 12, c: "dress", capStart: true, capEnd: true });
-  // Upper tier: soft pleats that open into a gently scalloped hem (40 sides, 10 pleats, 4 facets each)
-  const SK = 40, PL = 10;
-  lathe(bodyCloth, [
-    { y: 0.565, rx: 0.112, rz: 0.088 },
-    { y: 0.525, rx: pleat(0.15, 0.015, PL), rz: pleat(0.13, 0.015, PL) },
-    { y: 0.455, rx: pleat(0.19, 0.03, PL), rz: pleat(0.175, 0.03, PL) },
-    { y: 0.403, rx: pleat(0.222, 0.042, PL), rz: pleat(0.207, 0.042, PL) },
-  ], { sides: SK, c: "dress", capStart: true });
-  // Lower tier: pleats offset half a pleat from the upper tier
-  lathe(bodyCloth, [
-    { y: 0.47, rx: pleat(0.16, 0.015, PL, Math.PI), rz: pleat(0.15, 0.015, PL, Math.PI) },
-    { y: 0.37, rx: pleat(0.222, 0.03, PL, Math.PI), rz: pleat(0.212, 0.03, PL, Math.PI) },
-    { y: 0.315, rx: pleat(0.25, 0.042, PL, Math.PI), rz: pleat(0.24, 0.042, PL, Math.PI) },
-  ], { sides: SK, c: "dress", capEnd: true, capColor: "under" });
+  // Two separate tiers. Each: soft pleated shell, then a flatter ruffled frill whose scallops dip where they
+  // swell out, then tucked under (darker underside). The upper tier overlaps the top of the lower one.
+  const SK = 96, PL = 8, RF = 16; // 12 sides per pleat, 6 per ruffle
+  const tier = (y0, r0, y1, r1, hem, ph, rzK) => {
+    const h = y0 - y1, rz = (r) => r * rzK;
+    const ruf = (r) => wavy(r, [[0.04, PL, ph], [0.035, RF]]);
+    return [
+      { y: y0, rx: r0[0], rz: r0[1] },
+      { y: y0 - h * 0.35, rx: wavy(r0[0] + (r1 - r0[0]) * 0.5, [[0.018, PL, ph]]), rz: wavy(rz(r0[0] + (r1 - r0[0]) * 0.5), [[0.018, PL, ph]]) },
+      { y: y0 - h * 0.75, rx: wavy(r0[0] + (r1 - r0[0]) * 0.85, [[0.03, PL, ph]]), rz: wavy(rz(r0[0] + (r1 - r0[0]) * 0.85), [[0.03, PL, ph]]) },
+      { y: y1, rx: wavy(r1, [[0.04, PL, ph]]), rz: wavy(rz(r1), [[0.04, PL, ph]]) },
+      { y: (th) => y1 - hem * (0.6 + 0.4 * Math.cos(RF * th)), rx: ruf(r1 * 1.08), rz: ruf(rz(r1 * 1.08)), c: "under" },
+      { y: y1 + 0.006, rx: r1 * 0.86, rz: rz(r1 * 0.86), c: "under" },
+    ];
+  };
+  lathe(bodyCloth, tier(0.568, [0.112, 0.088], 0.43, 0.222, 0.016, 0, 0.8), { sides: SK, c: "dress", capStart: true });
+  lathe(bodyCloth, tier(0.48, [0.16, 0.135], 0.372, 0.248, 0.016, Math.PI, 0.81), { sides: SK, c: "dress", capEnd: true, capColor: "under" });
   // Cape collar around the neck, open at the front
   lathe(bodyCloth, [
     { y: 0.79, rx: 0.06, rz: 0.055 },
@@ -264,12 +336,18 @@ export function createMikoy(scene, opts = {}) {
   gem.rotation.x = -0.25;
 
   // ---- Cape: purple shell behind the arms, flaring out below the skirt; swings from the neck ----
+  // A wide, shallow back panel: hangs close behind the skirt (thin in profile) and ends just below the lower hem.
+  // flat(): depth from the edges (zEdge at angle a0) to the centre of the back (zBack), as a lathe radius.
+  const flat = (zEdge, zBack, a0) => (th) => {
+    const c0 = -Math.cos(a0), c = -Math.cos(th);
+    return (zEdge + (zBack - zEdge) * (c - c0) / (1 - c0)) / c;
+  };
   const capeRings = [
     { y: 0.775, rx: 0.095, rz: 0.08, a0: 2.2, a1: 4.08 },
-    { y: 0.7, rx: 0.15, rz: 0.12, a0: 2.15, a1: 4.13 },
-    { y: 0.56, rx: 0.2, rz: 0.15, a0: 1.95, a1: 4.33 },
-    { y: 0.4, rx: 0.255, rz: 0.205, a0: 1.82, a1: 4.46 },
-    { y: 0.29, rx: pleat(0.3, 0.025, 8), rz: pleat(0.255, 0.025, 8), a0: 1.72, a1: 4.56 },
+    { y: 0.7, rx: 0.15, rz: 0.108, a0: 2.15, a1: 4.13 },
+    { y: 0.56, rx: 0.2, rz: flat(0.115, 0.158, 2.0), a0: 2.0, a1: Math.PI * 2 - 2.0 },
+    { y: 0.44, rx: 0.27, rz: flat(0.19, 0.222, 1.95), a0: 1.95, a1: Math.PI * 2 - 1.95 },
+    { y: 0.32, rx: pleat(0.315, 0.02, 8), rz: flat(0.218, 0.256, 1.9), a0: 1.9, a1: Math.PI * 2 - 1.9 },
   ];
   const inset = (v) => (typeof v === "function" ? (th) => v(th) - 0.012 : v - 0.012);
   const capeG = geo();
@@ -323,89 +401,95 @@ export function createMikoy(scene, opts = {}) {
   wandStar.rotation.y = 0.75; // turned towards her side, so the star shows its face in the side views too (as in the reference)
 
   // ---- Head (head space: y from the neck pivot, before HEAD_SCALE) ----
+  // Narrower, tapered jaw; 12 sides so the cheeks turn towards the sides (face paint shows in profile).
   const HEAD_RINGS = [
-    { y: 0.008, rx: 0.09, rz: 0.112 },
-    { y: 0.045, rx: 0.128, rz: 0.124 },
-    { y: 0.085, rx: 0.143, rz: 0.128 },
-    { y: 0.165, rx: 0.148, rz: 0.132 },
-    { y: 0.25, rx: 0.14, rz: 0.125 },
-    { y: 0.31, rx: 0.09, rz: 0.085 },
+    { y: 0.0, rx: 0.074, rz: 0.092 },
+    { y: 0.035, rx: 0.104, rz: 0.114 },
+    { y: 0.08, rx: 0.123, rz: 0.123 },
+    { y: 0.15, rx: 0.13, rz: 0.127 },
+    { y: 0.22, rx: 0.128, rz: 0.124 },
+    { y: 0.29, rx: 0.11, rz: 0.105 },
+    { y: 0.33, rx: 0.06, rz: 0.06 },
   ];
-  const HEAD_N = 2.6, HEAD_SIDES = 10, HEAD_ROT = Math.PI / 10; // flat front facet
-  build("headSkin", lathe(geo(), HEAD_RINGS.slice().reverse(), { sides: HEAD_SIDES, n: HEAD_N, rot: HEAD_ROT, c: "skin", capStart: true, capEnd: true }), head, mat.skin);
-  // Point on the head surface (vertex ring) at angle th and height y, for placing face parts on a facet.
-  const ringAt = (y) => {
-    for (let i = 0; i < HEAD_RINGS.length - 1; i++) {
-      const a = HEAD_RINGS[i], b = HEAD_RINGS[i + 1];
-      if (y >= a.y && y <= b.y) { const t = (y - a.y) / (b.y - a.y); return [a.rx + (b.rx - a.rx) * t, a.rz + (b.rz - a.rz) * t]; }
-    }
-    return [HEAD_RINGS[2].rx, HEAD_RINGS[2].rz];
-  };
-  const headPt = (th, y) => { const [rx, rz] = ringAt(y); return [rx * sp(Math.sin(th), HEAD_N), y, rz * sp(Math.cos(th), HEAD_N)]; };
-  const frontZ = (y) => headPt(HEAD_ROT, y)[2]; // the front facet plane
-  const eyes = [];
-  const EYE_Y = 0.128;
-  for (const s of [-1, 1]) {
-    // oval eye with a small highlight (upper outer side), as one mesh so the blink squashes both
-    const eg = plate(geo(), ellipse(0.0135, 0.02, 12), -0.002, 0.002, "eye", { bulge: 0.001, frontOnly: true });
-    const hx = s * 0.0035, hy = 0.0065;
-    plate(eg, ellipse(0.0042, 0.0048, 6).map(([x, y]) => [x + hx, y + hy]), 0.002, 0.0035, "white", { cx: hx, cy: hy, frontOnly: true });
-    eyes.push(build("eye", eg, head, mat.cloth, s * 0.05, EYE_Y, frontZ(EYE_Y) + 0.001));
-    // blush on the next facet out (between the front facet edge and the next ring vertex)
-    const p1 = headPt(s * HEAD_ROT, 0.1), p2 = headPt(s * 3 * HEAD_ROT, 0.1);
-    const t = 0.3, bx = p1[0] + (p2[0] - p1[0]) * t, bz = p1[2] + (p2[2] - p1[2]) * t;
-    let fx = -(p2[2] - p1[2]), fz = p2[0] - p1[0]; // facet normal in xz, pointing forward
-    if (fz < 0) { fx = -fx; fz = -fz; }
-    const fl = Math.hypot(fx, fz);
-    fx /= fl; fz /= fl;
-    // soft round blush: a pale outer ring under a stronger centre
-    const bg = plate(geo(), ellipse(0.025, 0.018, 12), -0.001, 0.001, "blushSoft", { frontOnly: true });
-    plate(bg, ellipse(0.017, 0.012, 10), 0.001, 0.0025, "blush", { frontOnly: true });
-    const blush = build("blush", bg, head, mat.cloth, bx + fx * 0.001, 0.1, bz + fz * 0.001);
-    blush.rotation.y = Math.atan2(fx, fz);
-  }
-  // Smile: a thin curved tube
-  const smile = [];
-  for (let i = 0; i <= 8; i++) {
-    const x = -0.03 + 0.0075 * i;
-    smile.push(new Vector3(x, 0.09 + 14 * x * x, frontZ(0.095) + 0.001));
-  }
-  build("mouth", fromMesh(geo(), CreateTube("mikoy-mouthSrc", { path: smile, radius: 0.0026, tessellation: 4 }, scene), "mouth"), head, mat.cloth);
+  const skinG = lathe(geo(), HEAD_RINGS.slice().reverse(), { sides: 12, n: 2.4, rot: Math.PI / 12, c: "skin", capStart: true, capEnd: true });
+  build("headSkin", skinG, head, mat.skin);
+  const facets = frontFacets(skinG);
 
-  // ---- Hair: crown dome with a blunt, even fringe, plus a long curtain down the back (swings) ----
-  const BANGS = 0.156;
-  build("hairTop", lathe(geo(), [
-    { y: 0.358, rx: 0.06, rz: 0.056 },
-    { y: 0.348, rx: 0.112, rz: 0.104 },
-    { y: 0.326, rx: 0.148, rz: 0.138 },
-    { y: 0.29, rx: 0.168, rz: 0.156 },
-    { y: 0.24, rx: 0.172, rz: 0.16 },
-    { y: BANGS, rx: 0.168, rz: 0.152 },
-  ], { sides: 24, n: 2.4, c: "hair", capStart: true, capEnd: true, capStartColor: "hair", capColor: "hairIn" }), head, mat.hair);
+  // Face paint (as in the reference): oval eyes with a small highlight, thin brows, soft blush, thin smile.
+  const EYE_Y = 0.172, EYE_X = 0.062;
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const ex = s * EYE_X;
+    const c = surfaceAt(facets, ex, EYE_Y);
+    // eye + highlight in one mesh with its origin at the eye centre, so the blink squashes both
+    const eg = paint(geo(), facets, ellipse(0.0115, 0.0185, 16).map(([x, y]) => [ex + x, EYE_Y + y]), "eye", 0.0012, c.n);
+    paint(eg, facets, ellipse(0.003, 0.0036, 8).map(([x, y]) => [ex + s * 0.0035 + x, EYE_Y + 0.0075 + y]), "white", 0.0019, c.n);
+    eyes.push(build("eye", recentre(eg, c.p), head, mat.cloth, ...c.p));
+    // thin brow, slightly arched, just under the fringe
+    const bp = Array.from({ length: 7 }, (_, i) => { const u = i / 6 - 0.5; return [ex + s * u * 0.03, 0.205 + 0.004 * (1 - 4 * u * u) - s * u * 0.003]; });
+    const bg = geo();
+    for (const q of stroke(bp, (u) => 0.0045 * (0.55 + 0.45 * Math.sin(Math.PI * u)))) paint(bg, facets, q, "eye", 0.0012, c.n);
+    build("brow", bg, head, mat.cloth);
+    // soft round blush on the cheek: a pale edge under a stronger centre
+    const bx = s * 0.086, by = 0.118, bn = surfaceAt(facets, bx, by).n;
+    const blg = paint(geo(), facets, ellipse(0.026, 0.019, 16).map(([x, y]) => [bx + x, by + y]), "blushSoft", 0.001, bn);
+    paint(blg, facets, ellipse(0.018, 0.013, 12).map(([x, y]) => [bx + x, by + y]), "blush", 0.0016, bn);
+    build("blush", blg, head, mat.cloth);
+  }
+  // Smile: a thin curved line, thinner at the ends
+  const smile = Array.from({ length: 11 }, (_, i) => { const x = -0.036 + 0.0072 * i; return [x, 0.095 + 10 * x * x]; });
+  const mg = geo();
+  for (const q of stroke(smile, (u) => 0.005 * (0.45 + 0.55 * Math.sin(Math.PI * u)))) paint(mg, facets, q, "mouth", 0.0012, [0, 0, 1]);
+  build("mouth", mg, head, mat.cloth);
+
+  // ---- Hair: rounded crown with a blunt, even fringe close over the face, plus a curtain down the back (swings) ----
+  const BANGS = 0.226, HAIR_Z = -0.012, HAIR_N = 2.4;
+  const DOME = [
+    { y: 0.372, rx: 0.042, rz: 0.04 },
+    { y: 0.366, rx: 0.082, rz: 0.077 },
+    { y: 0.352, rx: 0.117, rz: 0.11 },
+    { y: 0.33, rx: 0.144, rz: 0.136 },
+    { y: 0.3, rx: 0.158, rz: 0.148 },
+    { y: 0.265, rx: 0.165, rz: 0.15 },
+    { y: BANGS, rx: 0.168, rz: 0.15 },
+  ];
+  build("hairTop", lathe(geo(), DOME, { sides: 24, n: HAIR_N, z: HAIR_Z, c: "hair", capStart: true, capEnd: true, capStartColor: "hair", capColor: "hairIn" }), head, mat.hair);
   const hairBottom = (th) => {
     const u = (1 - Math.cos(th)) / 2; // 0 front .. 1 back
     return -0.02 - 0.06 * Math.max(0, (u - 0.2) / 0.8) ** 1.3;
   };
   const curtain = geo();
   lathe(curtain, [
-    { y: 0.26, rx: 0.165, rz: 0.155, c: "hair" },
-    { y: 0.14, rx: 0.172, rz: 0.166, c: "hair" },
-    { y: (th) => (0.14 + hairBottom(th)) / 2, rx: 0.172, rz: 0.171, c: "hair" },
-    { y: hairBottom, rx: 0.168, rz: 0.17, c: "hairIn" },
-    { y: hairBottom, rx: 0.145, rz: 0.15, c: "hairIn" },
-    { y: 0.2, rx: 0.14, rz: 0.13, c: "hairIn" },
+    { y: 0.26, rx: 0.162, rz: 0.163, c: "hair" },
+    { y: 0.14, rx: 0.168, rz: 0.172, c: "hair" },
+    { y: (th) => (0.14 + hairBottom(th)) / 2, rx: 0.167, rz: 0.175, c: "hair" },
+    { y: hairBottom, rx: 0.163, rz: 0.174, c: "hairIn" },
+    { y: hairBottom, rx: 0.142, rz: 0.15, c: "hairIn" },
+    { y: 0.2, rx: 0.138, rz: 0.13, c: "hairIn" },
   ], { sides: 20, a0: 1.45, a1: Math.PI * 2 - 1.45, loop: true, closeEnds: true, c: "hair" });
   build("hairBack", curtain, hairSway, mat.hair, -HAIR_PIVOT[0], -HAIR_PIVOT[1], -HAIR_PIVOT[2]);
 
   // ---- Hairband over the crown with two upright bunny ears ----
-  // The band follows a boxy (superellipse) arc so it hugs the flat-topped hair dome.
-  const BAND = { yc: 0.18, zc: -0.01, h: 0.19, v: 0.182, tilt: 0.3 };
+  // The band lies in a plane tilted back; each point is pushed out to the dome surface so it hugs the hair.
+  const BAND = { yc: 0.2, zc: -0.01, tilt: 0.3, sink: 0.01 };
+  const inDome = (x, y, z) => {
+    if (y > DOME[0].y) return false;
+    let rx = DOME[DOME.length - 1].rx, rz = DOME[DOME.length - 1].rz;
+    for (let i = 0; i < DOME.length - 1; i++) {
+      const a = DOME[i], b = DOME[i + 1];
+      if (y <= a.y && y >= b.y) { const t = (a.y - y) / (a.y - b.y); rx = a.rx + (b.rx - a.rx) * t; rz = a.rz + (b.rz - a.rz) * t; break; }
+    }
+    return (Math.abs(x) / rx) ** HAIR_N + (Math.abs(z - HAIR_Z) / rz) ** HAIR_N < 1;
+  };
   const bandPoint = (a) => {
-    const x = BAND.h * sp(Math.sin(a), 2.6), v = BAND.v * sp(Math.cos(a), 2.6);
-    return [x, BAND.yc + v * Math.cos(BAND.tilt), BAND.zc - v * Math.sin(BAND.tilt)];
+    const d = [Math.sin(a), Math.cos(a) * Math.cos(BAND.tilt), -Math.cos(a) * Math.sin(BAND.tilt)];
+    const at = (t) => [d[0] * t, BAND.yc + d[1] * t, BAND.zc + d[2] * t];
+    let lo = 0, hi = 0.4;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (inDome(...at(m))) lo = m; else hi = m; }
+    return at(lo + BAND.sink);
   };
   const bandPath = [];
-  for (let i = 0; i <= 10; i++) bandPath.push(new Vector3(...bandPoint(-1.05 + (2.1 * i) / 10)));
+  for (let i = 0; i <= 12; i++) bandPath.push(new Vector3(...bandPoint(-1.1 + (2.2 * i) / 12)));
   const bandG = fromMesh(geo(), CreateTube("mikoy-bandSrc", { path: bandPath, radius: 0.014, tessellation: 5 }, scene), "band");
   const earShape = Array.from({ length: 10 }, (_, i) => {
     const a = (i * Math.PI * 2) / 10;

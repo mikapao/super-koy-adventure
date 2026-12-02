@@ -24,3 +24,4 @@
 | 2026-12-02 | Owner override: start T12 despite weekly >= 80% (90% hard stop still applies) | 5h 31%, weekly 81% | |
 | 2026-12-02 | T12 done (owner override) | | 5h 40%, weekly 82% |
 | 2026-12-02 | before Tester budget update + T13 (owner override) | 5h 41%, weekly 82% | |
+| 2026-12-02 | T13 done (owner override) | | 5h 50%, weekly 83% |
