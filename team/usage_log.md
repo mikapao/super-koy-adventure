@@ -29,3 +29,4 @@
 | 2026-12-02 | T14 done (owner override) | | 5h 56%, weekly 84% |
 | 2026-12-02 | before T15 test change + build (owner override) | 5h 58%, weekly 84% | |
 | 2026-12-02 | T15 done (owner override) | | 5h 70%, weekly 86% |
+| 2026-12-02 | before T16; owner override of 80% AND 90% rules ('dont mind the usage limit') | 5h 70%, weekly 86% | |
