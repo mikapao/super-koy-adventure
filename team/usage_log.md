@@ -33,3 +33,4 @@
 | 2026-12-02 | before T17 (owner override) | 5h 81%, weekly 87% | |
 | 2026-12-02 | T17 done (owner override) | | 5h 86%, weekly 88% |
 | 2026-12-02 | before T18 (Opus high effort, owner override) | 5h 86%, weekly 88% | |
+| 2026-12-02 | T18 done; STOPPED (5h 98%) | | 5h 98% (resets 08:50 UTC), weekly 90% (resets 14:00 UTC) |
