@@ -40,7 +40,7 @@ const C = {
   white: "#ffffff",   // glow meshes: the colour comes from the material
   gold: "#e0b340",
 };
-const HEAD_SCALE = 1.1; // the reference head is ~30 % of the height; a touch bigger reads better in game
+const HEAD_SCALE = 1; // owner 2026-12-02: match the reference exactly
 
 const rgb = (hex) => { const c = Color3.FromHexString(hex); return [c.r, c.g, c.b]; };
 const COL = Object.fromEntries(Object.entries(C).map(([k, v]) => [k, rgb(v)]));
