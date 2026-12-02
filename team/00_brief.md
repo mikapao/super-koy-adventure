@@ -21,7 +21,7 @@ feel good.
 | Controls | **Touch first, Bluetooth gamepad optional.** Floating joystick left; jump, sprint, shoot buttons right; big forgiving targets |
 | Camera | **Behind the character.** She must be able to turn and walk **backwards along the stage map**, so movement is free on the stage path, not a forced one-way scroll |
 | Failure | **Hearts, then checkpoint.** She can take a few hits, then respawns at the last checkpoint. No game over |
-| Hero | **Mikoy**, female, chibi style, long dark brown hair, cute magical-girl costume, small rabbit-ear hairband. Original design (original-designs-only rule from World of Mikha) |
+| Hero | **Mikoy**, female, chibi style, cute magical-girl costume, small rabbit-ear hairband. Original design. **Reference (2026-12-02): `team/art/mikoy-turnaround.jpg`** by the owner — near-black hair with bangs, lavender bunny-ear hairband, pink two-tier dress, purple cape, blue leggings and shoes, star wand, low-poly flat-shaded |
 | Version 1 size | **3 stages**: magical forest, magic snow mountain, candyland (see "Stage themes"), each with roaming animals. **Revised 2026-12-02: at least 2 minutes of play between checkpoints at the fastest; 5 checkpoints → at least 10 minutes per stage** (was 3-5 minutes) |
 | Colours (2026-12-02) | **Retro arcade palettes**, like the owner's reference sheet "Arcade Themed Color Schemes" (by @Twisted_Rabbits): bold, saturated 4-6 colour schemes per stage |
 | Shooting (2026-12-02) | **If Mikoy is facing an enemy, the magic shot always hits** (homing bolt) |
