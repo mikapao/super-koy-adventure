@@ -1,7 +1,9 @@
 // T23 walk+jump bot on the assembled demo stage (public/stages/sections-demo.json through assembleStage).
 // Same bot as tests/forest-bot.test.mjs (T06), with the same loop, controller and collision, in the same
-// order as physicsStep() in src/main.js. Differences: the surface lookup handles ramps in any x/z direction
-// (the demo has a +z ramp and a -x ramp), and the rail is the assembled rail (bends are arcs).
+// order as physicsStep() in src/main.js. The rail is the assembled rail (bends are arcs).
+// T34 (v2 demo): the surface under a point comes from world.groundHeight(x, z, feet), which knows ribbons, discs
+// and stair blocks as well as boxes and ramps. The bot no longer reads box/ramp tops itself. Slopes are now
+// eased ribbons, so "turned ramps" are found by the ribbon's elevation change and its heading.
 // The bot walks only (no sprint), jumps when the ground ahead drops or rises, and holds jump for each jump.
 // Enemies, gems and health are not simulated: the bot only checks movement, falls, goal and checkpoints.
 // Run: node --test tests/sections-bot.test.mjs
@@ -13,60 +15,59 @@ import { createController, step } from "../src/logic/controller.js";
 import { createLoop } from "../src/core/loop.js";
 import { closestOnRail } from "../src/logic/rail.js";
 import { assembleStage } from "../src/world/assemble.js";
+import { createRibbon, ribbonLocal, ribbonInside, ribbonElevation } from "../src/world/ribbon.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
 const demoJson = read("../public/stages/sections-demo.json");
 const stage = assembleStage(demoJson);
 const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
+const RAIL_LEN = RAIL.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - RAIL[i - 1][0], p[2] - RAIL[i - 1][2]) : 0), 0);
 const FRAME = 1 / 60;
 const LOOK_AHEAD = 1.2;   // metres along the rail the bot steers toward
 const PROBE = 0.4;        // metres ahead of the feet to check for a gap or a step
-const MAX_SIM_S = 400;    // rail is about 225 m; a walk at 4 m/s plus jumps should take about 80 s
+const MAX_SIM_S = 400;    // rail is about 257 m; a walk at 4 m/s plus jumps should take about 65 s
 const STUCK_S = 8;        // no rail progress for this long counts as stuck
 
-// Ramp direction for the report: which way the ramp runs in x/z.
-function rampName(p) {
-  const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z;
-  if (Math.abs(dz) < 1e-9) return dx > 0 ? "+x" : "-x";
-  if (Math.abs(dx) < 1e-9) return dz > 0 ? "+z" : "-z";
-  return "diagonal";
-}
-
-// Surface height of a ramp under (x, z), or -Infinity. Written from the ramp's own from/to and width, not
-// from collision.js, so the bot's hazard check is independent of the code under test.
-function rampTop(p, x, z) {
-  const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z;
-  const len = Math.hypot(dx, dz);
-  const ux = dx / len, uz = dz / len;
-  const ox = x - p.from.x, oz = z - p.from.z;
-  const a = ox * ux + oz * uz;             // metres along the ramp
-  const t = oz * ux - ox * uz;             // metres to one side
-  if (a < 0 || a > len || Math.abs(t) > p.w / 2) return -Infinity;
-  return p.from.y + ((p.to.y - p.from.y) * a) / len;
-}
-
-// Highest walkable surface under (x, z). Walls and barriers are not walkable; seams are (same height as floors).
-function topAt(x, z) {
-  let best = -Infinity;
-  for (const p of stage.pieces) {
-    if (p.type === "ramp") {
-      best = Math.max(best, rampTop(p, x, z));
-    } else if (!p.wall && !p.barrier && Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2) {
-      best = Math.max(best, p.y + p.h / 2);
-    }
+// Slopes. Ribbons are merged with the straights and bends beside them, so one ribbon can hold several slopes. A
+// slope is a run of consecutive ribbon segments that rise or fall (more than 0.02 m per m). Each run is named by the
+// direction it travels in x/z ("+x", "-x", "+z", "-z", or "diagonal" when no axis dominates). Flat bends between
+// two slopes split them into separate runs.
+const STEEP = 0.02;
+const SLOPE_RUNS = [];
+const SEG_RUN = new Map(); // ribbon index -> array (one entry per segment: run index or -1)
+stage.pieces.forEach((p, pi) => {
+  if (p.type !== "ribbon") return;
+  const rb = createRibbon(p);
+  if (!rb || !rb.perPoint) return;
+  const segRun = [];
+  let cur = null;
+  for (const g of rb.segs) {
+    const steep = Math.abs(g.yb - g.ya) / g.len > STEEP;
+    if (!steep) { cur = null; segRun.push(-1); continue; }
+    if (!cur) { cur = { len: 0, dx: 0, dz: 0, rise: 0, rb }; SLOPE_RUNS.push(cur); }
+    cur.len += g.len; cur.dx += g.dx * g.len; cur.dz += g.dz * g.len; cur.rise += g.yb - g.ya;
+    segRun.push(SLOPE_RUNS.indexOf(cur));
   }
-  return best;
+  SEG_RUN.set(rb, segRun);
+});
+for (const r of SLOPE_RUNS) {
+  const ax = Math.abs(r.dx), az = Math.abs(r.dz);
+  r.name = ax > 2 * az ? (r.dx > 0 ? "+x" : "-x") : az > 2 * ax ? (r.dz > 0 ? "+z" : "-z") : "diagonal";
 }
+const NAMED = SLOPE_RUNS.filter((r) => Math.abs(r.rise) > 0.5 && r.len > 2);
 
-// Which turned ramp (not along x) the point stands on, or null. Used to show the bot really used them.
-function turnedRampUnder(pos) {
-  for (const p of stage.pieces) {
-    if (p.type !== "ramp") continue;
-    const name = rampName(p);
-    if (name === "+x") continue; // x-direction ramps are the plain case; the others are turned
-    const h = rampTop(p, pos.x, pos.z);
-    if (h > -Infinity && Math.abs(h - pos.y) < 0.3) return name;
+// Which named slope the bot stands on (feet at the slope surface), or null.
+function slopeUnder(pos) {
+  for (const r of SLOPE_RUNS) {
+    if (!NAMED.includes(r)) continue;
+    const rb = r.rb;
+    const loc = ribbonLocal(rb, pos.x, pos.z);
+    if (!loc || !ribbonInside(rb, loc.s, loc.t) || Math.abs(ribbonElevation(rb, loc.s) - pos.y) > 0.3) continue;
+    const segs = SEG_RUN.get(rb);
+    let i = 0;
+    while (i < rb.segs.length - 1 && rb.segs[i + 1].s0 <= loc.s) i++;
+    if (segs[i] === SLOPE_RUNS.indexOf(r)) return r.name;
   }
   return null;
 }
@@ -75,8 +76,7 @@ function turnedRampUnder(pos) {
 function railAhead(pos, dist) {
   const c = closestOnRail(RAIL, pos);
   let t = c.t + dist, acc = 0;
-  const total = RAIL.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - RAIL[i - 1][0], p[2] - RAIL[i - 1][2]) : 0), 0);
-  if (t >= total) t = total;
+  if (t >= RAIL_LEN) t = RAIL_LEN;
   for (let i = 0; i < RAIL.length - 1; i++) {
     const a = RAIL[i], b = RAIL[i + 1];
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -100,7 +100,7 @@ function runBot() {
   const goal = stage.goal;
   let simT = 0, bestT = -Infinity, bestAt = 0, jumps = 0, falls = 0;
   const lit = new Set();
-  const rampsUsed = new Set();
+  const slopesUsed = new Set();
   let outcome = "timeout", lastNote = "";
 
   while (simT < MAX_SIM_S) {
@@ -110,14 +110,15 @@ function runBot() {
     const len = Math.hypot(dx, dz) || 1;
     dx /= len; dz /= len;
 
-    // Gap or step ahead along the walking direction: drop, missing ground, or a ledge higher than walkable.
-    const ahead = topAt(pos.x + dx * PROBE, pos.z + dz * PROBE);
+    // Gap or step ahead along the walking direction: no ground, a drop, or a ledge higher than walkable.
+    // The surface is looked up one metre above the feet, so a ledge up to ~1 m high is seen (and jumped).
+    const ahead = world.groundHeight(pos.x + dx * PROBE, pos.z + dz * PROBE, pos.y + 1);
     const hazard = ahead === -Infinity || ahead < pos.y - 0.3 || ahead > pos.y + 0.12;
 
     input.moveX = dx;
     input.moveY = dz;
     input.jumpPressed = grounded && hazard;
-    if (input.jumpPressed) { jumps++; lastNote = `jump at x=${pos.x.toFixed(2)} z=${pos.z.toFixed(2)} y=${pos.y.toFixed(2)}`; }
+    if (input.jumpPressed) jumps++;
 
     loop.frame(FRAME, input, (inp, dt) => {
       const g = world.groundedAt(pos);
@@ -126,8 +127,8 @@ function runBot() {
     });
     simT += FRAME;
 
-    const rr = turnedRampUnder(pos);
-    if (rr && grounded) rampsUsed.add(rr);
+    const on = grounded ? slopeUnder(pos) : null;
+    if (on) slopesUsed.add(on);
 
     if (pos.y < stage.killY) { falls++; outcome = "fell"; lastNote = `fell at x=${pos.x.toFixed(2)} z=${pos.z.toFixed(2)} y=${pos.y.toFixed(2)}`; break; }
 
@@ -146,7 +147,7 @@ function runBot() {
       break;
     }
   }
-  return { outcome, simT, jumps, falls, lastNote, lit: [...lit].sort(), rampsUsed: [...rampsUsed].sort(), pos: { ...pos }, bestT };
+  return { outcome, simT, jumps, falls, lastNote, lit: [...lit].sort(), slopesUsed: [...slopesUsed].sort(), pos: { ...pos }, bestT };
 }
 
 // One run shared by the tests (the bot is deterministic).
@@ -165,13 +166,15 @@ test("sections bot: all 3 checkpoints are lit on the route", () => {
 
 test("sections bot: uses several jumps (gaps, stones, steps, bridge) and covers the rail", () => {
   assert.ok(RUN.jumps >= 5, `expected several jumps, got ${RUN.jumps}`);
-  assert.ok(RUN.bestT > 215, `rail progress ${RUN.bestT.toFixed(1)} m: the goal is about 3 m short of the 225 m rail end`);
+  // T34: was "> 215" for the v1 rail (225 m). The v2 rail is 256.8 m and the goal is 3 m before its end; the bot's
+  // progress is sampled in 0.5 m steps, so allow 6 m of slack.
+  assert.ok(RUN.bestT > RAIL_LEN - 6, `rail progress ${RUN.bestT.toFixed(1)} m of ${RAIL_LEN.toFixed(1)} m: the goal is 3 m before the rail end`);
 });
 
-test("sections bot: walks up the +z ramp and down the -x ramp (turned ramps are on the route)", () => {
-  console.log(`# sections bot: turned ramps walked = [${RUN.rampsUsed.join(", ")}]`);
-  assert.ok(RUN.rampsUsed.includes("+z"), `+z ramp not walked: ${RUN.rampsUsed}`);
-  assert.ok(RUN.rampsUsed.includes("-x"), `-x ramp not walked: ${RUN.rampsUsed}`);
+test("sections bot: walks up the +z ramp and down the -x ramp (turned slopes are on the route)", () => {
+  console.log(`# sections bot: turned slopes walked = [${RUN.slopesUsed.join(", ")}] (named slopes in the stage: ${NAMED.map((r) => r.name + " " + r.rise.toFixed(1) + " m").join(", ")})`);
+  assert.ok(RUN.slopesUsed.includes("+z"), `+z slope not walked: ${RUN.slopesUsed}`);
+  assert.ok(RUN.slopesUsed.includes("-x"), `-x slope not walked: ${RUN.slopesUsed}`);
 });
 
 test("sections bot: the goal is reached at goal height, on the pad, after the last checkpoint", () => {

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { closestOnRail } from "../src/logic/rail.js";
 import { assembleStage } from "../src/world/assemble.js";
+import { createRibbon, sampleCentreline } from "../src/world/ribbon.js";
 import { loadMikoyEnv } from "./babylon-node.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -16,6 +17,27 @@ const cfg = read("../src/config.json");
 const m2aJson = read("../public/stages/m2a-test.json");
 const m2a = assembleStage(m2aJson);
 const RAIL = m2a.rail.map((p) => [p.x, p.y || 0, p.z]);
+
+// T34: v2 ribbons are not chunked as ribbons. stage.js cuts each ribbon into ~20 m "ribbonPart" pieces (with a
+// centre x/z) before it calls createChunks. renderParts() below mirrors that temporary split in stage.js (not
+// exported there), so these tests plan and stream the same pieces the game does. If stage.js changes its split,
+// change this copy too.
+const RIBBON_PART = 20;
+function renderParts(p) {
+  if (p.type !== "ribbon") return [p];
+  const rb = createRibbon(p);
+  if (!rb) return [];
+  const samples = sampleCentreline(rb, 0.5);
+  const n = Math.max(1, Math.ceil(rb.length / RIBBON_PART)), per = Math.ceil((samples.length - 1) / n);
+  const parts = [];
+  for (let i = 0; i < samples.length - 1; i += per) {
+    const part = samples.slice(i, Math.min(samples.length, i + per + 1));
+    const mid = part[Math.floor(part.length / 2)];
+    parts.push({ type: "ribbonPart", x: mid.x, y: mid.y, z: mid.z, samples: part, width: p.width, color: p.color, role: p.role || (p.bridge ? "platform" : undefined) });
+  }
+  return parts;
+}
+const M2A_PARTS = m2a.pieces.flatMap(renderParts);
 const SIZE = 40, ACTIVE = 80, KEEP = 120;   // spec: chunks of 40 m, enabled within +-80 m, disposed beyond 120 m
 const STAGE_ID = "chunktest";
 
@@ -59,20 +81,26 @@ test("planChunks (m2a-test): chunk i covers rail distance [40 i, 40 (i+1)) and t
   console.log(`# planChunks m2a-test: ${plan.chunks.length} chunks over ${RAIL_LEN.toFixed(1)} m of rail, ${m2a.pieces.length} pieces`);
 });
 
+// T34: m2a-test (v2) has no seam or barrier pieces any more (joins are merged ribbons), so the skip is tested by
+// adding one seam and one barrier box to the real m2a-test parts, placed on the rail.
 test("planChunks (m2a-test): no seam or barrier piece is in any chunk", async () => {
   const { planChunks } = await chunksModule();
-  const plan = planChunks(m2a.pieces, RAIL, SIZE);
-  const hidden = m2a.pieces.filter((p) => p.seam || p.barrier).length;
-  assert.ok(hidden > 0, "m2a-test has seam/barrier pieces, so the skip is tested");
+  const seam = { type: "box", x: 30, y: 0, z: 0, w: 6, h: 0.1, d: 2.4, seam: true };
+  const barrier = { type: "box", x: 30, y: 0, z: 0, w: 6, h: 2, d: 0.6, barrier: true };
+  const injected = [...M2A_PARTS, seam, barrier];
+  const plan = planChunks(injected, RAIL, SIZE);
+  const hidden = injected.filter((p) => p.seam || p.barrier).length;
+  assert.equal(hidden, 2, "the two injected seam/barrier boxes are there, so the skip is tested");
   const entries = plan.chunks.flatMap((c) => c.pieces);
   const bad = entries.filter((e) => e.piece.seam || e.piece.barrier);
   assert.equal(bad.length, 0, `seam/barrier pieces in chunks: ${bad.map((e) => e.index).join(",")}`);
-  console.log(`# planChunks m2a-test: ${hidden} seam/barrier pieces skipped`);
+  assert.ok(entries.length >= M2A_PARTS.length, "the other pieces are still planned");
+  console.log(`# planChunks m2a-test: ${hidden} injected seam/barrier pieces skipped`);
 });
 
 test("planChunks (m2a-test): every drawable piece is in exactly one chunk (sliced long boxes keep their full area)", async () => {
   const { planChunks } = await chunksModule();
-  const plan = planChunks(m2a.pieces, RAIL, SIZE);
+  const plan = planChunks(M2A_PARTS, RAIL, SIZE); // T34: the ribbon parts, as stage.js plans them
   const drawn = new Map(); // stage piece index -> [{ piece, chunk }]
   const seenPiece = new Set();
   for (const c of plan.chunks) {
@@ -84,7 +112,7 @@ test("planChunks (m2a-test): every drawable piece is in exactly one chunk (slice
     }
   }
   let drawable = 0, sliced = 0;
-  m2a.pieces.forEach((p, i) => {
+  M2A_PARTS.forEach((p, i) => {
     if (p.seam || p.barrier) { assert.ok(!drawn.has(i), `hidden piece ${i} drawn`); return; }
     drawable++;
     const list = drawn.get(i);
@@ -104,7 +132,7 @@ test("planChunks (m2a-test): every drawable piece is in exactly one chunk (slice
 
 test("planChunks (m2a-test): each piece sits in chunk floor(t / 40) of its own rail distance t (last chunk clamps)", async () => {
   const { planChunks } = await chunksModule();
-  const plan = planChunks(m2a.pieces, RAIL, SIZE);
+  const plan = planChunks(M2A_PARTS, RAIL, SIZE); // T34: the ribbon parts stage.js really plans (they have a centre x/z)
   const last = plan.chunks.length - 1;
   let checked = 0;
   for (const c of plan.chunks) {
@@ -116,7 +144,8 @@ test("planChunks (m2a-test): each piece sits in chunk floor(t / 40) of its own r
       checked++;
     }
   }
-  assert.ok(checked > 1000, `only ${checked} entries checked`);
+  // T34: was "> 1000" for the v1 piece list. The v2 render parts give 458 entries, so check that every planned entry was visited.
+  assert.ok(checked >= M2A_PARTS.length, `only ${checked} entries checked of ${M2A_PARTS.length}`);
 });
 
 test("planChunks (synthetic 200 m rail): boundary at 40 m goes to chunk 1, barrier and seam skipped, far piece clamps to the last chunk", async () => {
@@ -164,7 +193,7 @@ function runWalk() {
     const scene = new env.Scene(engine);
     const theme = resolveTheme("forest");
     const chunks = createChunks({
-      pieces: m2a.pieces, rail: RAIL, stageId: STAGE_ID,
+      pieces: M2A_PARTS, rail: RAIL, stageId: STAGE_ID,
       buildPiece: (p, i) => buildPiece(scene, p, theme, i),
     });
     const plan = chunks.plan;

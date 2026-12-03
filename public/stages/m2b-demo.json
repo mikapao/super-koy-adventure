@@ -1,6 +1,7 @@
 {
  "id": "m2b-demo",
  "name": "M2b demo",
+ "version": 2,
  "theme": "forest",
  "start": {
   "x": 0,

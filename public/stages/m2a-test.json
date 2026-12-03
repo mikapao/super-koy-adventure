@@ -1,6 +1,7 @@
 {
  "id": "m2a-test",
  "name": "M2a systems test",
+ "version": 2,
  "theme": "forest",
  "start": { "x": 0, "y": 0, "z": 0, "yaw": 1.5707963267948966 },
  "sections": [

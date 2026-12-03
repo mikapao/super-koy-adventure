@@ -12,6 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assembleStage } from "../src/world/assemble.js";
+import { createRibbon, sampleCentreline, ribbonLocal } from "../src/world/ribbon.js";
 import { createGroundField, bakeGround, GROUND } from "../src/world/decor/ground.js";
 import { splitLayers, scatterTreeWall, NEAR_LAT, WALL_FROM, WALL_TO } from "../src/world/decor/layers.js";
 import { scatterDecor, railSampler, PATH_HALF } from "../src/world/decor/scatter.js";
@@ -25,13 +26,33 @@ const CHUNK = 40; // decor/index.js streams the ground in 40 m chunks (chunks.js
 const EPS = 1e-6;
 
 const railOf = (s) => s.rail.map((p) => [p.x, p.y || 0, p.z]);
-// Walkable floors and ramps: the same filter ground.js uses (walls, barriers and seams are not ground).
-const walkable = (s) => s.pieces.filter((p) => !p.wall && !p.barrier && !p.seam && (p.type === "ramp" || (p.w > 0 && p.d > 0)));
+// Walkable floors, ramps, v2 ribbons and v2 discs (stepping stones). Walls, barriers and seams are not ground.
+// T34: ribbons and discs are included (the v2 demos have no boxes at all). Oriented blocks (obox, the stair steps of
+// sections-demo) are not in these three stages, so they are not sampled here.
+const isWalkable = (p) => !p.wall && !p.barrier && !p.seam && (p.type === "ramp" || p.type === "ribbon" || p.type === "disc" || (p.w > 0 && p.d > 0));
+const walkable = (s) => s.pieces.filter(isWalkable);
 const solidOf = (s) => s.pieces.filter((p) => !p.barrier && !p.seam);
+const ribbonOf = (p) => createRibbon(p);
 
 // Footprint sample points of a walkable piece, with the top the piece should have (independent of ground.js).
 function footprintSamples(p) {
   const out = [];
+  if (p.type === "ribbon") {
+    // T34: samples along the centre line (1 m apart) across the walking width: 0 and +-0.9 of the half width.
+    const rb = ribbonOf(p);
+    if (rb) for (const q of sampleCentreline(rb, 1)) for (const v of [-0.9, 0, 0.9]) {
+      out.push({ x: q.x - q.tz * v * rb.hw, z: q.z + q.tx * v * rb.hw, top: q.y, kind: "ribbon" });
+    }
+    return out;
+  }
+  if (p.type === "disc") {
+    // T34: a grid over the disc's top (inside 0.9 of its radius), top = y + h / 2.
+    const top = p.y + (p.h || 0) / 2;
+    for (const u of [-0.9, -0.45, 0, 0.45, 0.9]) for (const v of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      if (Math.hypot(u, v) <= 0.9) out.push({ x: p.x + u * p.r, z: p.z + v * p.r, top, kind: "disc" });
+    }
+    return out;
+  }
   if (p.type === "ramp") {
     const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
     for (const u of [0, 0.25, 0.5, 0.75, 1]) for (const v of [-0.9, 0, 0.9]) {
@@ -50,7 +71,16 @@ function footprintSamples(p) {
 // Is (x,z) on a walkable footprint (the same 0.05 m tolerance ground.js uses for "supported")?
 function supportedAt(solid, x, z) {
   for (const p of solid) {
-    if (p.type === "ramp") {
+    if (p.wall || p.barrier || p.seam) continue;
+    if (p.type === "ribbon") {
+      // T34: inside the ribbon's walking strip (its flat ends and half width, 0.05 m tolerance)
+      const rb = ribbonOf(p);
+      if (!rb) continue;
+      const loc = ribbonLocal(rb, x, z);
+      if (loc && Math.abs(loc.t) < rb.hw + 0.05 && loc.s > -0.05 && loc.s < rb.length + 0.05) return true;
+    } else if (p.type === "disc") {
+      if (Math.hypot(x - p.x, z - p.z) < p.r + 0.05) return true;
+    } else if (p.type === "ramp") {
       const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, len = Math.hypot(dx, dz);
       if (!(len > 0)) continue;
       const ux = dx / len, uz = dz / len, ox = x - p.from.x, oz = z - p.from.z;
@@ -95,6 +125,30 @@ for (const s of STAGES) {
     assert.deepEqual(missing, [], "footprint points with no ground height (beyond the band)");
     assert.deepEqual(bad.slice(0, 5), [], `${bad.length} samples above top - 0.3`);
   });
+
+  // T34: ground.js does not bank under ribbons yet (T35 item). Under a ribbon the ground is the ravine, far below the
+  // surface, so the test above passes for the wrong reason. This is the expectation the ground should meet, marked
+  // as a todo so the suite stays green until T35 lands it.
+  if (rail.length && solid.some((p) => p.type === "ribbon")) {
+    test(`${label}: ribbons bank up - ground 0.5 m past each ribbon edge is within 2 m of the surface (T35)`, { todo: "T35: ground.js has no ribbon banks yet; the ground drops under ribbons" }, () => {
+      const bad = [];
+      let n = 0;
+      for (const p of solid.filter((q) => q.type === "ribbon")) {
+        const rb = ribbonOf(p);
+        if (!rb) continue;
+        for (const q of sampleCentreline(rb, 2)) for (const side of [1, -1]) {
+          const off = rb.hw + 0.5;
+          const x = q.x - q.tz * side * off, z = q.z + q.tx * side * off;
+          const g = field.height(x, z);
+          if (!g) continue;
+          n++;
+          if (!(g.h >= q.y - 2)) bad.push(`h=${g.h.toFixed(2)} surface=${q.y.toFixed(2)} at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+        }
+      }
+      assert.ok(n > 0, "ribbon edge samples exist");
+      assert.deepEqual(bad.slice(0, 5), [], `${bad.length} edge samples more than 2 m below the surface`);
+    });
+  }
 
   test(`${label}: ground heights are finite along the rail and the band`, () => {
     let n = 0;

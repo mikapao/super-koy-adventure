@@ -1,0 +1,342 @@
+// Natural path v2 set pieces (team/02_design.md "Addendum (2026-12-04)"). Pure: no Babylon, no DOM.
+// Used by the assembler for stages with `"version": 2`. Same names and params as the v1 pieces (plus `curve`
+// and the v2 params noted below), but:
+//   - the cursor yaw is continuous; `bend` is an arc (radius >= 6 m, any angle) and `curve` wanders (S-bends);
+//   - the main path is `ribbon` pieces (smooth centre line, one elevation per point); slopes are eased
+//     (steepest ~0.3), steps become smooth slopes unless `stairs: true`;
+//   - no wall pieces: ribbon edges and ends are invisible walls unless marked open (gaps, side openings,
+//     moving-platform docks); stepping stones are `disc` pieces; stairs are `obox` pieces.
+// Each piece is (params, cursor) -> { path, pieces, rail, checkpoints?, enemies?, gems?, movers?, rollers?,
+// exit, breakStart?, breakEnd?, detour? }:
+//   path        main-path ribbons in walking order (the assembler joins them to their neighbours)
+//   pieces      everything else (side ribbons, discs, oboxes)
+//   breakStart  the section does not start with a ribbon at the cursor: the previous ribbon's end is opened
+//   breakEnd    the section does not end with a ribbon at the exit: the next ribbon's start is opened
+import { clamp, num, round, look, MAX_GAP, MAX_STEP } from "./util.js";
+import { frame2, createTracer, openSides, slopeLength, MIN_RADIUS } from "./path.js";
+import { MOVER, ROLL } from "../../logic/movers.js";
+import { createRibbon, ribbonPointAt } from "../ribbon.js";
+
+const widthOf = (p, d = 6) => clamp(num(p.width, d), 2, 30);
+const DEG = Math.PI / 180;
+const FLOOR_T = 1;   // thickness of stones and stair blocks below their top
+const WALL_H = 0.8;  // stair side walls stand this far above each step
+
+// Straight path. params: length (20), width (6), walls (true; false = both edges open), color.
+export function straight(params, cursor) {
+  const W = widthOf(params), L = clamp(num(params.length, 20), 1, 400);
+  const T = createTracer(cursor).line(L);
+  return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+// Arc bend. params: dir ("left" | "right", default "right"), angle (degrees, default 90, 5-180),
+// radius (centre-line radius, default max(8, width), never below 6 m or width / 2 + 1), width (6), walls, color.
+export function bend(params, cursor) {
+  const W = widthOf(params);
+  const R = Math.max(MIN_RADIUS, W / 2 + 1, num(params.radius, Math.max(8, W)));
+  const angle = clamp(num(params.angle, 90), 5, 180) * DEG * (params.dir === "left" ? -1 : 1);
+  const T = createTracer(cursor).arc(angle, R);
+  const L = Math.abs(angle) * R;
+  return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+// Gentle S-bends that end on the starting heading and line. params: length (30, 10-200), amplitude (degrees
+// of heading swing, default 20, 0-45; lowered so no part turns tighter than 6 m), waves (1, 1-8), dir ("left" |
+// "right": which way it swings first, default "right"), width (6), walls, color.
+export function curve(params, cursor) {
+  const W = widthOf(params), L = clamp(num(params.length, 30), 10, 200);
+  const waves = clamp(Math.round(num(params.waves, 1)), 1, 8);
+  const rMin = Math.max(MIN_RADIUS, W / 2 + 1);
+  const amp = Math.min(clamp(num(params.amplitude, 20), 0, 45) * DEG, L / (2 * Math.PI * waves * rMin));
+  const T = createTracer(cursor).wander(L, amp, waves, params.dir === "left" ? -1 : 1);
+  return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+// Straight path with a checkpoint in the middle. params: length (8), width (6), walls, color.
+export function checkpointPad(params, cursor) {
+  const W = widthOf(params), L = clamp(num(params.length, 8), 4, 100);
+  const T = createTracer(cursor).line(L);
+  const c = frame2(cursor).point(L / 2);
+  return {
+    path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(),
+    checkpoints: [{ x: c.x, y: c.y, z: c.z }], exit: T.exit(W),
+  };
+}
+
+// Straight path with a small nook off one side holding gems: a short side ribbon from an opening in the path's
+// edge (the opening and the nook's start are open). params: side ("left" | "right", default "left"),
+// length (10), width (6), nookWidth (4), nookDepth (4), gems (3), walls, color.
+export function sideNook(params, cursor) {
+  const F = frame2(cursor);
+  const W = widthOf(params), L = clamp(num(params.length, 10), 4, 100);
+  const nw = clamp(num(params.nookWidth, 4), 2, L);
+  const nd = clamp(num(params.nookDepth, 4), 1.5, 20);
+  const sideName = params.side === "right" ? "right" : "left";
+  const side = sideName === "right" ? 1 : -1;
+  const h = W / 2, ext = look(params);
+  const n0 = (L - nw) / 2, n1 = (L + nw) / 2;
+  const T = createTracer(cursor).line(L);
+  const main = T.ribbon(W, { openEdges: [...openSides(params, L), { from: n0, to: n1, side: sideName }] }, ext);
+  const a = F.point(L / 2, side * h), b = F.point(L / 2, side * (h + nd));
+  const nook = {
+    type: "ribbon", points: [{ x: a.x, z: a.z }, { x: b.x, z: b.z }], elev: [a.y, b.y], width: round(nw),
+    openStart: true, openEnd: false, openEdges: [], side: true, ...ext,
+  };
+  const count = clamp(Math.round(num(params.gems, 3)), 0, 10);
+  const gems = [];
+  for (let i = 0; i < count; i++) gems.push(F.point(n0 + (nw * (i + 1)) / (count + 1), side * (h + nd / 2)));
+  return { path: [main], pieces: [nook], rail: T.rail(), gems, exit: T.exit(W) };
+}
+
+// A wide stretch with enemies patrolling across the path. params: length (16), width (12), pathWidth (6, the
+// exit width used by the goal pad), enemies (2), patrol (4), walls, color. The narrower paths before and after
+// reach into it (see the assembler's joins), so no end walls are needed.
+export function enemyClearing(params, cursor) {
+  const F = frame2(cursor);
+  const W = clamp(num(params.width, 12), 4, 40), L = clamp(num(params.length, 16), 4, 200);
+  const pw = clamp(num(params.pathWidth, 6), 2, W);
+  const h = W / 2;
+  const T = createTracer(cursor).line(L);
+  const n = clamp(Math.round(num(params.enemies, 2)), 0, 8);
+  const reach = clamp(num(params.patrol, 4), 0, W - 2) / 2;
+  const enemies = [];
+  for (let i = 0; i < n; i++) {
+    const s = (L * (i + 1)) / (n + 1);
+    const mid = (i % 2 === 0 ? -1 : 1) * Math.min(W / 4, h - 1 - reach);
+    const p = F.point(s, mid), a = F.point(s, mid - reach), b = F.point(s, mid + reach);
+    enemies.push({ type: "blob", x: p.x, y: p.y, z: p.z, patrol: [{ x: a.x, z: a.z }, { x: b.x, z: b.z }] });
+  }
+  return {
+    path: [T.ribbon(W, { openEdges: openSides(params, L) }, { ...look(params), clearing: true })], pieces: [],
+    rail: T.rail(), enemies, exit: T.exit(pw),
+  };
+}
+
+// Platforms in a line with gaps (<= 2 m) between them; the ends at each gap are open.
+// params: gaps (3), gap (1.5, 0.5-2), platform (5), width (6), walls, color.
+export function gapRun(params, cursor) {
+  const W = widthOf(params);
+  const gaps = clamp(Math.round(num(params.gaps, 3)), 1, 20);
+  const gap = clamp(num(params.gap, 1.5), 0.5, MAX_GAP);
+  const P = clamp(num(params.platform, 5), 2, 50);
+  const T = createTracer(cursor);
+  const path = [];
+  for (let i = 0; i <= gaps; i++) {
+    T.line(P);
+    path.push(T.ribbon(W, { openStart: i > 0, openEnd: i < gaps, openEdges: openSides(params, P) }, look(params)));
+    if (i < gaps) T.skip(gap);
+  }
+  return { path, pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+// Irregular round stones (disc pieces) zig-zagging a little across the path, with a gap (<= 2 m edge to edge)
+// before, between and after them. params: count (4), stone (2, typical diameter, min 1.5), gap (1.2, max 2),
+// sway (0.6, side-to-side offset, capped so the centre line crosses every stone), color.
+const STONE_VAR = [0.05, 0.16, -0.1, 0.2, -0.04, 0.12, -0.14, 0.08, -0.08, 0.18];
+export function steppingStones(params, cursor) {
+  const F = frame2(cursor);
+  const n = clamp(Math.round(num(params.count, 4)), 1, 30);
+  const size = clamp(num(params.stone, 2), 1.5, 6);
+  const gap = clamp(num(params.gap, 1.2), 0.3, MAX_GAP);
+  const radii = [];
+  for (let i = 0; i < n; i++) radii.push(Math.max(0.75, (size / 2) * (1 + STONE_VAR[i % STONE_VAR.length])));
+  const sway = clamp(num(params.sway, 0.6), 0, Math.max(0, Math.min(...radii) - 0.45));
+  const pieces = [];
+  let s = gap + radii[0];
+  for (let i = 0; i < n; i++) {
+    const mid = (i % 2 === 0 ? -1 : 1) * sway;
+    pieces.push(F.disc(s, mid, radii[i], F.y, FLOOR_T, { ...look(params, "platform"), stone: true, seed: i }));
+    if (i < n - 1) {
+      const reach = gap + radii[i] + radii[i + 1], dl = 2 * sway; // edge-to-edge gap stays `gap`
+      s += Math.sqrt(reach * reach - dl * dl);
+    }
+  }
+  s += radii[n - 1] + gap;
+  const T = createTracer(cursor).line(s);
+  return { path: [], pieces, rail: T.rail(), exit: T.exit(), breakStart: true, breakEnd: true };
+}
+
+// A narrow plank path (closed edges: invisible rails). params: length (10), width (3), rails (true; false =
+// open edges), color. Marked `bridge: true` for rendering.
+export function bridge(params, cursor) {
+  const W = widthOf(params, 3), L = clamp(num(params.length, 10), 1, 100);
+  const T = createTracer(cursor).line(L);
+  const open = params.rails === false ? [{ from: 0, to: L, side: "both" }] : [];
+  return { path: [T.ribbon(W, { openEdges: open }, { ...look(params, "platform"), bridge: true })], pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+// Steps: a smooth eased slope rising steps * rise (rise per step <= 1 m) over steps * run metres, lengthened
+// when needed so it is never steeper than ~0.3. With `stairs: true`, real steps instead: oriented blocks
+// (rise <= 1 m each, so every step is a jump) with low side walls. params: steps (3), rise (0.5), run (3),
+// width (6), walls, stairs (false), color.
+function steps(params, cursor, dir) {
+  const W = widthOf(params), h = W / 2;
+  const n = clamp(Math.round(num(params.steps, 3)), 1, 20);
+  const rise = clamp(Math.abs(num(params.rise, 0.5)), 0.1, MAX_STEP) * dir;
+  const run = clamp(num(params.run, 3), 1.5, 30);
+  const total = round(n * rise);
+  if (!params.stairs) {
+    const L = Math.max(n * run, slopeLength(total));
+    const T = createTracer(cursor).line(L, total);
+    return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
+  }
+  const F = frame2(cursor);
+  const bottom = Math.min(F.y, F.y + total) - FLOOR_T;
+  const pieces = [];
+  for (let i = 0; i < n; i++) {
+    const top = F.y + (i + 1) * rise;
+    const s0 = i * run, s1 = (i + 1) * run;
+    pieces.push(F.obox(s0, s1, -h, h, top, bottom, { ...look(params), stair: true }));
+    if (params.walls !== false) {
+      pieces.push(F.obox(s0, s1, -h - 0.3, -h, top + WALL_H, bottom, { wall: true }));
+      pieces.push(F.obox(s0, s1, h, h + 0.3, top + WALL_H, bottom, { wall: true }));
+    }
+  }
+  const L = n * run;
+  const rail = [F.point(0), F.point(L, 0, total)];
+  return { path: [], pieces, rail, exit: F.cursor(L, 0, total, 0, W), breakStart: true, breakEnd: true };
+}
+
+export const stepsUp = (params, cursor) => steps(params, cursor, 1);
+export const stepsDown = (params, cursor) => steps(params, cursor, -1);
+
+// Eased slope. params: length (12), rise (2), width (6), walls, color. Lengthened when needed so the steepest
+// point is <= ~0.3 (the rise is kept).
+function ramp(params, cursor, dir) {
+  const W = widthOf(params);
+  const rise = Math.abs(num(params.rise, 2)) * dir;
+  const L = Math.max(clamp(num(params.length, 12), 2, 200), slopeLength(rise));
+  const T = createTracer(cursor).line(L, rise);
+  return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+export const rampUp = (params, cursor) => ramp(params, cursor, 1);
+export const rampDown = (params, cursor) => ramp(params, cursor, -1);
+
+// How far past the lead path's open end the platform centre stops (D) and how much of the mouth it covers.
+// Platform boxes are axis-aligned (collision.js), so at a turned yaw the platform is a square that reaches back
+// over the path end until it covers a `cover` m wide mouth centred on the path (box corners may overlap the
+// path, which is harmless: they are at path height).
+function dock(yaw, hx, hz, cover) {
+  const fx = Math.abs(Math.sin(yaw)), fz = Math.abs(Math.cos(yaw));
+  const rx = fz, rz = fx; // |right| components
+  let c = cover;
+  const lim = () => Math.min(fx > 1e-9 ? (hx - (c / 2) * rx) / fx : Infinity, fz > 1e-9 ? (hz - (c / 2) * rz) / fz : Infinity);
+  let D = lim();
+  if (D < 0) { c = 2 * Math.min(rx > 1e-9 ? hx / rx : Infinity, rz > 1e-9 ? hz / rz : Infinity); D = 0; }
+  return { D: Math.max(0, D), cover: c };
+}
+
+// A gap with a leaf platform sliding back and forth across it (any yaw). The lead path's end and the tail
+// path's start are open (docks). params: lead (3), tail (3), platform (3, length along the path), platformWidth
+// (3), travel (3, slide distance), period (6, 4-6 s), phase (0), width (6), walls, color.
+// Slide speed is kept <= 1.5 m/s by shortening `travel`; the ends pause 0.8 s.
+export function movingPlatform(params, cursor) {
+  const F = frame2(cursor);
+  const W = widthOf(params);
+  const lead = clamp(num(params.lead, 3), 1, 50);
+  const tail = clamp(num(params.tail, 3), 1, 50);
+  const P = clamp(num(params.platform, 3), 2, 6);
+  const PW = clamp(num(params.platformWidth, 3), 2, W);
+  const period = clamp(num(params.period, 6), MOVER.minPeriod, MOVER.maxPeriod);
+  const maxTravel = MOVER.maxSpeed * (period / 2 - MOVER.pause);
+  const travel = round(clamp(num(params.travel, 3), 1, maxTravel));
+  const yaw = F.yaw;
+  const q = Math.round(yaw / (Math.PI / 2));
+  const aligned = Math.abs(yaw - q * (Math.PI / 2)) < 1e-6;
+  const alongX = aligned && Math.abs(q) % 2 === 1;
+  // Platform size in world x / z: on a quarter-turn yaw the v1 shape (P along the path, PW across), otherwise a
+  // square as large as the larger side.
+  const S = Math.max(P, PW);
+  const w = aligned ? (alongX ? P : PW) : S, d = aligned ? (alongX ? PW : P) : S;
+  const { D } = dock(yaw, w / 2, d / 2, aligned ? PW : Math.min(PW, W));
+  const gap = round(2 * D + travel);
+  const T = createTracer(cursor);
+  T.line(lead);
+  const near = T.ribbon(W, { openEnd: true, openEdges: openSides(params, lead) }, look(params));
+  T.skip(gap).line(tail);
+  const far = T.ribbon(W, { openStart: true, openEdges: openSides(params, tail) }, look(params));
+  const a = F.point(lead + D), b = F.point(lead + D + travel);
+  const mover = { from: a, to: b, w: round(w), h: 0.4, d: round(d), period, pause: MOVER.pause, phase: num(params.phase, 0) };
+  if (params.color) mover.color = params.color;
+  return { path: [near, far], pieces: [], rail: T.rail(), movers: [mover], exit: T.exit(W) };
+}
+
+// A lane where one log at a time appears at the far end, shakes for 1.5 s, then rolls toward the start.
+// params: length (16, 10-40), width (6), speed (2, 1-3 m/s), radius (0.4, 0.3-0.5), rest (2), walls, color.
+export function rollingLane(params, cursor) {
+  const F = frame2(cursor);
+  const W = widthOf(params);
+  const L = clamp(num(params.length, 16), 10, 40);
+  const T = createTracer(cursor).line(L);
+  const roller = {
+    from: F.point(L - 1.2), to: F.point(0.6),
+    length: round(Math.max(1, W - 1)),
+    radius: clamp(num(params.radius, 0.4), 0.3, 0.5),
+    speed: clamp(num(params.speed, 2), ROLL.minSpeed, ROLL.maxSpeed),
+    rest: clamp(num(params.rest, ROLL.rest), 1, 10),
+  };
+  return {
+    path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(),
+    rollers: [roller], exit: T.exit(W),
+  };
+}
+
+// An optional detour beside the main path: a side ribbon leaves the main path's edge through an opening near the
+// start (heading straight out), bends round (corner radius up to sideWidth / 2 + hedge), runs alongside and comes
+// back in through a second opening near the end. Both openings and both ends of the side ribbon are open; the strip
+// between the paths (the hedge) is not walkable, so closed edges keep Mikoy on either path. The rail stays on the
+// main path. params: side ("left" | "right", default "left"), length (16, main straight; adjusted so the detour is
+// 10-25 m), width (6), sideWidth (3, 2-6; also the width of each opening), hedge (1.5, 0.6-3, gap between the
+// paths), gems (3, 2-4), walls, color.
+export const DETOUR_MIN = 10, DETOUR_MAX = 25;
+const IN = 1; // the openings start this far from the ends of the main straight
+export function gemSidePath(params, cursor) {
+  const F = frame2(cursor);
+  const W = widthOf(params);
+  const sw = clamp(num(params.sideWidth, 3), 2, 6);
+  const sep = clamp(num(params.hedge, 1.5), 0.6, 3);
+  const sideName = params.side === "right" ? "right" : "left";
+  const side = sideName === "right" ? 1 : -1;
+  const h = W / 2, D = sep + sw / 2, rhoMin = sw / 2 + 0.5;
+  const minL = 2 * IN + sw + 2 * rhoMin;
+  const shape = (L) => {
+    const run = L - 2 * IN - sw; // between the two legs' centre lines
+    const rho = clamp(run / 2, rhoMin, D);
+    return { rho, run, detour: 2 * (D - rho) + Math.PI * rho + Math.max(0, run - 2 * rho) };
+  };
+  const solve = (target) => { // smallest L with detour >= target (detour grows with L)
+    let lo = minL, hi = 400;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (shape(m).detour < target) lo = m; else hi = m; }
+    return hi;
+  };
+  let L = Math.max(minL, clamp(num(params.length, 16), 4, 400));
+  if (shape(L).detour < DETOUR_MIN) L = solve(DETOUR_MIN);
+  if (shape(L).detour > DETOUR_MAX) L = Math.max(minL, solve(DETOUR_MAX) - 1e-6);
+  L = round(L);
+  const { rho, run } = shape(L);
+  const s1 = IN + sw / 2, s2 = s1 + run;
+  const ext = look(params);
+
+  const T = createTracer(cursor).line(L);
+  const main = T.ribbon(W, {
+    openEdges: [
+      ...openSides(params, L),
+      { from: s1 - sw / 2, to: s1 + sw / 2, side: sideName },
+      { from: s2 - sw / 2, to: s2 + sw / 2, side: sideName },
+    ],
+  }, ext);
+  const start = F.point(s1, side * h);
+  const quarter = Math.PI / 2;
+  const S = createTracer({ x: start.x, y: start.y, z: start.z, yaw: F.yaw + side * quarter });
+  S.line(D - rho).arc(-side * quarter, rho).line(Math.max(0, run - 2 * rho)).arc(-side * quarter, rho).line(D - rho);
+  const sideRb = S.ribbon(sw, { openStart: true, openEnd: true }, { ...ext, side: true });
+  const geo = createRibbon(sideRb);
+  const n = clamp(Math.round(num(params.gems, 3)), 2, 4);
+  const gems = [];
+  for (let i = 0; i < n; i++) {
+    const p = ribbonPointAt(geo, geo.length * (0.2 + (0.6 * (i + 0.5)) / n));
+    gems.push({ x: round(p.x), y: round(p.y), z: round(p.z) });
+  }
+  return { path: [main], pieces: [sideRb], rail: T.rail(), gems, detour: round(geo.length), exit: T.exit(W) };
+}

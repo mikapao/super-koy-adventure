@@ -1,6 +1,7 @@
 {
  "id": "sections-demo",
  "name": "Set-piece demo",
+ "version": 2,
  "theme": "forest",
  "start": { "x": 0, "y": 0, "z": 0, "yaw": 0 },
  "sections": [

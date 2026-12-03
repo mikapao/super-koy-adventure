@@ -32,18 +32,6 @@ const MAX_SIM_S = 1500;    // generous: a 5.6 km stage at sprint speed is about 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
 
-// Surface height of a ramp under (x, z), or -Infinity. Written from the ramp's from/to and width.
-function rampTop(p, x, z) {
-  const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z;
-  const len = Math.hypot(dx, dz);
-  const ux = dx / len, uz = dz / len;
-  const ox = x - p.from.x, oz = z - p.from.z;
-  const a = ox * ux + oz * uz;
-  const t = oz * ux - ox * uz;
-  if (a < 0 || a > len || Math.abs(t) > p.w / 2) return -Infinity;
-  return p.from.y + ((p.to.y - p.from.y) * a) / len;
-}
-
 // Runs one stage file with the speed-run bot. Returns the outcome, falls, and the first time each checkpoint lit.
 function speedRun(file) {
   const stage = assembleStage(read(`../${file}`));
@@ -66,16 +54,6 @@ function speedRun(file) {
     return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f, t: c.t };
   }
 
-  // Highest walkable surface under (x, z). Walls and barriers are not walkable; seams are (floor height).
-  function topAt(x, z) {
-    let best = -Infinity;
-    for (const p of stage.pieces) {
-      if (p.type === "ramp") best = Math.max(best, rampTop(p, x, z));
-      else if (!p.wall && !p.barrier && Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2) best = Math.max(best, p.y + p.h / 2);
-    }
-    return best;
-  }
-
   const world = createWorld({ player: cfg.player, pieces: stage.pieces });
   const ctrl = createController(cfg);
   const loop = createLoop();
@@ -96,7 +74,9 @@ function speedRun(file) {
     dx /= len; dz /= len;
 
     // Gap or step ahead along the walking direction: drop, missing ground, or a ledge higher than walkable.
-    const ahead = topAt(pos.x + dx * PROBE, pos.z + dz * PROBE);
+    // T34: the surface comes from world.groundHeight (ribbons, discs and stair blocks as well as boxes), one metre
+    // above the feet so a ledge up to about 1 m is seen.
+    const ahead = world.groundHeight(pos.x + dx * PROBE, pos.z + dz * PROBE, pos.y + 1);
     const hazard = ahead === -Infinity || ahead < pos.y - 0.3 || ahead > pos.y + 0.12;
     input.moveX = dx;
     input.moveY = dz;
