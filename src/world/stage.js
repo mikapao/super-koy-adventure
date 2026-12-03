@@ -1,8 +1,8 @@
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
 import { createWorld } from "./collision.js";
 import { resolveTheme } from "./themes.js";
 import { assembleStage } from "./assemble.js";
+import { createChunks } from "./chunks.js";
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -12,9 +12,9 @@ export async function fetchStage(id) {
 }
 
 // Builds a stage from its JSON (raw `pieces`, or `sections` assembled by assemble.js). `playerSpec` is config.player (for the collision world).
-// Static pieces (floors, ramps, walls) are merged into one mesh per material, so a whole stage is a
-// handful of draw calls. Returns:
-//   { world, rail, checkpoints, goal, enemyDefs, gemDefs, dispose(), id, name, theme, spawn, killY, pieces }
+// Static pieces (floors, ramps, walls) are merged into one mesh per material per chunk (chunks.js), so the
+// active part of a stage is a handful of draw calls. Returns:
+//   { world, rail, checkpoints, goal, enemyDefs, gemDefs, update(x, z), chunkCounts(), dispose(), id, name, theme, spawn, killY, pieces }
 // rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
 // goal = { x, y, z, radius, height }; enemyDefs = the stage's enemy spawn definitions (built in T08).
 export function buildStage(scene, stageJson, playerSpec) {
@@ -22,29 +22,21 @@ export function buildStage(scene, stageJson, playerSpec) {
   const theme = resolveTheme(stage.theme); // name or old object form -> full theme
   const nodes = [];
 
-  // One mesh per piece first, then merge by material.
-  const byMaterial = new Map();
-  stage.pieces.forEach((p, i) => {
-    // Invisible collision-only pieces: barriers (tall walls) and seams (assembler, safe ground). Not rendered.
-    if (p.barrier || p.seam) return;
-    // A piece may name a theme colour role (e.g. "platform") instead of a colour.
-    const piece = !p.color && p.role && theme[p.role] ? { ...p, color: theme[p.role] } : p;
-    const m = piece.type === "ramp" && Math.abs(piece.to.z - piece.from.z) > 1e-9
-      ? buildTurnedRamp(scene, piece, theme, i)
-      : buildPiece(scene, piece, theme, i);
-    if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
-    byMaterial.get(m.material).push(m);
+  // Meshes are built per ~40 m chunk of rail (chunks.js); only chunks near Mikoy are enabled. Barriers and seams
+  // (invisible collision-only pieces) are skipped by the chunk planner.
+  const chunks = createChunks({
+    pieces: stage.pieces,
+    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
+    stageId: stage.id,
+    buildPiece(p, i) {
+      // A piece may name a theme colour role (e.g. "platform") instead of a colour.
+      const piece = !p.color && p.role && theme[p.role] ? { ...p, color: theme[p.role] } : p;
+      return piece.type === "ramp" && Math.abs(piece.to.z - piece.from.z) > 1e-9
+        ? buildTurnedRamp(scene, piece, theme, i)
+        : buildPiece(scene, piece, theme, i);
+    },
   });
-  let n = 0;
-  for (const [material, meshes] of byMaterial) {
-    const merged = Mesh.MergeMeshes(meshes, true, false, undefined, false, false);
-    merged.name = `stage-${stage.id}-${n++}`;
-    merged.material = material;
-    merged.metadata = { track: true };
-    merged.freezeWorldMatrix();
-    merged.computeWorldMatrix(true); // so rays work before the first render
-    nodes.push(merged);
-  }
+  chunks.update(stage.spawn.x, stage.spawn.z); // so the start is built before the first frame
 
   const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c, theme));
   checkpoints.forEach((c) => nodes.push(...c.meshes));
@@ -64,7 +56,11 @@ export function buildStage(scene, stageJson, playerSpec) {
     goal: { radius: 1.5, height: 2, ...stage.goal },
     enemyDefs: stage.enemies || [],
     gemDefs: stage.gems || [], // gem spots from set pieces ({ x, y, z }, y = floor top); not drawn yet
+    // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
+    update(x, z) { chunks.update(x, z); },
+    chunkCounts: () => chunks.counts(),
     dispose() {
+      chunks.dispose();
       nodes.forEach((m) => m.dispose());
       goalVisual.materials.forEach((m) => m.dispose());
     },

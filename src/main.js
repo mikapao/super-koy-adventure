@@ -46,6 +46,31 @@ const stats = createStats(0); // 0 = page-open time on the performance clock
 const canvas = document.getElementById("game");
 const { engine, scene } = createEngine(canvas);
 
+// ?stats second line: draw calls, active triangles and stage chunks (under the fps overlay from createStats).
+const renderInfo = (() => {
+  if (!new URLSearchParams(location.search).has("stats")) return { frame() {}, setStage() {} };
+  const el = document.createElement("div");
+  el.style.cssText = "position:fixed;top:72px;left:4px;z-index:10;padding:4px 6px;background:rgba(0,0,0,.55);color:#fff;font:11px/1.4 monospace;white-space:pre;pointer-events:none;border-radius:4px";
+  document.body.appendChild(el);
+  let last = 0, stageRef = null;
+  return {
+    setStage(s) { stageRef = s; },
+    frame() {
+      const now = performance.now();
+      if (now - last < 250) return;
+      last = now;
+      const dc = engine._drawCalls ? engine._drawCalls.current : 0;
+      const meshes = scene.getActiveMeshes().length;
+      const c = stageRef ? stageRef.chunkCounts() : null;
+      el.textContent = `draw calls ${dc || meshes}
+meshes ${meshes}
+triangles ${Math.round(scene.getActiveIndices() / 3)}` +
+        (c ? `
+chunks ${c.active}/${c.chunks} (built ${c.built})` : "");
+    },
+  };
+})();
+
 async function boot() {
   buildLight(scene, config.world);
 
@@ -127,7 +152,7 @@ async function boot() {
     bolts.clear();
     sparkles.clear();
     lockMarker.hide();
-    if (stage) { stage.dispose(); stage = null; }
+    if (stage) { stage.dispose(); stage = null; renderInfo.setStage(null); }
     player.setEnabled(false);
     shadow.setEnabled(false);
   }
@@ -154,6 +179,7 @@ async function boot() {
     clearScreen.hide();
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
+    renderInfo.setStage(stage);
     applyTheme(stage.theme);
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
@@ -167,6 +193,8 @@ async function boot() {
     yaw = 0;
     player.rotation.y = 0;
     respawn(-1);
+    faceAlongRail(); // spawn facing follows the rail (m2a-test starts along +x)
+    stage.update(pos.x, pos.z);
     setState("playing");
   }
 
@@ -217,14 +245,19 @@ async function boot() {
 
   // Result of hit()/fall(): at 0 hearts the player comes back at the checkpoint with full hearts.
   // A fall that leaves hearts ("respawn") returns to the last safe ground, facing along the rail.
+  // Turn Mikoy to face along the rail at her current position.
+  function faceAlongRail() {
+    const t = closestOnRail(stage.rail, pos).tangent;
+    if (Math.hypot(t.x, t.z) > 0.01) { yaw = Math.atan2(t.x, t.z); player.rotation.y = yaw; }
+  }
+
   function applyHealthResult(result) {
     if (result === "depleted") refill(health);
     if (result === "depleted" || result === "respawn") {
       const sp = result === "respawn" ? safePoint(safeGround) : null;
       if (sp) {
-        const t = closestOnRail(stage.rail, sp).tangent;
         respawnAt(sp);
-        if (Math.hypot(t.x, t.z) > 0.01) { yaw = Math.atan2(t.x, t.z); player.rotation.y = yaw; }
+        faceAlongRail();
       } else {
         respawn(checkpoint);
       }
@@ -387,6 +420,7 @@ async function boot() {
     if (state !== "playing" || !stage) return; // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
     if (state !== "playing") return;
+    stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     updateCombat(dt);
     if (state !== "playing") return;
     // Blink while invulnerable after a hit.
@@ -399,6 +433,7 @@ async function boot() {
   engine.runRenderLoop(() => {
     scene.render();
     stats.frame();
+    renderInfo.frame();
   });
 
   // ---- Start ----

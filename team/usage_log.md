@@ -41,3 +41,4 @@
 | 2026-12-03 | T21 done; before T22 | 5h ~18%, weekly 5% | |
 | 2026-12-03 | T22 done; before T23 (Opus) | 5h ~22%, weekly 5% | |
 | 2026-12-03 | T23 done; before T24 | 5h ~30%, weekly 6% | |
+| 2026-12-03 | T24 + T25 done; M2a build loop complete | | 5h ~39%, weekly 8% |
