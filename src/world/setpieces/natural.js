@@ -88,6 +88,35 @@ export function sideNook(params, cursor) {
   return { path: [main], pieces: [nook], rail: T.rail(), gems, exit: T.exit(W) };
 }
 
+const KINDS = ["mushroom", "sprout", "stump"];
+const PATROL_GAP = 30, PATROL_MARGIN = 4, PATROL_MIN_W = 5;
+
+// Roadside patrols along a plain wide ribbon (stage option `enemyDensity`, 1 = default, 0 = none): one enemy about
+// every PATROL_GAP / density m (never closer than 8 m), alternating sides, patrolling along the path. Nothing within
+// PATROL_MARGIN m of either end (gaps, jumps, neighbours), and nothing on ribbons narrower than PATROL_MIN_W, side
+// ribbons, bridges or platforms. `seed` rotates the kind order.
+export function roadsidePatrols(rb, density, seed = 0) {
+  const out = [];
+  if (!(density > 0) || rb.width < PATROL_MIN_W || rb.openStart || rb.openEnd || rb.bridge || rb.side || rb.role === "platform") return out;
+  const geo = createRibbon(rb);
+  const step = Math.max(8, PATROL_GAP / density), reach = 2;
+  const lat = Math.min(rb.width / 2 - 1.5, rb.width / 4 + 0.5);
+  const usable = geo.length - 2 * PATROL_MARGIN - 2 * reach;
+  if (usable < 0) return out;
+  const n = Math.min(Math.floor(geo.length / step), Math.floor(usable / 8) + 1);
+  for (let i = 0; i < n; i++) {
+    const s = PATROL_MARGIN + reach + (n === 1 ? usable / 2 : (usable * i) / (n - 1) );
+    const side = (i % 2 === 0 ? -1 : 1) * lat;
+    const at = (u) => {
+      const p = ribbonPointAt(geo, u);
+      return { x: round(p.x + p.tz * side), y: p.y, z: round(p.z - p.tx * side) };
+    };
+    const c = at(s), a = at(s - reach), b = at(s + reach);
+    out.push({ type: "blob", kind: KINDS[(i + seed) % KINDS.length], x: c.x, y: round(c.y), z: c.z, patrol: [{ x: a.x, z: a.z }, { x: b.x, z: b.z }] });
+  }
+  return out;
+}
+
 // A wide stretch with enemies patrolling across the path. params: length (16), width (12), pathWidth (6, the
 // exit width used by the goal pad), enemies (2), patrol (4), walls, color. The narrower paths before and after
 // reach into it (see the assembler's joins), so no end walls are needed.
@@ -104,7 +133,8 @@ export function enemyClearing(params, cursor) {
     const s = (L * (i + 1)) / (n + 1);
     const mid = (i % 2 === 0 ? -1 : 1) * Math.min(W / 4, h - 1 - reach);
     const p = F.point(s, mid), a = F.point(s, mid - reach), b = F.point(s, mid + reach);
-    enemies.push({ type: "blob", x: p.x, y: p.y, z: p.z, patrol: [{ x: a.x, z: a.z }, { x: b.x, z: b.z }] });
+    const kind = KINDS[(i + Math.round(Math.abs(cursor.x + cursor.z))) % KINDS.length];
+    enemies.push({ type: "blob", kind, x: p.x, y: p.y, z: p.z, patrol: [{ x: a.x, z: a.z }, { x: b.x, z: b.z }] });
   }
   return {
     path: [T.ribbon(W, { openEdges: openSides(params, L) }, { ...look(params), clearing: true })], pieces: [],

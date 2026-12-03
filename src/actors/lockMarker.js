@@ -20,7 +20,7 @@ export function createLockMarker(scene, color = "#ffe27a") {
     update(target, dt) {
       if (!target || !target.alive) { ring.setEnabled(false); return; }
       ring.setEnabled(true);
-      ring.position.set(target.x, target.y + 1.6, target.z);
+      ring.position.set(target.x, target.y + (target.height ?? 1.3) + 0.3, target.z);
       ring.rotation.x = 0.35; // slightly tilted so it reads as a ring from the follow camera
       ring.rotation.y += 2.2 * dt;
     },

@@ -16,6 +16,7 @@
 // assembler adds hidden "seam" boxes ({ seam: true }, not rendered) straddling every seam between touching
 // floors with the same top, reaching SEAM_REACH into each side, so a seam reads as solid ground.
 import { ALL_SETPIECES as SETPIECES, SETPIECES_V2 } from "./setpieces/index.js";
+import { roadsidePatrols } from "./setpieces/natural.js";
 import { frame, quarter, QUARTER, WALL_T, num, round } from "./setpieces/util.js";
 import { frame2, OVERLAP, ribbonLength } from "./setpieces/path.js";
 
@@ -104,6 +105,7 @@ export function assembleStage(json) {
 //   - a section with breakStart / breakEnd (stepping stones, stairs) opens the neighbouring ribbon end.
 // The start and the far end of the goal pad are closed ribbon ends (no wall pieces). Main-path ribbons come
 // first in `pieces` (so they are the "home" ribbon where side ribbons overlap them), then the other pieces.
+const PATROL_SECTIONS = new Set(["straight", "bend", "curve"]);
 const LOOK_KEYS = ["color", "role", "bridge", "clearing", "side"];
 const sameLook = (a, b) => LOOK_KEYS.every((k) => a[k] === b[k]);
 const near = (a, b) => Math.abs(a - b) < 1e-4;
@@ -114,6 +116,7 @@ function assembleV2(json) {
   const F0 = frame2(cursor);
   const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [];
   let openNext = false; // the previous section ended with a break: the next ribbon's start is open
+  const density = json.enemyDensity === undefined ? 1 : num(json.enemyDensity, 1); // roadside patrols (0 = none)
 
   // Joins ribbon b (the next main-path ribbon) onto the last one.
   function join(b) {
@@ -172,6 +175,9 @@ function assembleV2(json) {
     const fn = sec && SETPIECES_V2[sec.type];
     if (!fn) throw new Error(`Stage "${json.id}": section ${i} has unknown type "${sec && sec.type}"`);
     const out = fn(sec, cursor);
+    if (density > 0 && PATROL_SECTIONS.has(sec.type) && out.path.length === 1 && !sec.noPatrols) {
+      out.enemies = [...(out.enemies || []), ...roadsidePatrols(out.path[0], density, i)];
+    }
     add(out);
     cursor = out.exit;
   });

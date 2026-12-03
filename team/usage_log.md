@@ -61,3 +61,5 @@
 | 2026-12-04 | T35 built; before Tester | 5h 82%, weekly 27% | |
 | 2026-12-04 | T35 test FAIL (edging ends); rework | | |
 | 2026-12-04 | T35 done | | 5h ~87%%, weekly ~28%% |
+| 2026-12-04 | before T36 (owner 95%% rule) | 5h 88%%, weekly 27%% | |
+| 2026-12-04 | T36 done; STOP until 5h reset (21:30 UTC). Next: T32 | | 5h ~91%%, weekly 28%% |
