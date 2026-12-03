@@ -48,3 +48,5 @@
 | 2026-12-03 | T28 built; before Tester | 5h 65%, weekly 11% | |
 | 2026-12-03 | T29 built; before Tester (haiku) | 5h 75%%, weekly 13%% | |
 | 2026-12-03 | T29 done; pausing new tasks until 5h reset (16:20 UTC) | | 5h 77%, weekly 13% |
+| 2026-12-03 | Owner override: 'Ignore until 95%' (start/continue work until 5h reaches 95%) ; before T30 | 5h 81%, weekly 13% | |
+| 2026-12-03 | T30 done; STOP: next task (T31, Opus) would pass the owner's 95% line; resume after 5h reset (16:20 UTC) | | 5h ~87%, weekly 14% |

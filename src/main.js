@@ -20,6 +20,7 @@ import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
 import { createGems } from "./actors/gems.js";
 import { createEnemies } from "./actors/enemies/index.js";
+import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
@@ -123,6 +124,7 @@ async function boot() {
   const lockMarker = createLockMarker(scene);
   let gems = null; // gems of the loaded stage (state lives for the run, so respawns keep collected gems gone)
   let enemies = null; // walker enemies of the loaded stage (mushroom / sprout / stump)
+  let animals = null; // decorative forest animals (bunny, fawn, owl, butterflies, fireflies)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
@@ -166,6 +168,7 @@ async function boot() {
   function unloadStage() {
     if (enemies) { enemies.dispose(); enemies = null; }
     if (gems) { gems.dispose(); gems = null; }
+    if (animals) { animals.dispose(); animals = null; }
     if (platforms) { platforms.dispose(); platforms = null; }
     if (rollers) { rollers.dispose(); rollers = null; }
     bolts.clear();
@@ -207,6 +210,7 @@ async function boot() {
     enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
+    animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); });
     player.setEnabled(true);
     refill(health);
@@ -476,6 +480,7 @@ async function boot() {
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);
+    if (animals) animals.update(dt, pos.x, pos.z);
     updateCombat(dt);
     if (state !== "playing") return;
     // Blink while invulnerable after a hit.
