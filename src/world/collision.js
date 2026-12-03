@@ -85,5 +85,25 @@ export function createWorld(spec) {
     return { grounded };
   }
 
-  return { move, groundedAt, groundHeight: (x, z, feet) => groundHeight(x, z, feet, LEDGE, SLOPE_SNAP) };
+  // Distance (m, in x/z) from pos to the nearest edge of the walkable piece(s) under the feet. Overlapping
+  // pieces at the same height count as one surface (the best of them). Ramps count only their long sides.
+  // Returns 0 when nothing is under the feet.
+  function distanceToEdge(pos) {
+    let best = 0;
+    for (const b of boxes) {
+      if (Math.abs(b.y1 - pos.y) > 0.3) continue;
+      const d = Math.min(pos.x - b.x0, b.x1 - pos.x, pos.z - b.z0, b.z1 - pos.z);
+      if (d > best) best = d;
+    }
+    for (const q of ramps) {
+      if (pos.x <= q.x0 || pos.x >= q.x1) continue;
+      const u = (pos.x - q.fx) / (q.tx - q.fx);
+      if (Math.abs(q.fy + (q.ty - q.fy) * u - pos.y) > 0.3) continue;
+      const d = Math.min(pos.z - q.z0, q.z1 - pos.z);
+      if (d > best) best = d;
+    }
+    return best;
+  }
+
+  return { move, groundedAt, distanceToEdge, groundHeight: (x, z, feet) => groundHeight(x, z, feet, LEDGE, SLOPE_SNAP) };
 }

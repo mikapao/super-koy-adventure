@@ -12,6 +12,7 @@ import { readInput } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
+import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { createShooter, tryShoot, pickTarget, AIM } from "./logic/shot.js";
 import { createLockMarker } from "./actors/lockMarker.js";
@@ -97,6 +98,7 @@ async function boot() {
   let yaw = 0;
   let checkpoint = -1; // -1 = the stage spawn point
   let shootHeld = false;
+  const safeGround = createSafeGround();
   let gameTime = 0; // seconds of unpaused play; drives the invulnerability timer
   let airTime = 0; // seconds since the feet last touched the ground (animation only)
   let hurtTime = 0, shootTime = 0; // remaining seconds of the hurt flinch / shoot pose
@@ -199,6 +201,12 @@ async function boot() {
 
   function respawn(index) {
     const c = (index >= 0 && stage.checkpoints[index]) || stage.spawn;
+    resetSafeGround(safeGround);
+    respawnAt({ x: c.x, y: c.y, z: c.z });
+  }
+
+  // Puts the feet at p (a little above, so they settle onto the floor) and clears motion.
+  function respawnAt(c) {
     pos.x = c.x; pos.y = c.y + 0.05; pos.z = c.z;
     player.position.set(c.x, pos.y + half, c.z);
     ctrl.vx = ctrl.vy = ctrl.vz = 0;
@@ -208,10 +216,18 @@ async function boot() {
   }
 
   // Result of hit()/fall(): at 0 hearts the player comes back at the checkpoint with full hearts.
+  // A fall that leaves hearts ("respawn") returns to the last safe ground, facing along the rail.
   function applyHealthResult(result) {
     if (result === "depleted") refill(health);
     if (result === "depleted" || result === "respawn") {
-      respawn(checkpoint);
+      const sp = result === "respawn" ? safePoint(safeGround) : null;
+      if (sp) {
+        const t = closestOnRail(stage.rail, sp).tangent;
+        respawnAt(sp);
+        if (Math.hypot(t.x, t.z) > 0.01) { yaw = Math.atan2(t.x, t.z); player.rotation.y = yaw; }
+      } else {
+        respawn(checkpoint);
+      }
       grantInvuln(health, gameTime); // a fresh 1.5 s window so nothing hurts right after coming back
     }
     hud.setHearts(health.hearts);
@@ -341,7 +357,10 @@ async function boot() {
       player.rotation.y = yaw;
     }
 
-    // Fall: -1 heart, back to the last checkpoint (full hearts if that was the last one).
+    // Remember safe ground (grounded, >= 0.6 m from an edge; no moving platforms exist yet).
+    if (out.vy <= 0 && stage.world.groundedAt(pos)) noteGrounded(safeGround, pos, stage.world.distanceToEdge(pos), false, gameTime);
+
+    // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
     if (player.position.y < stage.killY) applyHealthResult(fall(health, gameTime));
 
     // Checkpoints: light and store
