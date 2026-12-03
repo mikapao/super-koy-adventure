@@ -86,12 +86,13 @@ test("closestOnRail: spec, point at the corridor entrance (z=45) is on the strai
 
 // ---- cameraTarget ----
 
-test("cameraTarget: straight rail, player at z=30 sits 7 m back and 3.5 m up", () => {
+test("cameraTarget: straight rail, player at z=10 sits 5 m back and 2.8 m up", () => {
+  // T22 (design section 4): distance 7 -> 5 m, height 3.5 -> 2.8 m, lookHeight 0.8 -> 0.6 m.
   const t = cameraTarget(STRAIGHT, { x: 0, y: 0, z: 10 }, spec);
-  assert.ok(near(t.position.x, 0) && near(t.position.z, 3), JSON.stringify(t.position));
-  assert.ok(near(t.position.y, 3.5), `y=${t.position.y}`);
+  assert.ok(near(t.position.x, 0) && near(t.position.z, 5), JSON.stringify(t.position));
+  assert.ok(near(t.position.y, 2.8), `y=${t.position.y}`);
   assert.ok(near(t.lookAt.z, 13), `lookAt z=${t.lookAt.z}`);
-  assert.ok(near(t.lookAt.y, 0.8));
+  assert.ok(near(t.lookAt.y, 0.6), `lookAt y=${t.lookAt.y}`);
 });
 
 test("cameraTarget: accepts the whole spec or spec.camera", () => {
@@ -102,8 +103,8 @@ test("cameraTarget: accepts the whole spec or spec.camera", () => {
 
 test("cameraTarget: player height raises camera and look point by the same amount", () => {
   const t = cameraTarget(STRAIGHT, { x: 0, y: 1, z: 10 }, spec);
-  assert.ok(near(t.position.y, 4.5), `y=${t.position.y}`);
-  assert.ok(near(t.lookAt.y, 1.8), `lookY=${t.lookAt.y}`);
+  assert.ok(near(t.position.y, 3.8), `y=${t.position.y}`);   // 1 + 2.8
+  assert.ok(near(t.lookAt.y, 1.6), `lookY=${t.lookAt.y}`);   // 1 + 0.6
 });
 
 test("cameraTarget: lateral offset is half the player's offset from the rail", () => {
@@ -151,15 +152,15 @@ test("cameraTarget: walking backwards across the spec corridor keeps forward dir
   }
 });
 
-test("cameraTarget: corner, camera sits 7 m back on the previous leg, looks round the corner", () => {
-  // Player at (-5,0,10) on the second leg, arc t=15. Camera at t=8 -> (0,z=8). Look at t=18 -> (-8,z=10).
+test("cameraTarget: corner, camera sits 5 m back on the previous leg, looks round the corner", () => {
+  // Player at (-5,0,10) on the second leg, arc t=15. Camera at t=10 -> (0,z=10). Look at t=18 -> (-8,z=10).
   const t = cameraTarget(CORNER, { x: -5, y: 0, z: 10 }, spec);
-  assert.ok(near(t.position.x, 0) && near(t.position.z, 8), JSON.stringify(t.position));
+  assert.ok(near(t.position.x, 0) && near(t.position.z, 10), JSON.stringify(t.position));
   assert.ok(near(t.lookAt.x, -8) && near(t.lookAt.z, 10), JSON.stringify(t.lookAt));
 });
 
 test("cameraTarget: spec start, camera may extend behind the start (recorded behaviour)", () => {
-  // At the spawn point z=2 the camera wants t=-5. railPointAt extrapolates backwards, so z=-5.
+  // At the spawn point z=2 the camera wants t=-3 (5 m back). railPointAt extrapolates backwards, so z=-3.
   const t = cameraTarget(RAIL, { x: 0, y: 0, z: 2 }, spec);
-  assert.ok(near(t.position.z, -5), `camera z=${t.position.z}`);
+  assert.ok(near(t.position.z, -3), `camera z=${t.position.z}`);
 });

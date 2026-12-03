@@ -39,3 +39,4 @@
 | 2026-12-03 | T19 done; before T20 | 5h 13%, weekly 4% | |
 | 2026-12-03 | T20 done | | 5h ~16%, weekly 5% |
 | 2026-12-03 | T21 done; before T22 | 5h ~18%, weekly 5% | |
+| 2026-12-03 | T22 done; before T23 (Opus) | 5h ~22%, weekly 5% | |

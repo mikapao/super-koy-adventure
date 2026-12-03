@@ -75,7 +75,7 @@ async function boot() {
   const pos = { x: 0, y: 0, z: 0 }; // feet position; the player node is half a body higher
 
   // ---- Camera ----
-  const cam = new UniversalCamera("cam", new Vector3(0, 5, -7), scene);
+  const cam = new UniversalCamera("cam", new Vector3(0, 4, -5), scene);
   cam.fov = (config.camera.fov * Math.PI) / 180;
   cam.minZ = 0.1;
   cam.maxZ = 200;

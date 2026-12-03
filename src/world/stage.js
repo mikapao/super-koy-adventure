@@ -23,6 +23,7 @@ export function buildStage(scene, stage, playerSpec) {
   // One mesh per piece first, then merge by material.
   const byMaterial = new Map();
   stage.pieces.forEach((p, i) => {
+    if (p.barrier) return; // invisible collision wall: collision.js uses the piece, nothing is rendered
     const m = buildPiece(scene, p, theme, i);
     if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
     byMaterial.get(m.material).push(m);

@@ -16,10 +16,10 @@
   "color": "#ff9ec7"
  },
  "camera": {
-  "distance": 7,
-  "height": 3.5,
+  "distance": 5,
+  "height": 2.8,
   "lookAhead": 3,
-  "lookHeight": 0.8,
+  "lookHeight": 0.6,
   "lateralFollow": 0.5,
   "smoothing": 8,
   "minDistance": 2,

@@ -26,6 +26,11 @@ export function buildLight(scene, world) {
   l.diffuse = Color3.FromHexString(world.lightColor);
   l.specular = Color3.Black();
   l.intensity = 0.9;
+  // Soft back/rim light from behind-above the game camera's view, so Mikoy's back is not dark. Low intensity keeps overall brightness.
+  const rim = new DirectionalLight("rim", new Vector3(0.2, -0.5, 1).normalize(), scene);
+  rim.diffuse = Color3.FromHexString("#ffffff");
+  rim.specular = Color3.Black();
+  rim.intensity = 0.3;
   return l;
 }
 
