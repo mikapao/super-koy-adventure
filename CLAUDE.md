@@ -20,7 +20,7 @@ All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
 ## Status
 Stack: **Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app (decided 2026-12-02).
 Game v1 plan approved (`team/01_plan.md`): milestones M1 Foundation → M2 Forest → M3 Snow + Candy → M4 Polish.
-Current: **M1 Foundation** on branch `milestone/m1-foundation` (not pushed), tasks T05-T10 built; Mikoy rebuilt from the owner's turnaround `team/art/mikoy-turnaround.jpg` in T11-T18 (final, 5,715 tris). Open: owner approval of plan revision 1 (`team/01_plan.md`), first push/cloud APK build, M1 play test.
+Current: **M2a Systems** on branch `milestone/m2a-systems` (cut from `milestone/m1-foundation`, neither pushed), design `team/02_design.md`, tasks T19-T25. Plan revision 1 approved 2026-12-03. M1 (T05-T18) built incl. final Mikoy (5,715 tris); M1 first push/cloud APK build and play test still open.
 `proto/` is the earlier movement prototype, kept as reference only (don't edit).
 
 ## Commands (repo root, from T05 on)
