@@ -44,3 +44,4 @@
 | 2026-12-03 | T24 + T25 done; M2a build loop complete | | 5h ~39%, weekly 8% |
 | 2026-12-03 | M2b inputs gathered; before M2b design | 5h ~41%, weekly 8% | |
 | 2026-12-03 | T26 built; before Tester | 5h 49%%, weekly 9%% | |
+| 2026-12-03 | T27 done | | 5h ~55%%, weekly 10%% |

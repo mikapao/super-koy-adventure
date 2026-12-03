@@ -10,13 +10,19 @@ export function nextStage(stageId) {
 }
 
 export function createProgress(storage) {
-  const p = { storage, unlocked: [STAGE_ORDER[0]] };
+  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {} }; // gems: best gem count per stage id
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     const data = raw ? JSON.parse(raw) : null;
     if (data && Array.isArray(data.unlocked)) {
       for (const id of data.unlocked) {
         if (STAGE_ORDER.includes(id) && !p.unlocked.includes(id)) p.unlocked.push(id);
+      }
+    }
+    if (data && data.gems && typeof data.gems === "object" && !Array.isArray(data.gems)) {
+      for (const id of STAGE_ORDER) {
+        const n = data.gems[id];
+        if (Number.isInteger(n) && n > 0) p.gems[id] = n;
       }
     }
   } catch (e) { /* unreadable save: start fresh */ }
@@ -33,8 +39,28 @@ export function completeStage(p, stageId) {
   const next = nextStage(stageId);
   let added = null;
   if (next && !p.unlocked.includes(next)) { p.unlocked.push(next); added = next; }
-  try {
-    if (p.storage) p.storage.setItem(STORAGE_KEY, JSON.stringify({ unlocked: p.unlocked }));
-  } catch (e) { /* storage full or blocked: progress lasts for this session only */ }
+  save(p);
   return added;
+}
+
+// The saved shape stays { unlocked } until a gem count exists, then { unlocked, gems: { stageId: best } }.
+function save(p) {
+  try {
+    const data = { unlocked: p.unlocked };
+    if (Object.keys(p.gems || {}).length) data.gems = p.gems;
+    if (p.storage) p.storage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) { /* storage full or blocked: progress lasts for this session only */ }
+}
+
+// Best number of gems found in a stage (0 if none yet).
+export function bestGems(p, stageId) {
+  return (p.gems && Object.hasOwn(p.gems, stageId) && p.gems[stageId]) || 0;
+}
+
+// Keeps the best count per stage and saves. Returns the best count after the update.
+export function recordGems(p, stageId, count) {
+  if (!STAGE_ORDER.includes(stageId) || !Number.isInteger(count) || count < 0) return bestGems(p, stageId);
+  if (!p.gems) p.gems = {};
+  if (count > bestGems(p, stageId)) { p.gems[stageId] = count; save(p); }
+  return bestGems(p, stageId);
 }

@@ -18,9 +18,10 @@ import { createShooter, tryShoot, pickTarget, AIM } from "./logic/shot.js";
 import { createLockMarker } from "./actors/lockMarker.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
+import { createGems } from "./actors/gems.js";
 import { createEnemies } from "./actors/enemyBlob.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
@@ -49,13 +50,16 @@ const { engine, scene } = createEngine(canvas);
 
 // ?stats second line: draw calls, active triangles and stage chunks (under the fps overlay from createStats).
 const renderInfo = (() => {
-  if (!new URLSearchParams(location.search).has("stats")) return { frame() {}, setStage() {} };
+  if (!new URLSearchParams(location.search).has("stats")) return { begin() {}, frame() {}, setStage() {} };
   const el = document.createElement("div");
   el.style.cssText = "position:fixed;top:72px;left:4px;z-index:10;padding:4px 6px;background:rgba(0,0,0,.55);color:#fff;font:11px/1.4 monospace;white-space:pre;pointer-events:none;border-radius:4px";
   document.body.appendChild(el);
   let last = 0, stageRef = null;
   return {
     setStage(s) { stageRef = s; },
+    // Babylon only resets its draw-call counter when told to (SceneInstrumentation does it); without this it
+    // would add up every frame.
+    begin() { if (engine._drawCalls) engine._drawCalls.fetchNewFrame(); },
     frame() {
       const now = performance.now();
       if (now - last < 250) return;
@@ -116,6 +120,7 @@ async function boot() {
   const sparkles = createSparklePool(scene);
   const bolts = createBoltPool(scene, sparkles);
   const lockMarker = createLockMarker(scene);
+  let gems = null; // gems of the loaded stage (state lives for the run, so respawns keep collected gems gone)
   let enemies = null; // blob enemies of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
@@ -158,6 +163,7 @@ async function boot() {
 
   function unloadStage() {
     if (enemies) { enemies.dispose(); enemies = null; }
+    if (gems) { gems.dispose(); gems = null; }
     bolts.clear();
     sparkles.clear();
     lockMarker.hide();
@@ -195,6 +201,7 @@ async function boot() {
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
     enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);
+    gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); });
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);
@@ -349,6 +356,7 @@ async function boot() {
       shootTime = 0.3;
       sfx.shot();
     }
+    if (gems) gems.update(dt, feet);
     enemies.update(dt, feet);
     bolts.update(dt, enemies.list, (e) => {
       const r = enemies.damage(e, 1);
@@ -432,9 +440,11 @@ async function boot() {
     const g = stage.goal;
     if (Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
       completeStage(progress, stage.id);
+      const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
+      recordGems(progress, stage.id, found);
       sfx.clear();
       setState("clear");
-      clearScreen.show({ hasNext: !!nextStage(stage.id) });
+      clearScreen.show({ hasNext: !!nextStage(stage.id), gemsFound: found, gemsTotal: total });
     }
   }
 
@@ -458,6 +468,7 @@ async function boot() {
   });
 
   engine.runRenderLoop(() => {
+    renderInfo.begin();
     scene.render();
     stats.frame();
     renderInfo.frame();
