@@ -45,3 +45,4 @@
 | 2026-12-03 | M2b inputs gathered; before M2b design | 5h ~41%, weekly 8% | |
 | 2026-12-03 | T26 built; before Tester | 5h 49%%, weekly 9%% | |
 | 2026-12-03 | T27 done | | 5h ~55%%, weekly 10%% |
+| 2026-12-03 | T28 built; before Tester | 5h 65%, weekly 11% | |

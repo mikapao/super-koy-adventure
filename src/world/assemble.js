@@ -7,12 +7,15 @@
 //   start: { x, y, z, yaw }  first cursor (default origin, yaw 0 = facing +z; yaw snaps to quarter turns)
 //   spawn, goal, killY      override the generated spawn (2 m in), goal (on the goal pad), killY (lowest floor - 8)
 //   goalPad: { length }      the closing straight that holds the goal (default 8 m)
-//   pieces, checkpoints, enemies, gems  extra raw entries, appended after the assembled ones
+//   pieces, checkpoints, enemies, gems, movers, rollers  extra raw entries, appended after the assembled ones
+//
+// Moving set pieces (T28) add `movers` (moving platform defs) and `rollers` (rolling lane defs), see
+// logic/movers.js. They are not in `pieces`: collision.js and actors/hazards.js handle them over time.
 //
 // Safe ground (T21): distanceToEdge treats the seam between two touching floor boxes as an edge. So the
 // assembler adds hidden "seam" boxes ({ seam: true }, not rendered) straddling every seam between touching
 // floors with the same top, reaching SEAM_REACH into each side, so a seam reads as solid ground.
-import { SETPIECES } from "./setpieces/index.js";
+import { ALL_SETPIECES as SETPIECES } from "./setpieces/index.js";
 import { frame, quarter, QUARTER, WALL_T, num, round } from "./setpieces/util.js";
 
 export const SEAM_REACH = 1.2; // >= 2 x safeGround MIN_EDGE (0.6), so the whole band around a seam is safe
@@ -24,7 +27,7 @@ export function assembleStage(json) {
   const s0 = json.start || {};
   let cursor = { x: num(s0.x, 0), y: num(s0.y, 0), z: num(s0.z, 0), yaw: quarter(s0.yaw) * QUARTER };
   const F0 = frame(cursor);
-  const pieces = [], rail = [], checkpoints = [], enemies = [], gems = [];
+  const pieces = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [];
 
   // Back wall behind the start, as wide as the first section.
   const W0 = num(json.sections[0] && json.sections[0].width, 6);
@@ -39,6 +42,8 @@ export function assembleStage(json) {
     if (out.checkpoints) checkpoints.push(...out.checkpoints);
     if (out.enemies) enemies.push(...out.enemies);
     if (out.gems) gems.push(...out.gems);
+    if (out.movers) movers.push(...out.movers);
+    if (out.rollers) rollers.push(...out.rollers);
   };
 
   json.sections.forEach((sec, i) => {
@@ -62,6 +67,8 @@ export function assembleStage(json) {
   if (Array.isArray(json.checkpoints)) checkpoints.push(...json.checkpoints);
   if (Array.isArray(json.enemies)) enemies.push(...json.enemies);
   if (Array.isArray(json.gems)) gems.push(...json.gems);
+  if (Array.isArray(json.movers)) movers.push(...json.movers);
+  if (Array.isArray(json.rollers)) rollers.push(...json.rollers);
 
   pieces.push(...seamPieces(pieces));
 
@@ -80,6 +87,8 @@ export function assembleStage(json) {
     checkpoints,
     enemies,
     gems,
+    movers,
+    rollers,
     goal,
   };
 }

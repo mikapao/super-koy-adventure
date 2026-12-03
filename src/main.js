@@ -20,6 +20,7 @@ import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
 import { createGems } from "./actors/gems.js";
 import { createEnemies } from "./actors/enemyBlob.js";
+import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
@@ -122,6 +123,7 @@ async function boot() {
   const lockMarker = createLockMarker(scene);
   let gems = null; // gems of the loaded stage (state lives for the run, so respawns keep collected gems gone)
   let enemies = null; // blob enemies of the loaded stage
+  let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
   const sfx = createSfx((() => { try { return window.localStorage; } catch (e) { return null; } })());
@@ -164,6 +166,8 @@ async function boot() {
   function unloadStage() {
     if (enemies) { enemies.dispose(); enemies = null; }
     if (gems) { gems.dispose(); gems = null; }
+    if (platforms) { platforms.dispose(); platforms = null; }
+    if (rollers) { rollers.dispose(); rollers = null; }
     bolts.clear();
     sparkles.clear();
     lockMarker.hide();
@@ -201,12 +205,15 @@ async function boot() {
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
     enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);
+    platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
+    rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); });
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);
     hud.show();
     gameTime = 0;
+    stage.world.update(0); // moving platforms back to their start
     checkpoint = -1;
     yaw = 0;
     player.rotation.y = 0;
@@ -346,7 +353,9 @@ async function boot() {
   // Magic shot, bolts, enemies and enemy contact. Runs once per rendered frame while playing.
   function updateCombat(dt) {
     const feet = { x: pos.x, y: pos.y, z: pos.z };
-    const lockTarget = pickTarget(feet, yaw, enemies.list, AIM); // the enemy the next shot would hit
+    // Shot targets: enemies and rolling logs.
+    const targets = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
+    const lockTarget = pickTarget(feet, yaw, targets(), AIM); // the enemy the next shot would hit
     lockMarker.update(lockTarget, dt);
     if (shootHeld && tryShoot(shooter, gameTime)) {
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -358,12 +367,18 @@ async function boot() {
     }
     if (gems) gems.update(dt, feet);
     enemies.update(dt, feet);
-    bolts.update(dt, enemies.list, (e) => {
-      const r = enemies.damage(e, 1);
+    rollers.update(dt, feet);
+    bolts.update(dt, targets(), (e) => {
+      const r = e.roller ? rollers.damage(e) : enemies.damage(e, 1);
       if (r === "defeated") sfx.poof(); else sfx.hit();
       return r;
     });
     sparkles.update(dt);
+    // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
+    if (rollers.touching(feet, P)) {
+      damagePlayer();
+      if (state !== "playing") return;
+    }
     for (const e of enemies.list) {
       if (!canHurt(e)) continue;
       if (Math.hypot(e.x - pos.x, e.z - pos.z) < ENEMY.radius + P.radius && pos.y < e.y + 1.2 && pos.y + P.height > e.y) {
@@ -400,6 +415,8 @@ async function boot() {
     const mx = fx * inp.y + fz * inp.x;
     const mz = fz * inp.y - fx * inp.x;
 
+    // Moving platforms slide to the current time and carry Mikoy when she rides one.
+    stage.world.update(gameTime, pos);
     const grounded = stage.world.groundedAt(pos);
     airTime = grounded ? 0 : airTime + dt;
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: inp.sprint }, dt, grounded);
@@ -421,8 +438,8 @@ async function boot() {
       player.rotation.y = yaw;
     }
 
-    // Remember safe ground (grounded, >= 0.6 m from an edge; no moving platforms exist yet).
-    if (out.vy <= 0 && stage.world.groundedAt(pos)) noteGrounded(safeGround, pos, stage.world.distanceToEdge(pos), false, gameTime);
+    // Remember safe ground (grounded, >= 0.6 m from an edge, not on a moving platform).
+    if (out.vy <= 0 && stage.world.groundedAt(pos)) noteGrounded(safeGround, pos, stage.world.distanceToEdge(pos), stage.world.onMover(pos), gameTime);
 
     // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
     if (player.position.y < stage.killY) applyHealthResult(fall(health, gameTime));
@@ -458,6 +475,7 @@ async function boot() {
     loop.frame(dt, readInput(), physicsStep);
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
+    platforms.update(gameTime);
     updateCombat(dt);
     if (state !== "playing") return;
     // Blink while invulnerable after a hit.

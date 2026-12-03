@@ -1,0 +1,21 @@
+{
+ "id": "t28-demo",
+ "name": "T28 demo",
+ "theme": "forest",
+ "start": { "x": 0, "y": 0, "z": 0, "yaw": 0 },
+ "sections": [
+  { "type": "straight", "length": 6 },
+  { "type": "movingPlatform" },
+  { "type": "straight", "length": 4 },
+  { "type": "bend", "dir": "right" },
+  { "type": "movingPlatform", "travel": 2.5, "period": 5, "phase": 2 },
+  { "type": "straight", "length": 4 },
+  { "type": "rollingLane", "length": 16 },
+  { "type": "straight", "length": 4 },
+  { "type": "bend", "dir": "left" },
+  { "type": "gemSidePath", "side": "left", "gems": 3 },
+  { "type": "rollingLane", "length": 12, "speed": 3 },
+  { "type": "gemSidePath", "side": "right", "gems": 4, "length": 30 },
+  { "type": "straight", "length": 6 }
+ ]
+}

@@ -16,7 +16,9 @@ export async function fetchStage(id) {
 // Builds a stage from its JSON (raw `pieces`, or `sections` assembled by assemble.js). `playerSpec` is config.player (for the collision world).
 // Static pieces (floors, ramps, walls) are merged into one mesh per material per chunk (chunks.js), so the
 // active part of a stage is a handful of draw calls. Returns:
-//   { world, rail, checkpoints, goal, enemyDefs, gemDefs, update(x, z), chunkCounts(), dispose(), id, name, theme, spawn, killY, pieces }
+//   { world, rail, checkpoints, goal, enemyDefs, gemDefs, moverDefs, rollerDefs, update(x, z), chunkCounts(), dispose(),
+//     id, name, theme, spawn, killY, pieces }
+// moverDefs / rollerDefs = moving platform and rolling lane defs (logic/movers.js); drawn by actors/hazards.js.
 // rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
 // goal = { x, y, z, radius, height }; enemyDefs = the stage's enemy spawn definitions (built in T08).
 export function buildStage(scene, stageJson, playerSpec) {
@@ -53,11 +55,13 @@ export function buildStage(scene, stageJson, playerSpec) {
     killY: stage.killY,
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
     pieces: stage.pieces,
-    world: createWorld({ player: playerSpec, pieces: stage.pieces }),
+    world: createWorld({ player: playerSpec, pieces: stage.pieces, movers: stage.movers || [] }),
     checkpoints,
     goal: { radius: 1.5, height: 2, ...stage.goal },
     enemyDefs: stage.enemies || [],
-    gemDefs: stage.gems || [], // gem spots from set pieces ({ x, y, z }, y = floor top); not drawn yet
+    gemDefs: stage.gems || [], // gem spots ({ x, y, z }, y = floor top); drawn by actors/gems.js
+    moverDefs: stage.movers || [],
+    rollerDefs: stage.rollers || [],
     // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
     update(x, z) { chunks.update(x, z); },
     chunkCounts: () => chunks.counts(),
