@@ -52,3 +52,4 @@
 | 2026-12-03 | T30 done; STOP: next task (T31, Opus) would pass the owner's 95% line; resume after 5h reset (16:20 UTC) | | 5h ~87%, weekly 14% |
 | 2026-12-03 | Owner: 'Go T31' at 5h 87%% (above the 95%% line risk accepted by owner) | 5h 87%%, weekly 14%% | |
 | 2026-12-03 | T31 built; STOPPED at 5h 95%% (Tester for T31 pending) | | 5h 95%%, weekly 15%% |
+| 2026-12-03 | Owner: hide floating sky (T31b task written); still paused at 95% | | |
