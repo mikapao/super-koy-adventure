@@ -130,3 +130,17 @@ Every design is checked to stay original (no resemblance to licensed characters)
 - **Falls:** back to the last safe ground, costs 1 heart; all hearts lost → checkpoint.
 - **Palettes:** as proposed (Polybius + Fizzy Drink accents / Claw Machine / Sugar Rush / Neon Hearts).
 - **3D assets:** owner will attach a turnaround image reference first; the method is decided after the team sees it.
+
+---
+
+## M2b decisions (owner, 2026-12-03)
+- **Gate 2 for M1 + M2a deferred** ("not good enough for APK release, continue development first"): no push yet.
+- **Enemies:** team designs them (original). **At least 3 enemy variants per stage.** Forest: **all walkers, 3 looks**
+  (same gentle patrol behaviour, three different designs and sizes).
+- **Animals (decorative, never in the way):** bunnies, fawn/deer, owls, butterflies & fireflies.
+- **Challenges to fill the >= 2 min segments:** gem side paths, rolling hazards (slow, clearly warned), moving platforms.
+  (Bouncy mushrooms: not chosen.)
+- **Gems:** counted and shown only on the stage-clear screen (as planned).
+- **Sound:** soft magical chimes (bells, sparkles, soft pops), synthesized; music still in M4.
+- **Decor:** giant trees, glowing mushrooms, crystal flowers (never blocking the path).
+- **Mist:** soft mint mist from ~40 m to hide pop-in.

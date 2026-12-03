@@ -43,4 +43,4 @@ music, settings, iPhone web app (M4).
 12. Colours are bold but calm; nothing flashes.
 
 ## Owner decision
-_GATE 2: record the owner's verdict (accept / send back) with date._
+**2026-12-03, owner:** "Not good enough for APK release. Let's continue development first." Gate 2 deferred: no push, no APK. Development continues to M2b; the play test happens later.
