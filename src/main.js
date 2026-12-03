@@ -19,7 +19,7 @@ import { createLockMarker } from "./actors/lockMarker.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
 import { createGems } from "./actors/gems.js";
-import { createEnemies } from "./actors/enemyBlob.js";
+import { createEnemies } from "./actors/enemies/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
@@ -122,7 +122,7 @@ async function boot() {
   const bolts = createBoltPool(scene, sparkles);
   const lockMarker = createLockMarker(scene);
   let gems = null; // gems of the loaded stage (state lives for the run, so respawns keep collected gems gone)
-  let enemies = null; // blob enemies of the loaded stage
+  let enemies = null; // walker enemies of the loaded stage (mushroom / sprout / stump)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
@@ -381,7 +381,7 @@ async function boot() {
     }
     for (const e of enemies.list) {
       if (!canHurt(e)) continue;
-      if (Math.hypot(e.x - pos.x, e.z - pos.z) < ENEMY.radius + P.radius && pos.y < e.y + 1.2 && pos.y + P.height > e.y) {
+      if (Math.hypot(e.x - pos.x, e.z - pos.z) < (e.radius ?? ENEMY.radius) + P.radius && pos.y < e.y + (e.height ?? 1.2) && pos.y + P.height > e.y) {
         damagePlayer();
         if (state !== "playing") return;
       }

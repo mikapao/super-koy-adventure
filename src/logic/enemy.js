@@ -1,6 +1,6 @@
-// Pure placeholder-blob enemy rules. No Babylon, no DOM.
+// Pure walker enemy rules. No Babylon, no DOM.
 // States: idle -> wobble (0.6 s telegraph) -> hop toward the player (1.5 m/s) -> idle; patrols between its
-// patrol points while the player is far away. 2 HP; at 0 HP it goes to "poof" (alive = false) and is
+// patrol points while the player is far away. 2 HP (1 for the pebble sprout); at 0 HP it goes to "poof" (alive = false) and is
 // flagged `removed` once the poof has played.
 
 export const ENEMY = {
@@ -16,14 +16,24 @@ export const ENEMY = {
   flashTime: 0.2,
 };
 
-// def: { id?, x, y?, z, patrol?: [{x, z}, ...] }
+// Forest looks (T29). Only the HP differs here; size and pace are visual details in actors/enemies/.
+// An unknown or missing kind is a mushroom.
+export const ENEMY_KINDS = {
+  mushroom: { hp: 2 },
+  sprout: { hp: 1 },
+  stump: { hp: 2 },
+};
+
+// def: { id?, kind?: "mushroom" | "sprout" | "stump", x, y?, z, patrol?: [{x, z}, ...] }
 export function createEnemy(def) {
+  const kind = Object.hasOwn(ENEMY_KINDS, def.kind) ? def.kind : "mushroom";
   const patrol = Array.isArray(def.patrol) && def.patrol.length > 1 ? def.patrol.map((p) => ({ x: p.x, z: p.z })) : null;
   return {
     id: def.id,
     type: def.type || "blob",
+    kind,
     x: def.x, y: def.y || 0, z: def.z,
-    hp: ENEMY.hp,
+    hp: ENEMY_KINDS[kind].hp,
     alive: true,
     removed: false,
     state: "idle",

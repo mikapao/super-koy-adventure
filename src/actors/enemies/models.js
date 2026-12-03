@@ -1,0 +1,254 @@
+// Geometry for the three forest walker looks (T29): grumpy mushroom, pebble sprout, mossy stump.
+// Original designs, low-poly and flat-shaded like Mikoy: every triangle has its own 3 vertices, its face normal and one
+// colour (vertex colours, soft "lit from above" shading baked in). Pure geometry data, no Babylon.
+// buildKind(kind, theme) -> { body, feet, leaf? } ; each part is { p, n, c } (positions, normals, RGBA colours).
+//   body  the body with the face, root at the feet, facing +Z
+//   feet  ONE foot centred on its origin (the actor places two)
+//   leaf  (sprout only) the leaf sprout, origin at its base (it sways)
+
+const rgb = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
+
+// Fixed natural colours; theme colours are used for the small magic accents (bud, flower) and for hit/poof in the actor.
+const C = {
+  eye: "#3b2d3f", shine: "#ffffff", blush: "#f4a3bf", brow: "#5a3c3a", mouth: "#4a2f35",
+  cap: "#e5484d", capDark: "#c93a44", spot: "#fff3dc", stem: "#f6e7cf", gill: "#ecc9a0", shoe: "#9b6b4a",
+  stone: "#b7b1c8", stoneDark: "#9a94ad", leaf: "#6fd27e", leafDark: "#4cb866", pebbleFoot: "#7d7690",
+  bark: "#9a6b47", barkDark: "#7f5639", wood: "#efd09c", woodRing: "#d9b47e", moss: "#57b86a", mossLight: "#7ccf83",
+  stumpFoot: "#6b4630",
+};
+
+function geo() { return { p: [], n: [], c: [] }; }
+
+// Triangle a,b,c with one colour. If `expect` is given the winding is flipped so the normal points along it.
+function tri(g, a, b, c, col, expect) {
+  const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2];
+  const vx = c[0] - b[0], vy = c[1] - b[1], vz = c[2] - b[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; // Babylon face normal: cross(a - b, c - b)
+  const len = Math.hypot(nx, ny, nz);
+  if (len < 1e-12) return;
+  nx /= len; ny /= len; nz /= len;
+  if (expect && nx * expect[0] + ny * expect[1] + nz * expect[2] < 0) { [b, c] = [c, b]; nx = -nx; ny = -ny; nz = -nz; }
+  for (const v of [a, b, c]) { g.p.push(v[0], v[1], v[2]); g.n.push(nx, ny, nz); g.c.push(col[0], col[1], col[2], 1); }
+}
+
+// Rotates (pitch about X: +Y leans to +Z; roll about Z: +X side up; then yaw about Y: +Z turns to +X) and moves the
+// vertices added since `from` (a vertex index).
+function place(g, from, { pitch = 0, roll = 0, yaw = 0, at = [0, 0, 0] } = {}) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll), cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const rot = (x, y, z) => {
+    [y, z] = [y * cp - z * sp, y * sp + z * cp];
+    [x, y] = [x * cr - y * sr, x * sr + y * cr];
+    return [x * cy + z * sy, y, -x * sy + z * cy];
+  };
+  for (let i = from * 3; i < g.p.length; i += 3) {
+    const p = rot(g.p[i], g.p[i + 1], g.p[i + 2]);
+    const n = rot(g.n[i], g.n[i + 1], g.n[i + 2]);
+    g.p[i] = p[0] + at[0]; g.p[i + 1] = p[1] + at[1]; g.p[i + 2] = p[2] + at[2];
+    g.n[i] = n[0]; g.n[i + 1] = n[1]; g.n[i + 2] = n[2];
+  }
+}
+const mark = (g) => g.p.length / 3;
+
+// Lathe around Y. rings top to bottom (outer surface): { y, r | rx+rz (number or fn(theta, j)), c (band colour), oz? }.
+// A ring with r = 0 closes the shape (apex). theta is measured from +Z (front) towards +X.
+function lathe(g, rings, sides, rot = 0) {
+  const pts = rings.map((ring) => {
+    const row = [];
+    for (let j = 0; j < sides; j++) {
+      const th = rot + (Math.PI * 2 * j) / sides;
+      const val = (v) => (typeof v === "function" ? v(th, j) : v);
+      const rx = val(ring.rx ?? ring.r), rz = val(ring.rz ?? ring.r);
+      row.push([rx * Math.sin(th) + (ring.ox || 0), ring.y, rz * Math.cos(th) + (ring.oz || 0)]);
+    }
+    return row;
+  });
+  const rad = (v) => Math.hypot(v[0], v[2]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const col = rgb(rings[i].c);
+    for (let j = 0; j < sides; j++) {
+      const j2 = (j + 1) % sides;
+      const A = pts[i][j], B = pts[i][j2], Cc = pts[i + 1][j2], D = pts[i + 1][j];
+      const cx = (A[0] + B[0] + Cc[0] + D[0]) / 4, cz = (A[2] + B[2] + Cc[2] + D[2]) / 4;
+      const cl = Math.hypot(cx, cz) || 1;
+      const dy = (Cc[1] + D[1] - A[1] - B[1]) / 2;
+      const dr = (rad(Cc) + rad(D) - rad(A) - rad(B)) / 2;
+      const e = [(cx / cl) * -dy, dr, (cz / cl) * -dy];
+      tri(g, A, B, Cc, col, e);
+      tri(g, A, Cc, D, col, e);
+    }
+  }
+  return g;
+}
+
+// Low-poly ellipsoid centred on the origin. jitter (0..) makes it lumpy (deterministic).
+function ellipsoid(g, rx, ry, rz, sides, stacks, c, jitter = 0, cBottom = c) {
+  const rings = [];
+  for (let i = 0; i <= stacks; i++) {
+    const ph = (Math.PI * i) / stacks, s = Math.sin(ph);
+    const k = (j) => 1 + jitter * Math.sin(i * 12.9898 + j * 78.233) * (i > 0 && i < stacks ? 1 : 0);
+    rings.push({ y: ry * Math.cos(ph), rx: (th, j) => rx * s * k(j), rz: (th, j) => rz * s * k(j), c: i < stacks / 2 ? c : cBottom });
+  }
+  return lathe(g, rings, sides);
+}
+
+function box(g, w, h, d, c) {
+  const x = w / 2, y = h / 2, z = d / 2, col = rgb(c);
+  const v = (sx, sy, sz) => [sx * x, sy * y, sz * z];
+  const quad = (a, b, cc, dd, n) => { tri(g, a, b, cc, col, n); tri(g, a, cc, dd, col, n); };
+  quad(v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1), [0, 0, 1]);
+  quad(v(-1, -1, -1), v(1, -1, -1), v(1, 1, -1), v(-1, 1, -1), [0, 0, -1]);
+  quad(v(-1, 1, -1), v(1, 1, -1), v(1, 1, 1), v(-1, 1, 1), [0, 1, 0]);
+  quad(v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1), [0, -1, 0]);
+  quad(v(1, -1, -1), v(1, 1, -1), v(1, 1, 1), v(1, -1, 1), [1, 0, 0]);
+  quad(v(-1, -1, -1), v(-1, 1, -1), v(-1, 1, 1), v(-1, -1, 1), [-1, 0, 0]);
+  return g;
+}
+
+// Flat ellipse facing +Z (blush).
+function disc(g, rx, ry, k, c) {
+  const col = rgb(c);
+  for (let i = 0; i < k; i++) {
+    const a0 = (Math.PI * 2 * i) / k, a1 = (Math.PI * 2 * (i + 1)) / k;
+    tri(g, [0, 0, 0], [rx * Math.cos(a0), ry * Math.sin(a0), 0], [rx * Math.cos(a1), ry * Math.sin(a1), 0], col, [0, 0, 1]);
+  }
+  return g;
+}
+
+// A little frown: an arch (upside-down U) facing +Z, centred on its top. r = arch radius, w = line width.
+function frown(g, r, w, c, segs = 4, spread = 1.1) {
+  const col = rgb(c);
+  const pt = (a, rr) => [rr * Math.cos(a), rr * Math.sin(a) - r, 0];
+  for (let i = 0; i < segs; i++) {
+    const a0 = Math.PI / 2 - spread + (2 * spread * i) / segs, a1 = Math.PI / 2 - spread + (2 * spread * (i + 1)) / segs;
+    tri(g, pt(a0, r - w / 2), pt(a0, r + w / 2), pt(a1, r + w / 2), col, [0, 0, 1]);
+    tri(g, pt(a0, r - w / 2), pt(a1, r + w / 2), pt(a1, r - w / 2), col, [0, 0, 1]);
+  }
+  return g;
+}
+
+// The shared face: two big eyes with a shine, grumpy brows (inner ends lower), a small frown and blush.
+// Placed on a round surface: f = { y, r (surface radius at y), eye (half spacing, radians), size, browTilt, mouthY, mouthR }.
+function face(g, f) {
+  const s = f.size;
+  const onSurface = (build, th, y, out = 0) => {
+    const m = mark(g);
+    build();
+    place(g, m, { yaw: th, at: [Math.sin(th) * (f.r + out), y, Math.cos(th) * (f.r + out)] });
+  };
+  for (const side of [-1, 1]) {
+    const th = side * f.eye;
+    onSurface(() => {
+      ellipsoid(g, 0.07 * s, 0.09 * s, 0.04 * s, 8, 3, C.eye);
+      const m = mark(g);
+      ellipsoid(g, 0.026 * s, 0.03 * s, 0.012 * s, 5, 2, C.shine);
+      place(g, m, { at: [-0.022 * s, 0.032 * s, 0.035 * s] });
+    }, th, f.y, -0.01);
+    onSurface(() => {
+      const m = mark(g);
+      box(g, 0.11 * s, 0.026 * s, 0.03 * s, C.brow);
+      place(g, m, { roll: side * f.browTilt });
+    }, th * 1.05, f.y + 0.13 * s, 0.005);
+    onSurface(() => disc(g, 0.055 * s, 0.03 * s, 6, C.blush), side * f.eye * 1.75, f.y - 0.085 * s, 0.006);
+  }
+  onSurface(() => frown(g, f.mouthR, 0.02 * s, C.mouth), 0, f.mouthY, 0.008);
+}
+
+// Baked facet shading (model space): mostly lit from above, so the low-poly facets read from any side.
+function shade(g) {
+  for (let i = 0, v = 0; i < g.p.length; i += 3, v += 4) {
+    const s = 0.82 + 0.16 * g.n[i + 1] + 0.08 * g.n[i] + 0.03 * g.n[i + 2];
+    g.c[v] = Math.min(1, g.c[v] * s); g.c[v + 1] = Math.min(1, g.c[v + 1] * s); g.c[v + 2] = Math.min(1, g.c[v + 2] * s);
+  }
+  return g;
+}
+
+// ---- 1. Grumpy mushroom (medium): chubby cream stem with the face, a red droopy-tipped cap with cream spots ----
+function mushroom() {
+  const g = geo();
+  lathe(g, [
+    { y: 0.76, r: 0, c: C.stem }, { y: 0.76, r: 0.3, c: C.stem }, { y: 0.6, r: 0.4, c: C.stem },
+    { y: 0.42, r: 0.43, c: C.stem }, { y: 0.24, r: 0.39, c: C.stem }, { y: 0.1, r: 0.29, c: C.stem }, { y: 0.08, r: 0 },
+  ], 10);
+  const rim = (th) => 0.68 * (1 + 0.05 * Math.cos(6 * th));
+  lathe(g, [
+    { y: 1.25, r: 0, oz: -0.07, c: C.cap }, { y: 1.22, r: 0.1, oz: -0.06, c: C.cap }, { y: 1.1, r: 0.29, oz: -0.02, c: C.cap },
+    { y: 0.9, r: 0.5, c: C.cap }, { y: 0.76, r: rim, c: C.capDark }, { y: 0.72, r: (th) => rim(th) * 0.92, c: C.gill },
+    { y: 0.78, r: 0.3, c: C.gill }, { y: 0.79, r: 0 },
+  ], 12);
+  // Cream spots, lying on the cap (pitched to its slope).
+  for (const [th, y, r, tilt, sz] of [[0.25, 0.99, 0.42, 0.85, 1], [-0.9, 0.97, 0.44, 0.85, 0.8], [1.5, 0.95, 0.45, 0.85, 1.1],
+    [2.7, 0.99, 0.42, 0.85, 0.9], [-2.2, 0.95, 0.45, 0.85, 1.05], [4.1, 1.16, 0.2, 1.15, 0.75]]) {
+    const m = mark(g);
+    ellipsoid(g, 0.09 * sz, 0.07 * sz, 0.02, 6, 2, C.spot);
+    place(g, m, { pitch: -tilt, yaw: th, at: [Math.sin(th) * r, y, Math.cos(th) * r] });
+  }
+  face(g, { y: 0.47, r: 0.425, eye: 0.33, size: 1, browTilt: 0.32, mouthY: 0.31, mouthR: 0.06 });
+  const feet = ellipsoid(geo(), 0.13, 0.08, 0.17, 7, 3, C.shoe);
+  return { body: shade(g), feet: shade(feet) };
+}
+
+// ---- 2. Pebble sprout (small): a round lumpy stone with a two-leaf sprout and a tiny bud on top ----
+function sprout(theme) {
+  const g = geo();
+  const m = mark(g);
+  ellipsoid(g, 0.4, 0.31, 0.37, 8, 5, C.stone, 0.06, C.stoneDark);
+  place(g, m, { at: [0, 0.37, 0] });
+  face(g, { y: 0.4, r: 0.355, eye: 0.36, size: 0.85, browTilt: 0.22, mouthY: 0.27, mouthR: 0.045 });
+  const leaf = geo();
+  lathe(leaf, [{ y: 0.2, r: 0, c: C.leafDark }, { y: 0.2, r: 0.022, c: C.leafDark }, { y: -0.02, r: 0.03, c: C.leafDark }, { y: -0.02, r: 0 }], 5);
+  for (const side of [-1, 1]) {
+    const k = mark(leaf);
+    ellipsoid(leaf, 0.14, 0.022, 0.065, 6, 2, C.leaf, 0, C.leafDark);
+    place(leaf, k, { roll: side * 0.45, yaw: 0.25, at: [side * 0.12, 0.23, 0] });
+  }
+  const b = mark(leaf);
+  ellipsoid(leaf, 0.045, 0.055, 0.045, 6, 3, theme.enemy);
+  place(leaf, b, { at: [0, 0.24, 0] });
+  const feet = ellipsoid(geo(), 0.09, 0.05, 0.11, 6, 3, C.pebbleFoot);
+  return { body: shade(g), feet: shade(feet), leaf: shade(leaf) };
+}
+
+// ---- 3. Mossy stump (large, slow): a ridged tree stump with rings on top, moss lumps, a twig and tiny feet ----
+function stump(theme) {
+  const g = geo();
+  const ridge = (r) => (th, j) => r * (j % 2 ? 1.035 : 0.965);
+  lathe(g, [
+    { y: 1.16, r: 0, c: C.wood }, { y: 1.16, r: 0.16, c: C.woodRing }, { y: 1.16, r: 0.26, c: C.wood },
+    { y: 1.16, r: 0.42, c: C.barkDark }, { y: 1.12, r: ridge(0.55), c: C.bark }, { y: 0.8, r: ridge(0.53), c: C.bark },
+    { y: 0.4, r: ridge(0.55), c: C.bark }, { y: 0.24, r: ridge(0.59), c: C.barkDark },
+    { y: 0.15, r: (th, j) => 0.62 * (j % 2 ? 1.05 : 0.95), c: C.barkDark }, { y: 0.14, r: 0 },
+  ], 10);
+  // Moss lumps over the rim (sides and back), with one tiny theme-coloured flower.
+  for (const [th, y, r, sz, c] of [[1.3, 1.13, 0.46, 1, C.moss], [2.3, 1.14, 0.42, 1.2, C.mossLight], [3.3, 1.12, 0.46, 1, C.moss],
+    [-2.3, 1.13, 0.44, 1.1, C.mossLight], [-1.5, 1.06, 0.5, 0.8, C.moss]]) {
+    const m = mark(g);
+    ellipsoid(g, 0.23 * sz, 0.11 * sz, 0.17 * sz, 6, 3, c, 0.15);
+    place(g, m, { yaw: th, at: [Math.sin(th) * r, y, Math.cos(th) * r] });
+  }
+  let m = mark(g);
+  ellipsoid(g, 0.05, 0.04, 0.05, 5, 2, theme.gem);
+  place(g, m, { at: [Math.sin(2.3) * 0.42, 1.25, Math.cos(2.3) * 0.42] });
+  // A little twig with one leaf on the right side.
+  m = mark(g);
+  lathe(g, [{ y: 0.26, r: 0, c: C.barkDark }, { y: 0.26, r: 0.03, c: C.barkDark }, { y: 0, r: 0.05, c: C.bark }, { y: 0, r: 0 }], 5);
+  const k = mark(g);
+  ellipsoid(g, 0.1, 0.018, 0.05, 6, 2, C.leaf, 0, C.leafDark);
+  place(g, k, { roll: 0.5, at: [0.07, 0.25, 0] });
+  place(g, m, { roll: -0.9, yaw: 1.2, at: [Math.sin(1.2) * 0.5, 0.78, Math.cos(1.2) * 0.5] });
+  face(g, { y: 0.66, r: 0.535, eye: 0.3, size: 1.25, browTilt: 0.26, mouthY: 0.45, mouthR: 0.075 });
+  const feet = ellipsoid(geo(), 0.13, 0.08, 0.17, 7, 3, C.stumpFoot);
+  return { body: shade(g), feet: shade(feet) };
+}
+
+const BUILDERS = { mushroom, sprout, stump };
+export const ENEMY_LOOKS = Object.keys(BUILDERS);
+
+export function buildKind(kind, theme) {
+  return (BUILDERS[kind] || mushroom)(theme);
+}
+
+// Triangle count of one enemy of this kind (body + 2 feet + leaf).
+export function triangleCount(kind, theme) {
+  const k = buildKind(kind, theme);
+  return (k.body.p.length + 2 * k.feet.p.length + (k.leaf ? k.leaf.p.length : 0)) / 9;
+}

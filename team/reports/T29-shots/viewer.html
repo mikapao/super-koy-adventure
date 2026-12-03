@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- T29 look viewer (dev server only): /team/reports/T29-shots/viewer.html?kind=mushroom&yaw=0.5&flash=1 -->
+<html><body style="margin:0;background:#c9ffdc"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>
+<script type="module">
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Scene } from "@babylonjs/core/scene";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { buildLight } from "/src/world/pieces.js";
+import config from "/src/config.json";
+import { createEnemies } from "/src/actors/enemies/index.js";
+import { THEMES } from "/src/world/themes.js";
+const q = new URLSearchParams(location.search);
+const engine = new Engine(document.getElementById("c"), true);
+const scene = new Scene(engine);
+scene.clearColor = Color4.FromHexString("#c9ffdcff");
+buildLight(scene, config.world);
+const kinds = (q.get("kind") || "mushroom,sprout,stump").split(",");
+const defs = kinds.map((kind, i) => ({ kind, x: (i - (kinds.length - 1) / 2) * 1.9, z: 0 }));
+const sparkles = { burst() {} };
+const enemies = createEnemies(scene, defs, sparkles, null, THEMES.forest);
+const yaw = Number(q.get("yaw") || 0);
+const cam = new ArcRotateCamera("cam", Math.PI / 2 - yaw, 1.25, kinds.length > 1 ? 5.2 : 2.6, new Vector3(0, 0.6, 0), scene);
+cam.fov = 0.7;
+if (q.get("flash")) enemies.list.forEach((e) => { e.hitFlash = 10; });
+enemies.update(0, null);
+engine.runRenderLoop(() => scene.render());
+setTimeout(() => { document.title = "ready"; }, 800);
+</script></body></html>
