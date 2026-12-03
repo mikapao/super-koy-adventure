@@ -50,3 +50,5 @@
 | 2026-12-03 | T29 done; pausing new tasks until 5h reset (16:20 UTC) | | 5h 77%, weekly 13% |
 | 2026-12-03 | Owner override: 'Ignore until 95%' (start/continue work until 5h reaches 95%) ; before T30 | 5h 81%, weekly 13% | |
 | 2026-12-03 | T30 done; STOP: next task (T31, Opus) would pass the owner's 95% line; resume after 5h reset (16:20 UTC) | | 5h ~87%, weekly 14% |
+| 2026-12-03 | Owner: 'Go T31' at 5h 87%% (above the 95%% line risk accepted by owner) | 5h 87%%, weekly 14%% | |
+| 2026-12-03 | T31 built; STOPPED at 5h 95%% (Tester for T31 pending) | | 5h 95%%, weekly 15%% |

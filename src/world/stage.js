@@ -5,6 +5,7 @@ import { createWorld } from "./collision.js";
 import { resolveTheme } from "./themes.js";
 import { assembleStage } from "./assemble.js";
 import { createChunks } from "./chunks.js";
+import { createDecor } from "./decor/index.js";
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -16,7 +17,7 @@ export async function fetchStage(id) {
 // Builds a stage from its JSON (raw `pieces`, or `sections` assembled by assemble.js). `playerSpec` is config.player (for the collision world).
 // Static pieces (floors, ramps, walls) are merged into one mesh per material per chunk (chunks.js), so the
 // active part of a stage is a handful of draw calls. Returns:
-//   { world, rail, checkpoints, goal, enemyDefs, gemDefs, animalDefs, moverDefs, rollerDefs, update(x, z), chunkCounts(), dispose(),
+//   { world, rail, checkpoints, goal, enemyDefs, gemDefs, animalDefs, moverDefs, rollerDefs, update(x, z), chunkCounts(), decorCounts(), dispose(),
 //     id, name, theme, spawn, killY, pieces }
 // moverDefs / rollerDefs = moving platform and rolling lane defs (logic/movers.js); drawn by actors/hazards.js.
 // rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
@@ -42,6 +43,15 @@ export function buildStage(scene, stageJson, playerSpec) {
   });
   chunks.update(stage.spawn.x, stage.spawn.z); // so the start is built before the first frame
 
+  // Decor (decor/): trees, mushrooms, crystal flowers beside the path. Stage `decor`: { density?, seed? } or false;
+  // forest-themed stages get it by default (density 1).
+  const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
+  const decor = decorSpec ? createDecor(scene, {
+    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme,
+    density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
+  }) : null;
+  if (decor) decor.update(stage.spawn.x, stage.spawn.z);
+
   const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c, theme));
   checkpoints.forEach((c) => nodes.push(...c.meshes));
   const goalVisual = buildGoal(scene, stage.goal, theme);
@@ -64,10 +74,12 @@ export function buildStage(scene, stageJson, playerSpec) {
     moverDefs: stage.movers || [],
     rollerDefs: stage.rollers || [],
     // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
-    update(x, z) { chunks.update(x, z); },
+    update(x, z) { chunks.update(x, z); if (decor) decor.update(x, z); },
     chunkCounts: () => chunks.counts(),
+    decorCounts: () => (decor ? decor.counts() : null), // { items, chunks, built, active, triangles }
     dispose() {
       chunks.dispose();
+      if (decor) decor.dispose();
       nodes.forEach((m) => m.dispose());
       goalVisual.materials.forEach((m) => m.dispose());
     },
