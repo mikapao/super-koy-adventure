@@ -23,6 +23,7 @@ import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
 import { createHud } from "./ui/hud.js";
+import { createSfx } from "./audio/sfx.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
@@ -118,6 +119,12 @@ async function boot() {
   let enemies = null; // blob enemies of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
+  const sfx = createSfx((() => { try { return window.localStorage; } catch (e) { return null; } })());
+  // Browsers only allow sound after a tap / key press.
+  for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, () => sfx.unlock(), { capture: true });
+  // Soft tick on every menu button.
+  document.getElementById("ui").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".btn")) sfx.button(); });
+  let wasJumping = false, wasAir = 0; // for the jump / land sounds
   let state = "title"; // "title" | "playing" | "paused" | "clear"
   let stage = null;
   let yaw = 0;
@@ -136,6 +143,8 @@ async function boot() {
     onPause: () => pause(),
     onResume: () => resume(),
     onTitle: () => toTitle(),
+    isMuted: () => sfx.isMuted(),
+    onToggleSound: () => sfx.toggleMuted(),
   });
   const clearScreen = createStageClear({
     onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else toTitle(); },
@@ -153,6 +162,8 @@ async function boot() {
     sparkles.clear();
     lockMarker.hide();
     if (stage) { stage.dispose(); stage = null; renderInfo.setStage(null); }
+    scene.fogMode = 0; // no mist on the menus (Scene.FOGMODE_NONE)
+    wasJumping = false; wasAir = 0;
     player.setEnabled(false);
     shadow.setEnabled(false);
   }
@@ -180,7 +191,7 @@ async function boot() {
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
     renderInfo.setStage(stage);
-    applyTheme(stage.theme);
+    applyTheme(stage.theme, scene);
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
     enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);
@@ -271,6 +282,7 @@ async function boot() {
     if (state !== "playing" || !stage) return "ignored";
     const result = hit(health, gameTime);
     if (result === "hurt") hurtTime = 0.4;
+    if (result === "hurt" || result === "depleted") sfx.hurt();
     applyHealthResult(result);
     return result;
   }
@@ -335,9 +347,14 @@ async function boot() {
       const aim = lockTarget ? { x: lockTarget.x, y: lockTarget.y + 0.6, z: lockTarget.z } : null;
       bolts.fire(from, fx, fz, aim, lockTarget);
       shootTime = 0.3;
+      sfx.shot();
     }
     enemies.update(dt, feet);
-    bolts.update(dt, enemies.list, (e) => enemies.damage(e, 1));
+    bolts.update(dt, enemies.list, (e) => {
+      const r = enemies.damage(e, 1);
+      if (r === "defeated") sfx.poof(); else sfx.hit();
+      return r;
+    });
     sparkles.update(dt);
     for (const e of enemies.list) {
       if (!canHurt(e)) continue;
@@ -381,6 +398,12 @@ async function boot() {
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     player.position.set(pos.x, pos.y + half, pos.z);
 
+    // Jump and land sounds (a land is a touchdown after more than ~0.25 s in the air).
+    if (ctrl.jumping && !wasJumping) sfx.jump();
+    wasJumping = ctrl.jumping;
+    if (!grounded) wasAir += dt;
+    else { if (wasAir > 0.25 && out.vy <= 0) sfx.land(); wasAir = 0; }
+
     // Face the movement direction at turnSpeedDeg per second.
     if (Math.hypot(mx, mz) > 0.1) {
       const target = Math.atan2(mx, mz);
@@ -399,13 +422,17 @@ async function boot() {
     // Checkpoints: light and store
     const feetY = player.position.y - half;
     stage.checkpoints.forEach((c, i) => {
-      if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) { checkpoint = i; c.setLit(true); }
+      if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) {
+        if (checkpoint !== i) sfx.checkpoint();
+        checkpoint = i; c.setLit(true);
+      }
     });
 
     // Goal -> stage clear
     const g = stage.goal;
     if (Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
       completeStage(progress, stage.id);
+      sfx.clear();
       setState("clear");
       clearScreen.show({ hasNext: !!nextStage(stage.id) });
     }

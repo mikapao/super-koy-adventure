@@ -14,7 +14,7 @@ export const PALETTES = {
 export const THEMES = {
   forest: {
     ground: "#81fa98", groundSide: "#8cf6e2", wall: "#55ebe1", platform: "#c9ffdc", hazard: "#e200de",
-    sky: ["#8cf6e2", "#c9ffdc"], fog: null,
+    sky: ["#8cf6e2", "#c9ffdc"], fog: "#c9ffdc", fogStart: 40, fogEnd: 110, // soft mint mist
     checkpoint: "#cdbfcc", checkpointLit: "#dc48da", portal: "#d484d3",
     enemy: "#dc48da", enemyAccent: "#c9ffdc", gem: "#55ebe1", ui: "#ff0076",
   },

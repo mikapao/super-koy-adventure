@@ -1,8 +1,8 @@
 import { el, UI_ROOT, createMenu } from "./util.js";
 
 // In-game HUD: hearts top-left (no score, no timer), big pause button top-right, and the pause menu.
-// opts: { max, onPause(), onResume(), onTitle() }
-export function createHud({ max = 3, onPause, onResume, onTitle }) {
+// opts: { max, onPause(), onResume(), onTitle(), isMuted(), onToggleSound() }
+export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () => false, onToggleSound = () => {} }) {
   const root = UI_ROOT();
   const hud = el("div", "hud");
   const hearts = el("div", "hearts");
@@ -22,16 +22,20 @@ export function createHud({ max = 3, onPause, onResume, onTitle }) {
   const title = el("button", "btn", "Back to title");
   resume.addEventListener("click", () => onResume());
   title.addEventListener("click", () => onTitle());
-  screen.append(resume, title);
+  const sound = el("button", "btn", "");
+  const showSound = () => { sound.textContent = isMuted() ? "Sound: Off" : "Sound: On"; };
+  sound.addEventListener("click", () => { onToggleSound(); showSound(); });
+  showSound();
+  screen.append(resume, sound, title);
   screen.style.display = "none";
   root.append(screen);
-  const menu = createMenu(screen, () => [resume, title], () => onResume());
+  const menu = createMenu(screen, () => [resume, sound, title], () => onResume());
 
   return {
     show() { hud.style.display = "block"; },
     hide() { hud.style.display = "none"; },
     setHearts(n) { heartEls.forEach((h, i) => h.classList.toggle("empty", i >= n)); },
-    showPause() { screen.style.display = "flex"; menu.open(); },
+    showPause() { showSound(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },
   };
 }

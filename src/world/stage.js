@@ -1,3 +1,5 @@
+import { Scene } from "@babylonjs/core/scene";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
 import { createWorld } from "./collision.js";
 import { resolveTheme } from "./themes.js";
@@ -82,7 +84,17 @@ function buildTurnedRamp(scene, p, theme, index) {
   return mesh;
 }
 
-// Sets the CSS sky gradient behind the transparent canvas.
-export function applyTheme(theme) {
+// Sets the CSS sky gradient behind the transparent canvas, and (when a scene is given) the theme's mist.
+// Linear fog runs from theme.fogStart to theme.fogEnd metres (defaults 40 / 110); no `fog` colour = no mist.
+export function applyTheme(theme, scene) {
   document.body.style.background = `linear-gradient(${theme.sky[0]}, ${theme.sky[1]})`;
+  if (!scene) return;
+  if (theme.fog) {
+    scene.fogMode = Scene.FOGMODE_LINEAR;
+    scene.fogColor = Color3.FromHexString(theme.fog);
+    scene.fogStart = theme.fogStart ?? 40;
+    scene.fogEnd = theme.fogEnd ?? 110;
+  } else {
+    scene.fogMode = Scene.FOGMODE_NONE;
+  }
 }
