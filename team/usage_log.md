@@ -55,3 +55,4 @@
 | 2026-12-03 | Owner: hide floating sky (T31b task written); still paused at 95% | | |
 | 2026-12-03 | Resume after reset; before T31 Tester | 5h 11%, weekly 17% | |
 | 2026-12-04 | T31b done | | 5h ~30%%, weekly 20%% |
+| 2026-12-04 | Owner decisions part 2; T33-T36 written; before T33 | 5h 32%, weekly 20% | |

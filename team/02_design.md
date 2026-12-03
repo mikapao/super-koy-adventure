@@ -65,3 +65,26 @@ falls. Performance target: >= 30 fps on the S23+ (`?stats`).
 | T31 | Forest decor + scatter | `src/world/decor/**`, `src/world/chunks.js`, `src/world/stage.js` | Opus |
 | T32 | Build the real >= 10-minute forest | `public/stages/forest.json`, `public/stages/forest-greybox.json` | Opus |
 Tester after each task; Commander review; one task at a time; screenshots for anything visual.
+
+## Addendum (2026-12-04): natural path v2 (owner decisions part 2)
+**Path model.** Main path sections become **ribbons**: a smooth centreline (dense samples), a width, and an
+elevation along the centreline that changes smoothly (max slope ~0.3, eased in/out; no square steps).
+Bends are **arcs** (radius >= 6 m, any angle) so yaw is continuous, not quarter turns. Gaps are breaks
+between ribbons. Stepping stones become round/irregular stone discs; moving platforms and rolling lanes
+work at any yaw. Old box/ramp pieces stay supported (proto/forest-greybox and tests).
+**Collision v2** (`collision.js`, pure): ribbon floors (height = centreline elevation at the closest point,
+walkable while lateral distance <= half width), oriented boxes, discs; ribbon edges act as invisible walls
+unless the edge is marked open (gaps, side-path openings); `distanceToEdge` for all of them.
+**Look.** Ribbon mesh with a procedural **earth & grass** texture (worn earth in the middle, grass and moss
+toward the edges, UVs along the length). **Natural edging** placed along closed edges: mossy logs, roots,
+rocks, low hedges (3D near, from the T31 model set). Ground/banks (T31b) follow the ribbon edges smoothly.
+**Enemies.** All 3 kinds mixed in clearings, plus roadside patrols on wider stretches; target ~8-12 enemies
+per checkpoint segment (gentle spacing, never two telegraphs at once near a jump).
+
+| Task | What | Model |
+|---|---|---|
+| T33 | Collision v2: ribbons (curved, smooth elevation), oriented boxes, discs, edge walls | Opus |
+| T34 | Set pieces + assembler v2: arc bends, smooth slopes, stones as discs, movers at any yaw; migrate demo stages | Opus |
+| T35 | Ribbon rendering with earth & grass texture; natural edging; ground follows ribbons; remove cyan walls | Opus |
+| T36 | More enemies: mixed kinds in clearings, roadside patrols, density; lock marker follows enemy height | Sonnet |
+| T32 | The real >= 10-minute forest (after T33-T36) | Opus |

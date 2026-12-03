@@ -144,3 +144,13 @@ Every design is checked to stay original (no resemblance to licensed characters)
 - **Sound:** soft magical chimes (bells, sparkles, soft pops), synthesized; music still in M4.
 - **Decor:** giant trees, glowing mushrooms, crystal flowers (never blocking the path).
 - **Mist:** soft mint mist from ~40 m to hide pop-in.
+
+## M2b decisions, part 2 (owner, 2026-12-04)
+- Path edges: **natural edging** (mossy logs, roots, rocks, low hedges) with invisible barriers where a fall would be unfair; no cyan walls.
+- Path surface: **earth & grass textures** (procedural, our own).
+- **Bends curve naturally** (arcs), no 90-degree corners.
+- **More enemies** along the path, all 3 kinds.
+- **Natural terrain elevation and slopes**, not square/blocky steps.
+- Earlier the same day: Mikoy **free to jump off moving platforms**; **hide the floating sky** (done in T31b);
+  **mix 3D near / 2D far** for decor (done in T31b).
+These need a smooth-path model (curved, sloped walkable strips) instead of axis-aligned boxes: tasks T33-T36, then T32.
