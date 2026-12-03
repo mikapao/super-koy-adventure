@@ -37,3 +37,4 @@
 | 2026-12-03 | Plan revision 1 approved; start M2a design | 5h 8%, weekly 4% | |
 | 2026-12-03 | M2a design + tasks written; before T19 | 5h 8%, weekly 4% | |
 | 2026-12-03 | T19 done; before T20 | 5h 13%, weekly 4% | |
+| 2026-12-03 | T20 done | | 5h ~16%, weekly 5% |

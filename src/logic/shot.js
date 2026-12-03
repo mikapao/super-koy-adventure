@@ -11,10 +11,23 @@ export function tryShoot(s, now) {
   return true;
 }
 
+// Aim assist used by the game (design section 2): 16 m, +-45 deg. Pass as the 4th argument of pickTarget.
+export const AIM = { range: 16, coneDeg: 45 };
+
+// Homing: points the bolt's unit direction (bolt.dx/dy/dz) straight at targetPos from its position (bolt.x/y/z).
+// Turn rate is unlimited, so a bolt that flies at a living target always reaches it. If the bolt is already
+// on top of the target the direction is left as it was. Returns the bolt.
+export function steerBolt(bolt, targetPos, dt) { // eslint-disable-line no-unused-vars
+  const dx = targetPos.x - bolt.x, dy = targetPos.y - bolt.y, dz = targetPos.z - bolt.z;
+  const len = Math.hypot(dx, dy, dz);
+  if (len > 1e-6) { bolt.dx = dx / len; bolt.dy = dy / len; bolt.dz = dz / len; }
+  return bolt;
+}
+
 // Nearest alive enemy within `range` metres (flat x/z distance) and within `coneDeg` degrees of the facing
 // direction, or null. facingYaw is radians around y; yaw 0 faces +z, forward = (sin yaw, cos yaw).
 // enemies: [{ id, x, y, z, alive }]
-export function pickTarget(origin, facingYaw, enemies, { range = 14, coneDeg = 35 } = {}) {
+export function pickTarget(origin, facingYaw, enemies, { range = AIM.range, coneDeg = AIM.coneDeg } = {}) {
   const fx = Math.sin(facingYaw), fz = Math.cos(facingYaw);
   const minCos = Math.cos((coneDeg * Math.PI) / 180);
   let best = null;

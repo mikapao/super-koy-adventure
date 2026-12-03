@@ -61,9 +61,13 @@ export function updateEnemy(e, dt, playerPos) {
   if (e.state === "idle") {
     if (near(e, playerPos)) {
       if (e.t >= ENEMY.idleTime) { e.state = "wobble"; e.t = 0; }
-    } else if (e.patrol) {
-      const target = e.patrol[e.patrolIdx];
-      if (moveToward(e, target.x, target.z, ENEMY.patrolSpeed, dt)) e.patrolIdx = (e.patrolIdx + 1) % e.patrol.length;
+    } else {
+      // Patrolling does not count as waiting: the idle time starts when the player comes near.
+      if (e.patrol) {
+        const target = e.patrol[e.patrolIdx];
+        if (moveToward(e, target.x, target.z, ENEMY.patrolSpeed, dt)) e.patrolIdx = (e.patrolIdx + 1) % e.patrol.length;
+      }
+      e.t = 0;
     }
   } else if (e.state === "wobble") {
     if (e.t >= ENEMY.wobbleTime) {

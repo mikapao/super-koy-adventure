@@ -162,6 +162,35 @@ test("no patrol and far player: the enemy stays where it was placed", () => {
   assert.equal(e.z, 3);
 });
 
+// ---- idle wait after leaving patrol (T20, M1 review note; design section 2) ----
+
+test("patrolling enemy with the player far walks its patrol and never wobbles", () => {
+  const e = createEnemy({ x: 0, z: 0, patrol: [{ x: 0, z: 0 }, { x: 4, z: 0 }] });
+  run(e, 40, 0.25, FAR);                    // 10 s of patrol
+  assert.equal(e.state, "idle");
+  assert.equal(e.t, 0, "idle timer stays at 0 while the player is far");
+});
+
+test("after patrolling, the first wobble waits the full 1.0 s idle time once the player comes near", () => {
+  const e = createEnemy({ x: 0, z: 0, patrol: [{ x: 0, z: 0 }, { x: 4, z: 0 }] });
+  run(e, 20, 0.25, FAR);                    // 5 s of patrol, player far
+  run(e, 1, 0.25, NEAR);                    // 0.25 s
+  assert.equal(e.state, "idle", "no wobble on the first step near");
+  run(e, 2, 0.25, NEAR);                    // 0.75 s
+  assert.equal(e.state, "idle", "still waiting at 0.75 s");
+  run(e, 1, 0.25, NEAR);                    // 1.0 s
+  assert.equal(e.state, "wobble", "wobbles at 1.0 s");
+});
+
+test("a patrolling enemy whose player arrives mid-patrol also waits 1.0 s before wobbling", () => {
+  const e = createEnemy({ x: 0, z: 0, patrol: [{ x: 0, z: 0 }, { x: 4, z: 0 }] });
+  run(e, 4, 0.25, FAR);                     // 1 s of patrol
+  run(e, 3, 0.25, NEAR);                    // 0.75 s near
+  assert.equal(e.state, "idle");
+  run(e, 1, 0.25, NEAR);                    // 1.0 s near
+  assert.equal(e.state, "wobble");
+});
+
 // ---- hit flash, hits, defeat ----
 
 test("first hit: 'hit', 1 HP left, still alive, flashes, state unchanged", () => {

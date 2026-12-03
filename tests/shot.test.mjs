@@ -3,7 +3,8 @@
 // Run: node --test tests/shot.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createShooter, tryShoot, pickTarget } from "../src/logic/shot.js";
+import { createShooter, tryShoot, pickTarget, steerBolt, AIM } from "../src/logic/shot.js";
+import { ENEMY } from "../src/logic/enemy.js";
 
 const RAD = Math.PI / 180;
 
@@ -107,21 +108,32 @@ test("returns the same object that was passed in", () => {
   assert.equal(pickTarget(ORIGIN, 0, [e]), e);
 });
 
-// ---- pickTarget: range edge (14 m) ----
+// ---- pickTarget: range edge (16 m, design section 2) ----
 
-test("enemy at exactly 14 m is targeted", () => {
-  const e = { id: "edge", x: 0, y: 0, z: 14, alive: true };
+test("AIM constant is 16 m and 45 deg", () => {
+  assert.deepEqual(AIM, { range: 16, coneDeg: 45 });
+});
+
+test("enemy at exactly 16 m is targeted (default range)", () => {
+  const e = { id: "edge", x: 0, y: 0, z: 16, alive: true };
   assert.equal(pickTarget(ORIGIN, 0, [e]), e);
 });
 
-test("enemy at 14.01 m is not targeted", () => {
-  const e = { id: "out", x: 0, y: 0, z: 14.01, alive: true };
+test("enemy at 16.01 m is not targeted (default range)", () => {
+  const e = { id: "out", x: 0, y: 0, z: 16.01, alive: true };
   assert.equal(pickTarget(ORIGIN, 0, [e]), null);
 });
 
-test("range is flat distance: 14 m away across x counts, height is ignored", () => {
-  const e = { id: "side", x: 14, y: 30, z: 0, alive: true };
-  assert.equal(pickTarget(ORIGIN, Math.PI / 2, [e]), e, "facing +x, 14 m ahead, very high up");
+test("range is flat distance: 16 m away across x counts, height is ignored", () => {
+  const e = { id: "side", x: 16, y: 30, z: 0, alive: true };
+  assert.equal(pickTarget(ORIGIN, Math.PI / 2, [e]), e, "facing +x, 16 m ahead, very high up");
+});
+
+test("passing AIM gives the same answer as the defaults at 16 m and 45 deg", () => {
+  const e = { id: "edge", x: 0, y: 0, z: 16, alive: true };
+  const f = at("cone", 45, 5);
+  assert.equal(pickTarget(ORIGIN, 0, [e], AIM), e);
+  assert.equal(pickTarget(ORIGIN, 0, [f], AIM), f);
 });
 
 test("custom range option shrinks the reach", () => {
@@ -130,26 +142,26 @@ test("custom range option shrinks the reach", () => {
   assert.equal(pickTarget(ORIGIN, 0, [e], { range: 6 }), e);
 });
 
-// ---- pickTarget: 35 degree cone edge ----
+// ---- pickTarget: 45 degree cone edge (default cone) ----
 
-test("enemy at 34 degrees off facing is targeted", () => {
-  const e = at("in", 34, 5);
+test("enemy at 44 degrees off facing is targeted", () => {
+  const e = at("in", 44, 5);
   assert.equal(pickTarget(ORIGIN, 0, [e]), e);
 });
 
-test("enemy at exactly 35 degrees off facing is targeted", () => {
-  const e = at("edge", 35, 5);
+test("enemy at exactly 45 degrees off facing is targeted", () => {
+  const e = at("edge", 45, 5);
   assert.equal(pickTarget(ORIGIN, 0, [e]), e);
 });
 
-test("enemy at 36 degrees off facing is not targeted", () => {
-  const e = at("out", 36, 5);
+test("enemy at 46 degrees off facing is not targeted", () => {
+  const e = at("out", 46, 5);
   assert.equal(pickTarget(ORIGIN, 0, [e]), null);
 });
 
-test("cone is symmetric: -35 degrees is targeted, -36 is not", () => {
-  const edge = at("edge", -35, 5);
-  const out = at("out", -36, 5);
+test("cone is symmetric: -45 degrees is targeted, -46 is not", () => {
+  const edge = at("edge", -45, 5);
+  const out = at("out", -46, 5);
   assert.equal(pickTarget(ORIGIN, 0, [edge]), edge);
   assert.equal(pickTarget(ORIGIN, 0, [out]), null);
 });
@@ -197,7 +209,7 @@ test("no enemies gives null", () => {
 
 test("enemies all out of range gives null", () => {
   const list = [
-    { id: "a", x: 0, y: 0, z: 15, alive: true },
+    { id: "a", x: 0, y: 0, z: 17, alive: true },
     { id: "b", x: 0, y: 0, z: -20, alive: true },
   ];
   assert.equal(pickTarget(ORIGIN, 0, list), null);
@@ -212,4 +224,125 @@ test("origin is used as the start point, not (0,0)", () => {
   const origin = { x: 100, y: 0, z: 100 };
   const e = { id: "near", x: 100, y: 0, z: 103, alive: true };
   assert.equal(pickTarget(origin, 0, [e]), e);
+});
+
+// ---- steerBolt: homing direction (T20, design section 2) ----
+
+const BOLT_SPEED = 18;   // m/s, bolt.js
+const HOME_Y = 0.6;      // bolt aims at target y + 0.6, bolt.js
+
+test("steerBolt sets the direction to a unit vector pointing at the target", () => {
+  const b = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1 };
+  const r = steerBolt(b, { x: 3, y: 4, z: 0 }, 1 / 60);
+  assert.equal(r, b, "returns the same bolt");
+  assert.ok(Math.abs(b.dx - 0.6) < 1e-9, `dx ${b.dx}`);
+  assert.ok(Math.abs(b.dy - 0.8) < 1e-9, `dy ${b.dy}`);
+  assert.ok(Math.abs(b.dz) < 1e-9, `dz ${b.dz}`);
+  assert.ok(Math.abs(Math.hypot(b.dx, b.dy, b.dz) - 1) < 1e-9, "unit length");
+});
+
+test("steerBolt works from a non-origin position and aims behind when the target is behind", () => {
+  const b = { x: 1, y: 2, z: 3, dx: 1, dy: 0, dz: 0 };
+  steerBolt(b, { x: 1, y: 2, z: -7 }, 1 / 60);
+  assert.ok(Math.abs(b.dx) < 1e-9);
+  assert.ok(Math.abs(b.dy) < 1e-9);
+  assert.ok(Math.abs(b.dz + 1) < 1e-9, `dz ${b.dz}`);
+});
+
+test("steerBolt does not move the bolt, only turns it", () => {
+  const b = { x: 1, y: 2, z: 3, dx: 0, dy: 0, dz: 1 };
+  steerBolt(b, { x: 10, y: 2, z: 3 }, 1 / 60);
+  assert.equal(b.x, 1);
+  assert.equal(b.y, 2);
+  assert.equal(b.z, 3);
+});
+
+test("steerBolt turns a bolt that is flying the wrong way straight at the target in one call (unlimited turn)", () => {
+  const b = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
+  steerBolt(b, { x: 0, y: 0, z: 5 }, 1 / 60);
+  assert.equal(b.dx, 0);
+  assert.equal(b.dy, 0);
+  assert.equal(b.dz, 1);
+});
+
+test("steerBolt leaves the direction unchanged when the bolt is on top of the target", () => {
+  const b = { x: 2, y: 0.6, z: 5, dx: 0.6, dy: 0, dz: 0.8 };
+  const r = steerBolt(b, { x: 2, y: 0.6, z: 5 }, 1 / 60);
+  assert.equal(r, b);
+  assert.equal(b.dx, 0.6);
+  assert.equal(b.dy, 0);
+  assert.equal(b.dz, 0.8);
+});
+
+test("steerBolt leaves the direction unchanged within 1e-7 m of the target", () => {
+  const b = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
+  steerBolt(b, { x: 1e-7, y: 0, z: 0 }, 1 / 60);
+  assert.equal(b.dx, 0);
+  assert.equal(b.dy, 1);
+  assert.equal(b.dz, 0);
+});
+
+// Flies a bolt (18 m/s, stepped at dt) at a target that starts `dist` m away at bearing `deg` (yaw 0 = +z),
+// moving at constant velocity `vel` (m/s, x/z). The bolt starts facing `facingDeg`. Hit = within ENEMY.radius.
+function flyBolt({ dist, deg, facingDeg, vel, dt = 1 / 60, maxT = 3 }) {
+  const tx0 = dist * Math.sin(deg * RAD), tz0 = dist * Math.cos(deg * RAD);
+  const bolt = { x: 0, y: 1, z: 0, dx: Math.sin(facingDeg * RAD), dy: 0, dz: Math.cos(facingDeg * RAD) };
+  const step = BOLT_SPEED * dt;
+  let t = 0, travelled = 0;
+  while (t <= maxT + 1e-9) {
+    const target = { x: tx0 + vel.x * t, y: HOME_Y, z: tz0 + vel.z * t };
+    const d = Math.hypot(target.x - bolt.x, target.y - bolt.y, target.z - bolt.z);
+    if (d <= ENEMY.radius) return { hit: true, t, travelled };
+    steerBolt(bolt, target, dt);
+    bolt.x += bolt.dx * step; bolt.y += bolt.dy * step; bolt.z += bolt.dz * step;
+    travelled += step;
+    t += dt;
+  }
+  return { hit: false, t, travelled };
+}
+
+test("a simulated moving target is always reached within 3 s and 30 m of flight (bolt 18 m/s, 1 to 16 m, any side)", () => {
+  const speeds = [
+    { name: "still", kind: "still", v: 0 },
+    { name: "crossing 1.5 m/s", kind: "perp", v: 1.5 },
+    { name: "crossing 4 m/s", kind: "perp", v: 4 },
+    { name: "crossing 8 m/s", kind: "perp", v: 8 },
+    { name: "running away 8 m/s", kind: "away", v: 8 },
+    { name: "coming in 4 m/s", kind: "toward", v: 4 },
+  ];
+  const sides = [
+    { name: "bolt faces away", off: 180 },
+    { name: "bolt faces 90 deg off", off: 90 },
+  ];
+  const fails = [];
+  let worstT = 0, worstPath = 0, runs = 0;
+  for (const sp of speeds) {
+    for (const side of sides) {
+      for (let deg = 0; deg < 360; deg += 30) {
+        for (const dist of [1, 4, 8, 12, 16]) {
+          const los = { x: Math.sin(deg * RAD), z: Math.cos(deg * RAD) };
+          const perp = { x: Math.cos(deg * RAD), z: -Math.sin(deg * RAD) };
+          const vel = sp.kind === "still" ? { x: 0, z: 0 }
+            : sp.kind === "perp" ? { x: perp.x * sp.v, z: perp.z * sp.v }
+            : sp.kind === "away" ? { x: los.x * sp.v, z: los.z * sp.v }
+            : { x: -los.x * sp.v, z: -los.z * sp.v };
+          const r = flyBolt({ dist, deg, facingDeg: deg + side.off, vel });
+          runs++;
+          worstT = Math.max(worstT, r.t);
+          worstPath = Math.max(worstPath, r.travelled);
+          if (!r.hit || r.t > 3 || r.travelled > 30) {
+            fails.push(`${sp.name}, ${side.name}, bearing ${deg}, ${dist} m: hit=${r.hit} t=${r.t.toFixed(2)} path=${r.travelled.toFixed(1)}`);
+          }
+        }
+      }
+    }
+  }
+  console.log(`steerBolt sweep: ${runs} flights, worst hit time ${worstT.toFixed(2)} s, worst path ${worstPath.toFixed(1)} m`);
+  assert.equal(fails.length, 0, `${fails.length} flights missed the limits, first: ${fails.slice(0, 5).join(" | ")}`);
+});
+
+test("a stationary target 16 m away is hit by a bolt that starts facing away from it", () => {
+  const r = flyBolt({ dist: 16, deg: 0, facingDeg: 180, vel: { x: 0, z: 0 } });
+  assert.equal(r.hit, true);
+  assert.ok(r.t <= 3, `t ${r.t}`);
 });

@@ -1,12 +1,14 @@
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { steerBolt } from "../logic/shot.js";
 
 // Pooled visuals for the magic shot: bolts (glowing sphere + short trail) and sparkles (tiny glowing
 // spheres used for bolt impacts and enemy poofs). All meshes are built once and reused, so shooting
 // never allocates new meshes after warm-up.
 
 const BOLT_SPEED = 18, BOLT_RANGE = 14, BOLT_RADIUS = 0.3;
+const HOMING_MAX_RANGE = 30, HOMING_MAX_TIME = 3; // a homing bolt chases a living target, but not forever
 const TRAIL = 3;
 
 function glowMaterial(scene, name, hex) {
@@ -73,7 +75,7 @@ export function createBoltPool(scene, sparkles, size = 8) {
       t.setEnabled(false);
       trail.push(t);
     }
-    bolts.push({ head, trail, active: false, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, travelled: 0 });
+    bolts.push({ head, trail, active: false, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, travelled: 0, target: null, age: 0 });
   }
 
   function stop(b) {
@@ -92,7 +94,8 @@ export function createBoltPool(scene, sparkles, size = 8) {
 
   return {
     // origin = { x, y, z } start point; aim = { x, y, z } point to fly at, or null for straight along (fx, fz).
-    fire(origin, fx, fz, aim) {
+    // target = the logic enemy to home in on (optional): the bolt then steers at it every step.
+    fire(origin, fx, fz, aim, target = null) {
       let dx = fx, dy = 0, dz = fz;
       if (aim) { dx = aim.x - origin.x; dy = aim.y - origin.y; dz = aim.z - origin.z; }
       const len = Math.hypot(dx, dy, dz) || 1;
@@ -101,6 +104,7 @@ export function createBoltPool(scene, sparkles, size = 8) {
       b.x = origin.x; b.y = origin.y; b.z = origin.z;
       b.dx = dx / len; b.dy = dy / len; b.dz = dz / len;
       b.travelled = 0;
+      b.target = target; b.age = 0;
       b.head.setEnabled(true);
       b.trail.forEach((t) => t.setEnabled(true));
       place(b);
@@ -110,9 +114,15 @@ export function createBoltPool(scene, sparkles, size = 8) {
       for (const b of bolts) {
         if (!b.active) continue;
         let left = BOLT_SPEED * dt;
+        b.age += dt;
         while (left > 0 && b.active) {
           const d = Math.min(left, 0.2); // small sub-steps so a slow frame cannot skip over an enemy
           left -= d;
+          if (b.target) {
+            // Target gone (defeated) or the bolt has flown too long: fade out instead of flying on.
+            if (!b.target.alive || b.age > HOMING_MAX_TIME) { sparkles.burst(b.x, b.y, b.z, 3); stop(b); break; }
+            steerBolt(b, { x: b.target.x, y: b.target.y + 0.6, z: b.target.z }, d / BOLT_SPEED);
+          }
           b.x += b.dx * d; b.y += b.dy * d; b.z += b.dz * d;
           b.travelled += d;
           for (const e of enemies) {
@@ -125,7 +135,7 @@ export function createBoltPool(scene, sparkles, size = 8) {
               break;
             }
           }
-          if (b.active && b.travelled >= BOLT_RANGE) { sparkles.burst(b.x, b.y, b.z, 3); stop(b); }
+          if (b.active && b.travelled >= (b.target ? HOMING_MAX_RANGE : BOLT_RANGE)) { sparkles.burst(b.x, b.y, b.z, 3); stop(b); }
         }
         if (b.active) place(b);
       }

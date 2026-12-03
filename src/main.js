@@ -13,7 +13,8 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
-import { createShooter, tryShoot, pickTarget } from "./logic/shot.js";
+import { createShooter, tryShoot, pickTarget, AIM } from "./logic/shot.js";
+import { createLockMarker } from "./actors/lockMarker.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
 import { createEnemies } from "./actors/enemyBlob.js";
@@ -87,6 +88,7 @@ async function boot() {
   const shooter = createShooter();
   const sparkles = createSparklePool(scene);
   const bolts = createBoltPool(scene, sparkles);
+  const lockMarker = createLockMarker(scene);
   let enemies = null; // blob enemies of the loaded stage
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
@@ -122,6 +124,7 @@ async function boot() {
     if (enemies) { enemies.dispose(); enemies = null; }
     bolts.clear();
     sparkles.clear();
+    lockMarker.hide();
     if (stage) { stage.dispose(); stage = null; }
     player.setEnabled(false);
     shadow.setEnabled(false);
@@ -275,12 +278,13 @@ async function boot() {
   // Magic shot, bolts, enemies and enemy contact. Runs once per rendered frame while playing.
   function updateCombat(dt) {
     const feet = { x: pos.x, y: pos.y, z: pos.z };
+    const lockTarget = pickTarget(feet, yaw, enemies.list, AIM); // the enemy the next shot would hit
+    lockMarker.update(lockTarget, dt);
     if (shootHeld && tryShoot(shooter, gameTime)) {
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
-      const target = pickTarget(feet, yaw, enemies.list);
       const from = { x: pos.x + fx * 0.5, y: pos.y + half, z: pos.z + fz * 0.5 };
-      const aim = target ? { x: target.x, y: target.y + 0.6, z: target.z } : null;
-      bolts.fire(from, fx, fz, aim);
+      const aim = lockTarget ? { x: lockTarget.x, y: lockTarget.y + 0.6, z: lockTarget.z } : null;
+      bolts.fire(from, fx, fz, aim, lockTarget);
       shootTime = 0.3;
     }
     enemies.update(dt, feet);
