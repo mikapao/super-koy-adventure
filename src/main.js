@@ -69,11 +69,15 @@ const renderInfo = (() => {
       const dc = engine._drawCalls ? engine._drawCalls.current : 0;
       const meshes = scene.getActiveMeshes().length;
       const c = stageRef ? stageRef.chunkCounts() : null;
+      const d = stageRef && stageRef.decorCounts ? stageRef.decorCounts() : null;
       el.textContent = `draw calls ${dc || meshes}
 meshes ${meshes}
 triangles ${Math.round(scene.getActiveIndices() / 3)}` +
         (c ? `
-chunks ${c.active}/${c.chunks} (built ${c.built})` : "");
+chunks ${c.active}/${c.chunks} (built ${c.built})` : "") +
+        (d ? `
+decor 3D ${d.triangles} / ground ${d.ground} tris
+billboards ${d.billboards}` : "");
     },
   };
 })();

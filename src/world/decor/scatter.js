@@ -24,7 +24,7 @@ export const CANOPY = [2.7, 2.5, 3.4]; // canopy radius of tree variants 0-2 at 
 
 const strHash = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 
-function railSampler(rail) {
+export function railSampler(rail) {
   const segs = [];
   let acc = 0;
   for (let i = 0; i < rail.length - 1; i++) {
@@ -46,7 +46,7 @@ function railSampler(rail) {
 // Same test as logic/animals.js isOnPath (within `clearance` of the rail line, or within `margin` of a floor/ramp
 // footprint), with rail segments and pieces bucketed in a grid so long stages scatter fast. Reach must be <= REACH.
 const REACH = 20, CELL = 20;
-function pathTest(rail, pieces) {
+export function pathTest(rail, pieces) {
   const grid = new Map();
   const put = (x0, z0, x1, z1, v) => {
     for (let i = Math.floor((x0 - REACH) / CELL); i <= Math.floor((x1 + REACH) / CELL); i++)
@@ -86,7 +86,7 @@ function pathTest(rail, pieces) {
 }
 
 // Smooth 1D value noise 0..1 with knots every `step` metres.
-function noise1(rng, total, step) {
+export function noise1(rng, total, step) {
   const knots = Array.from({ length: Math.ceil(total / step) + 2 }, () => rng());
   return (t) => {
     const k = Math.max(0, t / step), i = Math.floor(k), f = k - i, u = f * f * (3 - 2 * f);

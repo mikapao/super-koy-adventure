@@ -274,3 +274,6 @@ export function bakeChunk(items, fogHex = "#c9ffdc") {
 }
 
 export const triangleCount = (g) => g.p.length / 9;
+
+// Shared with the forest ground (ground.js) and the sprite atlas (sprites/atlas.js), T31b.
+export { tri, rgb, mix, frustum, geo };

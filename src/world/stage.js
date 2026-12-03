@@ -43,11 +43,12 @@ export function buildStage(scene, stageJson, playerSpec) {
   });
   chunks.update(stage.spawn.x, stage.spawn.z); // so the start is built before the first frame
 
-  // Decor (decor/): trees, mushrooms, crystal flowers beside the path. Stage `decor`: { density?, seed? } or false;
-  // forest-themed stages get it by default (density 1).
+  // Decor (decor/): trees, mushrooms, crystal flowers beside the path (3D near it, billboards further out), the
+  // forest floor and the treeline backdrop (T31b). Stage `decor`: { density?, seed? } or false; forest-themed stages
+  // get it by default (density 1).
   const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
   const decor = decorSpec ? createDecor(scene, {
-    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme,
+    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
     density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
   }) : null;
   if (decor) decor.update(stage.spawn.x, stage.spawn.z);
@@ -76,7 +77,7 @@ export function buildStage(scene, stageJson, playerSpec) {
     // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
     update(x, z) { chunks.update(x, z); if (decor) decor.update(x, z); },
     chunkCounts: () => chunks.counts(),
-    decorCounts: () => (decor ? decor.counts() : null), // { items, chunks, built, active, triangles }
+    decorCounts: () => (decor ? decor.counts() : null), // { items, chunks, built, active, triangles, ground, billboards, meshes }
     dispose() {
       chunks.dispose();
       if (decor) decor.dispose();

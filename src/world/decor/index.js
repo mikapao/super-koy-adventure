@@ -1,22 +1,40 @@
-// Forest decor (T31): scatter.js places it (pure, seeded), models.js bakes each ~40 m chunk of rail into two meshes
-// (lit + glowing), and this file streams them like the stage chunks (chunks.js): enabled within +-80 m of rail
+// Forest decor (T31, T31b): scatter.js places it (pure, seeded); layers.js keeps full 3D only near the path and turns
+// the mid/far trees into 2D billboard sprites, plus a dense billboard tree wall further out; ground.js is the
+// continuous forest floor (banks, ravines under gaps); backdrop.js is the parallax treeline around the camera.
+// Each ~40 m chunk of rail bakes into at most three meshes: lit (3D decor + forest floor), glowing (tips, caps) and
+// billboards (one atlas texture). They stream like the stage chunks (chunks.js): enabled within +-80 m of rail
 // distance from Mikoy, disabled up to 120 m, disposed beyond. Decor has no collision and is not pickable (camera and
 // shadow rays ignore it), so it never blocks anything.
 //
-// createDecor(scene, { rail, pieces, stageId, theme, density, seed }) -> { items, update(x, z), counts(), dispose() }
-//   counts() = { items, chunks (with decor), built, active, triangles (active) }
+// createDecor(scene, { rail, pieces, stageId, theme, density, seed, killY }) -> { items, update(x, z), counts(), dispose() }
+//   counts() = { items, chunks, built, active, triangles (active 3D decor), ground (active ground triangles),
+//                billboards (active sprite quads), meshes (active decor meshes) }
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { planChunks, planDistance, CHUNK_SIZE, ACTIVE_RANGE, KEEP_RANGE } from "../chunks.js";
 import { scatterDecor, decorByChunk } from "./scatter.js";
 import { bakeChunk } from "./models.js";
+import { createGroundField, bakeGround } from "./ground.js";
+import { splitLayers, scatterTreeWall } from "./layers.js";
+import { createBackdrop } from "./backdrop.js";
+import { buildForestAtlas } from "../sprites/atlas.js";
+import { createBillboardMaterial, billboardGeometry } from "../sprites/billboards.js";
 
-export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1 } = {}) {
+export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1, killY = -8 } = {}) {
   const { items } = scatterDecor({ rail, pieces, seed, density, stageId });
-  const byChunk = decorByChunk(items, CHUNK_SIZE);
+  const field = createGroundField({ rail, pieces, killY });
+  const { near, far } = splitLayers(items, { rail, pieces, field });
+  const wall = scatterTreeWall({ rail, pieces, seed, density, stageId, field });
+  const nearByChunk = decorByChunk(near, CHUNK_SIZE);
+  const boardsByChunk = decorByChunk(far.concat(wall), CHUNK_SIZE);
   const plan = planChunks([], rail, CHUNK_SIZE); // rail projection only
+  const chunkCount = plan.chunks.length;
   const fog = theme.fog || "#c9ffdc";
 
   const mat = new StandardMaterial(`decor-${stageId}-mat`, scene); // colours come from the vertices
@@ -27,6 +45,11 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   glowMat.diffuseColor = Color3.Black();
   glowMat.emissiveColor = Color3.White();
   glowMat.specularColor = Color3.Black();
+  const atlas = buildForestAtlas();
+  const atlasTex = RawTexture.CreateRGBATexture(atlas.data, atlas.w, atlas.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  atlasTex.wrapU = atlasTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const boardMat = createBillboardMaterial(scene, atlasTex, `decor-${stageId}-boards`);
+  const backdrop = createBackdrop(scene, { fog, stageId });
 
   const toMesh = (name, g, material) => {
     if (!g.p.length) return null;
@@ -40,14 +63,33 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     m.freezeWorldMatrix();
     return m;
   };
+  const toBoards = (name, list) => {
+    if (!list || !list.length) return null;
+    const b = billboardGeometry(list, atlas.cells);
+    if (!b.quads) return null;
+    const m = new Mesh(name, scene);
+    const vd = new VertexData();
+    vd.positions = b.positions; vd.uvs = b.uvs; vd.uvs2 = b.uvs2; vd.indices = b.indices;
+    vd.applyToMesh(m);
+    m.material = boardMat;
+    m.isPickable = false;
+    m.buildBoundingInfo(new Vector3(...b.min), new Vector3(...b.max)); // quads turn to the camera: use their full sweep
+    m.freezeWorldMatrix();
+    m.metadata = { billboards: b.quads };
+    return m;
+  };
 
-  const built = new Map(); // chunk index -> { meshes, enabled }
+  const built = new Map(); // chunk index -> { meshes, enabled, tris, ground, boards }
   let lastKey = null;
 
   function build(index) {
-    const { solid, glow } = bakeChunk(byChunk.get(index), fog);
-    const meshes = [toMesh(`decor-${stageId}-c${index}-0`, solid, mat), toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat)].filter(Boolean);
-    return { meshes, enabled: true };
+    const { solid, glow } = bakeChunk(nearByChunk.get(index) || [], fog);
+    const ground = bakeGround(field, index, CHUNK_SIZE, fog);
+    const decorTris = solid.p.length / 9 + glow.p.length / 9;
+    const lit = { p: solid.p.concat(ground.p), n: solid.n.concat(ground.n), c: solid.c.concat(ground.c) };
+    const boards = toBoards(`decor-${stageId}-c${index}-2`, boardsByChunk.get(index));
+    const meshes = [toMesh(`decor-${stageId}-c${index}-0`, lit, mat), toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards].filter(Boolean);
+    return { meshes, enabled: true, tris: decorTris, ground: ground.p.length / 9, boards: boards ? boards.metadata.billboards : 0 };
   }
   const setEnabled = (e, on) => { if (e.enabled !== on) { e.enabled = on; e.meshes.forEach((m) => m.setEnabled(on)); } };
 
@@ -57,30 +99,31 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     const key = first + ":" + last;
     if (key === lastKey) return;
     lastKey = key;
-    for (const index of byChunk.keys()) {
+    for (let index = Math.max(0, first); index <= Math.min(chunkCount - 1, last); index++) {
       const entry = built.get(index);
-      if (index >= first && index <= last) {
-        if (entry) setEnabled(entry, true);
-        else built.set(index, build(index));
-      } else if (entry) {
-        const gap = Math.max(index * CHUNK_SIZE - t, t - (index + 1) * CHUNK_SIZE);
-        if (gap > KEEP_RANGE) { entry.meshes.forEach((m) => m.dispose()); built.delete(index); }
-        else setEnabled(entry, false);
-      }
+      if (entry) setEnabled(entry, true);
+      else built.set(index, build(index));
+    }
+    for (const [index, entry] of built) {
+      if (index >= first && index <= last) continue;
+      const gap = Math.max(index * CHUNK_SIZE - t, t - (index + 1) * CHUNK_SIZE);
+      if (gap > KEEP_RANGE) { entry.meshes.forEach((m) => m.dispose()); built.delete(index); }
+      else setEnabled(entry, false);
     }
   }
 
   function counts() {
-    let on = 0, tris = 0;
-    for (const e of built.values()) if (e.enabled) { on++; for (const m of e.meshes) tris += m.getTotalIndices() / 3; }
-    return { items: items.length, chunks: byChunk.size, built: built.size, active: on, triangles: tris };
+    let on = 0, tris = 0, ground = 0, boards = 0, meshes = 0;
+    for (const e of built.values()) if (e.enabled) { on++; tris += e.tris; ground += e.ground; boards += e.boards; meshes += e.meshes.length; }
+    return { items: items.length, chunks: chunkCount, built: built.size, active: on, triangles: tris, ground, billboards: boards, meshes: meshes + backdrop.meshes.length };
   }
 
   function dispose() {
     for (const e of built.values()) e.meshes.forEach((m) => m.dispose());
     built.clear();
     lastKey = null;
-    mat.dispose(); glowMat.dispose();
+    backdrop.dispose();
+    mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
   }
 
   return { items, update, counts, dispose };
