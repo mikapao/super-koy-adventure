@@ -5,10 +5,13 @@
 //
 // planChunks() is pure (no Babylon) so it can be tested in Node; createChunks() builds the meshes.
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { createRibbon, ribbonPointAt } from "./ribbon.js";
 
 export const CHUNK_SIZE = 40;   // metres of rail per chunk
 export const ACTIVE_RANGE = 80; // chunks within this rail distance of Mikoy are enabled
 export const KEEP_RANGE = 120;  // built chunks beyond this rail distance are disposed (between: kept, disabled)
+export const RIBBON_PART = 20;  // v2 ribbons are drawn in parts of at most this many metres (T35)
+export const PART_STEP = 1;     // centre-line sample spacing of a drawn ribbon part (m)
 
 // Rail as [x, y, z] points -> { segs, total } with x/z arc lengths (same projection as logic/rail.js).
 function railSegments(points) {
@@ -36,8 +39,33 @@ function railDistance(rail, x, z) {
   return bestT;
 }
 
-// Long boxes are cut along their longer horizontal side so each slice belongs to one chunk (render only).
+// A v2 ribbon (world/ribbon.js) cut into parts of at most RIBBON_PART m of arc length (render only, T35):
+//   { type: "ribbonPart", rb (prepared ribbon, shared by its parts), s0, s1, samples: [{ s, x, y, z, tx, tz }]
+//     every PART_STEP m (both ends included), x / y / z (the middle sample, used to place the part in a chunk),
+//     width, color, role, bridge, clearing, side }
+export function ribbonParts(p) {
+  const rb = createRibbon(p);
+  if (!rb) return [];
+  const n = Math.max(1, Math.ceil(rb.length / RIBBON_PART - 1e-9));
+  const parts = [];
+  for (let k = 0; k < n; k++) {
+    const s0 = (rb.length * k) / n, s1 = (rb.length * (k + 1)) / n;
+    const m = Math.max(1, Math.ceil((s1 - s0) / PART_STEP - 1e-9));
+    const samples = [];
+    for (let i = 0; i <= m; i++) { const s = s0 + ((s1 - s0) * i) / m; samples.push({ s, ...ribbonPointAt(rb, s) }); }
+    const mid = ribbonPointAt(rb, (s0 + s1) / 2);
+    parts.push({
+      type: "ribbonPart", rb, s0, s1, samples, x: mid.x, y: mid.y, z: mid.z, width: p.width,
+      color: p.color, role: p.role, bridge: !!p.bridge, clearing: !!p.clearing, side: !!p.side,
+    });
+  }
+  return parts;
+}
+
+// Long boxes are cut along their longer horizontal side so each slice belongs to one chunk (render only); v2
+// ribbons are cut into ribbon parts.
 function slice(p, size) {
+  if (p.type === "ribbon") return ribbonParts(p);
   if (p.type !== "box") return [p];
   const alongX = p.w >= p.d;
   const len = alongX ? p.w : p.d;
@@ -76,8 +104,10 @@ export function planDistance(plan, x, z) {
   return plan.rail.segs.length ? railDistance(plan.rail, x, z) : 0;
 }
 
-// Builds and streams the chunk meshes. buildPiece(piece, index) -> a Babylon mesh with a material (made by
-// stage.js: theme colours, turned ramps). Returns { update(x, z), dispose(), counts(), plan }.
+// Builds and streams the chunk meshes. buildPiece(piece, index) -> a Babylon mesh with a material, or an array of
+// them (made by stage.js / pieces.js: theme colours, turned ramps, ribbon parts with their edging). Meshes are merged
+// per material; a merged mesh is "track" (hit by camera and shadow rays) unless its source meshes say
+// metadata.track === false (path edging). Returns { update(x, z), dispose(), counts(), plan }.
 export function createChunks({ pieces, rail, stageId, buildPiece, size = CHUNK_SIZE, active = ACTIVE_RANGE, keep = KEEP_RANGE }) {
   const plan = planChunks(pieces, rail, size);
   const built = new Map(); // chunk index -> { meshes, enabled }
@@ -86,9 +116,12 @@ export function createChunks({ pieces, rail, stageId, buildPiece, size = CHUNK_S
   function build(chunk) {
     const byMaterial = new Map();
     for (const { piece, index } of chunk.pieces) {
-      const m = buildPiece(piece, index);
-      if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
-      byMaterial.get(m.material).push(m);
+      const built = buildPiece(piece, index);
+      for (const m of Array.isArray(built) ? built : [built]) {
+        if (!m) continue;
+        if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
+        byMaterial.get(m.material).push(m);
+      }
     }
     const meshes = [];
     let n = 0;
@@ -96,7 +129,9 @@ export function createChunks({ pieces, rail, stageId, buildPiece, size = CHUNK_S
       const merged = Mesh.MergeMeshes(list, true, true, undefined, false, false);
       merged.name = `stage-${stageId}-c${chunk.index}-${n++}`;
       merged.material = material;
-      merged.metadata = { track: true };
+      const track = list.some((m) => !(m.metadata && m.metadata.track === false));
+      merged.metadata = { track };
+      merged.isPickable = track;
       merged.freezeWorldMatrix();
       merged.computeWorldMatrix(true); // so rays work before the first render
       meshes.push(merged);

@@ -45,6 +45,8 @@ export function railSampler(rail) {
 
 // Same test as logic/animals.js isOnPath (within `clearance` of the rail line, or within `margin` of a floor/ramp
 // footprint), with rail segments and pieces bucketed in a grid so long stages scatter fast. Reach must be <= REACH.
+// T35: also the v2 pieces: ribbons (within half width + margin of the centre line, so side paths and wide clearings
+// stay clear), stepping-stone discs and oriented boxes (stairs). Wall boxes are kept clear too (stair side walls).
 const REACH = 20, CELL = 20;
 export function pathTest(rail, pieces) {
   const grid = new Map();
@@ -62,6 +64,25 @@ export function pathTest(rail, pieces) {
     put(Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2]), { seg: true, ax: a[0], az: a[2], dx: dx / len, dz: dz / len, len });
   }
   for (const p of pieces) {
+    if (p.type === "ribbon") {
+      const pts = p.points || [];
+      const h = (p.width || 0) / 2;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+        if (len < 1e-9) continue;
+        put(Math.min(a.x, b.x) - h, Math.min(a.z, b.z) - h, Math.max(a.x, b.x) + h, Math.max(a.z, b.z) + h, { strip: true, ax: a.x, az: a.z, dx: dx / len, dz: dz / len, len, h });
+      }
+      continue;
+    }
+    if (p.type === "disc") {
+      put(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r, { disc: true, x: p.x, z: p.z, r: p.r });
+      continue;
+    }
+    if (p.type === "obox") {
+      const R = Math.hypot(p.w, p.d) / 2;
+      put(p.x - R, p.z - R, p.x + R, p.z + R, { obox: true, x: p.x, z: p.z, hw: p.w / 2, hd: p.d / 2, c: Math.cos(p.yaw || 0), s: Math.sin(p.yaw || 0) });
+      continue;
+    }
     if (p.type === "ramp") {
       const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, len = Math.hypot(dx, dz);
       if (!(len > 0)) continue;
@@ -73,9 +94,14 @@ export function pathTest(rail, pieces) {
   }
   return (x, z, clearance, margin) => {
     for (const v of grid.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)) || []) {
-      if (v.seg) {
+      if (v.seg || v.strip) {
         const u = Math.max(0, Math.min(v.len, (x - v.ax) * v.dx + (z - v.az) * v.dz));
-        if (Math.hypot(x - v.ax - v.dx * u, z - v.az - v.dz * u) < clearance) return true;
+        if (Math.hypot(x - v.ax - v.dx * u, z - v.az - v.dz * u) < (v.seg ? clearance : v.h + margin)) return true;
+      } else if (v.disc) {
+        if (Math.hypot(x - v.x, z - v.z) < v.r + margin) return true;
+      } else if (v.obox) {
+        const dx = x - v.x, dz = z - v.z, lx = dx * v.c - dz * v.s, lz = dx * v.s + dz * v.c;
+        if (Math.abs(lx) < v.hw + margin && Math.abs(lz) < v.hd + margin) return true;
       } else if (v.ramp) {
         const ox = x - v.fx, oz = z - v.fz, a = ox * v.ux + oz * v.uz, t = oz * v.ux - ox * v.uz;
         if (a > -margin && a < v.len + margin && Math.abs(t) < v.h + margin) return true;

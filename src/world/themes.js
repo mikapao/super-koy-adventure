@@ -10,6 +10,8 @@ export const PALETTES = {
 };
 
 // Role -> colour for each stage. `sky` is [top, bottom]; `fog` is a colour or null.
+// `trail` (T35) colours the procedural textures of the v2 path (textures/trail.js): earth trail, grass and moss
+// toward the edges, the bank face, and the stepping-stone stone.
 // Big surfaces stay light (the black of polybius is only for accents), so brightness stays close to M1.
 export const THEMES = {
   forest: {
@@ -17,18 +19,33 @@ export const THEMES = {
     sky: ["#8cf6e2", "#c9ffdc"], fog: "#c9ffdc", fogStart: 40, fogEnd: 110, // soft mint mist
     checkpoint: "#cdbfcc", checkpointLit: "#dc48da", portal: "#d484d3",
     enemy: "#dc48da", enemyAccent: "#c9ffdc", gem: "#e200de", ui: "#ff0076",
+    trail: {
+      earth: "#b8926f", earthLight: "#d4b38c", earthDark: "#8d6b5d", pebble: "#e8dccb", pebbleDark: "#7f6a66",
+      grass: "#5cd08c", grassLight: "#7fe0a0", grassDark: "#3fb27a", moss: "#46bf80", root: "#6e5068", bankEarth: "#7a5a58",
+      stone: "#aaa3bb", stoneLight: "#c9c3d6", stoneDark: "#7f7893", stoneMoss: "#5fbf86",
+    },
   },
   snow: {
     ground: "#eafeff", groundSide: "#54ffff", wall: "#ba78fe", platform: "#54ffff", hazard: "#3a3340",
     sky: ["#54ffff", "#eafeff"], fog: null,
     checkpoint: "#3a3340", checkpointLit: "#4a56f6", portal: "#ba78fe",
     enemy: "#4a56f6", enemyAccent: "#eafeff", gem: "#54ffff", ui: "#ff0076",
+    trail: {
+      earth: "#dfe9f2", earthLight: "#f4fbff", earthDark: "#b9c6dc", pebble: "#ffffff", pebbleDark: "#9aa6c4",
+      grass: "#eafeff", grassLight: "#ffffff", grassDark: "#c8e4f2", moss: "#b6e8f0", root: "#8a86b0", bankEarth: "#a9b4d4",
+      stone: "#b4b0d6", stoneLight: "#d6d4f0", stoneDark: "#8a86b0", stoneMoss: "#eafeff",
+    },
   },
   candy: {
     ground: "#ff83b1", groundSide: "#ff5ea0", wall: "#22e0d8", platform: "#efe506", hazard: "#0085ca",
     sky: ["#ff83b1", "#efe506"], fog: null,
     checkpoint: "#0085ca", checkpointLit: "#efe506", portal: "#22e0d8",
     enemy: "#0085ca", enemyAccent: "#efe506", gem: "#efe506", ui: "#ff0076",
+    trail: {
+      earth: "#f2c8a0", earthLight: "#ffe0c0", earthDark: "#d49a7c", pebble: "#ffffff", pebbleDark: "#c47a8c",
+      grass: "#ff83b1", grassLight: "#ffb0cc", grassDark: "#ff5ea0", moss: "#ff9ec4", root: "#b0507a", bankEarth: "#c86a8c",
+      stone: "#22e0d8", stoneLight: "#8cf6ee", stoneDark: "#0fa8b0", stoneMoss: "#efe506",
+    },
   },
 };
 

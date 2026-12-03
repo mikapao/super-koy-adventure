@@ -6,7 +6,15 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { THEMES } from "./themes.js";
+import { buildTrailTexture, buildStoneTexture } from "./textures/trail.js";
+import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
+import { edgingGeometry } from "./decor/edging.js";
 
 const matCache = new Map();
 export function flatMaterial(scene, hex) {
@@ -34,10 +42,99 @@ export function buildLight(scene, world) {
   return l;
 }
 
-// Builds one stage piece ({ type: "box" | "ramp", ... }) as a grey-box mesh.
+// ---- Natural path v2 look (T35): textured earth & grass trail, stone stepping stones / blocks, natural edging ----
+// Materials are cached per scene (like flatMaterial), so every chunk's parts merge into one mesh per material.
+function texMaterial(scene, key, make, tint) {
+  const k = scene.uid + key + (tint || "");
+  if (matCache.has(k)) return matCache.get(k);
+  const img = make();
+  const tex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = key.startsWith("trail") ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
+  const m = new StandardMaterial("m-" + key.slice(0, 5), scene);
+  m.diffuseTexture = tex;
+  m.diffuseColor = tint ? Color3.FromHexString(tint) : Color3.White();
+  m.emissiveColor = new Color3(0.45, 0.45, 0.45); // the soft, flat look of flatMaterial (emissive is multiplied by the texture)
+  m.specularColor = Color3.Black();
+  matCache.set(k, m);
+  return m;
+}
+export const trailMaterial = (scene, theme, tint) => texMaterial(scene, "trail" + JSON.stringify(theme.trail || null), () => buildTrailTexture(theme.trail), tint);
+export const stoneMaterial = (scene, theme, tint) => texMaterial(scene, "stone" + JSON.stringify(theme.trail || null), () => buildStoneTexture(theme.trail), tint);
+
+// Vertex-coloured, flat-shaded material for the path edging (colours and shading come from the vertices, as decor).
+export function edgingMaterial(scene) {
+  const k = scene.uid + "edging";
+  if (matCache.has(k)) return matCache.get(k);
+  const m = new StandardMaterial("m-edging", scene);
+  m.diffuseColor = Color3.White();
+  m.emissiveColor = new Color3(0.72, 0.72, 0.72);
+  m.specularColor = Color3.Black();
+  matCache.set(k, m);
+  return m;
+}
+
+// Mesh from plain arrays { positions, indices, uvs?, colors?, normals? } (normals computed when missing).
+function meshFrom(scene, name, g, material, track) {
+  const mesh = new Mesh(name, scene);
+  const vd = new VertexData();
+  vd.positions = g.positions; vd.indices = g.indices;
+  if (g.uvs) vd.uvs = g.uvs;
+  if (g.colors) vd.colors = g.colors;
+  let normals = g.normals;
+  if (!normals) { normals = []; VertexData.ComputeNormals(g.positions, g.indices, normals); }
+  vd.normals = normals;
+  vd.applyToMesh(mesh);
+  mesh.material = material;
+  mesh.metadata = { track };
+  if (!track) mesh.isPickable = false;
+  mesh.computeWorldMatrix(true);
+  return mesh;
+}
+
+// A ribbon part (chunks.js ribbonParts): the trail surface with its banks (track: rays hit it), plus the natural
+// edging along its closed edges (not track: the camera does not pull in for a hedge). A bridge part has a plank
+// deck and rope rails instead of the earth trail (track, so Mikoy's shadow lands on the planks).
+// ctx.walkable = decor/edging.js createWalkTest(stage pieces). Returns an array of meshes (chunks.js merges them
+// per material).
+export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
+  const out = [];
+  const walkable = ctx.walkable || null;
+  if (!part.bridge) {
+    const g = trailGeometry(part, { walkable });
+    if (g.indices.length) out.push(meshFrom(scene, `piece${index}`, g, trailMaterial(scene, theme, part.color), true));
+  }
+  const e = edgingGeometry(part, { walkable });
+  if (e.p.length) {
+    const indices = Array.from({ length: e.p.length / 3 }, (_, i) => i);
+    const mat = part.bridge ? bridgeMaterial(scene) : edgingMaterial(scene);
+    out.push(meshFrom(scene, `piece${index}e`, { positions: e.p, normals: e.n, colors: e.c, indices }, mat, !!part.bridge));
+  }
+  return out;
+}
+// Bridges use their own copy of the edging material so their merged mesh stays apart from (non-track) edging.
+function bridgeMaterial(scene) {
+  const k = scene.uid + "bridge";
+  if (matCache.has(k)) return matCache.get(k);
+  const m = edgingMaterial(scene).clone("m-bridge");
+  matCache.set(k, m);
+  return m;
+}
+
+// Builds one stage piece as a mesh: { type: "box" | "ramp" } grey-box pieces, and the v2 pieces (T35) "ribbonPart"
+// (see buildRibbonPart; returns an array), "disc" (a stone stepping stone reaching down into the ravine) and "obox"
+// (a turned stone block: stairs and their side walls).
 // Rays (camera, shadow) pick only meshes with metadata.track.
-export function buildPiece(scene, piece, theme, index = 0) {
+export function buildPiece(scene, piece, theme, index = 0, ctx = {}) {
   const name = `piece${index}`;
+  if (piece.type === "ribbonPart") return buildRibbonPart(scene, piece, theme, index, ctx);
+  if (piece.type === "disc") return meshFrom(scene, name, stoneGeometry(piece), stoneMaterial(scene, theme, piece.color), true);
+  if (piece.type === "obox") {
+    const mesh = meshFrom(scene, name, blockGeometry(piece), stoneMaterial(scene, theme, piece.color), true);
+    mesh.metadata.wall = !!piece.wall;
+    return mesh;
+  }
   let mesh;
   if (piece.type === "ramp") {
     const { from, to } = piece;

@@ -13,10 +13,16 @@
 //   - the ground always stays at least EDGE_DROP below every nearby floor top (it never pokes through a walkable floor)
 //   - where the nearest rail point has no floor under it (a gap / pit / moving-platform crossing) the ground drops
 //     into a deep misty ravine, below killY, so a fall still looks like a fall and nothing visible "catches" Mikoy.
+// v2 pieces (T35): ribbons bank like floors (their footprint is the walking strip; under the strip the ground dips a
+// little further so it never shows through a convex slope), bridge ribbons bank BRIDGE_DROP lower (a dip under the
+// planks), oriented boxes (stairs) bank like boxes, and stepping-stone discs do not bank and do not count as floor
+// under the rail: a stepping-stone run is a ravine with the stones rising out of it (the ground still stays below
+// every disc top).
 // The ground is visual only: no collision, not pickable.
 // Each grid cell belongs to exactly one chunk (the chunk of the rail point nearest its centre), and heights are a
 // pure function of the vertex position, so neighbouring chunks meet without seams or overlaps.
 import { tri, rgb, mix, geo } from "./models.js";
+import { createRibbon, ribbonLocal, ribbonElevation } from "../ribbon.js";
 
 export const GROUND = {
   CELL: 3,          // grid cell (m)
@@ -28,6 +34,8 @@ export const GROUND = {
   REACH: 8,         // floors further than this do not shape the ground (m)
   RAVINE: 12,       // ravine bottom below the rail (m), and at least 4 m below killY
   RAVINE_NEAR: 6, RAVINE_FAR: 16, // the ravine is full depth within RAVINE_NEAR of the rail, gone at RAVINE_FAR
+  BRIDGE_DROP: 1.4, // ground at a bridge edge sits this far below the planks (m)
+  DIP: 0.6, DIP_MAX: 1.2, // under a ribbon the ground sinks DIP per metre in from the edge, at most DIP_MAX (m)
 };
 
 export const GROUND_COLORS = {
@@ -60,7 +68,53 @@ function buckets(cell, reach) {
   };
 }
 
-// Walkable footprint -> { dist(x, z) (0 inside), top(x, z), inside(x, z) }.
+// Walkable footprints of a piece -> [{ bbox, dist(x, z) (0 inside), top(x, z), dip?(x, z), drop?, bank?, support? }]
+//   drop: ground at the edge sits this far below the top (default EDGE_DROP); bank false: does not pull the ground
+//   up (only keeps it below its top); support false: does not count as floor under the rail (ravine test).
+function footprints(p) {
+  if (p.type === "ribbon") {
+    // one footprint per ribbon; its segments sit in a small grid (padded by the half width and REACH), so a lookup
+    // tests only the segments that can be the closest one (as collision.js does)
+    const rb = createRibbon(p);
+    if (!rb) return [];
+    const drop = p.bridge ? GROUND.BRIDGE_DROP : GROUND.EDGE_DROP;
+    const segGrid = buckets(8, rb.hw + GROUND.REACH + 0.5);
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    rb.segs.forEach((g, i) => {
+      const bx = g.ax + g.dx * g.len, bz = g.az + g.dz * g.len;
+      segGrid.put(Math.min(g.ax, bx), Math.min(g.az, bz), Math.max(g.ax, bx), Math.max(g.az, bz), i);
+      x0 = Math.min(x0, g.ax, bx); z0 = Math.min(z0, g.az, bz); x1 = Math.max(x1, g.ax, bx); z1 = Math.max(z1, g.az, bz);
+    });
+    let lastX = NaN, lastZ = NaN, loc = null;
+    const L = (x, z) => {
+      if (x !== lastX || z !== lastZ) { lastX = x; lastZ = z; const c = segGrid.get(x, z); loc = c.length ? ribbonLocal(rb, x, z, c) : null; }
+      return loc;
+    };
+    return [{
+      bbox: [x0 - rb.hw, z0 - rb.hw, x1 + rb.hw, z1 + rb.hw], drop,
+      dist(x, z) { const q = L(x, z); return q ? Math.hypot(Math.max(0, -q.s, q.s - rb.length), Math.max(0, q.d - rb.hw)) : Infinity; },
+      top(x, z) { const q = L(x, z); return ribbonElevation(rb, q ? q.s : 0); },
+      dip(x, z) { const q = L(x, z); return q ? Math.min(GROUND.DIP_MAX, Math.max(0, rb.hw - q.d) * GROUND.DIP) : 0; },
+    }];
+  }
+  if (p.type === "disc") {
+    if (!(p.r > 0)) return [];
+    const top = p.y + (p.h || 0) / 2;
+    return [{ bbox: [p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r], bank: false, support: false, dist: (x, z) => Math.max(0, Math.hypot(x - p.x, z - p.z) - p.r), top: () => top }];
+  }
+  if (p.type === "obox") {
+    if (!(p.w > 0 && p.d > 0)) return [];
+    const c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), hw = p.w / 2, hd = p.d / 2, R = Math.hypot(hw, hd), top = p.y + p.h / 2;
+    return [{
+      bbox: [p.x - R, p.z - R, p.x + R, p.z + R], top: () => top,
+      dist(x, z) { const dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.hypot(Math.max(0, Math.abs(lx) - hw), Math.max(0, Math.abs(lz) - hd)); },
+    }];
+  }
+  const f = footprint(p);
+  return f ? [f] : [];
+}
+
+// Walkable footprint of a grey-box piece (box or ramp) -> { bbox, dist(x, z) (0 inside), top(x, z) } or null.
 function footprint(p) {
   if (p.type === "ramp") {
     const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, len = Math.hypot(dx, dz);
@@ -100,8 +154,7 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
   const feet = buckets(16, G.REACH);
   for (const p of pieces || []) {
     if (p.wall || p.barrier || p.seam) continue; // walls, invisible barriers and seams are not ground
-    const f = footprint(p);
-    if (f) feet.put(f.bbox[0], f.bbox[1], f.bbox[2], f.bbox[3], f);
+    for (const f of footprints(p)) feet.put(f.bbox[0], f.bbox[1], f.bbox[2], f.bbox[3], f);
   }
 
   // nearest rail point (x/z) -> { d, t, y, x, z }
@@ -114,7 +167,7 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
     }
     return best;
   }
-  const supported = (x, z) => feet.get(x, z).some((f) => f.dist(x, z) < 0.05);
+  const supported = (x, z) => feet.get(x, z).some((f) => f.support !== false && f.dist(x, z) < 0.05);
 
   function height(x, z) {
     const r = nearest(x, z);
@@ -126,9 +179,10 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
     const near = feet.get(x, z);
     let bank = -Infinity;
     for (const f of near) {
+      if (f.bank === false) continue;
       const e = f.dist(x, z);
       if (e > G.REACH) continue;
-      bank = Math.max(bank, f.top(x, z) - G.EDGE_DROP - G.BANK_SLOPE * e);
+      bank = Math.max(bank, f.top(x, z) - (f.drop ?? G.EDGE_DROP) - G.BANK_SLOPE * e - (f.dip && e === 0 ? f.dip(x, z) : 0));
     }
     if (bank > h) { h = bank; kind = "bank"; }
     // a gap of the path: the nearest rail point has no floor under it -> deep ravine
@@ -140,9 +194,9 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
         if (g > 0.15) kind = "ravine";
       }
     }
-    for (const f of near) { // never above a nearby floor
+    for (const f of near) { // never above a nearby floor (and a little lower under a ribbon)
       const e = f.dist(x, z);
-      if (e <= G.REACH) h = Math.min(h, f.top(x, z) - G.EDGE_DROP + G.CLAMP_SLOPE * e);
+      if (e <= G.REACH) h = Math.min(h, f.top(x, z) - G.EDGE_DROP + G.CLAMP_SLOPE * e - (f.dip && e === 0 ? f.dip(x, z) : 0));
     }
     return { h, kind, y: r.y, d: r.d, t: r.t };
   }

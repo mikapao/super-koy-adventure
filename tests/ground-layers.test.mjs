@@ -126,11 +126,10 @@ for (const s of STAGES) {
     assert.deepEqual(bad.slice(0, 5), [], `${bad.length} samples above top - 0.3`);
   });
 
-  // T34: ground.js does not bank under ribbons yet (T35 item). Under a ribbon the ground is the ravine, far below the
-  // surface, so the test above passes for the wrong reason. This is the expectation the ground should meet, marked
-  // as a todo so the suite stays green until T35 lands it.
+  // T34 expectation, met since T35 (decor/ground.js ribbon banks). Under a ribbon the ground used to be the ravine,
+  // far below the surface, so the test above passed for the wrong reason. This one checks the banks directly.
   if (rail.length && solid.some((p) => p.type === "ribbon")) {
-    test(`${label}: ribbons bank up - ground 0.5 m past each ribbon edge is within 2 m of the surface (T35)`, { todo: "T35: ground.js has no ribbon banks yet; the ground drops under ribbons" }, () => {
+    test(`${label}: ribbons bank up - ground 0.5 m past each ribbon edge is within 2 m of the surface (T35)`, () => {
       const bad = [];
       let n = 0;
       for (const p of solid.filter((q) => q.type === "ribbon")) {

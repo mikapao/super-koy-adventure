@@ -58,3 +58,6 @@
 | 2026-12-04 | Owner decisions part 2; T33-T36 written; before T33 | 5h 32%, weekly 20% | |
 | 2026-12-04 | T33 built; before Tester | 5h ~40%%, weekly ~21%% | |
 | 2026-12-04 | T34 built; before Tester | 5h ~52%%, weekly ~22%% | |
+| 2026-12-04 | T35 built; before Tester | 5h 82%, weekly 27% | |
+| 2026-12-04 | T35 test FAIL (edging ends); rework | | |
+| 2026-12-04 | T35 done | | 5h ~87%%, weekly ~28%% |

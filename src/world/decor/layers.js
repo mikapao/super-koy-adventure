@@ -28,7 +28,10 @@ function standY(field, x, z, y, scale) {
 }
 
 export function splitLayers(items, { rail = [], pieces = [], field = null } = {}) {
-  const solid = (pieces || []).filter((p) => !p.barrier && !p.seam);
+  // Near = within NEAR_LAT of the rail line or of a grey-box floor footprint (the same test as logic/animals.js
+  // isOnPath). v2 ribbons and stones are left out of this split on purpose (T35): the rail runs along the main ribbon,
+  // and scatter.js already keeps every item off side paths and clearings.
+  const solid = (pieces || []).filter((p) => !p.barrier && !p.seam && p.type !== "ribbon" && p.type !== "disc");
   const onPath = pathTest(rail, solid);
   const isNear = (x, z) => onPath(x, z, PATH_HALF + NEAR_LAT, NEAR_LAT);
   const near = [], far = [];
