@@ -126,7 +126,7 @@ Every design is checked to stay original (no resemblance to licensed characters)
 | M4 Polish | tuning after watching Mikoy play, music, settings, iPhone check |
 
 ### Approval
-Not yet approved (owner, 2026-12-02: "Not yet"). Decided so far:
+**Approved by the owner 2026-12-03 ("Approved").** Work continues with M2a Systems on branch `milestone/m2a-systems` (cut from `milestone/m1-foundation`). Decided:
 - **Falls:** back to the last safe ground, costs 1 heart; all hearts lost → checkpoint.
 - **Palettes:** as proposed (Polybius + Fizzy Drink accents / Claw Machine / Sugar Rush / Neon Hearts).
 - **3D assets:** owner will attach a turnaround image reference first; the method is decided after the team sees it.
