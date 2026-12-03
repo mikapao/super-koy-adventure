@@ -17,8 +17,8 @@ function glowMaterial(scene, name, hex) {
   return m;
 }
 
-export function createSparklePool(scene, size = 40) {
-  const mat = glowMaterial(scene, "sparkle-mat", "#fff1a8");
+export function createSparklePool(scene, size = 40, color = "#fff1a8") {
+  const mat = glowMaterial(scene, "sparkle-mat", color);
   const items = [];
   for (let i = 0; i < size; i++) {
     const mesh = CreateSphere("sparkle", { diameter: 0.14, segments: 4 }, scene);
@@ -51,6 +51,7 @@ export function createSparklePool(scene, size = 40) {
       }
     },
     clear() { for (const s of items) { s.life = 0; s.mesh.setEnabled(false); } },
+    setColor(hex) { mat.emissiveColor = Color3.FromHexString(hex); }, // stage theme gem colour
     dispose() { items.forEach((s) => s.mesh.dispose()); mat.dispose(); },
   };
 }

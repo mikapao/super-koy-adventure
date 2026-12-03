@@ -26,6 +26,19 @@ import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
 import { buildLight } from "./world/pieces.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
+import { PALETTES } from "./world/themes.js";
+
+// Menus and HUD use the neonHearts palette through CSS variables (see ui.css).
+{
+  const [deep, plum, berry, rose, hot] = PALETTES.neonHearts;
+  const root = document.documentElement.style;
+  root.setProperty("--ui-deep", deep);
+  root.setProperty("--ui-note", plum);
+  root.setProperty("--ui-stage", berry);
+  root.setProperty("--ui-title", rose);
+  root.setProperty("--ui-button", hot);
+  root.setProperty("--ui-heart", hot);
+}
 
 const stats = createStats(0); // 0 = page-open time on the performance clock
 const canvas = document.getElementById("game");
@@ -137,8 +150,9 @@ async function boot() {
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
     applyTheme(stage.theme);
+    sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
-    enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5);
+    enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);

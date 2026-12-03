@@ -1,15 +1,7 @@
 {
  "id": "forest",
  "name": "Magical Forest",
- "theme": {
-  "sky": [
-   "#bfe3ff",
-   "#fff3e0"
-  ],
-  "ground": "#a8d5a2",
-  "wall": "#7fae86",
-  "fog": null
- },
+ "theme": "forest",
  "spawn": {
   "x": 0,
   "y": 0,

@@ -36,3 +36,4 @@
 | 2026-12-02 | T18 done; STOPPED (5h 98%) | | 5h 98% (resets 08:50 UTC), weekly 90% (resets 14:00 UTC) |
 | 2026-12-03 | Plan revision 1 approved; start M2a design | 5h 8%, weekly 4% | |
 | 2026-12-03 | M2a design + tasks written; before T19 | 5h 8%, weekly 4% | |
+| 2026-12-03 | T19 done; before T20 | 5h 13%, weekly 4% | |

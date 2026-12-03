@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
+import { THEMES } from "../src/world/themes.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -59,8 +60,14 @@ test("forest schema: required top-level keys are present with the right types", 
   assert.equal(forest.id, "forest");
   assert.equal(typeof forest.name, "string");
   assert.ok(forest.theme, "theme");
-  for (const k of ["sky", "ground", "wall"]) assert.ok(forest.theme[k], `theme.${k}`);
-  assert.equal(forest.theme.sky.length, 2, "sky gradient has 2 colours");
+  if (typeof forest.theme === "string") {
+    // T19: a string theme must name a THEMES key (src/world/themes.js).
+    assert.ok(Object.hasOwn(THEMES, forest.theme), `theme "${forest.theme}" names a THEMES key`);
+  } else {
+    // Old object form: sky gradient, ground and wall are required.
+    for (const k of ["sky", "ground", "wall"]) assert.ok(forest.theme[k], `theme.${k}`);
+    assert.equal(forest.theme.sky.length, 2, "sky gradient has 2 colours");
+  }
   for (const k of ["x", "y", "z"]) assert.equal(typeof forest.spawn[k], "number", `spawn.${k}`);
   assert.equal(typeof forest.killY, "number");
   assert.ok(Array.isArray(forest.rail) && forest.rail.length >= 2, "rail");

@@ -1,15 +1,15 @@
 #ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; font-family: system-ui, sans-serif; }
 #ui .screen { position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: rgba(255, 255, 255, 0.45); pointer-events: auto; }
-#ui h1 { margin: 0 0 8px; font-size: 56px; color: #d6457f; text-align: center; }
-#ui .btn { min-width: 80px; min-height: 80px; padding: 0 40px; font-size: 28px; border-radius: 40px; border: 4px solid transparent; background: #ff7aa8; color: #fff; cursor: pointer; }
+#ui h1 { margin: 0 0 8px; font-size: 56px; color: var(--ui-title, #cd0076); text-align: center; }
+#ui .btn { min-width: 80px; min-height: 80px; padding: 0 40px; font-size: 28px; border-radius: 40px; border: 4px solid transparent; background: var(--ui-button, #ff0076); color: #fff; cursor: pointer; }
 #ui .btn.big { min-width: 240px; font-size: 36px; }
-#ui .btn:focus, #ui .btn.focus { outline: none; border-color: #fff; box-shadow: 0 0 0 4px #d6457f; }
+#ui .btn:focus, #ui .btn.focus { outline: none; border-color: #fff; box-shadow: 0 0 0 4px var(--ui-deep, #300076); }
 #ui .btn:disabled, #ui .btn.locked { background: #c9c9c9; color: #8a8a8a; cursor: default; }
 #ui .stages { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-#ui .btn.stage { display: flex; align-items: center; gap: 12px; background: #7ec4a0; font-size: 24px; padding: 0 28px; }
+#ui .btn.stage { display: flex; align-items: center; gap: 12px; background: var(--ui-stage, #990077); font-size: 24px; padding: 0 28px; }
 #ui .btn.stage .emoji { font-size: 36px; }
-#ui .note { margin: 0; font-size: 22px; color: #8a4a66; }
+#ui .note { margin: 0; font-size: 22px; color: var(--ui-note, #650077); }
 #ui .hud { position: absolute; inset: 0; pointer-events: none; }
-#ui .hearts { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 6px; font-size: 48px; line-height: 1; color: #ff5a7e; text-shadow: 0 2px 4px rgba(0,0,0,.25); }
+#ui .hearts { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 6px; font-size: 48px; line-height: 1; color: var(--ui-heart, #ff0076); text-shadow: 0 2px 4px rgba(0,0,0,.25); }
 #ui .heart.empty { color: rgba(255,255,255,.7); }
-#ui .btn.pause { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 84px; height: 84px; min-width: 84px; padding: 0; font-size: 28px; border-radius: 50%; background: rgba(255,122,168,.7); pointer-events: auto; }
+#ui .btn.pause { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 84px; height: 84px; min-width: 84px; padding: 0; font-size: 28px; border-radius: 50%; background: color-mix(in srgb, var(--ui-button, #ff0076) 70%, transparent); pointer-events: auto; }

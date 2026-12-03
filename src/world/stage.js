@@ -1,6 +1,7 @@
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
 import { createWorld } from "./collision.js";
+import { resolveTheme } from "./themes.js";
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -16,7 +17,7 @@ export async function fetchStage(id) {
 // rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
 // goal = { x, y, z, radius, height }; enemyDefs = the stage's enemy spawn definitions (built in T08).
 export function buildStage(scene, stage, playerSpec) {
-  const theme = stage.theme;
+  const theme = resolveTheme(stage.theme); // name or old object form -> full theme
   const nodes = [];
 
   // One mesh per piece first, then merge by material.
@@ -37,9 +38,9 @@ export function buildStage(scene, stage, playerSpec) {
     nodes.push(merged);
   }
 
-  const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c));
+  const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c, theme));
   checkpoints.forEach((c) => nodes.push(...c.meshes));
-  const goalVisual = buildGoal(scene, stage.goal);
+  const goalVisual = buildGoal(scene, stage.goal, theme);
   nodes.push(...goalVisual.meshes, goalVisual.root);
 
   return {

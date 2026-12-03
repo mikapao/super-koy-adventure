@@ -2,11 +2,13 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { THEMES } from "../world/themes.js";
 import { createEnemy, updateEnemy, damageEnemy, ENEMY } from "../logic/enemy.js";
 
 // Visuals for the placeholder blob enemies. The rules live in logic/enemy.js; this file only draws them.
-// createEnemies(scene, defs, sparkles, canStand?) -> { list, update(dt, playerPos), damage(e, n), dispose() }
+// createEnemies(scene, defs, sparkles, canStand?, theme?) -> { list, update(dt, playerPos), damage(e, n), dispose() }
 //   list      = the logic enemies (alive or poofing), each with x, y, z, alive ... (use with pickTarget)
+//   theme     = resolved stage theme (body colour = theme.enemy); defaults to forest
 //   canStand  = optional (x, z, y) => boolean; a move onto ground that fails it is undone (no walking off edges)
 
 function soft(scene, name, hex) {
@@ -18,13 +20,14 @@ function soft(scene, name, hex) {
   return m;
 }
 
-export function createEnemies(scene, defs, sparkles, canStand) {
+export function createEnemies(scene, defs, sparkles, canStand, theme = THEMES.forest) {
   const eyeWhite = soft(scene, "blob-eye", "#ffffff");
+  const bodyGlow = Color3.FromHexString(theme.enemy).scale(0.5);
   const eyeDark = soft(scene, "blob-pupil", "#2a2438");
   const items = defs.map((def, i) => {
     const e = createEnemy({ ...def, id: def.id ?? i });
     const root = new TransformNode("blob", scene);
-    const mat = soft(scene, "blob-body", "#9b7fd6");
+    const mat = soft(scene, "blob-body", theme.enemy);
     const body = CreateSphere("blob-body", { diameter: ENEMY.radius * 2, segments: 10 }, scene);
     body.parent = root;
     body.scaling.set(1, 0.85, 1);
@@ -54,7 +57,7 @@ export function createEnemies(scene, defs, sparkles, canStand) {
     root.position.y = e.y + (e.state === "hop" ? Math.sin((Math.PI * e.t) / ENEMY.hopTime) * 0.35 : 0);
     const s = e.state === "poof" ? Math.max(0, 1 - e.poofT / ENEMY.poofTime) : 1;
     root.scaling.setAll(s);
-    mat.emissiveColor = e.hitFlash > 0 ? Color3.White() : Color3.FromHexString("#9b7fd6").scale(0.5);
+    mat.emissiveColor = e.hitFlash > 0 ? Color3.White() : bodyGlow;
   }
   items.forEach(draw);
 

@@ -6,6 +6,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { THEMES } from "./themes.js";
 
 const matCache = new Map();
 export function flatMaterial(scene, hex) {
@@ -56,11 +57,11 @@ export function buildPiece(scene, piece, theme, index = 0) {
   return mesh;
 }
 
-// Checkpoint: a small stone pillar that is grey until the player passes it, then glows warm yellow.
+// Checkpoint: a small stone pillar in the theme's checkpoint colour until the player passes it, then its lit colour.
 // Visual only (no collision, not pickable). Returns { x, y, z, radius, lit, setLit(on), meshes }.
-export function buildCheckpoint(scene, c) {
-  const unlit = flatMaterial(scene, "#9aa5a0");
-  const lit = flatMaterial(scene, "#ffe27a");
+export function buildCheckpoint(scene, c, theme = THEMES.forest) {
+  const unlit = flatMaterial(scene, theme.checkpoint);
+  const lit = flatMaterial(scene, theme.checkpointLit);
   const pillar = CreateBox("cp-pillar", { width: 0.5, height: 1.6, depth: 0.5 }, scene);
   pillar.position.set(c.x, c.y + 0.8, c.z);
   const cap = CreateBox("cp-cap", { width: 0.75, height: 0.2, depth: 0.75 }, scene);
@@ -69,7 +70,7 @@ export function buildCheckpoint(scene, c) {
   // A small stone slab under the pillar, so it still stands on something when it sits just off the path.
   const base = CreateBox("cp-base", { width: 1.3, height: 1, depth: 1.3 }, scene);
   base.position.set(c.x, c.y - 0.5, c.z);
-  base.material = flatMaterial(scene, "#7d8782");
+  base.material = flatMaterial(scene, theme.groundSide);
   const cp = { x: c.x, y: c.y, z: c.z, radius: c.radius ?? 3, lit: false, meshes: [pillar, cap, base] };
   // Moves the pillar `dist` metres from the checkpoint point along the unit direction (nx, nz), so it stands
   // beside the path instead of on it. The checkpoint point (x, z) used for the trigger does not move.
@@ -90,14 +91,14 @@ export function buildCheckpoint(scene, c) {
 
 // Goal portal: a glowing ring (with a faint inner disc) standing on the goal point, facing along
 // `goal.yaw` (radians around y; 0 = ring plane faces +z). Visual only; the touch check is in main.js.
-export function buildGoal(scene, goal) {
+export function buildGoal(scene, goal, theme = THEMES.forest) {
   const glow = new StandardMaterial("goal-glow", scene);
   glow.diffuseColor = Color3.Black();
-  glow.emissiveColor = Color3.FromHexString("#ffe9a8");
+  glow.emissiveColor = Color3.FromHexString(theme.portal);
   glow.specularColor = Color3.Black();
   const veil = new StandardMaterial("goal-veil", scene);
   veil.diffuseColor = Color3.Black();
-  veil.emissiveColor = Color3.FromHexString("#fff3c4");
+  veil.emissiveColor = Color3.FromHexString(theme.portal);
   veil.specularColor = Color3.Black();
   veil.alpha = 0.3;
   veil.backFaceCulling = false;
