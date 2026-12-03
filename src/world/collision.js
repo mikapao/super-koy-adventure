@@ -1,11 +1,17 @@
 // Simple hand-written collision for a stage (no Babylon imports). createWorld({ player, pieces }) takes the
 // player tuning and the stage JSON pieces. The player is an upright box
 // (half width = radius, height = spec.player.height) with `pos = { x, y, z }` where y is the FEET.
-// Boxes are solid; ramps are walk-on surfaces only (they have no sides).
+// Boxes are solid; ramps are walk-on surfaces only (they have no sides) and may run in any x/z direction.
 
 const EPS = 1e-4;
 const LEDGE = 0.15;      // a surface this far above the feet is walked onto instead of blocking
 const SLOPE_SNAP = 0.4;  // while grounded, follow ramp surfaces up/down by this much
+
+// Ramp-local coordinates of (x, z): a = metres along the ramp from its `from` end, t = metres to the side.
+function rampLocal(q, x, z) {
+  const ox = x - q.fx, oz = z - q.fz;
+  return { a: ox * q.ux + oz * q.uz, t: oz * q.ux - ox * q.uz };
+}
 
 export function createWorld(spec) {
   const r = spec.player.radius;
@@ -14,12 +20,12 @@ export function createWorld(spec) {
   const ramps = [];
   for (const p of spec.pieces) {
     if (p.type === "ramp") {
+      // Any horizontal direction: u = unit vector from -> to in x/z, len = horizontal run, hw = half width.
       const { from, to } = p;
-      ramps.push({
-        x0: Math.min(from.x, to.x), x1: Math.max(from.x, to.x),
-        z0: from.z - p.w / 2, z1: from.z + p.w / 2,
-        fx: from.x, fy: from.y, tx: to.x, ty: to.y,
-      });
+      const dx = to.x - from.x, dz = to.z - from.z;
+      const len = Math.hypot(dx, dz);
+      if (!(len > 0)) continue;
+      ramps.push({ fx: from.x, fz: from.z, fy: from.y, ty: to.y, ux: dx / len, uz: dz / len, len, hw: p.w / 2 });
     } else {
       boxes.push({
         x0: p.x - p.w / 2, x1: p.x + p.w / 2,
@@ -36,9 +42,9 @@ export function createWorld(spec) {
       if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= feet + tol && b.y1 > best) best = b.y1;
     }
     for (const q of ramps) {
-      if (x > q.x0 && x < q.x1 && z + r > q.z0 && z - r < q.z1) {
-        const u = (x - q.fx) / (q.tx - q.fx);
-        const y = q.fy + (q.ty - q.fy) * u;
+      const { a, t } = rampLocal(q, x, z);
+      if (a > 0 && a < q.len && Math.abs(t) < q.hw + r) {
+        const y = q.fy + (q.ty - q.fy) * (a / q.len);
         if (y <= feet + rampTol && y > best) best = y;
       }
     }
@@ -96,10 +102,10 @@ export function createWorld(spec) {
       if (d > best) best = d;
     }
     for (const q of ramps) {
-      if (pos.x <= q.x0 || pos.x >= q.x1) continue;
-      const u = (pos.x - q.fx) / (q.tx - q.fx);
-      if (Math.abs(q.fy + (q.ty - q.fy) * u - pos.y) > 0.3) continue;
-      const d = Math.min(pos.z - q.z0, q.z1 - pos.z);
+      const { a, t } = rampLocal(q, pos.x, pos.z);
+      if (a <= 0 || a >= q.len) continue;
+      if (Math.abs(q.fy + (q.ty - q.fy) * (a / q.len) - pos.y) > 0.3) continue;
+      const d = q.hw - Math.abs(t);
       if (d > best) best = d;
     }
     return best;
