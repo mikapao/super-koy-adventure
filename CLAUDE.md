@@ -20,7 +20,7 @@ All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
 ## Status
 Stack: **Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app (decided 2026-12-02).
 Game v1 plan approved (`team/01_plan.md`): milestones M1 Foundation → M2 Forest → M3 Snow + Candy → M4 Polish.
-Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed), design `team/02_design.md`. Done: T26 (sounds, mist), T27 (gems), T28 (moving platforms, rolling logs, gem side paths), T29 (3 enemy looks). Next: T30 animals, T31 decor, T32 the real >= 10-min forest. Open owner question: keep the moving-platform guard? M1 + M2a Gate 2 play test deferred by the owner 2026-12-03.
+Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed), design `team/02_design.md`. Done: T26 (sounds, mist), T27 (gems), T28 (moving platforms, rolling logs, gem side paths), T29 (3 enemy looks). Next: T30 animals, T31 decor, T32 the real >= 10-min forest. M1 + M2a Gate 2 play test deferred by the owner 2026-12-03.
 `proto/` is the earlier movement prototype, kept as reference only (don't edit).
 
 ## Commands (repo root, from T05 on)
