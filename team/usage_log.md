@@ -47,3 +47,4 @@
 | 2026-12-03 | T27 done | | 5h ~55%%, weekly 10%% |
 | 2026-12-03 | T28 built; before Tester | 5h 65%, weekly 11% | |
 | 2026-12-03 | T29 built; before Tester (haiku) | 5h 75%%, weekly 13%% | |
+| 2026-12-03 | T29 done; pausing new tasks until 5h reset (16:20 UTC) | | 5h 77%, weekly 13% |
