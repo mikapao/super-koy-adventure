@@ -68,3 +68,4 @@
 | 2026-12-04 | T32a done; before T32b | | |
 | 2026-12-04 | T32b built; before Tester | 5h 34%%, weekly 32%% | |
 | 2026-12-04 | T32 done; M2b build complete; before impact check | | |
+| 2026-12-04 | M2b impact check + handoff written (Gate 2) | | |

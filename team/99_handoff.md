@@ -1,46 +1,40 @@
-﻿# Handoff - M1 Foundation + M2a Systems
+# Handoff - M1 + M2a + M2b (Magical Forest)
 
-Status: **Waiting for GATE 2** (owner play test), 2026-12-03.
-Branches (local, not pushed): `milestone/m1-foundation` (M1, T05-T18) and `milestone/m2a-systems`
-(M2a, T19-T25, built on top of M1). Impact check: `team/analysis/impact-m1-m2a.md`.
+Status: **Waiting for GATE 2** (owner play test), 2026-12-04. Earlier M1 + M2a Gate 2 was deferred by the owner.
+Branches (local, not pushed): `milestone/m1-foundation` -> `milestone/m2a-systems` -> `milestone/m2b-forest` (latest, contains all).
+Impact checks: `team/analysis/impact-m1-m2a.md`, `team/analysis/impact-m2b.md`.
 
-## What changed
-**M1 Foundation:** real game project at the repo root; title screen, 3 hearts, checkpoints, pause,
-"Stage clear!", saved progress; magic shot and blob enemies; grey-box forest (~1 min);
-Mikoy built from the owner's turnaround (T11-T18, 5,715 triangles); cloud APK build workflow
-(`.github/workflows/build.yml`, untried until the first push).
-**M2a Systems:** retro palettes (forest = Polybius + Fizzy Drink, menus = Neon Hearts); homing shot that
-always hits an enemy within 16 m / 45 deg, with a lock ring; falls return to the last safe ground
-(-1 heart), only 0 hearts goes to the checkpoint; camera closer (5 m) with a back light; invisible
-barrier walls; 12 reusable stage sections + assembler; chunk streaming for long stages; the 2-minute
-length check (`tests/stage-length.test.mjs`); test stage `m2a-test` (5.6 km, 5 checkpoints,
-130-145 s per segment at full sprint).
-
-## Not in this handoff (planned later)
-The real >= 10-minute forest, animals, drawn gems, sound (M2b); snow and candy stages (M3);
-music, settings, iPhone web app (M4).
+## What M2b added
+- The real **magical forest** (`?stage=forest`): 5.75 km, 5 checkpoints, about 2.5 min per stretch at full sprint
+  (about 4 min walking, ~24 min total), curves and S-bends, smooth slopes, small gaps, stepping stones, bridges,
+  8 moving platforms (Mikoy may step off), 6 rolling-log lanes, 28 gems, 64 enemies (3 kinds), 54 animals.
+- Look: earth & grass trail, mossy logs/stumps/rocks/hedges along the edges, forest floor and ravines (no floating
+  sky), dense natural tree scatter with 2D faraway trees and misty treelines, mint mist, closer camera.
+- Sounds: soft magical chimes; mute toggle in the pause menu. Gems counted only on the stage-clear screen.
+- The old grey-box forest is kept as `?stage=forest-greybox`; demo stages: `m2b-demo`, `sections-demo`, `m2a-test`.
 
 ## How to run it
-- **On the PC:** `npm install` once, then `npm run dev`; open http://localhost:5180 (or the port shown).
-- **On the S23+ over Wi-Fi:** same `npm run dev`, then open the "Network" address on the phone
-  (same Wi-Fi). Touch works; a gamepad and fullscreen need https (APK).
-- **APK:** after a push, GitHub builds it; download from the repo's Releases page (pre-release).
-- Useful links: `?stage=forest` (grey box), `?stage=m2a-test` (long test stage), `?stage=sections-demo`,
-  `?stats` (fps and draw-call overlay), `?pose=run` (freeze Mikoy's pose).
+- PC: `npm run dev` -> http://localhost:5180/?stage=forest (add `&stats` for fps/draw calls).
+- Phone on home Wi-Fi: http://192.168.18.130:5180/?stage=forest (touch works; gamepad/fullscreen need the APK).
+- APK: only after a push (cloud build has never run yet).
 
 ## Play-test checklist (owner)
-1. Title screen: Play and the 3 stages show in pink/purple; Snow and Candy are locked.
-2. Mikoy looks like the reference and is easy to see from the game camera.
-3. Touch controls: move, sprint, jump, shoot all respond; multi-touch (move + jump) works.
-4. Jumping feels forgiving (late and early jump presses still work).
-5. Face a blob: a ring appears over it; the shot always hits; 2 hits make it disappear in sparkles.
-6. Touching a blob costs 1 heart and Mikoy blinks; no further damage while blinking.
-7. Fall off the path: 1 heart lost, back on safe ground just before the edge, facing along the path.
-8. Lose all hearts: back at the last checkpoint with 3 hearts; no game over.
-9. `?stage=m2a-test&stats`: smooth movement (fps >= 30 on the S23+); no stutter while sprinting.
-10. A checkpoint-to-checkpoint stretch on m2a-test feels at least 2 minutes long.
-11. Reach a portal: "Stage clear!" shows; after a reload, progress is remembered.
-12. Colours are bold but calm; nothing flashes.
+1. Title -> Play starts the new forest; Mikoy faces along the path.
+2. Trail, edging, forest floor and trees look natural; no floating sky, no blue walls, no square corners.
+3. Controls feel good on the S23+ (touch); jumps forgiving; `?stats` fps >= 30 while sprinting.
+4. Load time at the start is acceptable on the phone (sprite atlas and textures are made at load).
+5. Moving platforms: easy to time; stepping off mid-gap costs a heart and returns to safe ground.
+6. Rolling logs warn clearly; jump or shoot them.
+7. Enemies: the lock ring shows; the shot always hits when facing one; enough but not too many.
+8. Gems on side paths are fun to find; "You found N of 28 gems!" at the end.
+9. Animals and sounds feel calm; nothing flashes harshly (brief 0.2 s hit tint).
+10. Length feels right for a 7-year-old (checkpoints about every 2.5-4 minutes, ~24 min walking in total).
+
+## Known open items
+- Phone fps and load time unmeasured (only headless numbers: 45-70 draw calls, 21-37k triangles).
+- `npm test` now takes ~2+ minutes (forest bots); fine for CI, slower locally.
+- Demo stages ship inside the app (harmless; can be hidden later).
+- Snow and candy show "Coming soon!" (M3).
 
 ## Owner decision
-**2026-12-03, owner:** "Not good enough for APK release. Let's continue development first." Gate 2 deferred: no push, no APK. Development continues to M2b; the play test happens later.
+_GATE 2: record the owner's verdict (accept / send back) with date._
