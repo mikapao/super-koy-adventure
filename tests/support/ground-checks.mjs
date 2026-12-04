@@ -1,38 +1,34 @@
-// T31b forest floor, layers and sprite atlas checks. Pure: no Babylon, no DOM (chunks.js imports Babylon, so the
-// 40 m chunk size is written here, as decor.test.mjs does). Covers:
-//   - createGroundField: height(x,z) <= floor top - 0.3 on every walkable footprint; a ravine under every gap of the
-//     path has its bottom at or below killY - 4 (forest, m2b-demo, m2a-test)
-//   - bakeGround: every ground cell is baked by exactly one chunk (per-chunk sum equals one whole bake, no duplicate
-//     triangles)
-//   - splitLayers / scatterTreeWall: deterministic for a seed, seed changes the wall, no billboard within NEAR_LAT
-//     of the path, billboards stand on the ground without floating
-//   - buildForestAtlas / buildBand: expected sizes, cells, cache, solid bottom strip (pure, so nothing skipped)
-// Run: node --test tests/ground-layers.test.mjs
+// T46 shared checks for the forest floor (T31b, T34, T35). Split from tests/ground-layers.test.mjs with the same tests:
+//   registerGroundField(id): createGroundField, ribbon banks, rail/band heights, ravine under gaps, bakeGround, cell owners.
+//   registerLayerChecks(id): splitLayers and scatterTreeWall on the decor scatter of the stage.
+// Each run file passes one stage id (tests/ground-layers-*.test.mjs), so the files run in parallel. Pure: no Babylon.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assembleStage } from "../src/world/assemble.js";
-import { createRibbon, sampleCentreline, ribbonLocal } from "../src/world/ribbon.js";
-import { createGroundField, bakeGround, GROUND } from "../src/world/decor/ground.js";
-import { splitLayers, scatterTreeWall, NEAR_LAT, WALL_FROM, WALL_TO } from "../src/world/decor/layers.js";
-import { scatterDecor, railSampler, PATH_HALF } from "../src/world/decor/scatter.js";
-import { isOnPath } from "../src/logic/animals.js";
-import { buildForestAtlas, buildBand, ATLAS_SIZE, BAND_SOLID } from "../src/world/sprites/atlas.js";
+import { createRibbon, sampleCentreline, ribbonLocal } from "../../src/world/ribbon.js";
+import { assembleStage } from "../../src/world/assemble.js";
+import { createGroundField, bakeGround, GROUND } from "../../src/world/decor/ground.js";
+import { splitLayers, scatterTreeWall, NEAR_LAT, WALL_FROM, WALL_TO } from "../../src/world/decor/layers.js";
+import { scatterDecor, railSampler, PATH_HALF } from "../../src/world/decor/scatter.js";
+import { isOnPath } from "../../src/logic/animals.js";
 
-const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-const IDS = ["forest", "m2b-demo", "m2a-test"];
-const STAGES = IDS.map((id) => assembleStage(read(`../public/stages/${id}.json`)));
 const CHUNK = 40; // decor/index.js streams the ground in 40 m chunks (chunks.js CHUNK_SIZE)
 const EPS = 1e-6;
+const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
-const railOf = (s) => s.rail.map((p) => [p.x, p.y || 0, p.z]);
+export const railOf = (s) => s.rail.map((p) => [p.x, p.y || 0, p.z]);
 // Walkable floors, ramps, v2 ribbons and v2 discs (stepping stones). Walls, barriers and seams are not ground.
 // T34: ribbons and discs are included (the v2 demos have no boxes at all). Oriented blocks (obox, the stair steps of
 // sections-demo) are not in these three stages, so they are not sampled here.
 const isWalkable = (p) => !p.wall && !p.barrier && !p.seam && (p.type === "ramp" || p.type === "ribbon" || p.type === "disc" || (p.w > 0 && p.d > 0));
 const walkable = (s) => s.pieces.filter(isWalkable);
 const solidOf = (s) => s.pieces.filter((p) => !p.barrier && !p.seam);
-const ribbonOf = (p) => createRibbon(p);
+// T46: ribbons are built once per piece (same result each time; the tests call this for every sample point).
+const ribbonCache = new Map();
+const ribbonOf = (p) => {
+  if (!ribbonCache.has(p)) ribbonCache.set(p, createRibbon(p));
+  return ribbonCache.get(p);
+};
 
 // Footprint sample points of a walkable piece, with the top the piece should have (independent of ground.js).
 function footprintSamples(p) {
@@ -92,7 +88,14 @@ function supportedAt(solid, x, z) {
 }
 
 // Points on the rail every `step` metres: { x, y, z, t, nx, nz, supported }.
+// T46: each (stage, step) sample set is computed once and shared by the tests that use it.
+const railPointCache = new Map();
 function railPoints(s, step = 0.25) {
+  const key = `${s.id}:${step}`;
+  if (!railPointCache.has(key)) railPointCache.set(key, computeRailPoints(s, step));
+  return railPointCache.get(key);
+}
+function computeRailPoints(s, step) {
   const R = railSampler(railOf(s)), solid = walkable(s), out = [];
   for (let t = 0; t <= R.total + 1e-9; t += step) {
     const p = R.at(t);
@@ -103,7 +106,14 @@ function railPoints(s, step = 0.25) {
 
 const triKey = (p, k) => [0, 1, 2].map((v) => [0, 1, 2].map((c) => p[k * 9 + v * 3 + c].toFixed(4)).join(",")).sort().join("|");
 
-for (const s of STAGES) {
+const stageCache = new Map();
+export function stageOf(id) {
+  if (!stageCache.has(id)) stageCache.set(id, assembleStage(read(`../../public/stages/${id}.json`)));
+  return stageCache.get(id);
+}
+
+export function registerGroundField(id) {
+  const s = stageOf(id);
   const label = s.id;
   const rail = railOf(s), killY = s.killY;
   const solid = walkable(s);
@@ -185,10 +195,11 @@ for (const s of STAGES) {
     const total = railSampler(rail).total;
     const chunks = Math.ceil(total / CHUNK) + 1;
     const whole = bakeGround(field, 0, 1e9); // one chunk holding every cell
-    const perChunk = [];
+    const perChunk = [], baked = []; // T46: the chunks baked here are reused for the duplicate check below
     let sum = 0;
     for (let k = 0; k < chunks; k++) {
       const g = bakeGround(field, k, CHUNK);
+      baked.push(g);
       perChunk.push(g.p.length / 9);
       sum += g.p.length / 9;
       assert.equal(g.p.length % 9, 0, `chunk ${k} vertex data is whole triangles`);
@@ -198,7 +209,7 @@ for (const s of STAGES) {
     // every triangle appears once: the keys of all chunks are distinct
     const keys = new Set();
     for (let k = 0; k < chunks; k++) {
-      const g = bakeGround(field, k, CHUNK);
+      const g = baked[k];
       for (let i = 0; i < g.p.length / 9; i++) keys.add(triKey(g.p, i));
     }
     assert.equal(keys.size, sum, "no triangle is baked by two chunks");
@@ -216,7 +227,14 @@ for (const s of STAGES) {
     assert.ok(owned > 0, "some cells are owned by a chunk");
   });
 
-  // ---- layers ----
+}
+
+export function registerLayerChecks(id) {
+  const s = stageOf(id);
+  const label = s.id;
+  const rail = railOf(s);
+  const field = createGroundField({ rail, pieces: s.pieces, killY: s.killY });
+
   const { items } = scatterDecor({ rail, pieces: s.pieces, seed: 1, density: 1, stageId: s.id });
 
   test(`${label}: splitLayers is deterministic and keeps the knolls and near items in 3D`, () => {
@@ -269,39 +287,3 @@ for (const s of STAGES) {
     assert.ok(WALL_TO > WALL_FROM, "wall band is non-empty");
   });
 }
-
-// ---- sprite atlas and bands (pure) ----
-
-test("buildForestAtlas: 1024 x 1024 RGBA, nine cells, every cell has visible pixels, result is cached", () => {
-  const atlas = buildForestAtlas();
-  assert.equal(atlas.w, ATLAS_SIZE);
-  assert.equal(atlas.h, ATLAS_SIZE);
-  assert.equal(atlas.data.length, ATLAS_SIZE * ATLAS_SIZE * 4, "RGBA byte count");
-  assert.deepEqual(Object.keys(atlas.cells).sort(), ["mush0", "mush1", "mush2", "tree0", "tree0n", "tree1", "tree1n", "tree2", "tree2n"]);
-  for (const [key, c] of Object.entries(atlas.cells)) {
-    assert.ok(c.u0 >= 0 && c.u1 <= 1 && c.v0 >= 0 && c.v1 <= 1 && c.u0 < c.u1 && c.v0 < c.v1, `${key} uv rectangle in range`);
-    assert.ok(c.w > 0 && c.h > 0 && Number.isFinite(c.y0), `${key} metre size`);
-    let visible = 0;
-    for (let y = c.px.y; y < c.px.y + c.px.h; y++) for (let x = c.px.x; x < c.px.x + c.px.w; x++) if (atlas.data[(y * ATLAS_SIZE + x) * 4 + 3] > 0) visible++;
-    assert.ok(visible > 50, `${key} has ${visible} visible pixels`);
-  }
-  assert.equal(buildForestAtlas(), atlas, "second call returns the cached atlas");
-});
-
-test("buildBand: 1024 x 256 RGBA with a solid bottom strip, cached per options", () => {
-  const atlas = buildForestAtlas();
-  const band = buildBand(atlas, { seed: 1, tint: [0.5, 0.6, 0.55], mist: 0.5 });
-  assert.equal(band.w, 1024);
-  assert.equal(band.h, 256);
-  assert.equal(band.data.length, 1024 * 256 * 4, "RGBA byte count");
-  const solidRows = Math.round(256 * BAND_SOLID);
-  for (let y = 0; y < solidRows; y++) for (let x = 0; x < 1024; x += 7) {
-    assert.equal(band.data[(y * 1024 + x) * 4 + 3], 255, `solid strip alpha at row ${y}, x ${x}`);
-  }
-  let visible = 0;
-  for (let i = 3; i < band.data.length; i += 4) if (band.data[i] > 0) visible++;
-  assert.ok(visible > solidRows * 1024, "the treeline has pixels above the solid strip");
-  assert.equal(buildBand(atlas, { seed: 1, tint: [0.5, 0.6, 0.55], mist: 0.5 }), band, "same options, cached");
-  const other = buildBand(atlas, { seed: 2, tint: [0.5, 0.6, 0.55], mist: 0.5 });
-  assert.notEqual(other, band, "another seed is another band");
-});

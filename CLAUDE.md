@@ -28,7 +28,8 @@ Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed
 npm install          # once
 npm run dev          # Vite dev server (--host); phone on same Wi-Fi uses the Network URL
 npm run build        # production build into dist/
-npm test             # node --test tests/ (Node built-in runner, *.mjs, no deps)
+npm test             # fast suite (~1 min): node --test "tests/*.test.mjs"
+npm run test:stages  # long full-stage bot runs (~4 min): tests/stages/
 ```
 URL options: `?stats` fps overlay, `?stage=<id>` load a stage, `?pose=<state>` freeze Mikoy's pose.
 

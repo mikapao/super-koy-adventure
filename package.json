@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/"
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:stages": "node --test \"tests/stages/*.test.mjs\""
   },
   "dependencies": {
     "@babylonjs/core": "^7.0.0",

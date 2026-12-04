@@ -16,19 +16,19 @@
 //      Each segment time is printed.
 //
 // Parameter: STAGE_FILES, a comma-separated list of stage JSON paths relative to the project root.
-// Default: public/stages/m2a-test.json and public/stages/forest.json. Example for one stage (Git Bash):
-//   STAGE_FILES=public/stages/forest.json node --test tests/stage-length.test.mjs
-// PowerShell:  $env:STAGE_FILES="public/stages/forest.json"; node --test tests/stage-length.test.mjs
-// Run: node --test tests/stage-length.test.mjs
+// T46: this file is the logic. The runs are in tests/stages/stage-length-m2a.test.mjs and
+// tests/stages/stage-length-forest.test.mjs (npm run test:stages). Each run file passes its default stage list;
+// if STAGE_FILES is set, it replaces that list in both run files.
+// Run: npm run test:stages
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createWorld } from "../src/world/collision.js";
-import { createController, step } from "../src/logic/controller.js";
-import { createLoop } from "../src/core/loop.js";
-import { closestOnRail } from "../src/logic/rail.js";
-import { platformAt, platformProgress } from "../src/logic/movers.js";
-import { assembleStage } from "../src/world/assemble.js";
+import { createWorld } from "../../src/world/collision.js";
+import { createController, step } from "../../src/logic/controller.js";
+import { createLoop } from "../../src/core/loop.js";
+import { closestOnRail } from "../../src/logic/rail.js";
+import { platformAt, platformProgress } from "../../src/logic/movers.js";
+import { assembleStage } from "../../src/world/assemble.js";
 
 const MIN_SEGMENT_S = 120; // design rule: each checkpoint segment takes at least 2 minutes at the fastest
 const FRAME = 1 / 60;
@@ -39,11 +39,11 @@ const STUCK_S = 8;         // no rail progress for this long counts as stuck
 const MAX_SIM_S = 1500;    // generous: a 5.6 km stage at sprint speed is about 800 s
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-const cfg = read("../src/config.json");
+const cfg = read("../../src/config.json");
 
 // Runs one stage file with the speed-run bot. Returns the outcome, falls, and the first time each checkpoint lit.
 function speedRun(file) {
-  const stage = assembleStage(read(`../${file}`));
+  const stage = assembleStage(read(`../../${file}`));
   const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
   const movers = stage.movers || [];
 
@@ -173,7 +173,8 @@ function runOnce(file) {
   return cache.get(file);
 }
 
-const FILES = (process.env.STAGE_FILES || "public/stages/m2a-test.json,public/stages/forest.json").split(",").map((s) => s.trim()).filter(Boolean);
+export function registerStageLength(defaultFiles) {
+  const FILES = (process.env.STAGE_FILES || defaultFiles.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
 
 for (const file of FILES) {
   const label = file.split("/").pop();
@@ -193,4 +194,5 @@ for (const file of FILES) {
     const short = run.segments.filter((s) => s.time === null || s.time < MIN_SEGMENT_S);
     assert.equal(short.length, 0, short.map((s) => (s.time === null ? `${s.name} not reached` : `${s.name} ${s.time.toFixed(1)} s`)).join("; ") + ` (minimum ${MIN_SEGMENT_S} s)`);
   });
+}
 }
