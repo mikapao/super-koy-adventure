@@ -30,7 +30,8 @@ import { createSfx } from "./audio/sfx.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
-import { buildLight } from "./world/pieces.js";
+import { buildLight, createNearShadows, shadowCaster } from "./world/pieces.js";
+import { loadGraphics, saveGraphics, createFpsWatch } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { PALETTES } from "./world/themes.js";
 
@@ -52,13 +53,14 @@ const { engine, scene } = createEngine(canvas);
 
 // ?stats second line: draw calls, active triangles and stage chunks (under the fps overlay from createStats).
 const renderInfo = (() => {
-  if (!new URLSearchParams(location.search).has("stats")) return { begin() {}, frame() {}, setStage() {} };
+  if (!new URLSearchParams(location.search).has("stats")) return { begin() {}, frame() {}, setStage() {}, setShadows() {} };
   const el = document.createElement("div");
   el.style.cssText = "position:fixed;top:72px;left:4px;z-index:10;padding:4px 6px;background:rgba(0,0,0,.55);color:#fff;font:11px/1.4 monospace;white-space:pre;pointer-events:none;border-radius:4px";
   document.body.appendChild(el);
-  let last = 0, stageRef = null;
+  let last = 0, stageRef = null, shadowRef = null;
   return {
     setStage(s) { stageRef = s; },
+    setShadows(s) { shadowRef = s; },
     // Babylon only resets its draw-call counter when told to (SceneInstrumentation does it); without this it
     // would add up every frame.
     begin() { if (engine._drawCalls) engine._drawCalls.fetchNewFrame(); },
@@ -77,13 +79,32 @@ triangles ${Math.round(scene.getActiveIndices() / 3)}` +
 chunks ${c.active}/${c.chunks} (built ${c.built})` : "") +
         (d ? `
 decor 3D ${d.triangles} / ground ${d.ground} tris
-billboards ${d.billboards}` : "");
+billboards ${d.billboards}` : "") +
+        (shadowRef ? (shadowRef.enabled() ? `
+shadows high: ${shadowRef.counts().casters} casters, ${shadowRef.counts().receivers} receivers` : `
+shadows low (blob)`) : "");
     },
   };
 })();
 
 async function boot() {
-  buildLight(scene, config.world);
+  const sun = buildLight(scene, config.world);
+  // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
+  // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
+  const storage = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+  const gfxParam = new URLSearchParams(location.search).get("gfx");
+  const gfxForced = gfxParam === "high" || gfxParam === "low" ? gfxParam : null;
+  const gfxSaved = loadGraphics(storage);
+  let graphics = gfxForced || gfxSaved || "high";
+  let autoLow = !gfxForced && !gfxSaved ? createFpsWatch({ minFps: 30, seconds: 8 }) : null;
+  const nearShadows = createNearShadows(scene, sun);
+  nearShadows.setEnabled(graphics === "high");
+  renderInfo.setShadows(nearShadows);
+  function setGraphics(g, save) {
+    graphics = g;
+    nearShadows.setEnabled(g === "high");
+    if (save) { saveGraphics(storage, g); autoLow = null; }
+  }
 
   // ---- Player (built once, reused by every stage) ----
   const P = config.player;
@@ -93,6 +114,7 @@ async function boot() {
   const mikoy = createMikoy(scene, { pose: new URLSearchParams(location.search).get("pose") });
   mikoy.root.parent = player;
   mikoy.root.position.y = -half;
+  mikoy.root.getChildMeshes().forEach(shadowCaster); // T44: Mikoy casts a near shadow
 
   // Blob shadow
   const shadow = CreateDisc("shadow", { radius: config.world.shadowRadius, tessellation: 20 }, scene);
@@ -158,6 +180,8 @@ async function boot() {
     onTitle: () => toTitle(),
     isMuted: () => sfx.isMuted(),
     onToggleSound: () => sfx.toggleMuted(),
+    getGraphics: () => graphics,
+    onToggleGraphics: () => setGraphics(graphics === "high" ? "low" : "high", true),
   });
   const clearScreen = createStageClear({
     onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else toTitle(); },
@@ -312,9 +336,17 @@ async function boot() {
   }
   window.skaGame = { damagePlayer };
 
-  function updateShadow() {
+  // Blob shadow under Mikoy. T44: it fades out where the near real-time shadow is on (Graphics High and the ground
+  // under her receives it), and fades back in on Low or on ground that does not receive (e.g. moving platforms).
+  let blobAlpha = config.world.shadowAlpha;
+  function updateShadow(dt) {
     const hitInfo = scene.pickWithRay(new Ray(player.position, Vector3.Down(), 30), solid);
     if (!hitInfo.hit) { shadow.setEnabled(false); return; }
+    const want = nearShadows.enabled() && hitInfo.pickedMesh && hitInfo.pickedMesh.receiveShadows ? 0 : config.world.shadowAlpha;
+    blobAlpha += (want - blobAlpha) * Math.min(1, dt * 6);
+    if (Math.abs(want - blobAlpha) < 0.005) blobAlpha = want;
+    shadowMat.alpha = blobAlpha;
+    if (blobAlpha <= 0) { shadow.setEnabled(false); return; }
     shadow.setEnabled(true);
     const h = Math.max(0, player.position.y - half - hitInfo.pickedPoint.y);
     shadow.position.set(player.position.x, hitInfo.pickedPoint.y + 0.03, player.position.z);
@@ -475,6 +507,7 @@ async function boot() {
     }
   }
 
+  let fpsFrames = 0, fpsTime = 0; // auto-Low watch (T44), counted only while playing
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.25);
     if (dt <= 0) return;
@@ -491,8 +524,20 @@ async function boot() {
     if (state !== "playing") return;
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
-    updateShadow();
+    updateShadow(dt);
     updateCamera(Math.min(dt, 0.05));
+    {
+      let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
+      const fl = Math.hypot(fx, fz) || 1;
+      nearShadows.update(pos.x, pos.y, pos.z, fx / fl, fz / fl);
+    }
+    if (autoLow && graphics === "high") {
+      fpsFrames++; fpsTime += dt;
+      if (fpsTime >= 1) {
+        if (autoLow.sample(fpsFrames / fpsTime)) { setGraphics("low", false); autoLow = null; }
+        fpsFrames = 0; fpsTime = 0;
+      }
+    }
     animateMikoy(dt);
   });
 

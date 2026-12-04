@@ -1,8 +1,8 @@
 import { el, UI_ROOT, createMenu } from "./util.js";
 
 // In-game HUD: hearts top-left (no score, no timer), big pause button top-right, and the pause menu.
-// opts: { max, onPause(), onResume(), onTitle(), isMuted(), onToggleSound() }
-export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () => false, onToggleSound = () => {} }) {
+// opts: { max, onPause(), onResume(), onTitle(), isMuted(), onToggleSound(), getGraphics() -> "high" | "low", onToggleGraphics() }
+export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () => false, onToggleSound = () => {}, getGraphics = () => "high", onToggleGraphics = () => {} }) {
   const root = UI_ROOT();
   const hud = el("div", "hud");
   const hearts = el("div", "hearts");
@@ -32,10 +32,15 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   const showSound = () => { sound.textContent = isMuted() ? "Sound: Off" : "Sound: On"; };
   sound.addEventListener("click", () => { onToggleSound(); showSound(); });
   showSound();
-  screen.append(resume, sound, title);
+  // T44: Graphics High (near real-time shadows) / Low (blob shadow only); saved by main.js.
+  const gfx = el("button", "btn", "");
+  const showGfx = () => { gfx.textContent = getGraphics() === "low" ? "Graphics: Low" : "Graphics: High"; };
+  gfx.addEventListener("click", () => { onToggleGraphics(); showGfx(); });
+  showGfx();
+  screen.append(resume, sound, gfx, title);
   screen.style.display = "none";
   root.append(screen);
-  const menu = createMenu(screen, () => [resume, sound, title], () => onResume());
+  const menu = createMenu(screen, () => [resume, sound, gfx, title], () => onResume());
 
   return {
     show() { hud.style.display = "block"; },
@@ -54,7 +59,7 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
         gemBox.classList.add("pop");
       }
     },
-    showPause() { showSound(); screen.style.display = "flex"; menu.open(); },
+    showPause() { showSound(); showGfx(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },
   };
 }

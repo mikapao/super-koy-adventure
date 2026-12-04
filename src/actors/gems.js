@@ -4,6 +4,7 @@ import { CreatePolyhedron } from "@babylonjs/core/Meshes/Builders/polyhedronBuil
 import "@babylonjs/core/Meshes/instancedMesh"; // side effect: mesh.createInstance()
 import { createGemState, collectGems, gemsNear, gemMotion, GEM } from "../logic/gems.js";
 import { ACTIVE_RANGE } from "../world/chunks.js";
+import { shadowCaster } from "../world/pieces.js";
 
 // Faceted crystal gems drawn from stage.gemDefs. One source mesh, one instance per gem; only gems within the
 // chunk streaming range of Mikoy are enabled. Collected gems are hidden for the rest of the run.
@@ -27,6 +28,7 @@ export function createGems(scene, defs, theme, onCollect) {
     m.isPickable = false;
     m.position.set(g.x, (g.y || 0) + GEM.lift, g.z);
     m.setEnabled(false);
+    shadowCaster(m); // T44: casts a near shadow
     return m;
   });
   let t = 0;

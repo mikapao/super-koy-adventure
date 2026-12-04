@@ -17,3 +17,9 @@
 @keyframes gem-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 #ui .heart.empty { color: rgba(255,255,255,.7); }
 #ui .btn.pause { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 84px; height: 84px; min-width: 84px; padding: 0; font-size: 28px; border-radius: 50%; background: color-mix(in srgb, var(--ui-button, #ff0076) 70%, transparent); pointer-events: auto; }
+/* T44: the pause menu has four buttons; on short landscape phones keep it on screen (still big, easy targets). */
+@media (max-height: 520px) {
+  #ui .screen.pause { gap: 10px; }
+  #ui .screen.pause h1 { font-size: 40px; margin: 0; }
+  #ui .screen.pause .btn { min-height: 64px; }
+}

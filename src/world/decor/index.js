@@ -29,6 +29,7 @@ import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
 import { createBillboardMaterial, billboardGeometry } from "../sprites/billboards.js";
+import { shadowCaster, shadowReceiver, HIDDEN_LAYER } from "../pieces.js";
 
 export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1, killY = -8 } = {}) {
   const { items } = scatterDecor({ rail, pieces, seed, density, stageId });
@@ -107,7 +108,12 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     for (let i = 0; i < neutral.length; i += 2) { neutral[i] = NEUTRAL_UV[0]; neutral[i + 1] = NEUTRAL_UV[1]; }
     const lit = { p: solid.p.concat(painted.p), n: solid.n.concat(painted.n), c: solid.c.concat(painted.c), uv: neutral.concat(paintedUV) };
     const boards = toBoards(`decor-${stageId}-c${index}-2`, boardsByChunk.get(index));
-    const meshes = [toMesh(`decor-${stageId}-c${index}-0`, lit, mat), toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards].filter(Boolean);
+    const litMesh = toMesh(`decor-${stageId}-c${index}-0`, lit, mat);
+    shadowReceiver(litMesh); // T44: near shadows land on the forest floor, knolls and the 3D decor
+    // T44: shadow-only copy of the 3D trees, mushrooms and logs (no ground): drawn into the near shadow map only.
+    const caster = toMesh(`decor-${stageId}-c${index}-sh`, { p: solid.p, n: solid.n }, mat); // no colours: depth only
+    if (caster) { caster.layerMask = HIDDEN_LAYER; shadowCaster(caster); }
+    const meshes = [litMesh, toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards, caster].filter(Boolean);
     return { meshes, enabled: true, tris: decorTris, ground: ground.p.length / 9, boards: boards ? boards.metadata.billboards : 0 };
   }
   const setEnabled = (e, on) => { if (e.enabled !== on) { e.enabled = on; e.meshes.forEach((m) => m.setEnabled(on)); } };
@@ -133,7 +139,7 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
 
   function counts() {
     let on = 0, tris = 0, ground = 0, boards = 0, meshes = 0;
-    for (const e of built.values()) if (e.enabled) { on++; tris += e.tris; ground += e.ground; boards += e.boards; meshes += e.meshes.length; }
+    for (const e of built.values()) if (e.enabled) { on++; tris += e.tris; ground += e.ground; boards += e.boards; meshes += e.meshes.filter((m) => m.layerMask !== HIDDEN_LAYER).length; }
     return { items: items.length, chunks: chunkCount, built: built.size, active: on, triangles: tris, ground, billboards: boards, meshes: meshes + backdrop.meshes.length };
   }
 

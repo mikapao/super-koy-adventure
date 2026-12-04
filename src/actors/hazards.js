@@ -9,7 +9,7 @@ import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { buildRaftTexture } from "../world/textures/raft.js";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
-import { flatMaterial } from "../world/pieces.js";
+import { flatMaterial, shadowCaster } from "../world/pieces.js";
 import { platformAt, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } from "../logic/movers.js";
 
 // Visuals for the moving set pieces (T28). The motion rules live in logic/movers.js and collision.js; this
@@ -172,7 +172,7 @@ export function createRollers(scene, defs, theme, sparkles) {
     stripe.position.y = def.radius - 0.02;
     stripe.material = flatMaterial(scene, theme.platform);
     meshes.push(stripe);
-    meshes.forEach((m) => { m.isPickable = false; });
+    meshes.forEach((m) => { m.isPickable = false; shadowCaster(m); }); // T44: rolling logs cast a near shadow
     root.setEnabled(false);
     return { def, r, root, spin, mat, meshes, popT: 0 };
   });

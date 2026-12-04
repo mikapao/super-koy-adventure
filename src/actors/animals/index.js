@@ -4,6 +4,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { buildAnimal } from "./models.js";
+import { shadowCaster } from "../../world/pieces.js";
 import { placeAnimals, createWanderer, stepWander, flutterAt, fireflyAt, closestRail, activeRange, shouldDispose, ACTIVE_RANGE, KEEP_RANGE } from "../../logic/animals.js";
 
 // Decorative forest animals (T30). No collision, never on the path (logic/animals.js decides). They stream like chunks:
@@ -59,6 +60,7 @@ export function createAnimals(scene, defs, { rail = [], pieces = [] } = {}) {
       m.parent = root;
       m.position.set(p.at[0], p.at[1], p.at[2]);
       m.setEnabled(true);
+      if (a.kind !== "firefly") shadowCaster(m); // T44: casts a near shadow (glowing fireflies do not)
       parts[name] = m;
     }
     const item = { a, root, parts, enabled: true, dots: null, wander: null, wing2: null };
@@ -66,6 +68,7 @@ export function createAnimals(scene, defs, { rail = [], pieces = [] } = {}) {
       // the mirrored left wing
       const w2 = templateFor("butterfly", a.id % 3).wing.mesh.clone(`animal-butterfly-${a.id}-wingL`);
       w2.parent = root; w2.scaling.x = -1; w2.position.set(-0.015, 0, 0); w2.setEnabled(true);
+      shadowCaster(w2);
       item.wing2 = w2;
     } else if (a.kind === "firefly") {
       root.dispose(); // swarm: one free dot per firefly instead (no shared root)

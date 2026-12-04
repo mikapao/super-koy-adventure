@@ -7,6 +7,7 @@ import "@babylonjs/core/Rendering/outlineRenderer"; // mesh.renderOverlay (the s
 import { THEMES } from "../../world/themes.js";
 import { createEnemy, updateEnemy, damageEnemy, ENEMY } from "../../logic/enemy.js";
 import { buildKind } from "./models.js";
+import { shadowCaster } from "../../world/pieces.js";
 
 // Visuals for the forest walkers (T29). The rules live in logic/enemy.js; this file only draws them.
 // createEnemies(scene, defs, sparkles, canStand?, theme?) -> { list, update(dt, playerPos), damage(e, n), dispose() }
@@ -125,7 +126,7 @@ export function createEnemies(scene, defs, sparkles, canStand, theme = THEMES.fo
     const root = new TransformNode("enemy-" + e.kind, scene);
     const body = new TransformNode("enemy-body", scene);
     body.parent = root;
-    const clone = (m, parent) => { const c = m.clone(m.name, parent); c.setEnabled(true); c.isPickable = false; return c; };
+    const clone = (m, parent) => { const c = m.clone(m.name, parent); c.setEnabled(true); c.isPickable = false; shadowCaster(c); return c; }; // T44: casts a near shadow
     const meshes = [clone(t.body, body)];
     const feet = [-1, 1].map((side) => {
       const f = clone(t.foot, root);

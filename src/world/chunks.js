@@ -6,6 +6,7 @@
 // planChunks() is pure (no Babylon) so it can be tested in Node; createChunks() builds the meshes.
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { createRibbon, ribbonPointAt } from "./ribbon.js";
+import { shadowReceiver } from "./pieces.js";
 
 export const CHUNK_SIZE = 40;   // metres of rail per chunk
 export const ACTIVE_RANGE = 80; // chunks within this rail distance of Mikoy are enabled
@@ -134,6 +135,7 @@ export function createChunks({ pieces, rail, stageId, buildPiece, size = CHUNK_S
       merged.isPickable = track;
       merged.freezeWorldMatrix();
       merged.computeWorldMatrix(true); // so rays work before the first render
+      shadowReceiver(merged); // T44: near real-time shadows land on the trail, edging and floors
       meshes.push(merged);
     }
     return { meshes, enabled: true };

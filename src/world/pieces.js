@@ -12,6 +12,9 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent"; // side effect: the scene renders shadow maps
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { THEMES } from "./themes.js";
 import { buildTrailTexture, buildStoneTexture } from "./textures/trail.js";
 import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
@@ -47,6 +50,110 @@ export function buildLight(scene, world) {
   sky.specular = Color3.Black();
   sky.intensity = 0.3;
   return l;
+}
+
+// ---- Near real-time shadows (T44) ----
+// One small shadow map of the sun that follows Mikoy (a square of SHADOW.size metres). Casters and receivers register
+// here when they are built (actors, decor tree casters, stage chunks, decor ground); each frame the near ones are
+// picked. Receivers' materials get a tiny plugin that multiplies the final colour by the sun's shadow: the flat look
+// is mostly emissive, so the lighting sum alone would hide the shadow. Graphics Low: the light's shadows are off.
+export const SHADOW = { mapSize: 1024, size: 16, ahead: 3, casterRange: 13, receiverRange: 12, darkness: 0.6, back: 30, depth: 60 };
+export const HIDDEN_LAYER = 0x10000000; // shadow-only caster meshes: in no camera's layerMask (camera default 0x0fffffff)
+const shadowCasters = new Set(), shadowReceivers = new Set();
+const track = (set, mesh) => { if (!mesh || set.has(mesh)) return; set.add(mesh); mesh.onDisposeObservable.addOnce(() => set.delete(mesh)); };
+export const shadowCaster = (mesh) => track(shadowCasters, mesh);
+export const shadowReceiver = (mesh) => track(shadowReceivers, mesh);
+
+class NearShadowPlugin extends MaterialPluginBase {
+  constructor(material) {
+    super(material, "NearShadow", 210, { NEARSHADOW: false });
+    this._enable(true);
+  }
+  prepareDefines(defines) { defines.NEARSHADOW = true; }
+  getClassName() { return "NearShadowPlugin"; }
+  // aggShadow is the mean shadow of all lights; only the sun casts, so its own shadow is 1 - (1 - mean) * count.
+  getCustomCode(shaderType) {
+    return shaderType === "fragment" ? {
+      CUSTOM_FRAGMENT_BEFORE_FOG: [
+        "#if defined(NEARSHADOW) && defined(SHADOWS)",
+        "color.rgb*=clamp(1.0-(1.0-aggShadow)*numLights,0.0,1.0);",
+        "#endif",
+      ].join("\n"),
+    } : null;
+  }
+}
+const plugged = new WeakSet();
+function plugMaterial(m) {
+  if (!m || plugged.has(m) || !(m instanceof StandardMaterial)) return;
+  plugged.add(m);
+  new NearShadowPlugin(m);
+}
+
+// createNearShadows(scene, sun) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts() }
+// (x, y, z) = Mikoy's feet; (fx, fz) = camera forward on the ground (the map is shifted SHADOW.ahead metres that way,
+// where the player looks).
+export function createNearShadows(scene, sun) {
+  const gen = new ShadowGenerator(SHADOW.mapSize, sun);
+  gen.usePercentageCloserFiltering = true; // soft edges (falls back to Poisson sampling without WebGL2)
+  gen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  gen.darkness = SHADOW.darkness;
+  gen.bias = 0.0015;
+  gen.normalBias = 0.02;
+  gen.frustumEdgeFalloff = 0.3; // shadows fade out towards the edge of the map square (no hard cut-off line)
+  gen.transparencyShadow = false;
+  sun.autoUpdateExtends = false;
+  sun.autoCalcShadowZBounds = false;
+  sun.shadowFrustumSize = SHADOW.size;
+  sun.shadowMinZ = 0;
+  sun.shadowMaxZ = SHADOW.depth;
+  const map = gen.getShadowMap();
+  map.renderList = [];
+  let on = true, nCasters = 0, nReceivers = 0;
+  const texel = SHADOW.size / SHADOW.mapSize;
+
+  // Bounding-box distance on the ground from (x, z) to a mesh (0 inside).
+  const reach = (m, x, z) => {
+    const b = m.getBoundingInfo().boundingBox;
+    const dx = Math.max(b.minimumWorld.x - x, 0, x - b.maximumWorld.x), dz = Math.max(b.minimumWorld.z - z, 0, z - b.maximumWorld.z);
+    return Math.hypot(dx, dz);
+  };
+
+  function update(x, y, z, fx = 0, fz = 0) {
+    if (!on) return;
+    const cx = x + fx * SHADOW.ahead, cz = z + fz * SHADOW.ahead;
+    // Light position: back along the sun ray from the centre, snapped to whole shadow-map texels in the light's view
+    // plane so the shadow edges do not shimmer as Mikoy moves.
+    const d = sun.direction.clone().normalize();
+    const right = Vector3.Cross(Vector3.Up(), d).normalize();
+    const up = Vector3.Cross(d, right);
+    const c = new Vector3(cx, y, cz);
+    const r = Math.round(Vector3.Dot(c, right) / texel) * texel, u = Math.round(Vector3.Dot(c, up) / texel) * texel;
+    const along = Vector3.Dot(c, d) - SHADOW.back;
+    sun.position.copyFrom(right.scale(r).addInPlace(up.scale(u)).addInPlace(d.scale(along)));
+
+    const list = map.renderList;
+    list.length = 0;
+    for (const m of shadowCasters) if (m.isEnabled() && reach(m, cx, cz) < SHADOW.casterRange) list.push(m);
+    nCasters = list.length;
+    nReceivers = 0;
+    for (const m of shadowReceivers) {
+      const near = m.isEnabled() && reach(m, cx, cz) < SHADOW.receiverRange;
+      if (near) { plugMaterial(m.material); nReceivers++; }
+      if (m.receiveShadows !== near) m.receiveShadows = near;
+    }
+  }
+
+  function setEnabled(v) {
+    on = !!v;
+    sun.shadowEnabled = on;
+    if (!on) {
+      map.renderList.length = 0;
+      nCasters = nReceivers = 0;
+      for (const m of shadowReceivers) if (m.receiveShadows) m.receiveShadows = false;
+    }
+  }
+
+  return { update, setEnabled, enabled: () => on, counts: () => ({ casters: nCasters, receivers: nReceivers }), generator: gen };
 }
 
 // ---- Natural path v2 look (T35): textured earth & grass trail, stone stepping stones / blocks, natural edging ----
