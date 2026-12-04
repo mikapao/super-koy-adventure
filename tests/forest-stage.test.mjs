@@ -1,4 +1,4 @@
-// T06 checks on public/stages/forest.json: schema, gaps along the rail, enemy defs, and respawn points.
+// T06 checks on public/stages/forest-greybox.json: schema, gaps along the rail, enemy defs, and respawn points.
 // No Babylon imports. Physics uses the real src/logic/controller.js and src/world/collision.js.
 // Run: node --test tests/forest-stage.test.mjs
 import { test } from "node:test";
@@ -10,7 +10,7 @@ import { THEMES } from "../src/world/themes.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
-const forest = read("../public/stages/forest.json");
+const forest = read("../public/stages/forest-greybox.json");
 const FIXED = 1 / 120;
 
 // Rail as [x, y, z] points, like buildStage() does.

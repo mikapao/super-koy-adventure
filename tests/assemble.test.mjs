@@ -13,7 +13,7 @@ import { createRibbon, sampleCentreline, ribbonPointAt } from "../src/world/ribb
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
-const forest = read("../public/stages/forest.json");
+const forest = read("../public/stages/forest-greybox.json");
 const proto = read("../public/stages/proto.json");
 const demo = read("../public/stages/sections-demo.json");
 const TOL = 1e-4;
@@ -39,10 +39,10 @@ const bottomsOf = (s) => s.pieces.flatMap((p) => {
 
 // ---- raw stages pass through unchanged ----
 
-test("raw stages: forest.json comes back as the same object, deep-equal to the file", () => {
+test("raw stages: forest-greybox.json comes back as the same object, deep-equal to the file", () => {
   const out = assembleStage(forest);
   assert.equal(out, forest, "same object");
-  assert.deepEqual(out, read("../public/stages/forest.json"));
+  assert.deepEqual(out, read("../public/stages/forest-greybox.json"));
 });
 
 test("raw stages: proto.json comes back as the same object, deep-equal to the file", () => {

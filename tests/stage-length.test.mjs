@@ -3,13 +3,20 @@
 // same order as physicsStep() in src/main.js. It sprints the whole way, jumps when the ground ahead drops or
 // rises, and steers 1.2 m ahead along the rail (no detours). Checkpoints and the goal use the same rules as main.js.
 //
+// Moving platforms (T32b): the world gets stage.movers, and the bot calls world.update(simT, pos) every frame, as
+// main.js does. The platform rules are the v2-demo ones (tests/v2-demo-bots.test.mjs):
+//   (a) never jump while on a moving platform with a gap 0.4 m ahead;
+//   (b) on static ground, wait while the ground 0.4 m ahead is a gap and a platform is within 6 m of the point 1.5 m ahead;
+//   (c) while riding a platform, hold still until it is parked at its far end and static ground is within 3 m ahead;
+//   (d) release sprint (walk speed) when a gap is within 3 m ahead, so braking does not carry her over an edge.
+//
 // Checks, per stage file:
 //   1. The bot reaches the goal with no falls.
 //   2. Every checkpoint segment (spawn -> cp1, cp1 -> cp2, ..., cpN -> goal) takes at least MIN_SEGMENT_S seconds.
 //      Each segment time is printed.
 //
 // Parameter: STAGE_FILES, a comma-separated list of stage JSON paths relative to the project root.
-// Default: public/stages/m2a-test.json. Example for another stage (Git Bash):
+// Default: public/stages/m2a-test.json and public/stages/forest.json. Example for one stage (Git Bash):
 //   STAGE_FILES=public/stages/forest.json node --test tests/stage-length.test.mjs
 // PowerShell:  $env:STAGE_FILES="public/stages/forest.json"; node --test tests/stage-length.test.mjs
 // Run: node --test tests/stage-length.test.mjs
@@ -20,12 +27,14 @@ import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
 import { createLoop } from "../src/core/loop.js";
 import { closestOnRail } from "../src/logic/rail.js";
+import { platformAt, platformProgress } from "../src/logic/movers.js";
 import { assembleStage } from "../src/world/assemble.js";
 
 const MIN_SEGMENT_S = 120; // design rule: each checkpoint segment takes at least 2 minutes at the fastest
 const FRAME = 1 / 60;
 const LOOK_AHEAD = 1.2;    // metres along the rail the bot steers toward
 const PROBE = 0.4;         // metres ahead of the feet to check for a gap or a step
+const WAIT_PROBE = 1.5;    // metres ahead to check for a platform the bot should wait for
 const STUCK_S = 8;         // no rail progress for this long counts as stuck
 const MAX_SIM_S = 1500;    // generous: a 5.6 km stage at sprint speed is about 800 s
 
@@ -36,6 +45,7 @@ const cfg = read("../src/config.json");
 function speedRun(file) {
   const stage = assembleStage(read(`../${file}`));
   const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
+  const movers = stage.movers || [];
 
   // Cumulative x/z arc length of the rail, once per stage.
   const cum = [0];
@@ -54,7 +64,7 @@ function speedRun(file) {
     return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f, t: c.t };
   }
 
-  const world = createWorld({ player: cfg.player, pieces: stage.pieces });
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers });
   const ctrl = createController(cfg);
   const loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z }; // main.js respawn: feet 0.05 above the spawn
@@ -67,6 +77,7 @@ function speedRun(file) {
   let goalTime = null, bestT = -Infinity, bestAt = 0, maxOff = 0;
 
   while (simT < MAX_SIM_S) {
+    world.update(simT, pos); // platforms slide to the current time and carry a rider (main.js order)
     const grounded = world.groundedAt(pos);
     const aim = railAhead(pos, LOOK_AHEAD);
     let dx = aim.x - pos.x, dz = aim.z - pos.z;
@@ -74,19 +85,44 @@ function speedRun(file) {
     dx /= len; dz /= len;
 
     // Gap or step ahead along the walking direction: drop, missing ground, or a ledge higher than walkable.
-    // T34: the surface comes from world.groundHeight (ribbons, discs and stair blocks as well as boxes), one metre
-    // above the feet so a ledge up to about 1 m is seen.
+    // The surface comes from world.groundHeight (ribbons, discs and stair blocks as well as boxes and platforms),
+    // one metre above the feet so a ledge up to about 1 m is seen.
     const ahead = world.groundHeight(pos.x + dx * PROBE, pos.z + dz * PROBE, pos.y + 1);
     const hazard = ahead === -Infinity || ahead < pos.y - 0.3 || ahead > pos.y + 0.12;
-    input.moveX = dx;
-    input.moveY = dz;
-    input.jumpPressed = grounded && hazard;
+
+    // Platform rules (a) and (b).
+    const gapAhead = ahead === -Infinity;
+    const onPlatform = world.onMover(pos);
+    const farX = pos.x + dx * WAIT_PROBE, farZ = pos.z + dz * WAIT_PROBE;
+    const platformNear = movers.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
+    const wait = grounded && !onPlatform && gapAhead && platformNear;
+
+    // Rule (c): while riding, hold still until the platform she rides is parked at its far end (progress 1) and
+    // static ground at her height is within 3 m ahead (a 0.3 m probe from the centre would never see the far floor).
+    const ridden = movers.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 2.5; });
+    const parkedFar = !!ridden && platformProgress(ridden, simT) >= 0.999;
+    const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3].some((d) => {
+      const gx = pos.x + dx * d, gz = pos.z + dz * d;
+      const g = world.groundHeight(gx, gz, pos.y + 1);
+      return g !== -Infinity && Math.abs(g - pos.y) <= 0.05 && !world.onMover({ x: gx, y: g, z: gz });
+    });
+    const docked = parkedFar && staticAhead;
+    const holdOnMover = onPlatform && !docked;
+
+    // Rule (d): release sprint when a gap is within 3 m ahead.
+    const gapWithin3 = [0.5, 1, 1.5, 2, 2.5, 3].some((d) => world.groundHeight(pos.x + dx * d, pos.z + dz * d, pos.y + 1) === -Infinity);
+    input.sprint = !gapWithin3;
+
+    const hold = wait || holdOnMover;
+    input.moveX = hold ? 0 : dx;
+    input.moveY = hold ? 0 : dz;
+    input.jumpPressed = grounded && hazard && !hold && !(onPlatform && gapAhead);
     if (input.jumpPressed) jumps++;
 
     // Same order as physicsStep(): controller step, then world.move, once per fixed step.
     loop.frame(FRAME, input, (inp, dt) => {
       const g = world.groundedAt(pos);
-      const out = step(ctrl, { moveX: inp.moveX, moveY: inp.moveY, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: true }, dt, g);
+      const out = step(ctrl, { moveX: inp.moveX, moveY: inp.moveY, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: inp.sprint }, dt, g);
       world.move(pos, out.vx, out.vy, out.vz, dt);
     });
     simT += FRAME;
@@ -128,7 +164,7 @@ function speedRun(file) {
     const time = marks[i] === null || marks[i - 1] === null ? null : marks[i] - marks[i - 1];
     segments.push({ name: `${names[i - 1]}->${names[i]}`, time });
   }
-  return { file, outcome, falls, jumps, simT, note, segments, railLen: RAIL_LEN, maxOff, cpCount: cps.length };
+  return { file, outcome, falls, jumps, simT, note, segments, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length };
 }
 
 const cache = new Map();
@@ -137,14 +173,14 @@ function runOnce(file) {
   return cache.get(file);
 }
 
-const FILES = (process.env.STAGE_FILES || "public/stages/m2a-test.json").split(",").map((s) => s.trim()).filter(Boolean);
+const FILES = (process.env.STAGE_FILES || "public/stages/m2a-test.json,public/stages/forest.json").split(",").map((s) => s.trim()).filter(Boolean);
 
 for (const file of FILES) {
   const label = file.split("/").pop();
 
   test(`length check ${label}: speed-run bot reaches the goal from spawn with no falls`, () => {
     const run = runOnce(file);
-    console.log(`# ${label}: outcome=${run.outcome} sim=${run.simT.toFixed(1)} s jumps=${run.jumps} falls=${run.falls} rail=${run.railLen.toFixed(1)} m max off-rail=${run.maxOff.toFixed(2)} m ${run.note}`);
+    console.log(`# ${label}: outcome=${run.outcome} sim=${run.simT.toFixed(1)} s jumps=${run.jumps} falls=${run.falls} rail=${run.railLen.toFixed(1)} m movers=${run.movers} max off-rail=${run.maxOff.toFixed(2)} m ${run.note}`);
     assert.equal(run.falls, 0, `falls: ${run.note}`);
     assert.equal(run.outcome, "goal", `bot did not reach the goal: ${run.outcome} (${run.note})`);
   });

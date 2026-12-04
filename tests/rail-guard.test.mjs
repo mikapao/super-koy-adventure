@@ -85,7 +85,7 @@ test("rail guard: cameraTarget on a sloped rail gives finite positions that foll
 });
 
 test("rail guard: the forest rail gives a finite point.y at every arc length from its start to its end", () => {
-  const forest = JSON.parse(readFileSync(new URL("../public/stages/forest.json", import.meta.url), "utf8"));
+  const forest = JSON.parse(readFileSync(new URL("../public/stages/forest-greybox.json", import.meta.url), "utf8"));
   const rail = forest.rail.map((p) => [p.x, p.y || 0, p.z]);
   for (let z = 0; z <= 205; z += 0.5) {
     const c = closestOnRail(rail, { x: 0, y: 0, z });

@@ -16,7 +16,7 @@ import { closestOnRail } from "../src/logic/rail.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
-const forest = read("../public/stages/forest.json");
+const forest = read("../public/stages/forest-greybox.json");
 const RAIL = forest.rail.map((p) => [p.x, p.y || 0, p.z]);
 const FRAME = 1 / 60;
 const HALF = cfg.player.height / 2;   // main.js keeps the mesh centre at feet + half

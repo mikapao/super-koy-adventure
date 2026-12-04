@@ -1,900 +1,269 @@
 {
  "id": "forest",
  "name": "Magical Forest",
+ "version": 2,
  "theme": "forest",
- "spawn": {
-  "x": 0,
-  "y": 0,
-  "z": 2
- },
- "killY": -10,
- "rail": [
-  {
-   "x": 0,
-   "y": 0,
-   "z": 0
-  },
-  {
-   "x": 0,
-   "y": 0,
-   "z": 100
-  },
-  {
-   "x": 0,
-   "y": 0,
-   "z": 114
-  },
-  {
-   "x": 0.6,
-   "y": 0,
-   "z": 118.5
-  },
-  {
-   "x": 2.5,
-   "y": 0,
-   "z": 121.4
-  },
-  {
-   "x": 5.5,
-   "y": 0,
-   "z": 123
-  },
-  {
-   "x": 18,
-   "y": 0,
-   "z": 123
-  },
-  {
-   "x": 22,
-   "y": 0,
-   "z": 123.4
-  },
-  {
-   "x": 23.9,
-   "y": 0,
-   "z": 125
-  },
-  {
-   "x": 24,
-   "y": 0,
-   "z": 128
-  },
-  {
-   "x": 24,
-   "y": 0,
-   "z": 172
-  },
-  {
-   "x": 24,
-   "y": 0,
-   "z": 182
-  },
-  {
-   "x": 25.5,
-   "y": 0,
-   "z": 192
-  },
-  {
-   "x": 29,
-   "y": 0,
-   "z": 200
-  },
-  {
-   "x": 34,
-   "y": 0,
-   "z": 204.5
-  },
-  {
-   "x": 38,
-   "y": 0,
-   "z": 205
-  },
-  {
-   "x": 56,
-   "y": 4,
-   "z": 205
-  },
-  {
-   "x": 66,
-   "y": 4,
-   "z": 205
-  }
+ "start": { "x": 0, "y": 0, "z": 0, "yaw": 0 },
+ "enemyDensity": 0.7,
+ "decor": { "density": 1, "seed": 4 },
+ "sections": [
+  { "type": "straight", "length": 30 },
+  { "type": "curve", "length": 70, "dir": "right", "amplitude": 14 },
+  { "type": "rampUp", "length": 20, "rise": 1.2 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "right", "angle": 40, "radius": 16 },
+  { "type": "curve", "length": 80, "dir": "left", "waves": 2, "amplitude": 14 },
+  { "type": "straight", "length": 8 },
+  { "type": "enemyClearing", "length": 20, "enemies": 3 },
+  { "type": "straight", "length": 16 },
+  { "type": "gemSidePath", "side": "left", "gems": 3, "length": 18 },
+  { "type": "curve", "length": 60, "dir": "right", "amplitude": 12 },
+  { "type": "straight", "length": 6 },
+  { "type": "gapRun", "gaps": 2, "gap": 1.2, "platform": 6 },
+  { "type": "straight", "length": 30 },
+  { "type": "bend", "dir": "left", "angle": 70, "radius": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "bridge", "length": 14 },
+  { "type": "straight", "length": 30 },
+  { "type": "rampDown", "length": 20, "rise": 1.2 },
+  { "type": "curve", "length": 80, "dir": "left", "waves": 2, "amplitude": 16 },
+  { "type": "sideNook", "side": "right", "length": 14, "gems": 2 },
+  { "type": "straight", "length": 24 },
+  { "type": "movingPlatform", "travel": 2, "period": 5, "lead": 4, "tail": 4 },
+  { "type": "straight", "length": 30 },
+  { "type": "bend", "dir": "right", "angle": 50, "radius": 18 },
+  { "type": "curve", "length": 70, "dir": "left", "amplitude": 12 },
+  { "type": "straight", "length": 12 },
+  { "type": "steppingStones", "count": 4, "gap": 1 },
+  { "type": "straight", "length": 30 },
+  { "type": "rollingLane", "length": 16, "speed": 1.6 },
+  { "type": "straight", "length": 30 },
+  { "type": "bend", "dir": "left", "angle": 30, "radius": 20 },
+  { "type": "curve", "length": 80, "dir": "right", "waves": 2, "amplitude": 12 },
+  { "type": "straight", "length": 30 },
+  { "type": "checkpointPad" },
+  { "type": "straight", "length": 20 },
+  { "type": "curve", "length": 70, "dir": "right", "amplitude": 16 },
+  { "type": "stepsUp", "steps": 3, "rise": 0.6, "run": 6 },
+  { "type": "straight", "length": 30 },
+  { "type": "enemyClearing", "length": 24, "enemies": 3, "width": 14 },
+  { "type": "straight", "length": 20 },
+  { "type": "bend", "dir": "right", "angle": 60, "radius": 14 },
+  { "type": "gapRun", "gaps": 3, "gap": 1.4, "platform": 6 },
+  { "type": "straight", "length": 24 },
+  { "type": "curve", "length": 80, "dir": "left", "waves": 2, "amplitude": 14 },
+  { "type": "gemSidePath", "side": "right", "gems": 3, "length": 24 },
+  { "type": "straight", "length": 20 },
+  { "type": "bridge", "length": 22 },
+  { "type": "straight", "length": 16 },
+  { "type": "rollingLane", "length": 22, "speed": 2 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "left", "angle": 80, "radius": 12 },
+  { "type": "curve", "length": 70, "dir": "right", "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "steppingStones", "count": 5, "gap": 1.1 },
+  { "type": "straight", "length": 30 },
+  { "type": "rampDown", "length": 24, "rise": 1.8 },
+  { "type": "curve", "length": 90, "dir": "left", "waves": 2, "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "enemyClearing", "length": 20, "enemies": 2 },
+  { "type": "straight", "length": 20 },
+  { "type": "movingPlatform", "travel": 2.5, "period": 5, "phase": 1, "lead": 4, "tail": 4 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "right", "angle": 45, "radius": 18 },
+  { "type": "curve", "length": 80, "dir": "right", "amplitude": 12 },
+  { "type": "sideNook", "side": "left", "length": 14, "gems": 2 },
+  { "type": "straight", "length": 40 },
+  { "type": "checkpointPad" },
+  { "type": "straight", "length": 20 },
+  { "type": "curve", "length": 90, "dir": "left", "waves": 2, "amplitude": 14, "width": 8 },
+  { "type": "straight", "length": 20 },
+  { "type": "bend", "dir": "left", "angle": 40, "radius": 16 },
+  { "type": "movingPlatform", "travel": 2.5, "period": 6, "lead": 4, "tail": 4 },
+  { "type": "straight", "length": 20 },
+  { "type": "rampUp", "length": 24, "rise": 1.8 },
+  { "type": "curve", "length": 70, "dir": "right", "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "enemyClearing", "length": 24, "enemies": 3 },
+  { "type": "straight", "length": 20 },
+  { "type": "gemSidePath", "side": "left", "gems": 3, "length": 20 },
+  { "type": "bend", "dir": "right", "angle": 70, "radius": 12 },
+  { "type": "straight", "length": 20 },
+  { "type": "gapRun", "gaps": 3, "gap": 1.5, "platform": 7 },
+  { "type": "straight", "length": 20 },
+  { "type": "curve", "length": 90, "dir": "left", "waves": 2, "amplitude": 12 },
+  { "type": "bridge", "length": 16 },
+  { "type": "straight", "length": 24 },
+  { "type": "rollingLane", "length": 18, "speed": 1.8 },
+  { "type": "straight", "length": 30 },
+  { "type": "bend", "dir": "left", "angle": 50, "radius": 16 },
+  { "type": "curve", "length": 80, "dir": "right", "waves": 2, "amplitude": 14, "width": 8 },
+  { "type": "straight", "length": 20 },
+  { "type": "movingPlatform", "travel": 3, "period": 6, "phase": 2, "lead": 4, "tail": 4 },
+  { "type": "straight", "length": 20 },
+  { "type": "rampDown", "length": 24, "rise": 1.8 },
+  { "type": "curve", "length": 80, "dir": "right", "amplitude": 12 },
+  { "type": "sideNook", "side": "right", "length": 14, "gems": 2 },
+  { "type": "straight", "length": 40 },
+  { "type": "checkpointPad" },
+  { "type": "straight", "length": 20 },
+  { "type": "rampUp", "length": 24, "rise": 2 },
+  { "type": "curve", "length": 80, "dir": "right", "waves": 2, "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "bridge", "length": 20 },
+  { "type": "straight", "length": 20 },
+  { "type": "steppingStones", "count": 5, "gap": 1.1, "stone": 2.2 },
+  { "type": "straight", "length": 30 },
+  { "type": "enemyClearing", "length": 20, "enemies": 3 },
+  { "type": "straight", "length": 20 },
+  { "type": "bend", "dir": "left", "angle": 60, "radius": 14 },
+  { "type": "rampUp", "length": 22, "rise": 1.5 },
+  { "type": "gemSidePath", "side": "right", "gems": 3, "length": 22 },
+  { "type": "curve", "length": 80, "dir": "left", "amplitude": 14 },
+  { "type": "straight", "length": 16 },
+  { "type": "rollingLane", "length": 20, "speed": 2 },
+  { "type": "straight", "length": 20 },
+  { "type": "bridge", "length": 12 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "right", "angle": 70, "radius": 12 },
+  { "type": "curve", "length": 80, "dir": "right", "waves": 2, "amplitude": 12 },
+  { "type": "straight", "length": 10 },
+  { "type": "gapRun", "gaps": 2, "gap": 1.6, "platform": 6 },
+  { "type": "straight", "length": 30 },
+  { "type": "rampDown", "length": 36, "rise": 3.5 },
+  { "type": "curve", "length": 70, "dir": "left", "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "enemyClearing", "length": 20, "enemies": 2, "width": 14 },
+  { "type": "straight", "length": 20 },
+  { "type": "movingPlatform", "travel": 2.5, "period": 5, "lead": 4, "tail": 4 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "left", "angle": 40, "radius": 18 },
+  { "type": "curve", "length": 80, "dir": "right", "amplitude": 12 },
+  { "type": "sideNook", "side": "left", "length": 14, "gems": 1 },
+  { "type": "straight", "length": 40 },
+  { "type": "checkpointPad" },
+  { "type": "straight", "length": 20 },
+  { "type": "curve", "length": 90, "dir": "right", "waves": 3, "amplitude": 12 },
+  { "type": "straight", "length": 10 },
+  { "type": "stepsUp", "steps": 2, "rise": 0.6, "run": 6 },
+  { "type": "straight", "length": 24 },
+  { "type": "enemyClearing", "length": 24, "enemies": 3 },
+  { "type": "straight", "length": 20 },
+  { "type": "bend", "dir": "right", "angle": 50, "radius": 16 },
+  { "type": "gemSidePath", "side": "left", "gems": 3, "length": 20 },
+  { "type": "curve", "length": 80, "dir": "left", "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "movingPlatform", "travel": 2, "period": 5, "lead": 4, "tail": 6 },
+  { "type": "movingPlatform", "travel": 2.5, "period": 6, "phase": 2.5, "lead": 0, "tail": 4 },
+  { "type": "straight", "length": 24 },
+  { "type": "rollingLane", "length": 18, "speed": 2 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "left", "angle": 70, "radius": 12 },
+  { "type": "curve", "length": 80, "dir": "right", "waves": 2, "amplitude": 14 },
+  { "type": "straight", "length": 10 },
+  { "type": "steppingStones", "count": 6, "gap": 1 },
+  { "type": "straight", "length": 30 },
+  { "type": "bridge", "length": 18 },
+  { "type": "straight", "length": 20 },
+  { "type": "stepsDown", "steps": 2, "rise": 0.6, "run": 6 },
+  { "type": "curve", "length": 90, "dir": "left", "waves": 2, "amplitude": 12, "width": 8 },
+  { "type": "straight", "length": 10 },
+  { "type": "enemyClearing", "length": 20, "enemies": 2 },
+  { "type": "straight", "length": 20 },
+  { "type": "gapRun", "gaps": 2, "gap": 1.4, "platform": 6 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "right", "angle": 40, "radius": 18 },
+  { "type": "curve", "length": 70, "dir": "right", "amplitude": 12 },
+  { "type": "sideNook", "side": "right", "length": 14, "gems": 2 },
+  { "type": "straight", "length": 40 },
+  { "type": "checkpointPad" },
+  { "type": "straight", "length": 20 },
+  { "type": "curve", "length": 80, "dir": "left", "waves": 2, "amplitude": 14 },
+  { "type": "rampUp", "length": 20, "rise": 1.5 },
+  { "type": "straight", "length": 20 },
+  { "type": "enemyClearing", "length": 24, "enemies": 3 },
+  { "type": "straight", "length": 20 },
+  { "type": "bend", "dir": "left", "angle": 50, "radius": 16 },
+  { "type": "gapRun", "gaps": 2, "gap": 1.3, "platform": 6 },
+  { "type": "straight", "length": 24 },
+  { "type": "curve", "length": 80, "dir": "right", "amplitude": 14 },
+  { "type": "gemSidePath", "side": "right", "gems": 3, "length": 22 },
+  { "type": "straight", "length": 20 },
+  { "type": "movingPlatform", "travel": 2.5, "period": 5, "lead": 4, "tail": 4 },
+  { "type": "straight", "length": 24 },
+  { "type": "bend", "dir": "right", "angle": 60, "radius": 14 },
+  { "type": "rollingLane", "length": 16, "speed": 1.6 },
+  { "type": "straight", "length": 24 },
+  { "type": "curve", "length": 90, "dir": "left", "waves": 2, "amplitude": 12 },
+  { "type": "straight", "length": 10 },
+  { "type": "steppingStones", "count": 4, "gap": 1 },
+  { "type": "straight", "length": 24 },
+  { "type": "rampDown", "length": 20, "rise": 1.5 },
+  { "type": "bridge", "length": 16 },
+  { "type": "straight", "length": 20 },
+  { "type": "curve", "length": 80, "dir": "right", "amplitude": 12 },
+  { "type": "straight", "length": 10 },
+  { "type": "enemyClearing", "length": 20, "enemies": 2 },
+  { "type": "straight", "length": 20 },
+  { "type": "bend", "dir": "left", "angle": 40, "radius": 18 },
+  { "type": "sideNook", "side": "left", "length": 14, "gems": 1 },
+  { "type": "curve", "length": 90, "dir": "right", "waves": 2, "amplitude": 12, "width": 8 },
+  { "type": "straight", "length": 40 }
  ],
- "pieces": [
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 18,
-   "w": 6,
-   "h": 1,
-   "d": 36
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 18,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 36,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 18,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 36,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": 0.4,
-   "z": -0.15,
-   "w": 6,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 40.5,
-   "w": 6,
-   "h": 1,
-   "d": 6
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 40.5,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 40.5,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 48,
-   "w": 6,
-   "h": 1,
-   "d": 6
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 48,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 48,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 55.5,
-   "w": 6,
-   "h": 1,
-   "d": 6
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 55.5,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 55.5,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 64,
-   "w": 6,
-   "h": 1,
-   "d": 8
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 64,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 8,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 64,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 8,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.25,
-   "z": 71,
-   "w": 6,
-   "h": 1.5,
-   "d": 6,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.9,
-   "z": 71,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.9,
-   "z": 71,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": 0,
-   "z": 77,
-   "w": 6,
-   "h": 2,
-   "d": 6,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 1.4,
-   "z": 77,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 1.4,
-   "z": 77,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": 0,
-   "z": 83,
-   "w": 6,
-   "h": 2,
-   "d": 6,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 1.4,
-   "z": 83,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 1.4,
-   "z": 83,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.25,
-   "z": 89,
-   "w": 6,
-   "h": 1.5,
-   "d": 6,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.9,
-   "z": 89,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.9,
-   "z": 89,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 95,
-   "w": 6,
-   "h": 1,
-   "d": 6,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 95,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 95,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 0,
-   "y": -0.5,
-   "z": 109,
-   "w": 6,
-   "h": 1,
-   "d": 22
-  },
-  {
-   "type": "box",
-   "x": 12,
-   "y": -0.5,
-   "z": 123,
-   "w": 30,
-   "h": 1,
-   "d": 6
-  },
-  {
-   "type": "box",
-   "x": 24,
-   "y": -0.5,
-   "z": 138,
-   "w": 6,
-   "h": 1,
-   "d": 24
-  },
-  {
-   "type": "box",
-   "x": -3.15,
-   "y": 0.4,
-   "z": 112,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 28,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 3.15,
-   "y": 0.4,
-   "z": 109,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 22,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 15.15,
-   "y": 0.4,
-   "z": 119.85,
-   "w": 24.3,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 9,
-   "y": 0.4,
-   "z": 126.15,
-   "w": 24,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 20.85,
-   "y": 0.4,
-   "z": 138,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 24,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 27.15,
-   "y": 0.4,
-   "z": 135,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 30,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 24,
-   "y": -0.4,
-   "z": 153.8,
-   "w": 6,
-   "h": 0.8,
-   "d": 4,
-   "color": "#b9d89b"
-  },
-  {
-   "type": "box",
-   "x": 22.5,
-   "y": 0,
-   "z": 159.6,
-   "w": 4,
-   "h": 0.8,
-   "d": 4,
-   "color": "#b9d89b"
-  },
-  {
-   "type": "box",
-   "x": 25.5,
-   "y": 0.4,
-   "z": 165.4,
-   "w": 4,
-   "h": 0.8,
-   "d": 4,
-   "color": "#b9d89b"
-  },
-  {
-   "type": "box",
-   "x": 23,
-   "y": 0,
-   "z": 171.2,
-   "w": 4,
-   "h": 0.8,
-   "d": 4,
-   "color": "#b9d89b"
-  },
-  {
-   "type": "box",
-   "x": 26,
-   "y": -0.5,
-   "z": 195,
-   "w": 24,
-   "h": 1,
-   "d": 40,
-   "color": "#b6dfa0"
-  },
-  {
-   "type": "box",
-   "x": 13.85,
-   "y": 0.4,
-   "z": 195,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 40,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 26.15,
-   "y": 0.4,
-   "z": 215.15,
-   "w": 24.3,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 38.15,
-   "y": 0.4,
-   "z": 211.5,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 7,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 38.15,
-   "y": 0.4,
-   "z": 188.5,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 27,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 17,
-   "y": 0.4,
-   "z": 174.85,
-   "w": 6,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 33,
-   "y": 0.4,
-   "z": 174.85,
-   "w": 10,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "ramp",
-   "from": {
-    "x": 38,
-    "y": 0,
-    "z": 205
-   },
-   "to": {
-    "x": 56,
-    "y": 4,
-    "z": 205
-   },
-   "w": 6,
-   "h": 1,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": 39.5,
-   "y": 0.233,
-   "z": 201.85,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 39.5,
-   "y": 0.233,
-   "z": 208.15,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 42.5,
-   "y": 0.9,
-   "z": 201.85,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 42.5,
-   "y": 0.9,
-   "z": 208.15,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 45.5,
-   "y": 1.567,
-   "z": 201.85,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 45.5,
-   "y": 1.567,
-   "z": 208.15,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 48.5,
-   "y": 2.233,
-   "z": 201.85,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 48.5,
-   "y": 2.233,
-   "z": 208.15,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 51.5,
-   "y": 2.9,
-   "z": 201.85,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 51.5,
-   "y": 2.9,
-   "z": 208.15,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 54.5,
-   "y": 3.567,
-   "z": 201.85,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 54.5,
-   "y": 3.567,
-   "z": 208.15,
-   "w": 3,
-   "h": 2.467,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 62,
-   "y": 1.5,
-   "z": 205,
-   "w": 12,
-   "h": 5,
-   "d": 6,
-   "color": "#d8cf9e"
-  },
-  {
-   "type": "box",
-   "x": 62,
-   "y": 4.4,
-   "z": 201.85,
-   "w": 12,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 62,
-   "y": 4.4,
-   "z": 208.15,
-   "w": 12,
-   "h": 0.8,
-   "d": 0.3,
-   "wall": true
-  },
-  {
-   "type": "box",
-   "x": 68.15,
-   "y": 4.4,
-   "z": 205,
-   "w": 0.3,
-   "h": 0.8,
-   "d": 6.6,
-   "wall": true
-  }
- ],
- "checkpoints": [
-  {
-   "x": -2,
-   "y": 0,
-   "z": 1
-  },
-  {
-   "x": -2,
-   "y": 0,
-   "z": 66
-  },
-  {
-   "x": -2,
-   "y": 0,
-   "z": 96
-  },
-  {
-   "x": 22,
-   "y": 0,
-   "z": 147
-  },
-  {
-   "x": 35,
-   "y": 0,
-   "z": 205
-  }
- ],
- "goal": {
-  "x": 65,
-  "y": 4,
-  "z": 205,
-  "yaw": 1.5708
- },
- "enemies": [
-  {
-   "type": "blob",
-   "x": 20,
-   "y": 0,
-   "z": 182,
-   "patrol": [
-    {
-     "x": 18,
-     "z": 182
-    },
-    {
-     "x": 22,
-     "z": 182
-    }
-   ]
-  },
-  {
-   "type": "blob",
-   "x": 30,
-   "y": 0,
-   "z": 187,
-   "patrol": [
-    {
-     "x": 28,
-     "z": 187
-    },
-    {
-     "x": 32,
-     "z": 187
-    }
-   ]
-  },
-  {
-   "type": "blob",
-   "x": 22,
-   "y": 0,
-   "z": 196,
-   "patrol": [
-    {
-     "x": 20,
-     "z": 196
-    },
-    {
-     "x": 24,
-     "z": 196
-    }
-   ]
-  },
-  {
-   "type": "blob",
-   "x": 32,
-   "y": 0,
-   "z": 199,
-   "patrol": [
-    {
-     "x": 30,
-     "z": 199
-    },
-    {
-     "x": 34,
-     "z": 199
-    }
-   ]
-  },
-  {
-   "type": "blob",
-   "x": 26,
-   "y": 0,
-   "z": 208,
-   "patrol": [
-    {
-     "x": 24,
-     "z": 208
-    },
-    {
-     "x": 28,
-     "z": 208
-    }
-   ]
-  }
- ],
- "animals": [],
- "props": []
+ "animals": [
+  { "kind": "bunny", "x": 9.46, "z": 44.42, "y": -0.96, "yaw": -1.51 },
+  { "kind": "owl", "x": -12.26, "z": 137.55, "y": 0.22, "yaw": 1.78 },
+  { "kind": "butterfly", "x": 9.18, "z": 147.24, "y": 0.3, "yaw": -0.89 },
+  { "kind": "owl", "x": 142.09, "z": 301.43, "y": 0.33, "yaw": -0.76 },
+  { "kind": "firefly", "x": 133.06, "z": 403.59, "y": -1.09, "yaw": 1.08, "count": 6 },
+  { "kind": "fawn", "x": 134.37, "z": 410.33, "y": 0.24, "yaw": 1.02 },
+  { "kind": "bunny", "x": 120.67, "z": 432.17, "y": -0.9, "yaw": 0.94 },
+  { "kind": "bunny", "x": 42.62, "z": 604.03, "y": -0.96, "yaw": 1.62 },
+  { "kind": "butterfly", "x": 113.26, "z": 806.21, "y": -0.99, "yaw": -1.85 },
+  { "kind": "bunny", "x": 63.8, "z": 963.37, "y": -0.1, "yaw": 1.56 },
+  { "kind": "firefly", "x": 262.81, "z": 1212.84, "y": 0.91, "yaw": -0.48, "count": 6 },
+  { "kind": "owl", "x": 263.89, "z": 1270.09, "y": -0.62, "yaw": -1.76 },
+  { "kind": "bunny", "x": 241.24, "z": 1269.93, "y": 0.92, "yaw": 0.66 },
+  { "kind": "butterfly", "x": 190.12, "z": 1354.04, "y": 0.28, "yaw": 0.72 },
+  { "kind": "fawn", "x": 155.51, "z": 1450.54, "y": -1.87, "yaw": -1.75 },
+  { "kind": "bunny", "x": 110.82, "z": 1532.18, "y": -0.86, "yaw": -1.43 },
+  { "kind": "butterfly", "x": 89.69, "z": 1534.36, "y": -0.92, "yaw": 2.02 },
+  { "kind": "owl", "x": 115.9, "z": 1547.26, "y": -0.88, "yaw": -0.73 },
+  { "kind": "bunny", "x": 157.15, "z": 1713.5, "y": -0.94, "yaw": -1.28 },
+  { "kind": "owl", "x": 100.98, "z": 1980.98, "y": -0.37, "yaw": -2.21 },
+  { "kind": "bunny", "x": 93.16, "z": 1997.31, "y": 0.85, "yaw": -0.59 },
+  { "kind": "butterfly", "x": 134.77, "z": 2037.31, "y": 0.85, "yaw": -1.02 },
+  { "kind": "bunny", "x": 222.23, "z": 2124.91, "y": 0.82, "yaw": -0.79 },
+  { "kind": "firefly", "x": 251.05, "z": 2275.5, "y": 0.93, "yaw": 1.81, "count": 6 },
+  { "kind": "owl", "x": 265.16, "z": 2404.18, "y": -0.87, "yaw": -1.75 },
+  { "kind": "fawn", "x": 258.32, "z": 2412.85, "y": -2.28, "yaw": -1.78 },
+  { "kind": "butterfly", "x": 241.43, "z": 2412.11, "y": -0.85, "yaw": 1.46 },
+  { "kind": "bunny", "x": 234.74, "z": 2670.6, "y": 1.1, "yaw": -2.04 },
+  { "kind": "butterfly", "x": 99.73, "z": 2825.84, "y": 2.55, "yaw": -3.09 },
+  { "kind": "bunny", "x": 20.64, "z": 2865.6, "y": 2.61, "yaw": -0.96 },
+  { "kind": "owl", "x": 26.4, "z": 2894.27, "y": 2.52, "yaw": -1.77 },
+  { "kind": "firefly", "x": 8.41, "z": 3002.93, "y": 2.54, "yaw": 2.02, "count": 6 },
+  { "kind": "butterfly", "x": 45.63, "z": 3162.36, "y": -0.97, "yaw": -1.58 },
+  { "kind": "bunny", "x": 45, "z": 3175.3, "y": -0.93, "yaw": -1.49 },
+  { "kind": "owl", "x": 29.64, "z": 3200.68, "y": -0.91, "yaw": 1.2 },
+  { "kind": "fawn", "x": 9.25, "z": 3264.91, "y": -2.52, "yaw": -2.29 },
+  { "kind": "bunny", "x": -119.73, "z": 3441.78, "y": 0.27, "yaw": -2.52 },
+  { "kind": "owl", "x": -115.68, "z": 3642.53, "y": 0.22, "yaw": -1.48 },
+  { "kind": "fawn", "x": -111.22, "z": 3656.43, "y": 0.23, "yaw": -1.3 },
+  { "kind": "bunny", "x": -137.55, "z": 3735.2, "y": 0.31, "yaw": -2.9 },
+  { "kind": "firefly", "x": -169.89, "z": 3758.15, "y": 0.25, "yaw": -3, "count": 6 },
+  { "kind": "butterfly", "x": -199.51, "z": 3754.89, "y": 0.28, "yaw": 0.65 },
+  { "kind": "owl", "x": -295.01, "z": 3843.48, "y": -2.55, "yaw": -2.53 },
+  { "kind": "bunny", "x": -381.21, "z": 3877.8, "y": -0.9, "yaw": 0.97 },
+  { "kind": "butterfly", "x": -438.23, "z": 4015.35, "y": -0.92, "yaw": -1.56 },
+  { "kind": "owl", "x": -522.27, "z": 4260.17, "y": 0.52, "yaw": -2.35 },
+  { "kind": "bunny", "x": -687.9, "z": 4311.27, "y": 0.57, "yaw": 0.35 },
+  { "kind": "butterfly", "x": -732.42, "z": 4479.22, "y": 0.57, "yaw": 1.3 },
+  { "kind": "firefly", "x": -708.11, "z": 4498.59, "y": 0.6, "yaw": -2.03, "count": 6 },
+  { "kind": "bunny", "x": -715.95, "z": 4551.66, "y": -0.96, "yaw": -1.84 },
+  { "kind": "fawn", "x": -765.26, "z": 4750.81, "y": -2.34, "yaw": -2.11 },
+  { "kind": "owl", "x": -772.5, "z": 4753.96, "y": -2.16, "yaw": -2.44 },
+  { "kind": "bunny", "x": -799.95, "z": 4755.64, "y": -0.95, "yaw": 0.77 },
+  { "kind": "butterfly", "x": -826.09, "z": 4773.02, "y": -0.94, "yaw": 0.48 }
+ ]
 }
