@@ -252,6 +252,7 @@ async function boot() {
   function resume() {
     if (state !== "paused") return;
     hud.hidePause();
+    takeShootPress(); // drop a Shoot tap made while paused (T39 review)
     setState("playing");
   }
 

@@ -3,7 +3,7 @@
 // Run: node --test tests/shot.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createShooter, tryShoot, pickTarget, steerBolt, AIM } from "../src/logic/shot.js";
+import { createShooter, tryShoot, shootTick, pickTarget, steerBolt, AIM } from "../src/logic/shot.js";
 import { ENEMY } from "../src/logic/enemy.js";
 
 const RAD = Math.PI / 180;
@@ -345,4 +345,105 @@ test("a stationary target 16 m away is hit by a bolt that starts facing away fro
   const r = flyBolt({ dist: 16, deg: 0, facingDeg: 180, vel: { x: 0, z: 0 } });
   assert.equal(r.hit, true);
   assert.ok(r.t <= 3, `t ${r.t}`);
+});
+
+// ---- shootTick: press buffer and hold repeat (T39, src/logic/shot.js) ----
+// Times are k / 60 (one 60 Hz frame each) so the cooldown edge is exact: 18 / 60 is the same double as 0.3.
+
+test("shootTick: a press when ready fires at once", () => {
+  const s = createShooter();
+  assert.equal(shootTick(s, 0, false, true), true);
+});
+
+test("shootTick: a press during the cooldown returns false, then fires on the first tick at readyAt", () => {
+  const s = createShooter();
+  assert.equal(shootTick(s, 0, false, true), true);          // first shot, readyAt = 0.3
+  assert.equal(shootTick(s, 0.1, false, true), false);       // tap inside the cooldown
+  assert.equal(shootTick(s, 0.2, false, false), false);      // released, still cooling down
+  assert.equal(shootTick(s, 0.29, false, false), false);
+  assert.equal(shootTick(s, 0.3, false, false), true, "buffered tap fires at readyAt with pressed=false");
+  assert.equal(shootTick(s, 0.31, false, false), false, "and only once");
+});
+
+test("shootTick: a buffered tap fires on the first 60 Hz frame at or after readyAt, even though released", () => {
+  const s = createShooter();
+  assert.equal(shootTick(s, 0, false, true), true);
+  let fired = null;
+  // Tap at frame 6 (0.1 s), released from frame 7 on. Count which frame it fires on.
+  for (let f = 1; f <= 60 && fired === null; f++) {
+    const pressed = f === 6;
+    if (shootTick(s, f / 60, false, pressed)) fired = f;
+  }
+  assert.equal(fired, 18, "frame 18 is 0.3 s, the first frame at readyAt");
+});
+
+test("shootTick: two quick taps give exactly two shots, the second at the cooldown end", () => {
+  const s = createShooter();
+  const shots = [];
+  for (let f = 0; f <= 60; f++) {
+    const pressed = f === 0 || f === 3;   // two taps 0.05 s apart
+    if (shootTick(s, f / 60, false, pressed)) shots.push(f / 60);
+  }
+  assert.equal(shots.length, 2, `shots at ${shots.join(", ")}`);
+  assert.equal(shots[0], 0);
+  assert.equal(shots[1], 0.3, "second shot exactly at the cooldown end");
+});
+
+test("shootTick: a tap in the cooldown plus a second tap in the same window still gives one buffered shot", () => {
+  const s = createShooter();
+  assert.equal(shootTick(s, 0, false, true), true);
+  assert.equal(shootTick(s, 0.05, false, true), false);
+  assert.equal(shootTick(s, 0.1, false, true), false, "a second press while already queued does not add a shot");
+  assert.equal(shootTick(s, 0.3, false, false), true);
+  assert.equal(shootTick(s, 0.6, false, false), false, "no third shot from the same two taps");
+});
+
+test("shootTick: holding repeats every 0.3 s (4 shots in 1 s of held frames)", () => {
+  const s = createShooter();
+  const shots = [];
+  for (let f = 0; f < 60; f++) {
+    if (shootTick(s, f / 60, true, false)) shots.push(f);
+  }
+  assert.deepEqual(shots, [0, 18, 36, 54], "frames 0, 0.3 s, 0.6 s, 0.9 s");
+});
+
+test("shootTick: holding with a press at the start gives the same repeat, not an extra shot", () => {
+  const s = createShooter();
+  const shots = [];
+  for (let f = 0; f < 60; f++) {
+    if (shootTick(s, f / 60, true, f === 0)) shots.push(f);
+  }
+  assert.deepEqual(shots, [0, 18, 36, 54]);
+});
+
+test("shootTick: pressed and held together on one tick fires once", () => {
+  const s = createShooter();
+  assert.equal(shootTick(s, 0, true, true), true);
+  assert.equal(shootTick(s, 0, true, true), false, "same instant, same frame: no second shot");
+  assert.equal(shootTick(s, 0.1, true, true), false);
+});
+
+test("shootTick: press while held and queued during cooldown gives one shot at readyAt, then the hold repeat", () => {
+  const s = createShooter();
+  assert.equal(shootTick(s, 0, true, false), true);
+  assert.equal(shootTick(s, 0.1, true, true), false, "press during cooldown, still held");
+  assert.equal(shootTick(s, 0.3, true, false), true, "one shot at readyAt (press and hold agree, not two)");
+  assert.equal(shootTick(s, 0.3, true, false), false, "no second shot in the same instant");
+  assert.equal(shootTick(s, 0.6, true, false), true, "hold repeat continues at the cooldown rate");
+});
+
+test("shootTick: nothing pressed or held never fires and leaves the cooldown untouched", () => {
+  const s = createShooter();
+  for (let f = 0; f < 60; f++) assert.equal(shootTick(s, f / 60, false, false), false);
+  assert.equal(s.readyAt, -Infinity, "no shot, so the cooldown never started");
+  assert.equal(shootTick(s, 0, false, true), true, "a press after idle still fires at once");
+});
+
+test("shootTick: a press whose release came before the cooldown ended still fires exactly once", () => {
+  const s = createShooter();
+  shootTick(s, 0, false, true);
+  shootTick(s, 0.05, false, true);   // pressed then released within the cooldown
+  shootTick(s, 0.1, false, false);
+  const later = [0.2, 0.3, 0.4, 0.5].map((t) => shootTick(s, t, false, false));
+  assert.deepEqual(later, [false, true, false, false]);
 });
