@@ -1,7 +1,13 @@
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { buildRaftTexture } from "../world/textures/raft.js";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { flatMaterial } from "../world/pieces.js";
 import { platformAt, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } from "../logic/movers.js";
@@ -10,8 +16,7 @@ import { platformAt, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } 
 // file only draws them.
 //
 // createMovingPlatforms(scene, defs, theme) -> { update(t), dispose() }
-//   A leaf platform: a slab in the theme's platform colour with a lighter leaf top and low rims along the two
-//   sides that never open. Call update(gameTime) each frame (same time as world.update()).
+//   A mossy log raft (T38): rounded corners, bevelled top edge, painted log texture, all inside def.w x def.d. Call update(gameTime) each frame (same time as world.update()).
 // createRollers(scene, defs, theme, sparkles) -> { list, update(dt, feet), touching(feet, player), damage(r), dispose() }
 //   One log per rolling lane. list = logic logs (shot targets: { x, y, z, alive, radius }).
 
@@ -24,37 +29,100 @@ function glowMaterial(scene, name, hex, glow) {
   return m;
 }
 
+// A mossy log raft (T38): a rounded rectangle slab with a softly bevelled top edge and a painted log texture.
+// Everything stays inside the collision footprint (|x| <= w/2, |z| <= d/2 in the platform's own turned frame), so
+// at any yaw the visible edge is never beyond where Mikoy can stand. The top is flat at y = 0 (the walking
+// surface); the rounded corners and the bevel only ever take away from the footprint.
+const RAFT_RADIUS = 0.5, RAFT_BEVEL = 0.1, CORNER_SEGS = 5;
+
+function roundedRect(a, b, r) { // outline points, counter-clockwise from +x side, closed (first point repeated)
+  const pts = [];
+  const corners = [[a - r, b - r, 0], [-(a - r), b - r, Math.PI / 2], [-(a - r), -(b - r), Math.PI], [a - r, -(b - r), Math.PI * 1.5]];
+  for (const [cx, cz, a0] of corners) {
+    for (let s = 0; s <= CORNER_SEGS; s++) {
+      const t = a0 + (s / CORNER_SEGS) * (Math.PI / 2);
+      pts.push([cx + Math.cos(t) * r, cz + Math.sin(t) * r]);
+    }
+  }
+  pts.push(pts[0]);
+  return pts;
+}
+
+// Vertex data for the raft: rings of the outline at (inset, y); planar uvs on the top and bevel, perimeter uvs on the sides.
+function raftData(w, d, h) {
+  const a = w / 2, b = d / 2, r = Math.min(RAFT_RADIUS, a * 0.5, b * 0.5);
+  const T = 2; // metres per texture tile (RAFT_LEN)
+  const positions = [0, 0, 0], uvs = [0, 0], indices = [];
+  const rings = []; // first vertex index of each ring
+  const addRing = (inset, y, planar) => {
+    const pts = roundedRect(a - inset, b - inset, Math.max(r - inset, 0.02));
+    rings.push(positions.length / 3);
+    let run = 0;
+    pts.forEach((p, k) => {
+      if (k) run += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]);
+      positions.push(p[0], y, p[1]);
+      uvs.push(planar ? p[0] / T : run / T, planar ? p[1] / T : y / T);
+    });
+    return pts.length;
+  };
+  const n = addRing(RAFT_BEVEL, 0, true);
+  addRing(0, -RAFT_BEVEL, true);       // bevel bottom (planar uvs)
+  addRing(0, -RAFT_BEVEL, false);      // side top (perimeter uvs)
+  addRing(0, -h + 0.08, false);
+  addRing(RAFT_BEVEL * 0.6, -h, false);
+  // top fan
+  for (let k = 0; k < n - 1; k++) indices.push(0, rings[0] + k + 1, rings[0] + k);
+  // bands: ring0 -> ring1 (bevel), ring2 -> ring3 -> ring4 (sides)
+  const band = (r0, r1) => {
+    for (let k = 0; k < n - 1; k++) {
+      const p = rings[r0] + k, q = rings[r1] + k;
+      indices.push(p, p + 1, q, p + 1, q + 1, q);
+    }
+  };
+  band(0, 1); band(2, 3); band(3, 4);
+  return { positions, uvs, indices };
+}
+
+function raftMaterial(scene, tint) {
+  const img = buildRaftTexture();
+  const tex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
+  const m = new StandardMaterial("raft-mat", scene);
+  m.diffuseTexture = tex;
+  m.diffuseColor = tint ? Color3.FromHexString(tint) : Color3.White();
+  m.emissiveColor = new Color3(0.45, 0.45, 0.45);
+  m.specularColor = Color3.Black();
+  m.backFaceCulling = false; // robust to winding; the shape is closed anyway
+  return m;
+}
+
+function raftMesh(scene, name, w, d, h, material) {
+  const g = raftData(w, d, h);
+  const normals = [];
+  VertexData.ComputeNormals(g.positions, g.indices, normals);
+  if (normals[1] < 0) { // top faces down: wrong winding, flip it
+    for (let k = 0; k < g.indices.length; k += 3) { const t = g.indices[k + 1]; g.indices[k + 1] = g.indices[k + 2]; g.indices[k + 2] = t; }
+    VertexData.ComputeNormals(g.positions, g.indices, normals);
+  }
+  const mesh = new Mesh(name, scene);
+  const vd = new VertexData();
+  vd.positions = g.positions; vd.indices = g.indices; vd.uvs = g.uvs; vd.normals = normals;
+  vd.applyToMesh(mesh);
+  mesh.material = material;
+  mesh.metadata = { track: true }; // the blob shadow lands on it
+  return mesh;
+}
+
 export function createMovingPlatforms(scene, defs, theme) {
   const items = defs.map((def, i) => {
     const root = new TransformNode(`mover-${i}`, scene);
     root.rotation.y = def.yaw || 0; // turned platforms (T32a): drawn like their rotated collision box
-    const h = def.h || 0.4;
-    const slab = CreateBox(`mover-${i}-slab`, { width: def.w, height: h, depth: def.d }, scene);
-    slab.parent = root;
-    slab.position.y = -h / 2;
-    slab.material = flatMaterial(scene, def.color || theme.platform);
-    slab.metadata = { track: true }; // the blob shadow lands on it
-    const leaf = CreateBox(`mover-${i}-leaf`, { width: def.w - 0.3, height: 0.04, depth: def.d - 0.3 }, scene);
-    leaf.parent = root;
-    leaf.position.y = 0.02;
-    leaf.material = flatMaterial(scene, theme.ground);
-    leaf.isPickable = false;
-    // Rims along the sides parallel to the slide (the sides Mikoy can never step off).
-    const alongX = Math.abs(def.to.x - def.from.x) >= Math.abs(def.to.z - def.from.z);
-    const meshes = [slab, leaf];
-    for (const sgn of [-1, 1]) {
-      const rim = CreateBox(`mover-${i}-rim`, alongX
-        ? { width: def.w, height: 0.14, depth: 0.12 }
-        : { width: 0.12, height: 0.14, depth: def.d }, scene);
-      rim.parent = root;
-      rim.position.y = 0.07;
-      if (alongX) rim.position.z = sgn * (def.d / 2 - 0.06);
-      else rim.position.x = sgn * (def.w / 2 - 0.06);
-      rim.material = flatMaterial(scene, theme.wall);
-      rim.isPickable = false;
-      meshes.push(rim);
-    }
-    return { def, root, meshes };
+    const mat = raftMaterial(scene, def.color);
+    const raft = raftMesh(scene, `mover-${i}-raft`, def.w, def.d, def.h || 0.4, mat);
+    raft.parent = root;
+    return { def, root, mat, meshes: [raft] };
   });
 
   function update(t) {
@@ -68,7 +136,7 @@ export function createMovingPlatforms(scene, defs, theme) {
   return {
     update,
     dispose() {
-      for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.root.dispose(); }
+      for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.root.dispose(); it.mat.dispose(); }
     },
   };
 }
