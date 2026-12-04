@@ -20,7 +20,8 @@ import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { planChunks, planDistance, CHUNK_SIZE, ACTIVE_RANGE, KEEP_RANGE } from "../chunks.js";
 import { scatterDecor, decorByChunk } from "./scatter.js";
 import { bakeChunk } from "./models.js";
-import { createGroundField, bakeGround } from "./ground.js";
+import { createGroundField, bakeGround, groundUVs } from "./ground.js";
+import { buildGroundTexture, GROUND_TILE, NEUTRAL_UV } from "../textures/ground.js";
 import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
@@ -45,6 +46,13 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   glowMat.diffuseColor = Color3.Black();
   glowMat.emissiveColor = Color3.White();
   glowMat.specularColor = Color3.Black();
+  // Painted forest floor (T37): the decor material carries one tiling texture. Ground and knoll triangles get world-space
+  // UVs; all other decor points at the texture's white texel, so it is unchanged and the chunk stays one lit mesh.
+  const gimg = buildGroundTexture(theme.trail);
+  const groundTex = RawTexture.CreateRGBATexture(gimg.data, gimg.w, gimg.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  groundTex.wrapU = groundTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  groundTex.anisotropicFilteringLevel = 4;
+  mat.diffuseTexture = groundTex;
   const atlas = buildForestAtlas();
   const atlasTex = RawTexture.CreateRGBATexture(atlas.data, atlas.w, atlas.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   atlasTex.wrapU = atlasTex.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -56,6 +64,7 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     const m = new Mesh(name, scene);
     const vd = new VertexData();
     vd.positions = g.p; vd.normals = g.n; vd.colors = g.c;
+    if (g.uv) vd.uvs = g.uv;
     vd.indices = Array.from({ length: g.p.length / 3 }, (_, i) => i);
     vd.applyToMesh(m);
     m.material = material;
@@ -83,10 +92,14 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   let lastKey = null;
 
   function build(index) {
-    const { solid, glow } = bakeChunk(nearByChunk.get(index) || [], fog);
+    const { solid, glow, earth } = bakeChunk(nearByChunk.get(index) || [], fog);
     const ground = bakeGround(field, index, CHUNK_SIZE, fog);
-    const decorTris = solid.p.length / 9 + glow.p.length / 9;
-    const lit = { p: solid.p.concat(ground.p), n: solid.n.concat(ground.n), c: solid.c.concat(ground.c) };
+    const decorTris = solid.p.length / 9 + glow.p.length / 9 + earth.p.length / 9;
+    const painted = { p: earth.p.concat(ground.p), n: earth.n.concat(ground.n), c: earth.c.concat(ground.c) };
+    const paintedUV = groundUVs(painted, gimg.mean, GROUND_TILE);
+    const neutral = new Array((solid.p.length / 3) * 2);
+    for (let i = 0; i < neutral.length; i += 2) { neutral[i] = NEUTRAL_UV[0]; neutral[i + 1] = NEUTRAL_UV[1]; }
+    const lit = { p: solid.p.concat(painted.p), n: solid.n.concat(painted.n), c: solid.c.concat(painted.c), uv: neutral.concat(paintedUV) };
     const boards = toBoards(`decor-${stageId}-c${index}-2`, boardsByChunk.get(index));
     const meshes = [toMesh(`decor-${stageId}-c${index}-0`, lit, mat), toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards].filter(Boolean);
     return { meshes, enabled: true, tris: decorTris, ground: ground.p.length / 9, boards: boards ? boards.metadata.billboards : 0 };
@@ -123,7 +136,7 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     built.clear();
     lastKey = null;
     backdrop.dispose();
-    mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
+    groundTex.dispose(); mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
   }
 
   return { items, update, counts, dispose };

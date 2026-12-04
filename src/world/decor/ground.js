@@ -241,6 +241,28 @@ function groundColor(v, fog) {
   return mix(base, rgb(C.floorFar), smooth(18, 50, d) * 0.7);
 }
 
+// World-space UVs for painted flat-shaded triangles ({ p, n, c }, textures/ground.js), T37. Flat-ish faces map x/z, steep
+// faces (banks, ravine and cliff sides, knoll rims) map along the face and y, so the painting never stretches on a slope.
+// Steep faces are also pulled toward earth (they read as painted earth and rock). Colours are divided by the texture's
+// mean colour `ref` (r, g, b in 0..1) in place: the texture then adds detail without changing the overall colour.
+// Returns the flat uv array (2 per vertex).
+const EARTH = [0.54, 0.4, 0.38];
+export function groundUVs(g, ref, tile) {
+  const uv = new Array((g.p.length / 3) * 2);
+  for (let t = 0; t < g.p.length / 9; t++) {
+    const o = t * 9, ny = g.n[o + 1], steep = ny < 0.75, alongX = Math.abs(g.n[o]) > Math.abs(g.n[o + 2]);
+    const earthy = steep ? Math.min(0.4, (0.75 - ny) * 0.8) : 0;
+    for (let v = 0; v < 3; v++) {
+      const i = o + v * 3, k = (t * 3 + v) * 2, x = g.p[i], y = g.p[i + 1], z = g.p[i + 2];
+      uv[k] = (steep ? (alongX ? z : x) : x) / tile;
+      uv[k + 1] = (steep ? y : z) / tile;
+      const ci = (t * 3 + v) * 4;
+      for (let a = 0; a < 3; a++) g.c[ci + a] = (g.c[ci + a] + (EARTH[a] - g.c[ci + a]) * earthy) / ref[a];
+    }
+  }
+  return uv;
+}
+
 // Pure. Ground triangles of one chunk (cells whose centre's nearest rail point lies in [index*size, (index+1)*size)).
 export function bakeGround(field, index, size, fog = "#c9ffdc") {
   const g = geo();

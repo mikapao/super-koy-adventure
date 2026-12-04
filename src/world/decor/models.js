@@ -5,8 +5,9 @@
 //   decorTemplate(kind, variant, fogHex) -> { solid: {p, n, c}, glow: {p, n, c} }   (cached; unit scale, base at 0,0,0)
 //     kind "tree" (variants 0 puff, 1 spire, 2 umbrella), "treeGlow" (the glowing tips of a tree variant),
 //     "treeDeep" (a trunk running 26 m down into the mist), "mushrooms" (variants 0-2), "flower" (variants 0-2)
-//   bakeChunk(items, fogHex) -> { solid, glow }: every item of a chunk transformed (yaw, scale, position) into two
-//     geometries, one per material, so a chunk of decor is 2 draw calls.
+//   bakeChunk(items, fogHex) -> { solid, glow, earth }: every item of a chunk transformed (yaw, scale, position) into
+//     geometries: `solid` (lit) and `glow` (full-bright) are the two materials; `earth` is the visible mound of the
+//     knolls (same lit material as solid, but it gets the painted ground texture, T37; decor/index.js merges it).
 // Items come from scatter.js. `solid` is lit, `glow` is drawn full-bright (emissive) by decor/index.js.
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
@@ -223,7 +224,8 @@ export function decorTemplate(kind, variant = 0, fogHex = "#c9ffdc") {
 
 // A mossy knoll (one per grove): irregular faceted top at item.y, a slightly lower rim, and a skirt tapering 18 m
 // down into the mist. Built straight into world space (each knoll has its own shape from item.seed).
-function knoll(g, it, fog) {
+// The top, rim and first slope (the visible mound) go to `g` (painted ground, T37); the skirt into the mist to `skirt`.
+function knoll(g, it, fog, skirt) {
   const sides = 9 + (it.seed % 4), R = it.r;
   const rnd = (k) => hash(it.seed * 0.37 + k * 1.7);
   const radius = Array.from({ length: sides }, (_, j) => R * (0.86 + 0.2 * rnd(j)));
@@ -242,8 +244,9 @@ function knoll(g, it, fog) {
       const am = (Math.PI * 2 * (j + 0.5)) / sides + it.yaw, out = [Math.sin(am), ri === 0 ? 2 : ri === 1 ? 0.3 : 0, Math.cos(am)];
       const top = cols[ri], bot = ri === 0 ? cols[1] : cols[ri + 1];
       const up = ri === 0 ? cols[0] : top;
-      tri(g, a, b, c, [up, up, bot], out);
-      tri(g, a, c, d, [up, bot, bot], out);
+      const dst = ri < 2 ? g : skirt;
+      tri(dst, a, b, c, [up, up, bot], out);
+      tri(dst, a, c, d, [up, bot, bot], out);
     }
   }
 }
@@ -262,15 +265,15 @@ function place(dst, src, it) {
 
 // Pure. items = scatter.js items of one chunk -> { solid, glow } geometries ({ p, n, c } arrays, world space).
 export function bakeChunk(items, fogHex = "#c9ffdc") {
-  const solid = geo(), glow = geo();
+  const solid = geo(), glow = geo(), earth = geo();
   for (const it of items) {
-    if (it.kind === "knoll") { knoll(solid, it, fogHex); continue; }
+    if (it.kind === "knoll") { knoll(earth, it, fogHex, solid); continue; }
     const t = decorTemplate(it.kind, it.variant, fogHex);
     place(solid, t.solid, it);
     if (it.kind !== "tree" || it.glow) place(glow, t.glow, it);
     if (it.kind === "tree" && it.deep) place(solid, decorTemplate("treeDeep", 0, fogHex).solid, it);
   }
-  return { solid, glow };
+  return { solid, glow, earth };
 }
 
 export const triangleCount = (g) => g.p.length / 9;

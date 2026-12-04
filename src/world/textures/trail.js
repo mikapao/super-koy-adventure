@@ -17,15 +17,15 @@ export const TRAIL_LEN = 10;  // metres of path per texture tile (along)
 export const TRAIL_U = { bankBottom: 0, bankMid: 0.08, edge: 0.16, inner: 0.3 }; // left side; right = 1 - u
 export const STONE_W = 128, STONE_LEN = 2.5;
 
-const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const smooth = (e0, e1, x) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
+export const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+export const smooth = (e0, e1, x) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
 // Hash of integer lattice point (i, j) -> 0..1.
-const h2 = (i, j, s = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+export const h2 = (i, j, s = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 // Value noise with lattice step `cell` pixels; wraps every `wx` / `wy` lattice cells (0 = no wrap).
-function vnoise(x, y, cell, wx, wy, seed) {
+export function vnoise(x, y, cell, wx, wy, seed) {
   const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
   const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
   const I = (k) => (wx ? ((k % wx) + wx) % wx : k), J = (k) => (wy ? ((k % wy) + wy) % wy : k);
@@ -33,7 +33,7 @@ function vnoise(x, y, cell, wx, wy, seed) {
   return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 }
 // Posterise 0..1 into n flat steps (soft low-poly look).
-const steps = (x, n) => Math.min(n - 1, Math.floor(clamp01(x) * n)) / (n - 1);
+export const steps = (x, n) => Math.min(n - 1, Math.floor(clamp01(x) * n)) / (n - 1);
 
 export const DEFAULT_TRAIL = {
   earth: "#b8926f", earthLight: "#d4b38c", earthDark: "#8d6b5d", pebble: "#e8dccb", pebbleDark: "#7f6a66",

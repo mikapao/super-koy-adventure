@@ -74,3 +74,4 @@
 | 2026-12-04 | T46 done | | |
 | 2026-12-04 | T40 done; before T41 | | |
 | 2026-12-04 | T41 done; before T37 | | |
+| 2026-12-04 | T37 done; before T38 | 5h 41%%, weekly 39%% | |
