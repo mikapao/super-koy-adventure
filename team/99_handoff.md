@@ -37,4 +37,11 @@ Impact checks: `team/analysis/impact-m1-m2a.md`, `team/analysis/impact-m2b.md`.
 - Snow and candy show "Coming soon!" (M3).
 
 ## Owner decision
-_GATE 2: record the owner's verdict (accept / send back) with date._
+**2026-12-04, owner: sent back with changes** (Gate 2 not passed yet):
+1. Simple painted 2D texture on the island/ground surfaces outside the path.
+2. Moving platforms: not textured yet and still a sharp rectangle.
+3. Shoot button often doesn't work.
+4. At least 10 enemies between each checkpoint.
+5. A gem collection counter on screen (collected / available) - changes the earlier 'count only at stage end' decision.
+Then: think of a way to add natural lighting and shadow effects to the map and the character (proposal first).
+Tasks T37-T41 (fixes) and T42 (lighting proposal).

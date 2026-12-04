@@ -154,3 +154,9 @@ Every design is checked to stay original (no resemblance to licensed characters)
 - Earlier the same day: Mikoy **free to jump off moving platforms**; **hide the floating sky** (done in T31b);
   **mix 3D near / 2D far** for decor (done in T31b).
 These need a smooth-path model (curved, sloped walkable strips) instead of axis-aligned boxes: tasks T33-T36, then T32.
+
+## Gate 2 feedback (owner, 2026-12-04)
+Sent back with changes: painted 2D texture on the ground/islands outside the path; textured, rounded moving
+platforms; fix the unreliable Shoot button; >= 10 enemies per checkpoint segment; **on-screen gem counter
+(collected / available)** - this replaces the earlier "gem count only at the stage end" decision.
+Next: a proposal for natural lighting and shadows on the map and Mikoy (owner approval before building).
