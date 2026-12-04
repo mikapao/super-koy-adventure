@@ -20,7 +20,7 @@ All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
 ## Status
 Stack: **Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app (decided 2026-12-02).
 Game v1 plan approved (`team/01_plan.md`): milestones M1 Foundation → M2 Forest → M3 Snow + Candy → M4 Polish.
-Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed), design `team/02_design.md` (+ addendum 2026-12-04: natural path v2). Done: T26-T31b, T33-T36 (sounds, mist, gems, platforms/logs/side paths, 3 enemy looks, animals, decor, grounded forest with billboards, collision v2 ribbons, v2 set pieces with curves/slopes, earth & grass trail with natural edging, more enemies). v2 paths are opt-in per stage (`"version": 2`). Next: **T32** the real >= 10-min forest (incl. platform guard removal + rotated movers). M1 + M2a Gate 2 play test deferred by the owner.
+Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed). Gate 2 sent back 2026-12-04; fixes T37-T41, T46 (test split) and lighting T42-T45 + T47 (see-through occluders) are done. Next: owner play test again (Gate 2). Open checks: phone fps on Graphics High, load look/time on the phone, light shafts, see-through dither in play.
 `proto/` is the earlier movement prototype, kept as reference only (don't edit).
 
 ## Commands (repo root, from T05 on)

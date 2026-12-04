@@ -30,7 +30,7 @@ import { createSfx } from "./audio/sfx.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
-import { buildLight, createNearShadows, shadowCaster } from "./world/pieces.js";
+import { buildLight, createNearShadows, shadowCaster, SEE_THROUGH } from "./world/pieces.js";
 import { loadGraphics, saveGraphics, createFpsWatch } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { PALETTES } from "./world/themes.js";
@@ -390,6 +390,8 @@ async function boot() {
       camLook = Vector3.Lerp(camLook, look, k);
     }
     cam.setTarget(camLook);
+    // T47: tell the see-through shader where the camera and Mikoy's head are.
+    Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: head.x, my: head.y, mz: head.z, feetY: pp.y - half });
   }
 
   // Magic shot, bolts, enemies and enemy contact. Runs once per rendered frame while playing.

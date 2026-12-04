@@ -82,3 +82,4 @@
 | 2026-12-04 | T44 built; before Tester | 5h 78%%, weekly 44%% | |
 | 2026-12-04 | T44 done; before T45 (owner 95% rule) | 5h 80%, weekly 44% | |
 | 2026-12-04 | T45 done (Commander review); T47 written; STOP for 5h reset (16:40 UTC) | | 5h 83%%, weekly 44%% |
+| 2026-12-04 | T47 done; pause until 5h reset | | 5h 86%%, weekly 45%% |

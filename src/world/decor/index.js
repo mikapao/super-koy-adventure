@@ -29,7 +29,7 @@ import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
 import { createBillboardMaterial, billboardGeometry } from "../sprites/billboards.js";
-import { shadowCaster, shadowReceiver, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
+import { shadowCaster, shadowReceiver, seeThrough, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
 
 // T45: faint light shafts over some glades: a tall soft additive beam (crossed quads) that
 // slowly fades in and out (period 20-34 s, peak alpha 0.22, never a sudden change). Off in Graphics Low.
@@ -77,6 +77,7 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   groundTex.wrapU = groundTex.wrapV = Texture.WRAP_ADDRESSMODE;
   groundTex.anisotropicFilteringLevel = 4;
   mat.diffuseTexture = groundTex;
+  seeThrough(mat); seeThrough(glowMat); // T47: near decor dithers away between the camera and Mikoy
   const atlas = buildForestAtlas();
   const atlasTex = RawTexture.CreateRGBATexture(atlas.data, atlas.w, atlas.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   atlasTex.wrapU = atlasTex.wrapV = Texture.CLAMP_ADDRESSMODE;

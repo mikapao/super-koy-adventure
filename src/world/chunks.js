@@ -6,7 +6,7 @@
 // planChunks() is pure (no Babylon) so it can be tested in Node; createChunks() builds the meshes.
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { createRibbon, ribbonPointAt } from "./ribbon.js";
-import { shadowReceiver } from "./pieces.js";
+import { shadowReceiver, seeThrough } from "./pieces.js";
 
 export const CHUNK_SIZE = 40;   // metres of rail per chunk
 export const ACTIVE_RANGE = 80; // chunks within this rail distance of Mikoy are enabled
@@ -130,6 +130,7 @@ export function createChunks({ pieces, rail, stageId, buildPiece, size = CHUNK_S
       const merged = Mesh.MergeMeshes(list, true, true, undefined, false, false);
       merged.name = `stage-${stageId}-c${chunk.index}-${n++}`;
       merged.material = material;
+      seeThrough(material); // T47: dithers away when between the camera and Mikoy
       const track = list.some((m) => !(m.metadata && m.metadata.track === false));
       merged.metadata = { track };
       merged.isPickable = track;

@@ -94,6 +94,48 @@ class NearShadowPlugin extends MaterialPluginBase {
     } : null;
   }
 }
+// ---- See-through (T47) ----
+// Whatever stands between the camera and Mikoy (edging, stumps, logs, rocks, trunks, near decor) dithers away in the
+// fragment shader: a fixed screen-space pattern (no flicker) whose strength follows the distance to the camera->Mikoy
+// segment. Ground-level fragments (below feet + 0.35) stay, and so does everything beside or behind her. No raycasts.
+// main.js sets SEE_THROUGH each frame: c = camera, m = Mikoy's head, feetY.
+export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0, radius: 0.9 };
+class SeeThroughPlugin extends MaterialPluginBase {
+  constructor(material) {
+    super(material, "SeeThrough", 220, { SEETHROUGH: false });
+    this._enable(true);
+  }
+  prepareDefines(defines) { defines.SEETHROUGH = true; }
+  getClassName() { return "SeeThroughPlugin"; }
+  getUniforms() { return { ubo: [{ name: "seeA", size: 4, type: "vec4" }, { name: "seeB", size: 4, type: "vec4" }], fragment: "uniform vec4 seeA;uniform vec4 seeB;" }; }
+  bindForSubMesh(ub) {
+    const s = SEE_THROUGH;
+    ub.updateFloat4("seeA", s.cx, s.cy, s.cz, s.feetY);
+    ub.updateFloat4("seeB", s.mx, s.my, s.mz, s.radius);
+  }
+  getCustomCode(shaderType) {
+    return shaderType === "fragment" ? {
+      CUSTOM_FRAGMENT_MAIN_BEGIN: [
+        "#ifdef SEETHROUGH",
+        "{vec3 sa=seeA.xyz;vec3 sd=seeB.xyz-sa;float sl=max(dot(sd,sd),0.0001);",
+        "float st=dot(vPositionW-sa,sd)/sl;",
+        "if(st>0.0&&st<0.95&&vPositionW.y>seeA.w+0.35){",
+        "float dd=length(vPositionW-(sa+sd*st));",
+        "float a=(1.0-smoothstep(seeB.w*0.5,seeB.w,dd))*(1.0-smoothstep(0.75,0.95,st))*0.92;",
+        "if(a>fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584)))))discard;}}",
+        "#endif",
+      ].join("\n"),
+    } : null;
+  }
+}
+const seePlugged = new WeakSet();
+export function seeThrough(m) {
+  // No window = Node tests: plugin classes cannot be cloned there (bridgeMaterial clones flat materials).
+  if (typeof window === "undefined" || !m || seePlugged.has(m) || !(m instanceof StandardMaterial)) return;
+  seePlugged.add(m);
+  new SeeThroughPlugin(m);
+}
+
 const plugged = new WeakSet();
 function plugMaterial(m) {
   if (!m || plugged.has(m) || !(m instanceof StandardMaterial)) return;
