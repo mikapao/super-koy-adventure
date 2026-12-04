@@ -29,7 +29,24 @@ import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
 import { createBillboardMaterial, billboardGeometry } from "../sprites/billboards.js";
-import { shadowCaster, shadowReceiver, HIDDEN_LAYER } from "../pieces.js";
+import { shadowCaster, shadowReceiver, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
+
+// T45: faint light shafts over some glades: a tall soft additive beam (crossed quads) that
+// slowly fades in and out (period 20-34 s, peak alpha 0.22, never a sudden change). Off in Graphics Low.
+const SHAFT = { w: 3.2, h: 9, peak: 0.22 };
+function shaftTexture(scene) {
+  const W = 32, H = 128, data = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = Math.abs(x / (W - 1) - 0.5) * 2, v = y / (H - 1); // v = 0 at the top
+    const side = Math.pow(Math.max(0, Math.cos(u * Math.PI / 2)), 2);
+    const along = Math.min(1, v * 3) * (1 - Math.pow(v, 3)); // fades in from the top, thins out near the ground
+    const i = (y * W + x) * 4;
+    data[i] = 255; data[i + 1] = 244; data[i + 2] = 190; data[i + 3] = Math.round(255 * side * along);
+  }
+  const t = RawTexture.CreateRGBATexture(data, W, H, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+  t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return t;
+}
 
 export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1, killY = -8 } = {}) {
   const { items } = scatterDecor({ rail, pieces, seed, density, stageId });
@@ -65,6 +82,17 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   atlasTex.wrapU = atlasTex.wrapV = Texture.CLAMP_ADDRESSMODE;
   const boardMat = createBillboardMaterial(scene, atlasTex, `decor-${stageId}-boards`);
   const backdrop = createBackdrop(scene, { fog, stageId });
+  const shaftTex = shaftTexture(scene);
+  const shaftMat = new StandardMaterial(`decor-${stageId}-shaft`, scene);
+  shaftMat.diffuseTexture = shaftTex;
+  shaftMat.useAlphaFromDiffuseTexture = true;
+  shaftMat.diffuseColor = Color3.Black();
+  shaftMat.emissiveColor = new Color3(1, 0.95, 0.72);
+  shaftMat.specularColor = Color3.Black();
+  shaftMat.disableLighting = true;
+  shaftMat.backFaceCulling = false;
+  shaftMat.disableDepthWrite = true;
+  shaftMat.alphaMode = 1; // additive
 
   const toMesh = (name, g, material) => {
     if (!g.p.length) return null;
@@ -113,9 +141,55 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     // T44: shadow-only copy of the 3D trees, mushrooms and logs (no ground): drawn into the near shadow map only.
     const caster = toMesh(`decor-${stageId}-c${index}-sh`, { p: solid.p, n: solid.n }, mat); // no colours: depth only
     if (caster) { caster.layerMask = HIDDEN_LAYER; shadowCaster(caster); }
-    const meshes = [litMesh, toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards, caster].filter(Boolean);
+    // T45: a shaft over about every third glade knoll (deterministic from the knoll's seed): two crossed quads each, all
+    // of the chunk in one mesh (the test's mesh budget), fading together.
+    let shaft = null;
+    {
+      const P = [], UV = [], I = [];
+      let seed = 0;
+      for (const k of nearByChunk.get(index) || []) {
+        if (k.kind !== "knoll" || k.seed % 3 !== 0) continue;
+        seed = seed || k.seed;
+        for (let q = 0; q < 2; q++) {
+          const a = k.yaw + q * Math.PI / 2, dx = Math.cos(a) * SHAFT.w / 2, dz = Math.sin(a) * SHAFT.w / 2;
+          const y0 = k.y - 0.3, y1 = y0 + SHAFT.h, n = P.length / 3;
+          P.push(k.x - dx, y1, k.z - dz, k.x + dx, y1, k.z + dz, k.x + dx, y0, k.z + dz, k.x - dx, y0, k.z - dz);
+          UV.push(0, 0, 1, 0, 1, 1, 0, 1);
+          I.push(n, n + 1, n + 2, n, n + 2, n + 3);
+        }
+      }
+      // Always one shaft mesh per chunk (empty when the chunk has no shaft), so the stage's mesh count does not depend
+      // on where glades happen to fall (tests/barrier.test.mjs compares mesh counts).
+      shaft = new Mesh(`decor-${stageId}-c${index}-sf`, scene);
+      shaft.isPickable = false;
+      if (P.length) {
+        const vd = new VertexData();
+        vd.positions = P; vd.uvs = UV; vd.indices = I;
+        vd.normals = P.map((_, i) => (i % 3 === 1 ? 1 : 0));
+        vd.applyToMesh(shaft);
+        shaft.material = shaftMat;
+        shaft.visibility = 0;
+        shaft.freezeWorldMatrix();
+        shaft.metadata = { period: 20 + (seed % 14), phase: (seed % 97) / 97 * 6.283 };
+      }
+    }
+    const meshes = [shaft, litMesh, toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards, caster].filter(Boolean);
     return { meshes, enabled: true, tris: decorTris, ground: ground.p.length / 9, boards: boards ? boards.metadata.billboards : 0 };
   }
+  // Shaft fade: a slow sine, squared so each shaft is mostly faint and swells gently.
+  const fadeObs = scene.onBeforeRenderObservable.add(() => {
+    const t = performance.now() / 1000;
+    for (const e of built.values()) {
+      if (!e.enabled) continue;
+      for (const s of e.meshes) {
+        const md = s.metadata;
+        if (!md || !md.period) continue;
+        const w = 0.5 + 0.5 * Math.sin((t / md.period) * 6.283 + md.phase);
+        s.visibility = LIGHT_FX.on ? SHAFT.peak * w * w : 0;
+        s.isVisible = s.visibility > 0.01;
+      }
+    }
+  });
   const setEnabled = (e, on) => { if (e.enabled !== on) { e.enabled = on; e.meshes.forEach((m) => m.setEnabled(on)); } };
 
   function update(x, z) {
@@ -148,6 +222,8 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     built.clear();
     lastKey = null;
     backdrop.dispose();
+    scene.onBeforeRenderObservable.remove(fadeObs);
+    shaftMat.dispose(); shaftTex.dispose();
     groundTex.dispose(); mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
   }
 

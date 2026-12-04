@@ -64,6 +64,10 @@ const track = (set, mesh) => { if (!mesh || set.has(mesh)) return; set.add(mesh)
 export const shadowCaster = (mesh) => track(shadowCasters, mesh);
 export const shadowReceiver = (mesh) => track(shadowReceivers, mesh);
 
+// T45: shared state of the light effects (dappled leaf light, decor light shafts). on = Graphics High; x, z = Mikoy.
+export const LIGHT_FX = { on: true, x: 0, z: 0 };
+const fxTime = () => performance.now() / 1000;
+
 class NearShadowPlugin extends MaterialPluginBase {
   constructor(material) {
     super(material, "NearShadow", 210, { NEARSHADOW: false });
@@ -71,12 +75,20 @@ class NearShadowPlugin extends MaterialPluginBase {
   }
   prepareDefines(defines) { defines.NEARSHADOW = true; }
   getClassName() { return "NearShadowPlugin"; }
+  getUniforms() { return { ubo: [{ name: "dapple", size: 4, type: "vec4" }], fragment: "uniform vec4 dapple;" }; }
+  bindForSubMesh(ub) { ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on ? 1 : 0); }
   // aggShadow is the mean shadow of all lights; only the sun casts, so its own shadow is 1 - (1 - mean) * count.
   getCustomCode(shaderType) {
     return shaderType === "fragment" ? {
       CUSTOM_FRAGMENT_BEFORE_FOG: [
         "#if defined(NEARSHADOW) && defined(SHADOWS)",
         "color.rgb*=clamp(1.0-(1.0-aggShadow)*numLights,0.0,1.0);",
+        // T45: dappled leaf light: two slow, soft sine waves drifting over the ground within ~12 m of Mikoy (top faces only).
+        "{vec2 q=vPositionW.xz;float t=dapple.z;",
+        "float v=sin(q.x*0.9+t*0.12+1.5*sin(q.y*0.6-t*0.07))*sin(q.y*1.0-t*0.1+1.5*sin(q.x*0.7+t*0.05));",
+        "float l=smoothstep(-0.1,0.55,v);",
+        "float f=(1.0-smoothstep(6.0,12.0,length(q-dapple.xy)))*smoothstep(0.5,0.9,normalW.y)*dapple.w;",
+        "color.rgb*=mix(1.0,mix(0.78,1.05,l),f);}",
         "#endif",
       ].join("\n"),
     } : null;
@@ -120,6 +132,7 @@ export function createNearShadows(scene, sun) {
 
   function update(x, y, z, fx = 0, fz = 0) {
     if (!on) return;
+    LIGHT_FX.x = x; LIGHT_FX.z = z;
     const cx = x + fx * SHADOW.ahead, cz = z + fz * SHADOW.ahead;
     // Light position: back along the sun ray from the centre, snapped to whole shadow-map texels in the light's view
     // plane so the shadow edges do not shimmer as Mikoy moves.
@@ -145,6 +158,7 @@ export function createNearShadows(scene, sun) {
 
   function setEnabled(v) {
     on = !!v;
+    LIGHT_FX.on = on;
     sun.shadowEnabled = on;
     if (!on) {
       map.renderList.length = 0;
