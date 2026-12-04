@@ -3,7 +3,8 @@
 // there). Texture coordinates follow textures/trail.js (TRAIL_U columns across, TRAIL_LEN metres per tile along)
 // and STONE_LEN metres per stone tile.
 //
-//   trailGeometry(part, { walkable }) -> { positions, uvs, indices }
+//   trailGeometry(part, { walkable, shade? }) -> { positions, uvs, indices, colors }  (colors: baked AO and canopy
+//     shade, T43; RGBA per vertex, grey, multiplied with the trail texture)
 //     part = a ribbon part from chunks.js: { samples: [{ s, x, y, z, tx, tz }], width, rb?, s0?, s1?, clearing? }
 //     Cross-section (8 columns): bank bottom, bank middle, edge, grass/earth line, earth/grass line, edge, bank
 //     middle, bank bottom. The banks fall away outside each edge into the forest floor (decor/ground.js lifts the
@@ -13,6 +14,7 @@
 //   stoneGeometry(disc, depth) -> { positions, uvs, indices }   irregular stone top + a column into the ravine
 //   blockGeometry(obox) -> { positions, uvs, indices }            a turned box (stairs, stair side walls)
 import { TRAIL_U, TRAIL_LEN, STONE_LEN } from "../textures/trail.js";
+import { edgingLayout } from "./edging.js";
 
 export const BANK = { MID_OUT: 0.6, MID_DROP: 0.35, OUT: 1.4, DROP: 2.6 }; // bank columns: metres out / down from the edge
 export const CAP_DEPTH = 14;  // depth of an end face over a gap (m)
@@ -45,10 +47,26 @@ function continues(q, out, hw, walkable) {
   return false;
 }
 
-export function trailGeometry(part, { walkable = null } = {}) {
+// Baked ambient occlusion of the trail cross-section (T43), per column (bank bottom .. bank bottom): the bank sides
+// darken as they run in under the forest floor; along a closed edge with edging (logs, rocks, hedges) the edge and
+// the grass beside it sit in the edging's contact shade.
+export const TRAIL_AO = { COL: [0.72, 0.9, 1, 1, 1, 1, 0.9, 0.72], EDGING: [0.92, 0.84, 0.88, 1], EDGING_FADE: 0.6 };
+
+// How much edging stands beside arc length s on one side (0..1, soft at the element ends). layout = edgingLayout.
+function edgingNear(layout, s) {
+  let w = 0;
+  for (const el of layout) {
+    const out = Math.max(el.s0 - s, s - el.s1, 0);
+    if (out < TRAIL_AO.EDGING_FADE) w = Math.max(w, 1 - smooth(0, TRAIL_AO.EDGING_FADE, out));
+  }
+  return w;
+}
+
+// opts.shade = decor/shade.js canopy shade (T43, optional). Returns { positions, uvs, indices, colors } (RGBA per vertex).
+export function trailGeometry(part, { walkable = null, shade = null } = {}) {
   const S = part.samples || [];
-  const positions = [], uvs = [], indices = [];
-  if (S.length < 2) return { positions, uvs, indices };
+  const positions = [], uvs = [], indices = [], colors = [];
+  if (S.length < 2) return { positions, uvs, indices, colors };
   const hw = part.width / 2, g = Math.min(grassWidth(hw, part.clearing), hw * 0.8);
   const rb = part.rb || null;
   const L = rb ? rb.length : S[S.length - 1].s;
@@ -58,6 +76,9 @@ export function trailGeometry(part, { walkable = null } = {}) {
   const capEnd = rb && last.s >= L - 1e-6 && !continues(last, 1, hw, walkable);
   const U = [TRAIL_U.bankBottom, TRAIL_U.bankMid, TRAIL_U.edge, TRAIL_U.inner, 1 - TRAIL_U.inner, 1 - TRAIL_U.edge, 1 - TRAIL_U.bankMid, 1 - TRAIL_U.bankBottom];
   const COLS = U.length;
+  // T43: edging along each side (the same cached layout edging.js draws; only known with a walk test, as there)
+  const layouts = rb && walkable ? [edgingLayout(rb, 1, walkable), edgingLayout(rb, -1, walkable)] : null;
+  const AO = TRAIL_AO, EDG = [...AO.EDGING, ...AO.EDGING.slice().reverse()];
   S.forEach((q, i) => {
     // how much the path turns here (1/m, + = left) -> limit the inner bank's reach so it never folds over
     const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)];
@@ -77,10 +98,15 @@ export function trailGeometry(part, { walkable = null } = {}) {
       cols.push(side > 0 ? c : c.slice().reverse());
     }
     const lat = [...cols[0].map(([t, dy]) => [t, dy]), ...cols[1].map(([t, dy]) => [-t, dy])];
+    const near = layouts ? [edgingNear(layouts[0], q.s), edgingNear(layouts[1], q.s)] : [0, 0];
     for (let j = 0; j < COLS; j++) {
       const [t, dy] = lat[j];
-      positions.push(q.x + lx * t, q.y + dy, q.z + lz * t);
+      const x = q.x + lx * t, z = q.z + lz * t;
+      positions.push(x, q.y + dy, z);
       uvs.push(U[j], q.s / TRAIL_LEN);
+      const w = near[j < COLS / 2 ? 0 : 1];
+      const k = AO.COL[j] * (1 - (1 - EDG[j]) * w) * (shade ? shade.at(x, z) : 1);
+      colors.push(k, k, k, 1);
     }
     if (i > 0) {
       const p0 = (i - 1) * COLS, p1 = i * COLS;
@@ -100,8 +126,9 @@ export function trailGeometry(part, { walkable = null } = {}) {
       const o = (row * COLS + j) * 3;
       const x = positions[o], y = positions[o + 1], z = positions[o + 2];
       const t = (j - (COLS - 1) / 2) * 0.7;
-      positions.push(x, y, z); uvs.push(0.05, t / TRAIL_LEN);
-      positions.push(x, q.y - CAP_DEPTH, z); uvs.push(0.0, t / TRAIL_LEN + 0.3);
+      const k = colors[(row * COLS + j) * 4]; // T43: the cliff face starts as lit as the trail edge, darkens downward
+      positions.push(x, y, z); uvs.push(0.05, t / TRAIL_LEN); colors.push(k, k, k, 1);
+      positions.push(x, q.y - CAP_DEPTH, z); uvs.push(0.0, t / TRAIL_LEN + 0.3); colors.push(k * 0.6, k * 0.6, k * 0.6, 1);
     }
     const n = [q.tx * out, 0, q.tz * out];
     for (let j = 0; j < COLS - 1; j++) {
@@ -112,7 +139,7 @@ export function trailGeometry(part, { walkable = null } = {}) {
   };
   if (capStart) cap(first, 0, -1);
   if (capEnd) cap(last, S.length - 1, 1);
-  return { positions, uvs, indices };
+  return { positions, uvs, indices, colors };
 }
 
 // ---- stepping stones ----

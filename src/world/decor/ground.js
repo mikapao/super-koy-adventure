@@ -4,7 +4,9 @@
 //   createGroundField({ rail, pieces, killY }) -> { height(x, z), cellChunk(i, j, size), total }
 //     height(x, z) -> { h, kind } or null beyond the band (GROUND.BAND m from the rail)
 //       kind "bank" (rising to meet a floor edge), "floor" (forest floor), "ravine" (under a gap of the path)
-//   bakeGround(field, chunkIndex, chunkSize, fogHex) -> { p, n, c } (flat-shaded triangles, world space)
+//   bakeGround(field, chunkIndex, chunkSize, fogHex, { shade? }) -> { p, n, c } (flat-shaded triangles, world space)
+//     T43: vertex colours carry baked AO (groundAO: under the path banks, under bridges) times the optional canopy
+//     shade (decor/shade.js); height() also reports `edge` / `bridge` (m to the nearest banked floor / bridge).
 //
 // Shape, measured from the nearest rail point (rail height y, distance d):
 //   - forest floor GROUND.FLOOR_DROP below the rail, soft value-noise bumps, rising a little far out (hides the horizon)
@@ -91,7 +93,7 @@ function footprints(p) {
       return loc;
     };
     return [{
-      bbox: [x0 - rb.hw, z0 - rb.hw, x1 + rb.hw, z1 + rb.hw], drop,
+      bbox: [x0 - rb.hw, z0 - rb.hw, x1 + rb.hw, z1 + rb.hw], drop, bridge: !!p.bridge,
       dist(x, z) { const q = L(x, z); return q ? Math.hypot(Math.max(0, -q.s, q.s - rb.length), Math.max(0, q.d - rb.hw)) : Infinity; },
       top(x, z) { const q = L(x, z); return ribbonElevation(rb, q ? q.s : 0); },
       dip(x, z) { const q = L(x, z); return q ? Math.min(GROUND.DIP_MAX, Math.max(0, rb.hw - q.d) * GROUND.DIP) : 0; },
@@ -177,11 +179,13 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
     let h = r.y - G.FLOOR_DROP + bump + Math.max(0, r.d - 22) * 0.06;
     let kind = "floor";
     const near = feet.get(x, z);
-    let bank = -Infinity;
+    let bank = -Infinity, edge = Infinity, bridge = Infinity; // T43: distance to the nearest banked floor / bridge
     for (const f of near) {
       if (f.bank === false) continue;
       const e = f.dist(x, z);
       if (e > G.REACH) continue;
+      if (e < edge) edge = e;
+      if (f.bridge && e < bridge) bridge = e;
       bank = Math.max(bank, f.top(x, z) - (f.drop ?? G.EDGE_DROP) - G.BANK_SLOPE * e - (f.dip && e === 0 ? f.dip(x, z) : 0));
     }
     if (bank > h) { h = bank; kind = "bank"; }
@@ -198,7 +202,7 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
       const e = f.dist(x, z);
       if (e <= G.REACH) h = Math.min(h, f.top(x, z) - G.EDGE_DROP + G.CLAMP_SLOPE * e - (f.dip && e === 0 ? f.dip(x, z) : 0));
     }
-    return { h, kind, y: r.y, d: r.d, t: r.t };
+    return { h, kind, y: r.y, d: r.d, t: r.t, edge, bridge };
   }
 
   // The chunk a grid cell belongs to (rail distance of its centre), or -1 beyond the band.
@@ -263,8 +267,20 @@ export function groundUVs(g, ref, tile) {
   return uv;
 }
 
+// Baked ambient occlusion of a ground vertex (T43): the floor darkens softly where it runs in under the path's banks
+// and more under and beside a bridge. A pure function of the vertex sample, so chunks meet without seams.
+export const GROUND_AO = { EDGE: 0.18, EDGE_FROM: 0.5, EDGE_TO: 4, BRIDGE: 0.3, BRIDGE_TO: 3.5 };
+export function groundAO(s) {
+  const A = GROUND_AO;
+  const e = s.edge ?? Infinity, b = s.bridge ?? Infinity;
+  const edge = 1 - A.EDGE * (1 - smooth(A.EDGE_FROM, A.EDGE_TO, e));
+  const under = 1 - A.BRIDGE * (1 - smooth(0, A.BRIDGE_TO, b));
+  return Math.min(edge, under);
+}
+
 // Pure. Ground triangles of one chunk (cells whose centre's nearest rail point lies in [index*size, (index+1)*size)).
-export function bakeGround(field, index, size, fog = "#c9ffdc") {
+// opts.shade = decor/shade.js createCanopyShade (T43): soft canopy shade of the 3D trees, times the baked AO.
+export function bakeGround(field, index, size, fog = "#c9ffdc", { shade = null } = {}) {
   const g = geo();
   if (!field.ok) return g;
   const box = field.railBox(index * size, (index + 1) * size);
@@ -277,7 +293,7 @@ export function bakeGround(field, index, size, fog = "#c9ffdc") {
     const k = i + "," + j;
     if (!cache.has(k)) {
       const x = i * S, z = j * S, s = field.height(x, z);
-      cache.set(k, s ? { ...s, x, z } : null);
+      cache.set(k, s ? { ...s, x, z, light: groundAO(s) * (shade ? shade.at(x, z) : 1) } : null);
     }
     return cache.get(k);
   };
@@ -288,7 +304,10 @@ export function bakeGround(field, index, size, fog = "#c9ffdc") {
       if (!a || !b || !c || !d) continue;
       const P = (s) => [s.x, s.h, s.z];
       const quads = h2(i, j) < 0.5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
-      for (const q of quads) tri(g, P(q[0]), P(q[1]), P(q[2]), groundColor(q, fog), [0, 1, 0]);
+      for (const q of quads) {
+        const col = groundColor(q, fog);
+        tri(g, P(q[0]), P(q[1]), P(q[2]), q.map((s) => [col[0] * s.light, col[1] * s.light, col[2] * s.light]), [0, 1, 0]);
+      }
     }
   }
   return g;

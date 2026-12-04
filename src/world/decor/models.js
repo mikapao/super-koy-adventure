@@ -5,10 +5,12 @@
 //   decorTemplate(kind, variant, fogHex) -> { solid: {p, n, c}, glow: {p, n, c} }   (cached; unit scale, base at 0,0,0)
 //     kind "tree" (variants 0 puff, 1 spire, 2 umbrella), "treeGlow" (the glowing tips of a tree variant),
 //     "treeDeep" (a trunk running 26 m down into the mist), "mushrooms" (variants 0-2), "flower" (variants 0-2)
-//   bakeChunk(items, fogHex) -> { solid, glow, earth }: every item of a chunk transformed (yaw, scale, position) into
+//   bakeChunk(items, fogHex, { shade }?) -> { solid, glow, earth }: every item of a chunk transformed (yaw, scale, position) into
 //     geometries: `solid` (lit) and `glow` (full-bright) are the two materials; `earth` is the visible mound of the
 //     knolls (same lit material as solid, but it gets the painted ground texture, T37; decor/index.js merges it).
 // Items come from scatter.js. `solid` is lit, `glow` is drawn full-bright (emissive) by decor/index.js.
+// T43: ambient occlusion is baked into the vertex colours (templates: trunk feet, under and inside canopies, plant
+// feet; knolls: rim and foot), and the optional canopy shade (decor/shade.js) darkens knoll tops and small plants.
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
 const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
@@ -122,6 +124,17 @@ function crystal(g, at, { r, h, c, sides = 4, pitch = 0, yaw = 0, roll = 0, cTip
 
 // Small deterministic hash -> 0..1 (template details only; placement randomness lives in scatter.js).
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+// Baked ambient occlusion (T43): multiplies the colour of every vertex of g from vertex `from` on by f(x, y, z).
+function occlude(g, from, f) {
+  for (let v = from; v < g.p.length / 3; v++) {
+    const k = f(g.p[v * 3], g.p[v * 3 + 1], g.p[v * 3 + 2]);
+    g.c[v * 4] *= k; g.c[v * 4 + 1] *= k; g.c[v * 4 + 2] *= k;
+  }
+}
+// Contact darkening near y = 0 (where a model meets the ground): `low` at y0, none from y1 up.
+const contact = (low, y0, y1) => (x, y) => low + (1 - low) * smooth(y0, y1, y);
 
 // ---- Trees (unit scale: ~7-8 m tall, canopy radius ~2.8 m). Base at y 0 (the knoll top); trunk sinks 0.4 m. ----
 function tree(v) {
@@ -164,8 +177,18 @@ function tree(v) {
       blob(glow, [0.13, 0.2, 0.13], [0.1 + Math.sin(a) * rr, 5.0 - 0.3 * hash(k + 9), Math.cos(a) * rr], C.tip[k % 3], { sides: 5, stacks: 2 });
     }
   }
+  // T43 baked AO (solid only, the glowing tips stay full bright): the trunk foot and root flare darken into the
+  // ground; the trunk darkens again just under the canopy; the lower canopy and its inner, trunk-side faces sit in
+  // their own shade.
+  const bottom = CANOPY_BOTTOM[v], top = CANOPY_TOP[v];
+  occlude(g, 0, (x, y, z) => {
+    if (y < bottom - 0.05) return (0.66 + 0.34 * smooth(-0.3, 1.5, y)) * (1 - 0.2 * smooth(bottom - 1.6, bottom, y));
+    const inner = 1 - smooth(0.4, 1.8, Math.hypot(x, z)); // close to the trunk axis
+    return 1 - (0.22 * (1 - smooth(bottom, bottom + 1.4, y)) + 0.12 * inner) * (1 - smooth(top - 1.2, top, y));
+  });
   return { solid: g, glow };
 }
+const CANOPY_BOTTOM = [3.45, 2.65, 4.85], CANOPY_TOP = [7.65, 8.5, 7.4]; // tree variants 0-2, unit scale (m)
 
 // A trunk that runs 26 m down into the mist (bottom coloured as the fog, so it fades away): for trees not on a knoll.
 function treeDeep(fogHex) {
@@ -191,6 +214,7 @@ function mushrooms(v) {
       blob(glow, [r * 0.2, r * 0.12, r * 0.2], [cx + Math.sin(b) * r * 0.7, h + r * 0.55, cz + Math.cos(b) * r * 0.7], C.capDot, { sides: 4, stacks: 2 });
     }
   }
+  occlude(g, 0, contact(0.7, -0.08, 0.22)); // T43: moss tuft rim and stem feet darken into the ground
   return { solid: g, glow };
 }
 
@@ -205,6 +229,7 @@ function flower(v) {
     crystal(g, [Math.sin(a) * 0.05, h, Math.cos(a) * 0.05], { r: 0.045, h: 0.16, c: C.petal[v], cTip: C.petalLight[v], pitch: 1.0, yaw: a });
   }
   blob(glow, [0.045, 0.04, 0.045], [0, h + 0.02, 0], C.heart, { sides: 5, stacks: 2 });
+  occlude(g, 0, contact(0.72, -0.05, 0.2)); // T43: stem foot darkens into the ground
   return { solid: g, glow };
 }
 
@@ -225,7 +250,10 @@ export function decorTemplate(kind, variant = 0, fogHex = "#c9ffdc") {
 // A mossy knoll (one per grove): irregular faceted top at item.y, a slightly lower rim, and a skirt tapering 18 m
 // down into the mist. Built straight into world space (each knoll has its own shape from item.seed).
 // The top, rim and first slope (the visible mound) go to `g` (painted ground, T37); the skirt into the mist to `skirt`.
-function knoll(g, it, fog, skirt) {
+// T43: the rim and the foot of the mound (where it meets the forest floor) are darkened (baked AO), and the top gets
+// the canopy shade of the trees around (shade.at, decor/shade.js); the skirt's misty end keeps the fog colour.
+const KNOLL_AO = [1, 0.94, 0.8, 1];
+function knoll(g, it, fog, skirt, shade = null) {
   const sides = 9 + (it.seed % 4), R = it.r;
   const rnd = (k) => hash(it.seed * 0.37 + k * 1.7);
   const radius = Array.from({ length: sides }, (_, j) => R * (0.86 + 0.2 * rnd(j)));
@@ -236,23 +264,30 @@ function knoll(g, it, fog, skirt) {
     return [it.x + f * Math.sin(a), it.y + rings[ri][1], it.z + f * Math.cos(a)];
   };
   const centre = [it.x, it.y + 0.06, it.z];
+  // light factor per ring vertex (and the centre), computed once
+  const lit = (ri, p) => KNOLL_AO[ri] * (shade && ri < 3 ? shade.at(p[0], p[2]) : 1);
+  const L = rings.map((_, ri) => Array.from({ length: sides }, (_, j) => lit(ri, P(ri, j))));
+  const Lc = lit(0, centre);
+  const k = (col, f) => [col[0] * f, col[1] * f, col[2] * f];
   for (let j = 0; j < sides; j++) {
     const j2 = (j + 1) % sides;
-    tri(g, centre, P(0, j), P(0, j2), rgb(C.moss), [0, 1, 0]);
+    const moss = rgb(C.moss);
+    tri(g, centre, P(0, j), P(0, j2), [k(moss, Lc), k(moss, L[0][j]), k(moss, L[0][j2])], [0, 1, 0]);
     for (let ri = 0; ri < rings.length - 1; ri++) {
       const a = P(ri, j), b = P(ri, j2), c = P(ri + 1, j2), d = P(ri + 1, j);
       const am = (Math.PI * 2 * (j + 0.5)) / sides + it.yaw, out = [Math.sin(am), ri === 0 ? 2 : ri === 1 ? 0.3 : 0, Math.cos(am)];
       const top = cols[ri], bot = ri === 0 ? cols[1] : cols[ri + 1];
       const up = ri === 0 ? cols[0] : top;
       const dst = ri < 2 ? g : skirt;
-      tri(dst, a, b, c, [up, up, bot], out);
-      tri(dst, a, c, d, [up, bot, bot], out);
+      const A = k(up, L[ri][j]), B = k(up, L[ri][j2]), Cc = k(bot, L[ri + 1][j2]), D = k(bot, L[ri + 1][j]);
+      tri(dst, a, b, c, [A, B, Cc], out);
+      tri(dst, a, c, d, [A, Cc, D], out);
     }
   }
 }
 
-// Appends template geometry turned by yaw, scaled by s and moved to (x, y, z).
-function place(dst, src, it) {
+// Appends template geometry turned by yaw, scaled by s and moved to (x, y, z); colours times `light` (T43 shade).
+function place(dst, src, it, light = 1) {
   const cy = Math.cos(it.yaw), sy = Math.sin(it.yaw), s = it.scale;
   const { p, n, c } = src;
   for (let i = 0; i < p.length; i += 3) {
@@ -260,16 +295,19 @@ function place(dst, src, it) {
     dst.p.push(it.x + (x * cy + z * sy) * s, it.y + y * s, it.z + (-x * sy + z * cy) * s);
     dst.n.push(n[i] * cy + n[i + 2] * sy, n[i + 1], -n[i] * sy + n[i + 2] * cy);
   }
-  for (let i = 0; i < c.length; i++) dst.c.push(c[i]);
+  if (light === 1) for (let i = 0; i < c.length; i++) dst.c.push(c[i]);
+  else for (let i = 0; i < c.length; i++) dst.c.push((i & 3) === 3 ? c[i] : c[i] * light);
 }
 
 // Pure. items = scatter.js items of one chunk -> { solid, glow } geometries ({ p, n, c } arrays, world space).
-export function bakeChunk(items, fogHex = "#c9ffdc") {
+// opts.shade = decor/shade.js createCanopyShade (T43): knoll tops, mushrooms and flowers sit in the trees' shade.
+export function bakeChunk(items, fogHex = "#c9ffdc", { shade = null } = {}) {
   const solid = geo(), glow = geo(), earth = geo();
   for (const it of items) {
-    if (it.kind === "knoll") { knoll(earth, it, fogHex, solid); continue; }
+    if (it.kind === "knoll") { knoll(earth, it, fogHex, solid, shade); continue; }
     const t = decorTemplate(it.kind, it.variant, fogHex);
-    place(solid, t.solid, it);
+    // small plants take the shade where they stand (glowing caps / hearts stay full bright)
+    place(solid, t.solid, it, shade && it.kind !== "tree" ? shade.at(it.x, it.z) : 1);
     if (it.kind !== "tree" || it.glow) place(glow, t.glow, it);
     if (it.kind === "tree" && it.deep) place(solid, decorTemplate("treeDeep", 0, fogHex).solid, it);
   }

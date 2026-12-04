@@ -6,7 +6,9 @@
 // distance from Mikoy, disabled up to 120 m, disposed beyond. Decor has no collision and is not pickable (camera and
 // shadow rays ignore it), so it never blocks anything.
 //
-// createDecor(scene, { rail, pieces, stageId, theme, density, seed, killY }) -> { items, update(x, z), counts(), dispose() }
+// createDecor(scene, { rail, pieces, stageId, theme, density, seed, killY }) -> { items, update(x, z), counts(), dispose(), shade }
+//   shade = decor/shade.js canopy shade of the 3D trees (T43), baked into the ground, knolls and small plants here;
+//           pieces.js buildRibbonPart bakes it into the trail and edging when given as ctx.shade.
 //   counts() = { items, chunks, built, active, triangles (active 3D decor), ground (active ground triangles),
 //                billboards (active sprite quads), meshes (active decor meshes) }
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -20,6 +22,7 @@ import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { planChunks, planDistance, CHUNK_SIZE, ACTIVE_RANGE, KEEP_RANGE } from "../chunks.js";
 import { scatterDecor, decorByChunk } from "./scatter.js";
 import { bakeChunk } from "./models.js";
+import { createCanopyShade } from "./shade.js";
 import { createGroundField, bakeGround, groundUVs } from "./ground.js";
 import { buildGroundTexture, GROUND_TILE, NEUTRAL_UV } from "../textures/ground.js";
 import { splitLayers, scatterTreeWall } from "./layers.js";
@@ -32,6 +35,9 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   const field = createGroundField({ rail, pieces, killY });
   const { near, far } = splitLayers(items, { rail, pieces, field });
   const wall = scatterTreeWall({ rail, pieces, seed, density, stageId, field });
+  // T43: soft canopy shade under every 3D tree (whole stage, so chunks meet without seams); also handed to the
+  // trail and edging (returned as `shade`).
+  const shade = createCanopyShade(near.filter((it) => it.kind === "tree"), { sunDir: theme.light && theme.light.sunDir });
   const nearByChunk = decorByChunk(near, CHUNK_SIZE);
   const boardsByChunk = decorByChunk(far.concat(wall), CHUNK_SIZE);
   const plan = planChunks([], rail, CHUNK_SIZE); // rail projection only
@@ -92,8 +98,8 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   let lastKey = null;
 
   function build(index) {
-    const { solid, glow, earth } = bakeChunk(nearByChunk.get(index) || [], fog);
-    const ground = bakeGround(field, index, CHUNK_SIZE, fog);
+    const { solid, glow, earth } = bakeChunk(nearByChunk.get(index) || [], fog, { shade });
+    const ground = bakeGround(field, index, CHUNK_SIZE, fog, { shade });
     const decorTris = solid.p.length / 9 + glow.p.length / 9 + earth.p.length / 9;
     const painted = { p: earth.p.concat(ground.p), n: earth.n.concat(ground.n), c: earth.c.concat(ground.c) };
     const paintedUV = groundUVs(painted, gimg.mean, GROUND_TILE);
@@ -139,5 +145,5 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     groundTex.dispose(); mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
   }
 
-  return { items, update, counts, dispose };
+  return { items, update, counts, dispose, shade };
 }

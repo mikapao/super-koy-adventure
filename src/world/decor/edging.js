@@ -9,8 +9,9 @@
 //   edgingLayout(rb, side, walkable) -> [{ kind, s0, s1, ... }]  (cached per ribbon): where each element goes
 //     along one side (+1 left, -1 right) of a prepared ribbon (world/ribbon.js); only along CLOSED edges
 //     (not open in the ribbon def and with nothing walkable just outside)
-//   edgingGeometry(part, { walkable }) -> { p, n, c }: the elements of one ribbon part (those starting inside it)
-//     and, for a bridge part, its deck and rails.
+//   edgingGeometry(part, { walkable, shade? }) -> { p, n, c }: the elements of one ribbon part (those starting inside
+//     it) and, for a bridge part, its deck and rails. T43: baked contact AO at each element's foot, darker posts and
+//     beams under a bridge, and the optional canopy shade (decor/shade.js) in the vertex colours.
 import { createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
 import { mulberry32 } from "../../logic/animals.js";
 import { tri, rgb, mix, blob, frustum, geo, DECOR_COLORS } from "./models.js";
@@ -267,7 +268,8 @@ function rail(g, frames) {
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];
     const P = at(f, 0, 0.12, 0);
-    frustum(g, { r0: 0.09, r1: 0.07, y0: P[1] - 1.6, y1: P[1] + 0.85, x0: P[0], z0: P[2], x1: P[0], z1: P[2], c0: C.post, sides: 5, cap: true });
+    // T43: the post darkens down into the shade under the bridge
+    frustum(g, { r0: 0.09, r1: 0.07, y0: P[1] - 1.6, y1: P[1] + 0.85, x0: P[0], z0: P[2], x1: P[0], z1: P[2], c0: mix(rgb(C.post), [0, 0, 0], 0.4), c1: C.post, sides: 5, cap: true });
     if (i > 0) {
       const Q = at(frames[i - 1], 0, 0.12, 0), M = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2 + 0.68, (P[2] + Q[2]) / 2];
       tube(g, [Q[0], Q[1] + 0.8, Q[2]], M, 0.035, 0.035, 3, rgb(C.rope), rgb(C.rope));
@@ -298,9 +300,10 @@ function deck(g, part) {
       tri(g, a, b, c, darker, m); tri(g, a, c, d, darker, m);
     }
   }
+  const under = mix(rgb(C.post), [0, 0, 0], 0.3); // T43: the beams sit in the shade under the planks
   for (const side of [1, -1]) { // beams
     const A = P(s0), B = P(s1), off = side * (hw - 0.4);
-    tube(g, [A.x - A.tz * off, A.y - 0.25, A.z + A.tx * off], [B.x - B.tz * off, B.y - 0.25, B.z + B.tx * off], 0.13, 0.13, 4, rgb(C.post), rgb(C.post));
+    tube(g, [A.x - A.tz * off, A.y - 0.25, A.z + A.tx * off], [B.x - B.tz * off, B.y - 0.25, B.z + B.tx * off], 0.13, 0.13, 4, under, under);
   }
 }
 
@@ -335,7 +338,23 @@ function place(g, kind, frames, rng) {
   else if (kind === "rail") rail(g, frames);
 }
 
-export function edgingGeometry(part, { walkable = null } = {}) {
+// Baked ambient occlusion (T43): every vertex of g from vertex `from` on is darkened by how close it is to the path
+// level (the ground the element stands on), read along the chord A -> B (frames { x, y, z }) so slopes are followed.
+// Logs, rocks, stumps and hedges then sit in their own contact shade instead of floating on the bank.
+export const EDGING_AO = { LOW: 0.7, FROM: -0.15, TO: 0.4 };
+const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+function groundContact(g, from, A, B) {
+  const dx = B.x - A.x, dz = B.z - A.z, L2 = dx * dx + dz * dz;
+  for (let v = from; v < g.p.length / 3; v++) {
+    const x = g.p[v * 3], y = g.p[v * 3 + 1], z = g.p[v * 3 + 2];
+    const u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((x - A.x) * dx + (z - A.z) * dz) / L2)) : 0;
+    const k = EDGING_AO.LOW + (1 - EDGING_AO.LOW) * smooth(EDGING_AO.FROM, EDGING_AO.TO, y - (A.y + (B.y - A.y) * u));
+    g.c[v * 4] *= k; g.c[v * 4 + 1] *= k; g.c[v * 4 + 2] *= k;
+  }
+}
+
+// opts.shade = decor/shade.js canopy shade (T43, optional): the elements and bridge planks take the trees' shade.
+export function edgingGeometry(part, { walkable = null, shade = null } = {}) {
   const g = geo();
   const rb = part.rb;
   if (!rb) return g;
@@ -344,6 +363,7 @@ export function edgingGeometry(part, { walkable = null } = {}) {
     for (const el of edgingLayout(rb, side, walkable)) {
       if (el.s0 < s0 - 1e-9 || (el.s0 >= s1 - 1e-9 && !lastPart)) continue; // each element belongs to the part it starts in
       const rng = mulberry32(el.seed);
+      const from = g.p.length / 3;
       if (el.kind === "hedge") hedge(g, framesAlong(rb, side, el.s0, el.s1, 0.7), rng);
       else if (el.kind === "rocks") rocks(g, framesAlong(rb, side, el.s0, el.s1, 0.75), rng);
       else if (el.kind === "rail") {
@@ -351,10 +371,12 @@ export function edgingGeometry(part, { walkable = null } = {}) {
         const fr = [];
         for (let i = 0; i <= n; i++) fr.push(edgeAt(rb, el.s0 + ((el.s1 - el.s0) * i) / n, side, 0));
         rail(g, fr);
+        continue; // rail posts carry their own under-bridge darkening
       } else {
         const f0 = edgeAt(rb, el.s0, side, 0), f1 = edgeAt(rb, el.s1, side, 0);
         if (el.kind === "log") log(g, f0, f1, rng); else stump(g, f0, f1, rng);
       }
+      groundContact(g, from, edgeAt(rb, el.s0, side, 0), edgeAt(rb, el.s1, side, 0));
     }
   }
   for (const end of [0, 1]) {
@@ -362,11 +384,19 @@ export function edgingGeometry(part, { walkable = null } = {}) {
     if (end === 1 && !lastPart) continue;
     for (const el of endLayout(rb, end, walkable)) {
       const rng = mulberry32(el.seed);
+      const from = g.p.length / 3;
       const fr = framesAcross(rb, end, el.t0, el.t1, el.kind === "hedge" ? 0.7 : el.kind === "rocks" ? 0.75 : el.t1 - el.t0);
       if (el.kind === "hedge" || el.kind === "rocks") place(g, el.kind, fr.slice(0, -1).map((f, i) => ({ ...f, x: (f.x + fr[i + 1].x) / 2, z: (f.z + fr[i + 1].z) / 2 })), rng);
       else place(g, el.kind, fr, rng);
+      groundContact(g, from, fr[0], fr[fr.length - 1]);
     }
   }
   if (part.bridge || (rb.def && rb.def.bridge)) deck(g, part);
+  if (shade) {
+    for (let v = 0; v < g.p.length / 3; v++) {
+      const k = shade.at(g.p[v * 3], g.p[v * 3 + 2]);
+      if (k !== 1) { g.c[v * 4] *= k; g.c[v * 4 + 1] *= k; g.c[v * 4 + 2] *= k; }
+    }
+  }
   return g;
 }

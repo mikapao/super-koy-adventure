@@ -34,7 +34,16 @@ export function buildStage(scene, stageJson, playerSpec) {
   // planner and drawn by pieces.js (T35: earth & grass trail, natural edging along closed edges, stone stepping
   // stones and blocks); `walkable` tells the edging where the path carries on (joins, openings, bridge mouths).
   const v2 = (p) => p.type === "ribbon" || p.type === "ribbonPart" || p.type === "disc" || p.type === "obox";
-  const ctx = { walkable: stage.pieces.some(v2) ? createWalkTest(stage.pieces) : null };
+  // Decor (decor/): trees, mushrooms, crystal flowers beside the path (3D near it, billboards further out), the
+  // forest floor and the treeline backdrop (T31b). Stage `decor`: { density?, seed? } or false; forest-themed stages
+  // get it by default (density 1).
+  const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
+  const decor = decorSpec ? createDecor(scene, {
+    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
+    density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
+  }) : null;
+  // T43: the trail and edging take the canopy shade from the decor (Commander wiring).
+  const ctx = { walkable: stage.pieces.some(v2) ? createWalkTest(stage.pieces) : null, shade: decor ? decor.shade : null };
   const chunks = createChunks({
     pieces: stage.pieces,
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
@@ -51,14 +60,6 @@ export function buildStage(scene, stageJson, playerSpec) {
   });
   chunks.update(stage.spawn.x, stage.spawn.z); // so the start is built before the first frame
 
-  // Decor (decor/): trees, mushrooms, crystal flowers beside the path (3D near it, billboards further out), the
-  // forest floor and the treeline backdrop (T31b). Stage `decor`: { density?, seed? } or false; forest-themed stages
-  // get it by default (density 1).
-  const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
-  const decor = decorSpec ? createDecor(scene, {
-    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
-    density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
-  }) : null;
   if (decor) decor.update(stage.spawn.x, stage.spawn.z);
 
   const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c, theme));

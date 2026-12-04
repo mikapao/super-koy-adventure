@@ -103,16 +103,17 @@ function meshFrom(scene, name, g, material, track) {
 // A ribbon part (chunks.js ribbonParts): the trail surface with its banks (track: rays hit it), plus the natural
 // edging along its closed edges (not track: the camera does not pull in for a hedge). A bridge part has a plank
 // deck and rope rails instead of the earth trail (track, so Mikoy's shadow lands on the planks).
-// ctx.walkable = decor/edging.js createWalkTest(stage pieces). Returns an array of meshes (chunks.js merges them
-// per material).
+// ctx.walkable = decor/edging.js createWalkTest(stage pieces); ctx.shade (optional, T43) = the decor's canopy shade
+// (decor/index.js createDecor(...).shade), baked into the trail and edging vertex colours together with their AO.
+// Returns an array of meshes (chunks.js merges them per material).
 export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
   const out = [];
-  const walkable = ctx.walkable || null;
+  const walkable = ctx.walkable || null, shade = ctx.shade || null;
   if (!part.bridge) {
-    const g = trailGeometry(part, { walkable });
+    const g = trailGeometry(part, { walkable, shade });
     if (g.indices.length) out.push(meshFrom(scene, `piece${index}`, g, trailMaterial(scene, theme, part.color), true));
   }
-  const e = edgingGeometry(part, { walkable });
+  const e = edgingGeometry(part, { walkable, shade });
   if (e.p.length) {
     const indices = Array.from({ length: e.p.length / 3 }, (_, i) => i);
     const mat = part.bridge ? bridgeMaterial(scene) : edgingMaterial(scene);

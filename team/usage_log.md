@@ -77,3 +77,4 @@
 | 2026-12-04 | T37 done; before T38 | 5h 41%%, weekly 39%% | |
 | 2026-12-04 | T38 done; lighting tasks T42-T45 written; before T42 | 5h ~47%%, weekly ~39%% | |
 | 2026-12-04 | T42 done; before T43 (Opus) | | |
+| 2026-12-04 | T43 built + wired; before Tester | | |
