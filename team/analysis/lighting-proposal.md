@@ -33,3 +33,6 @@ Skip H. Add a "Graphics: High / Low" toggle in the pause menu (Low = no real-tim
 | T44 | E: near shadow map for Mikoy, enemies, animals, nearest trees; blob fallback; Graphics High/Low toggle | Opus |
 | T45 | D + F: dappled leaf light near Mikoy, faint light shafts in glades | Sonnet |
 Each with before/after screenshots and `?stats` (draw calls, fps on the S23+ when possible).
+
+## Owner decision (2026-12-04)
+**Approved: phased, phone-friendly** (A+B+C+G, then E with a High/Low graphics switch, then D+F). Tasks T42-T45 after T37-T41.

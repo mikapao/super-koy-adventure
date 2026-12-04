@@ -160,3 +160,4 @@ Sent back with changes: painted 2D texture on the ground/islands outside the pat
 platforms; fix the unreliable Shoot button; >= 10 enemies per checkpoint segment; **on-screen gem counter
 (collected / available)** - this replaces the earlier "gem count only at the stage end" decision.
 Next: a proposal for natural lighting and shadows on the map and Mikoy (owner approval before building).
+- Lighting: owner approved the phased, phone-friendly plan (team/analysis/lighting-proposal.md), tasks T42-T45 after T37-T41.

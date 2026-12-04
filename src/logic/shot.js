@@ -11,6 +11,16 @@ export function tryShoot(s, now) {
   return true;
 }
 
+// One combat tick: a fresh press is remembered (`queued`) until the cooldown allows it, so a tap is never
+// lost; holding the button repeats at the cooldown rate. Returns true when a shot fires now.
+export function shootTick(s, now, held, pressed) {
+  if (pressed) s.queued = true;
+  if (!s.queued && !held) return false;
+  if (!tryShoot(s, now)) return false;
+  s.queued = false;
+  return true;
+}
+
 // Aim assist used by the game (design section 2): 16 m, +-45 deg. Pass as the 4th argument of pickTarget.
 export const AIM = { range: 16, coneDeg: 45 };
 

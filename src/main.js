@@ -8,13 +8,13 @@ import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
 import { createLoop } from "./core/loop.js";
-import { readInput } from "./core/input.js";
+import { readInput, takeShootPress } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
-import { createShooter, tryShoot, pickTarget, AIM } from "./logic/shot.js";
+import { createShooter, shootTick, pickTarget, AIM } from "./logic/shot.js";
 import { createLockMarker } from "./actors/lockMarker.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
@@ -365,7 +365,7 @@ async function boot() {
     const targets = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
     const lockTarget = pickTarget(feet, yaw, targets(), AIM); // the enemy the next shot would hit
     lockMarker.update(lockTarget, dt);
-    if (shootHeld && tryShoot(shooter, gameTime)) {
+    if (shootTick(shooter, gameTime, shootHeld, takeShootPress())) {
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       const from = { x: pos.x + fx * 0.5, y: pos.y + half, z: pos.z + fz * 0.5 };
       const aim = lockTarget ? { x: lockTarget.x, y: lockTarget.y + 0.6, z: lockTarget.z } : null;

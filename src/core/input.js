@@ -2,9 +2,14 @@
 // Every source feeds the same shape: { x, y, jumpPressed, jumpHeld, sprint, shoot }.
 const keys = new Set();
 let kbJumpQueued = false;
+// A shoot press (key down, touch down, pad button edge) is latched here until main.js takes it, so a tap
+// shorter than one frame (or one that lands during the cooldown) is never lost.
+let shootPressLatched = false;
+export function takeShootPress() { const p = shootPressLatched; shootPressLatched = false; return p; }
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Space" && !keys.has("Space")) kbJumpQueued = true;
+  if (e.code === "KeyJ" && !keys.has("KeyJ")) shootPressLatched = true;
   keys.add(e.code);
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
 });
@@ -84,7 +89,7 @@ window.addEventListener("pointerdown", (e) => {
     touch.buttons.set(e.pointerId, name);
     btns[name].classList.add("on");
     if (name === "jump") touch.jumpQueued = true;
-    if (name === "shoot") touch.shootFlash = 0.15;
+    if (name === "shoot") { touch.shootFlash = 0.15; shootPressLatched = true; }
     return;
   }
   if (touch.stickId === null && e.clientX < window.innerWidth / 2) {
@@ -120,7 +125,7 @@ for (const type of ["touchmove", "gesturestart", "contextmenu", "selectstart", "
 const touchHeld = (name) => [...touch.buttons.values()].includes(name);
 
 // ---- Gamepad ----
-const pad = { jumpWas: false };
+const pad = { jumpWas: false, shootWas: false };
 const PAD_DEAD = 0.15;
 
 function readPad() {
@@ -138,6 +143,8 @@ function readPad() {
     const any = x !== 0 || y !== 0 || jump || sprint || shoot;
     const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, sprint, shoot, any };
     pad.jumpWas = jump;
+    if (shoot && !pad.shootWas) shootPressLatched = true;
+    pad.shootWas = shoot;
     return out;
   }
   return null;
