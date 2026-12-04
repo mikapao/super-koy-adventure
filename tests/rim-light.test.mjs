@@ -18,9 +18,10 @@ async function lightsOnScene() {
   return { scene, byName: Object.fromEntries(scene.lights.map((l) => [l.name, l])) };
 }
 
+// T42: buildLight now also adds a third light, "sky" (HemisphericLight), so the count is 3 (sun, rim, sky).
 test("rim light: buildLight adds a second directional light named rim, next to sun", async () => {
   const { scene, byName } = await lightsOnScene();
-  assert.equal(scene.lights.length, 2, `lights=${scene.lights.map((l) => l.name)}`);
+  assert.equal(scene.lights.length, 3, `lights=${scene.lights.map((l) => l.name)}`);
   assert.ok(byName.sun && byName.rim, `names=${Object.keys(byName)}`);
   assert.equal(byName.rim.getClassName(), "DirectionalLight");
 });

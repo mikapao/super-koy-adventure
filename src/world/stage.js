@@ -1,5 +1,6 @@
 import { Scene } from "@babylonjs/core/scene";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
 import { createWorld } from "./collision.js";
 import { resolveTheme } from "./themes.js";
@@ -121,5 +122,20 @@ export function applyTheme(theme, scene) {
     scene.fogEnd = theme.fogEnd ?? 110;
   } else {
     scene.fogMode = Scene.FOGMODE_NONE;
+  }
+  // T42: per-theme sun (direction, warmth) and sky light. The lights are made by buildLight; absent lights are skipped.
+  const lt = theme.light;
+  if (!lt) return;
+  const sun = scene.getLightByName("sun");
+  if (sun && lt.sunDir) {
+    sun.direction = new Vector3(...lt.sunDir).normalize();
+    if (lt.sunColor) sun.diffuse = Color3.FromHexString(lt.sunColor);
+    if (lt.sunIntensity != null) sun.intensity = lt.sunIntensity;
+  }
+  const sky = scene.getLightByName("sky");
+  if (sky) {
+    if (lt.sky) sky.diffuse = Color3.FromHexString(lt.sky);
+    if (lt.ground) sky.groundColor = Color3.FromHexString(lt.ground);
+    if (lt.hemiIntensity != null) sky.intensity = lt.hemiIntensity;
   }
 }

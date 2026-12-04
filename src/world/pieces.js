@@ -2,6 +2,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
@@ -39,6 +40,12 @@ export function buildLight(scene, world) {
   rim.diffuse = Color3.FromHexString("#ffffff");
   rim.specular = Color3.Black();
   rim.intensity = 0.3;
+  // T42: sky light (replaces a flat ambient): pale colour from above, warm bounce from below. Colours per theme in applyTheme.
+  const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
+  sky.diffuse = Color3.FromHexString("#c9ffdc");
+  sky.groundColor = Color3.FromHexString("#b8c27a");
+  sky.specular = Color3.Black();
+  sky.intensity = 0.3;
   return l;
 }
 

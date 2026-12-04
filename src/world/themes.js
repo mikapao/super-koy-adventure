@@ -19,6 +19,8 @@ export const THEMES = {
     sky: ["#8cf6e2", "#c9ffdc"], fog: "#c9ffdc", fogStart: 40, fogEnd: 110, // soft mint mist
     checkpoint: "#cdbfcc", checkpointLit: "#dc48da", portal: "#d484d3",
     enemy: "#dc48da", enemyAccent: "#c9ffdc", gem: "#e200de", ui: "#ff0076",
+    // T42 light: late-morning sun (lower, warmer), mint sky light from above, warm moss bounce from below.
+    light: { sunDir: [-0.55, -0.82, -0.35], sunColor: "#ffecc8", sunIntensity: 0.85, sky: "#c9ffdc", ground: "#b8c27a", hemiIntensity: 0.3 },
     trail: {
       earth: "#b8926f", earthLight: "#d4b38c", earthDark: "#8d6b5d", pebble: "#e8dccb", pebbleDark: "#7f6a66",
       grass: "#5cd08c", grassLight: "#7fe0a0", grassDark: "#3fb27a", moss: "#46bf80", root: "#6e5068", bankEarth: "#7a5a58",
@@ -30,6 +32,7 @@ export const THEMES = {
     sky: ["#54ffff", "#eafeff"], fog: null,
     checkpoint: "#3a3340", checkpointLit: "#4a56f6", portal: "#ba78fe",
     enemy: "#4a56f6", enemyAccent: "#eafeff", gem: "#54ffff", ui: "#ff0076",
+    light: { sunDir: [-0.5, -0.85, -0.3], sunColor: "#fff2de", sunIntensity: 0.85, sky: "#dff6ff", ground: "#c4d4ee", hemiIntensity: 0.3 },
     trail: {
       earth: "#dfe9f2", earthLight: "#f4fbff", earthDark: "#b9c6dc", pebble: "#ffffff", pebbleDark: "#9aa6c4",
       grass: "#eafeff", grassLight: "#ffffff", grassDark: "#c8e4f2", moss: "#b6e8f0", root: "#8a86b0", bankEarth: "#a9b4d4",
@@ -41,6 +44,7 @@ export const THEMES = {
     sky: ["#ff83b1", "#efe506"], fog: null,
     checkpoint: "#0085ca", checkpointLit: "#efe506", portal: "#22e0d8",
     enemy: "#0085ca", enemyAccent: "#efe506", gem: "#efe506", ui: "#ff0076",
+    light: { sunDir: [-0.5, -0.85, -0.3], sunColor: "#fff0d8", sunIntensity: 0.85, sky: "#ffe6f0", ground: "#f0b0c8", hemiIntensity: 0.3 },
     trail: {
       earth: "#f2c8a0", earthLight: "#ffe0c0", earthDark: "#d49a7c", pebble: "#ffffff", pebbleDark: "#c47a8c",
       grass: "#ff83b1", grassLight: "#ffb0cc", grassDark: "#ff5ea0", moss: "#ff9ec4", root: "#b0507a", bankEarth: "#c86a8c",
