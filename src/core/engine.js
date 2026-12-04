@@ -10,5 +10,8 @@ export function createEngine(canvas, quality = {}) {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0);
   window.addEventListener("resize", () => engine.resize());
+  // T48: a lost WebGL context (mobile GPU reset / out of memory) looks like a frozen game; say so in the console.
+  canvas.addEventListener("webglcontextlost", (e) => console.error("[Super Koy] WebGL context LOST - the GPU dropped the game's drawing context", e.statusMessage || ""));
+  canvas.addEventListener("webglcontextrestored", () => console.warn("[Super Koy] WebGL context restored"));
   return { engine, scene };
 }

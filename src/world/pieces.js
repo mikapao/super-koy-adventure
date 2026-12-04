@@ -130,7 +130,8 @@ class SeeThroughPlugin extends MaterialPluginBase {
 }
 const seePlugged = new WeakSet();
 export function seeThrough(m) {
-  // No window = Node tests: plugin classes cannot be cloned there (bridgeMaterial clones flat materials).
+  // No window = Node tests (no shaders there). Never clone a plugged material: the plugin classes are not registered
+  // with Babylon, so clone() throws (T48).
   if (typeof window === "undefined" || !m || seePlugged.has(m) || !(m instanceof StandardMaterial)) return;
   seePlugged.add(m);
   new SeeThroughPlugin(m);
@@ -235,9 +236,12 @@ export const stoneMaterial = (scene, theme, tint) => texMaterial(scene, "stone" 
 
 // Vertex-coloured, flat-shaded material for the path edging (colours and shading come from the vertices, as decor).
 export function edgingMaterial(scene) {
-  const k = scene.uid + "edging";
+  return vertexColorMaterial(scene, "edging");
+}
+function vertexColorMaterial(scene, name) {
+  const k = scene.uid + name;
   if (matCache.has(k)) return matCache.get(k);
-  const m = new StandardMaterial("m-edging", scene);
+  const m = new StandardMaterial("m-" + name, scene);
   m.diffuseColor = Color3.White();
   m.emissiveColor = new Color3(0.72, 0.72, 0.72);
   m.specularColor = Color3.Black();
@@ -284,13 +288,12 @@ export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
   }
   return out;
 }
-// Bridges use their own copy of the edging material so their merged mesh stays apart from (non-track) edging.
+// Bridges use their own material (same settings as the edging) so their merged mesh stays apart from (non-track)
+// edging. T48: built fresh, never cloned: by the time the first bridge chunk streams in, the edging material already
+// carries the NearShadow / SeeThrough plugins, and StandardMaterial.clone() of a material with an unregistered plugin
+// class throws inside the render loop, which stopped the whole game (frozen screen at the first gapRun / bridge).
 function bridgeMaterial(scene) {
-  const k = scene.uid + "bridge";
-  if (matCache.has(k)) return matCache.get(k);
-  const m = edgingMaterial(scene).clone("m-bridge");
-  matCache.set(k, m);
-  return m;
+  return vertexColorMaterial(scene, "bridge");
 }
 
 // Builds one stage piece as a mesh: { type: "box" | "ramp" } grey-box pieces, and the v2 pieces (T35) "ribbonPart"
