@@ -12,7 +12,13 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   pauseBtn.setAttribute("aria-label", "Pause");
   pauseBtn.addEventListener("click", () => onPause());
   pauseBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
-  hud.append(hearts, pauseBtn);
+  const gemBox = el("div", "gemcount");
+  const gemIcon = el("span", "gem-icon", "◆");
+  const gemText = el("span", "gem-text", "0 / 0");
+  gemBox.append(gemIcon, gemText);
+  gemBox.style.display = "none";
+  let lastFound = -1, lastTotal = -1;
+  hud.append(hearts, gemBox, pauseBtn);
   hud.style.display = "none";
   root.append(hud);
 
@@ -35,6 +41,19 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
     show() { hud.style.display = "block"; },
     hide() { hud.style.display = "none"; },
     setHearts(n) { heartEls.forEach((h, i) => h.classList.toggle("empty", i >= n)); },
+    // Gem counter "N / M"; hidden when the stage has no gems. Soft pop only when the count goes up.
+    setGems(found, total) {
+      if (found === lastFound && total === lastTotal) return;
+      const grew = found > lastFound && lastFound >= 0 && total === lastTotal;
+      lastFound = found; lastTotal = total;
+      gemBox.style.display = total > 0 ? "flex" : "none";
+      gemText.textContent = `${found} / ${total}`;
+      if (grew) {
+        gemBox.classList.remove("pop");
+        void gemBox.offsetWidth; // restart the animation
+        gemBox.classList.add("pop");
+      }
+    },
     showPause() { showSound(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },
   };

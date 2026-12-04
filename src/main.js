@@ -219,6 +219,7 @@ async function boot() {
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);
+    hud.setGems(gems.found(), gems.total()); // new run: back to 0 / M
     hud.show();
     gameTime = 0;
     stage.world.update(0); // moving platforms back to their start
@@ -374,7 +375,7 @@ async function boot() {
       shootTime = 0.3;
       sfx.shot();
     }
-    if (gems) gems.update(dt, feet);
+    if (gems) { gems.update(dt, feet); hud.setGems(gems.found(), gems.total()); }
     enemies.update(dt, feet);
     rollers.update(dt, feet);
     bolts.update(dt, targets(), (e) => {
