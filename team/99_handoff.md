@@ -45,3 +45,20 @@ Impact checks: `team/analysis/impact-m1-m2a.md`, `team/analysis/impact-m2b.md`.
 5. A gem collection counter on screen (collected / available) - changes the earlier 'count only at stage end' decision.
 Then: think of a way to add natural lighting and shadow effects to the map and the character (proposal first).
 Tasks T37-T41 (fixes) and T42 (lighting proposal).
+
+## Round 2 (2026-12-04): what changed after the send-back
+T37 painted ground texture; T38 rounded mossy log raft platforms; T39 Shoot taps never lost; T40 >= 10 enemies per
+segment; T41 gem counter "N / M"; T46 fast tests (~1 min) + `npm run test:stages`; lighting T42 sky light + warmer sun,
+T43 contact shading + tree shade, T44 real-time soft shadows near Mikoy + Graphics High/Low in the pause menu,
+T45 dappled leaf light + faint glade light shafts (High only); T47 see-through dither so Mikoy is never hidden.
+
+## Round 2 play-test checklist (owner)
+1. Shoot: every tap fires, also while steering and jumping.
+2. Gem counter visible and readable; counts up with a soft pop.
+3. Ground, banks and mounds look painted; rafts look rounded and mossy.
+4. At least 10 enemies per stretch feels right (not too many for a 7-year-old).
+5. Graphics High on the S23+: `?stats` fps >= 30? If not, try Low (pause menu) and tell me the numbers.
+6. Shadows: Mikoy and nearby enemies cast soft shadows; tree shade and darker tree bases look natural.
+7. Dappled light on the trail and the occasional faint light beam in glades: calm, not distracting.
+8. On curves, logs/stumps/trunks between the camera and Mikoy fade so she stays visible.
+9. Load: how long until the forest appears, and does it look washed out for the first seconds?
