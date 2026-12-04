@@ -243,21 +243,7 @@ function ramp(params, cursor, dir) {
 export const rampUp = (params, cursor) => ramp(params, cursor, 1);
 export const rampDown = (params, cursor) => ramp(params, cursor, -1);
 
-// How far past the lead path's open end the platform centre stops (D) and how much of the mouth it covers.
-// Platform boxes are axis-aligned (collision.js), so at a turned yaw the platform is a square that reaches back
-// over the path end until it covers a `cover` m wide mouth centred on the path (box corners may overlap the
-// path, which is harmless: they are at path height).
-function dock(yaw, hx, hz, cover) {
-  const fx = Math.abs(Math.sin(yaw)), fz = Math.abs(Math.cos(yaw));
-  const rx = fz, rz = fx; // |right| components
-  let c = cover;
-  const lim = () => Math.min(fx > 1e-9 ? (hx - (c / 2) * rx) / fx : Infinity, fz > 1e-9 ? (hz - (c / 2) * rz) / fz : Infinity);
-  let D = lim();
-  if (D < 0) { c = 2 * Math.min(rx > 1e-9 ? hx / rx : Infinity, rz > 1e-9 ? hz / rz : Infinity); D = 0; }
-  return { D: Math.max(0, D), cover: c };
-}
-
-// A gap with a leaf platform sliding back and forth across it (any yaw). The lead path's end and the tail
+// A gap with a leaf platform sliding back and forth across it (any yaw; a turned platform carries `yaw`). The lead path's end and the tail
 // path's start are open (docks). params: lead (3), tail (3), platform (3, length along the path), platformWidth
 // (3), travel (3, slide distance), period (6, 4-6 s), phase (0), width (6), walls, color.
 // Slide speed is kept <= 1.5 m/s by shortening `travel`; the ends pause 0.8 s.
@@ -275,11 +261,11 @@ export function movingPlatform(params, cursor) {
   const q = Math.round(yaw / (Math.PI / 2));
   const aligned = Math.abs(yaw - q * (Math.PI / 2)) < 1e-6;
   const alongX = aligned && Math.abs(q) % 2 === 1;
-  // Platform size in world x / z: on a quarter-turn yaw the v1 shape (P along the path, PW across), otherwise a
-  // square as large as the larger side.
-  const S = Math.max(P, PW);
-  const w = aligned ? (alongX ? P : PW) : S, d = aligned ? (alongX ? PW : P) : S;
-  const { D } = dock(yaw, w / 2, d / 2, aligned ? PW : Math.min(PW, W));
+  // Platform size: on a quarter-turn yaw the v1 axis-aligned shape (P along the path, PW across). At any other yaw
+  // the platform is PW across x P along, turned by the path yaw (collision.js turns it as an oriented box, like
+  // obox: w along its local x, d along its local z) so it never reaches back over the path end.
+  const w = aligned ? (alongX ? P : PW) : PW, d = aligned ? (alongX ? PW : P) : P;
+  const D = P / 2;
   const gap = round(2 * D + travel);
   const T = createTracer(cursor);
   T.line(lead);
@@ -288,6 +274,7 @@ export function movingPlatform(params, cursor) {
   const far = T.ribbon(W, { openStart: true, openEdges: openSides(params, tail) }, look(params));
   const a = F.point(lead + D), b = F.point(lead + D + travel);
   const mover = { from: a, to: b, w: round(w), h: 0.4, d: round(d), period, pause: MOVER.pause, phase: num(params.phase, 0) };
+  if (!aligned) mover.yaw = round(yaw);
   if (params.color) mover.color = params.color;
   return { path: [near, far], pieces: [], rail: T.rail(), movers: [mover], exit: T.exit(W) };
 }

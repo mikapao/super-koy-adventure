@@ -3,7 +3,8 @@
 // set pieces (limits).
 //
 // Moving platform def (made by the movingPlatform set piece):
-//   { from: { x, y, z }, to: { x, y, z }, w, h, d, period, pause, phase }
+//   { from: { x, y, z }, to: { x, y, z }, w, h, d, period, pause, phase, yaw? }
+//   yaw (optional, radians like obox) turns the box: w along its local x, d along its local z (collision.js).
 //   from / to = top-centre of the platform at its two ends (y = top surface); w / d = size in x / z; h = thickness.
 //   One cycle (period s): pause at `from`, slide to `to`, pause at `to`, slide back. Constant speed while sliding.
 //

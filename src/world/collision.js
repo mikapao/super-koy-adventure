@@ -17,8 +17,9 @@
 //
 // Moving platforms (T28) are boxes whose position follows game time: call update(t, pos) once per physics
 // step before groundedAt()/move(). It slides the platforms to time t and carries the player along when she
-// stands on (or is in the air just above) one. While over a platform she cannot step or jump off it except onto
-// static ground at the same height right beside its edge (kid-friendly: no falling off mid-ride).
+// stands on (or is in the air just above) one. Platforms are solid boxes turned by def.yaw (like obox; w along the
+// local x, d along the local z). There is no guard: she may step or jump off over the gap (a fall respawns her on
+// safe ground, see main.js). Landing is forgiving: in move()/groundedAt() a platform top counts LAND_PAD m beyond its edge.
 import { platformAt } from "../logic/movers.js";
 import {
   createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonInside, ribbonEdgeOpen, ribbonDistanceToEdge, segmentBounds,
@@ -29,8 +30,7 @@ const LEDGE = 0.15;      // a surface this far above the feet is walked onto ins
 const SLOPE_SNAP = 0.4;  // while grounded, follow ramp surfaces up/down by this much
 const RIDE_ABOVE = 3;    // in the air up to this far above a platform still counts as riding it
 const RIDE_BELOW = 0.05; // feet this far below the platform top still count as on it
-const EDGE_PROBE = 0.3;  // static ground within this distance beyond a platform edge makes that edge open
-const RIDE_INSET = 0.1;  // a rider's centre is kept this far inside a closed platform edge
+const LAND_PAD = 0.25;   // a platform's top catches the feet this much further out than its edge (early jumps still land)
 const WALL_ABOVE = 3;    // ribbon walls hold while the feet are up to this far above the ribbon (jumps)
 const HANDOFF = 0.5;     // a closed ribbon edge may be crossed onto another ribbon whose surface is this close in y
 const CELL = 8;          // spatial grid cell size (m)
@@ -101,7 +101,8 @@ export function createWorld(spec) {
   const discs = [];
   const ribbons = [];
   for (const def of spec.movers || []) {
-    const m = { def, w2: def.w / 2, d2: def.d / 2, h: def.h || 0.4, x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, mover: true };
+    const yaw = def.yaw || 0;
+    const m = { def, hw: def.w / 2, hd: def.d / 2, h: def.h || 0.4, c: Math.cos(yaw), s: Math.sin(yaw), x: 0, z: 0, y0: 0, y1: 0 };
     placeMover(m, platformAt(def, 0));
     movers.push(m);
   }
@@ -134,7 +135,6 @@ export function createWorld(spec) {
   }
   const nStatic = boxes.length;
 
-  boxes.push(...movers); // after the static boxes; they share the box shape and are moved in place
 
   // ---- spatial grids (static pieces only; movers are always tested) ----
   const boxGrid = createGrid();
@@ -161,11 +161,9 @@ export function createWorld(spec) {
     }
   });
 
-  // Box indices (static near the rectangle, then every mover) in the original order.
+  // Box indices near the rectangle.
   function boxesNear(x0, z0, x1, z1) {
-    const ids = nStatic ? boxGrid.query(x0, z0, x1, z1) : [];
-    for (let i = nStatic; i < boxes.length; i++) ids.push(i);
-    return ids;
+    return nStatic ? boxGrid.query(x0, z0, x1, z1) : [];
   }
 
   // Ribbons near (x, z) with their local coordinates: [{ rb, loc }].
@@ -196,50 +194,22 @@ export function createWorld(spec) {
   }
 
   function placeMover(m, p) {
-    m.x0 = p.x - m.w2; m.x1 = p.x + m.w2;
-    m.z0 = p.z - m.d2; m.z1 = p.z + m.d2;
+    m.x = p.x; m.z = p.z;
     m.y1 = p.y; m.y0 = p.y - m.h;
+  }
+
+  // Is (x, z) over the platform's footprint, `pad` m beyond its edge?
+  function overMover(m, x, z, pad) {
+    const { lx, lz } = oboxLocal(m, x, z);
+    return Math.abs(lx) <= m.hw + pad && Math.abs(lz) <= m.hd + pad;
   }
 
   // The platform the player's centre is over (feet on it or up to RIDE_ABOVE above it), or null.
   function riding(pos) {
     for (const m of movers) {
-      if (pos.x >= m.x0 && pos.x <= m.x1 && pos.z >= m.z0 && pos.z <= m.z1 && pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE) return m;
+      if (pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE && overMover(m, pos.x, pos.z, 0)) return m;
     }
     return null;
-  }
-
-  // Static (non-moving) floor with its top at `top` under the point (x, z)? Boxes, oriented boxes, discs and
-  // ribbons count (so a platform edge next to any of them is open).
-  function staticFloorAt(x, z, top) {
-    for (const i of boxesNear(x, z, x, z)) {
-      const b = boxes[i];
-      if (b.mover || Math.abs(b.y1 - top) > 0.05) continue;
-      if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return true;
-    }
-    for (const i of oboxGrid.query(x, z, x, z)) {
-      const o = oboxes[i];
-      if (Math.abs(o.y1 - top) > 0.05) continue;
-      const { lx, lz } = oboxLocal(o, x, z);
-      if (Math.abs(lx) <= o.hw && Math.abs(lz) <= o.hd) return true;
-    }
-    for (const i of discGrid.query(x, z, x, z)) {
-      const c = discs[i];
-      if (Math.abs(c.y1 - top) <= 0.05 && Math.hypot(x - c.x, z - c.z) <= c.r) return true;
-    }
-    for (const { rb, loc } of ribbonsAt(x, z)) {
-      if (ribbonInside(rb, loc.s, loc.t) && Math.abs(ribbonElevation(rb, loc.s) - top) <= 0.05) return true;
-    }
-    return false;
-  }
-
-  // Keeps a rider's centre on the platform, except across an edge that has static ground right beyond it.
-  function keepOn(m, pos) {
-    const cx = Math.min(m.x1, Math.max(m.x0, pos.x)), cz = Math.min(m.z1, Math.max(m.z0, pos.z));
-    if (pos.x > m.x1 - RIDE_INSET && !staticFloorAt(m.x1 + EDGE_PROBE, cz, m.y1)) pos.x = m.x1 - RIDE_INSET;
-    if (pos.x < m.x0 + RIDE_INSET && !staticFloorAt(m.x0 - EDGE_PROBE, cz, m.y1)) pos.x = m.x0 + RIDE_INSET;
-    if (pos.z > m.z1 - RIDE_INSET && !staticFloorAt(cx, m.z1 + EDGE_PROBE, m.y1)) pos.z = m.z1 - RIDE_INSET;
-    if (pos.z < m.z0 + RIDE_INSET && !staticFloorAt(cx, m.z0 - EDGE_PROBE, m.y1)) pos.z = m.z0 + RIDE_INSET;
   }
 
   // Slides every platform to game time t and carries a rider with hers. Returns { onMoving }.
@@ -247,11 +217,10 @@ export function createWorld(spec) {
     let carried = false;
     for (const m of movers) {
       const p = platformAt(m.def, t);
-      const ride = pos && pos.x >= m.x0 && pos.x <= m.x1 && pos.z >= m.z0 && pos.z <= m.z1 &&
-        pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE;
-      const dx = p.x - (m.x0 + m.w2), dy = p.y - m.y1, dz = p.z - (m.z0 + m.d2);
+      const ride = !!pos && !carried && pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE && overMover(m, pos.x, pos.z, 0);
+      const dx = p.x - m.x, dy = p.y - m.y1, dz = p.z - m.z;
       placeMover(m, p);
-      if (ride && !carried) {
+      if (ride) {
         pos.x += dx; pos.y += dy; pos.z += dz;
         carried = true;
       }
@@ -262,18 +231,22 @@ export function createWorld(spec) {
   // True while the feet stand on a moving platform.
   function onMover(pos) {
     for (const m of movers) {
-      if (pos.x >= m.x0 && pos.x <= m.x1 && pos.z >= m.z0 && pos.z <= m.z1 && Math.abs(pos.y - m.y1) <= RIDE_BELOW) return true;
+      if (Math.abs(pos.y - m.y1) <= RIDE_BELOW && overMover(m, pos.x, pos.z, 0)) return true;
     }
     return false;
   }
 
   // Highest walkable surface under the footprint that is at most `tol` above the feet (ramps and ribbons:
-  // `rampTol`; ribbons count under the centre only).
-  function groundHeight(x, z, feet, tol, rampTol) {
+  // `rampTol`; ribbons count under the centre only). `pad` widens moving platforms' tops (landing tolerance;
+  // only the physics uses it, the public groundHeight() below shows the true surface).
+  function groundHeight(x, z, feet, tol, rampTol, pad = 0) {
     let best = -Infinity;
     for (const i of boxesNear(x - r, z - r, x + r, z + r)) {
       const b = boxes[i];
       if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= feet + tol && b.y1 > best) best = b.y1;
+    }
+    for (const m of movers) {
+      if (m.y1 <= feet + tol && m.y1 > best && overMover(m, x, z, r + pad)) best = m.y1;
     }
     if (ramps.length) {
       for (const i of rampGrid.query(x, z, x, z)) {
@@ -307,7 +280,7 @@ export function createWorld(spec) {
   }
 
   function groundedAt(pos) {
-    const g = groundHeight(pos.x, pos.z, pos.y, LEDGE, SLOPE_SNAP);
+    const g = groundHeight(pos.x, pos.z, pos.y, LEDGE, SLOPE_SNAP, LAND_PAD);
     return pos.y - g <= 0.03 && pos.y - g > -SLOPE_SNAP;
   }
 
@@ -351,6 +324,16 @@ export function createWorld(spec) {
         pos.x = o.x + lx * o.c + lz * o.s;
         pos.z = o.z - lx * o.s + lz * o.c;
       }
+    }
+    for (const o of movers) { // platforms are turned boxes too
+      if (o.y1 <= pos.y + LEDGE || o.y0 >= pos.y + h) continue;
+      let { lx, lz } = oboxLocal(o, pos.x, pos.z);
+      const px = o.hw + r - Math.abs(lx), pz = o.hd + r - Math.abs(lz);
+      if (px <= 0 || pz <= 0) continue;
+      if (px <= pz) lx = (lx < 0 ? -1 : 1) * (o.hw + r + EPS);
+      else lz = (lz < 0 ? -1 : 1) * (o.hd + r + EPS);
+      pos.x = o.x + lx * o.c + lz * o.s;
+      pos.z = o.z - lx * o.s + lz * o.c;
     }
     if (discs.length) {
       for (const i of discGrid.query(pos.x, pos.z, pos.x, pos.z)) {
@@ -424,12 +407,11 @@ export function createWorld(spec) {
     const home = !rider && ribbons.length ? homeRibbon(pos) : null;
     pushOut(pos, "x", vx * dt);
     pushOut(pos, "z", vz * dt);
-    if (oboxes.length || discs.length) pushOutRound(pos);
-    if (rider) keepOn(rider, pos);
+    if (oboxes.length || discs.length || movers.length) pushOutRound(pos);
     if (home) keepInRibbon(home.rb, home.loc, pos);
 
     const tolRamp = wasGrounded && vy <= 0 ? SLOPE_SNAP : LEDGE;
-    const g = groundHeight(pos.x, pos.z, pos.y, LEDGE, tolRamp);
+    const g = groundHeight(pos.x, pos.z, pos.y, LEDGE, tolRamp, LAND_PAD);
     let newY = pos.y + vy * dt;
     let grounded = false;
     if (vy <= 0 && g > -Infinity) {
@@ -455,6 +437,12 @@ export function createWorld(spec) {
       const b = boxes[i];
       if (Math.abs(b.y1 - pos.y) > 0.3) continue;
       const d = Math.min(pos.x - b.x0, b.x1 - pos.x, pos.z - b.z0, b.z1 - pos.z);
+      if (d > best) best = d;
+    }
+    for (const m of movers) {
+      if (Math.abs(m.y1 - pos.y) > 0.3) continue;
+      const { lx, lz } = oboxLocal(m, pos.x, pos.z);
+      const d = Math.min(m.hw - Math.abs(lx), m.hd - Math.abs(lz));
       if (d > best) best = d;
     }
     if (ramps.length) {

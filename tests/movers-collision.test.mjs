@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { createWorld } from "../src/world/collision.js";
 import { movingPlatform } from "../src/world/setpieces/moving.js";
 import { platformAt } from "../src/logic/movers.js";
+import { createController, step } from "../src/logic/controller.js";
 
 const cfg = JSON.parse(readFileSync(new URL("../src/config.json", import.meta.url), "utf8"));
 const ORIGIN = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -112,12 +113,28 @@ test("collision: update() without movers is a no-op", () => {
   assert.equal(w.onMover(pos), false);
 });
 
-test("collision: while over a platform the rider cannot walk off the open side (guard keeps the centre on it)", () => {
+// Walks with the real controller (gravity, jump rules) for `seconds`, one fixed DT step at a time, the same order
+// as the bots: update(t) -> groundedAt -> controller step -> move. `input` is the held direction (x, z).
+function walk(w, pos, t0, seconds, ctrl, moveX, moveY) {
+  let t = t0;
+  const input = { moveX, moveY, jumpPressed: false, jumpHeld: false, sprint: false };
+  for (let i = 0; i < Math.round(seconds / DT); i++, t += DT) {
+    w.update(t, pos);
+    const out = step(ctrl, input, DT, w.groundedAt(pos));
+    w.move(pos, out.vx, out.vy, out.vz, DT);
+  }
+  return t;
+}
+
+test("collision: she can step off the open side over the gap and falls", () => {
   const w = makeWorld();
-  const pos = { x: 1.4, y: 0, z: 4.5 };
+  const pos = { x: 1.4, y: 0, z: 4.5 }; // on the platform's open side (x edge at 1.5, no ground beyond)
+  const ctrl = createController(cfg);
   w.update(0, pos);
-  w.move(pos, 10, 0, 0, 0.05); // try to run hard sideways at the platform's edge (x edge at 1.5, no ground beyond)
-  assert.ok(pos.x <= 1.4 + 1e-9, `kept on the platform (x=${pos.x})`);
+  assert.equal(w.groundedAt(pos), true, "starts standing on the platform");
+  walk(w, pos, 0, 1.0, ctrl, 1, 0); // walk +x at 4 m/s, off the edge
+  assert.ok(pos.x > 1.5, `stepped past the open side (x=${pos.x.toFixed(2)})`);
+  assert.ok(pos.y < -1, `fell into the gap (y=${pos.y.toFixed(2)})`);
 });
 
 test("collision: at the far end a rider may step onto the static tail floor (same height, beside the edge)", () => {

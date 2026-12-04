@@ -27,6 +27,7 @@ function glowMaterial(scene, name, hex, glow) {
 export function createMovingPlatforms(scene, defs, theme) {
   const items = defs.map((def, i) => {
     const root = new TransformNode(`mover-${i}`, scene);
+    root.rotation.y = def.yaw || 0; // turned platforms (T32a): drawn like their rotated collision box
     const h = def.h || 0.4;
     const slab = CreateBox(`mover-${i}-slab`, { width: def.w, height: h, depth: def.d }, scene);
     slab.parent = root;

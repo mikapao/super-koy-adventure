@@ -7,8 +7,14 @@
 // Bot rules (the same for every stage):
 //   - steer 1.2 m ahead along the assembled rail (no detours, gems and enemies are not simulated);
 //   - jump when the ground ahead drops, or rises by more than 0.12 m, and hold jump for each jump;
-//   - waiting for a moving platform: when a gap is 1.5 m ahead and a platform is within 6 m of that point, stand still
-//     (on static ground) until it docks, then walk on. Without this a walking bot jumps at the wrong moment.
+//   - waiting for a moving platform: on static ground, when the ground 0.4 m ahead is a gap and a platform is within
+//     6 m of the point 1.5 m ahead, stand still until it docks, then walk on. Without this a walking bot jumps too early.
+//   - never jump while standing on a moving platform with a gap 0.4 m ahead (she may step off, but the bot does not
+//     jump off the platform's open side). Mikoy may step or jump off a platform (no guard, owner decision T32a).
+//   - (T32a rework) release sprint (walk speed) when a gap is within 3 m ahead, so braking does not carry her over an edge.
+//   - (T32a rework) while riding a platform, hold still until it is parked at its far end (progress 1) and static
+//     ground at her height is within 3 m ahead; then walk on. She stands at the platform centre, so the far edge is
+//     reached only by the platform itself (a 0.3 m probe from the centre would never see the tail floor).
 // Checks, per stage and per bot (walk, sprint):
 //   1. no falls, and the goal is reached;
 //   2. every checkpoint is lit (sections-demo, m2a-test), in order;
@@ -21,7 +27,7 @@ import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
 import { createLoop } from "../src/core/loop.js";
 import { closestOnRail } from "../src/logic/rail.js";
-import { platformAt } from "../src/logic/movers.js";
+import { platformAt, platformProgress } from "../src/logic/movers.js";
 import { assembleStage } from "../src/world/assemble.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -79,19 +85,42 @@ function runBot(file, { sprint }) {
     const ahead = world.groundHeight(probeX, probeZ, pos.y + 1);
     const hazard = ahead === -Infinity || ahead < pos.y - 0.3 || ahead > pos.y + 0.12;
 
+    // Platform rules (T32a, owner decision: she may step/jump off a platform over the gap):
+    //   (a) never jump while on a moving platform with a gap ahead (the probe 0.4 m ahead is over nothing);
+    //   (b) wait on static ground while the ground 0.4 m ahead is a gap and a platform is within 6 m.
+    const gapAhead = ahead === -Infinity;
+    const onPlatform = world.onMover(pos);
     const farX = pos.x + dx * WAIT_PROBE, farZ = pos.z + dz * WAIT_PROBE;
-    const gapFar = world.groundHeight(farX, farZ, pos.y + 1) === -Infinity;
     const platformNear = movers.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
-    const wait = grounded && gapFar && platformNear && !world.onMover(pos);
+    const wait = grounded && !onPlatform && gapAhead && platformNear;
 
-    input.moveX = wait ? 0 : dx;
-    input.moveY = wait ? 0 : dz;
-    input.jumpPressed = grounded && hazard && !wait;
+    // Rule (c), T32a rework: while riding a platform, hold still until its far edge is docked, i.e. static ground
+    // (not a mover) at the same height (within 0.05 m) is 0.3 m ahead; then walk off.
+    // She stands at the centre of the platform, so the far edge is only reached by the platform itself: docked =
+    // the platform she rides is parked at its far end (progress 1) and static ground at her height lies within 3 m ahead.
+    const ridden = movers.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 2.5; });
+    const parkedFar = !!ridden && platformProgress(ridden, simT) >= 0.999;
+    const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3].some((d) => {
+      const gx = pos.x + dx * d, gz = pos.z + dz * d;
+      const g = world.groundHeight(gx, gz, pos.y + 1);
+      return g !== -Infinity && Math.abs(g - pos.y) <= 0.05 && !world.onMover({ x: gx, y: g, z: gz });
+    });
+    const docked = parkedFar && staticAhead;
+    const holdOnMover = onPlatform && !docked;
+
+    // Rule (d), T32a rework: release sprint when a gap is within 3 m ahead, so braking does not carry her over the edge.
+    const gapWithin3 = [0.5, 1, 1.5, 2, 2.5, 3].some((d) => world.groundHeight(pos.x + dx * d, pos.z + dz * d, pos.y + 1) === -Infinity);
+    input.sprint = sprint && !gapWithin3;
+
+    const hold = wait || holdOnMover;
+    input.moveX = hold ? 0 : dx;
+    input.moveY = hold ? 0 : dz;
+    input.jumpPressed = grounded && hazard && !hold && !(onPlatform && gapAhead);
     if (input.jumpPressed) jumps++;
 
     loop.frame(FRAME, input, (inp, dt) => {
       const g = world.groundedAt(pos);
-      const out = step(ctrl, { moveX: inp.moveX, moveY: inp.moveY, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint }, dt, g);
+      const out = step(ctrl, { moveX: inp.moveX, moveY: inp.moveY, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: inp.sprint }, dt, g);
       world.move(pos, out.vx, out.vy, out.vz, dt);
     });
     simT += FRAME;
