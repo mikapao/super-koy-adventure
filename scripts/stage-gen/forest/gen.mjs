@@ -16,7 +16,7 @@ export const SEGMENTS = [
   [
     st(30), cv(70, "right", { amplitude: 14 }), S("rampUp", { length: 20, rise: 1.2 }), st(24),
     bd("right", 40, 16), cv(80, "left", { waves: 2, amplitude: 14 }),
-    st(8), S("enemyClearing", { length: 20, enemies: 3 }), st(16),
+    st(8), S("enemyClearing", { length: 20, enemies: 4 }), st(16),
     S("gemSidePath", { side: "left", gems: 3, length: 18 }), cv(60, "right", { amplitude: 12 }),
     st(6), S("gapRun", { gaps: 2, gap: 1.2, platform: 6 }), st(30),
     bd("left", 70, 14), st(10), S("bridge", { length: 14 }), st(30), S("rampDown", { length: 20, rise: 1.2 }),

@@ -14,7 +14,7 @@
   { "type": "bend", "dir": "right", "angle": 40, "radius": 16 },
   { "type": "curve", "length": 80, "dir": "left", "waves": 2, "amplitude": 14 },
   { "type": "straight", "length": 8 },
-  { "type": "enemyClearing", "length": 20, "enemies": 3 },
+  { "type": "enemyClearing", "length": 20, "enemies": 4 },
   { "type": "straight", "length": 16 },
   { "type": "gemSidePath", "side": "left", "gems": 3, "length": 18 },
   { "type": "curve", "length": 60, "dir": "right", "amplitude": 12 },

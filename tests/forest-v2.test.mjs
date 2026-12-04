@@ -2,7 +2,7 @@
 // Static checks on the stage file (after assembleStage), fast suite:
 //   1. version 2, 5 checkpoints (5 checkpointPad sections), goal after the last segment;
 //   2. 20-30 gems in total, every gem sitting on walkable ground (world.groundHeight under the gem within 0.05 m);
-//   3. 8-15 enemies in every segment (spawn -> cp1, ..., cp5 -> goal), and all 3 enemy kinds in every segment;
+//   3. 10-15 enemies in every segment (spawn -> cp1, ..., cp5 -> goal), and all 3 enemy kinds in every segment;
 //   4. all 5 animal kinds are in the stage, and placeAnimals keeps every animal def, none on the walkable path.
 // The walk and sprint bot checks (the 5th check of T32b) are in tests/stages/forest-v2-bots.mjs (T46: npm run test:stages).
 // Run: node --test tests/forest-v2.test.mjs
@@ -50,12 +50,12 @@ test("forest.json: 20-30 gems, every gem on walkable ground", () => {
   assert.equal(off.length, 0, `gems not on walkable ground: ${off.map((g) => `(${g.x.toFixed(1)}, ${g.z.toFixed(1)})`).join(" ")}`);
 });
 
-test("forest.json: 8-15 enemies in every segment, and all 3 kinds in every segment", () => {
+test("forest.json: 10-15 enemies in every segment, and all 3 kinds in every segment", () => {
   const perSeg = Array.from({ length: SEGMENTS }, () => []);
   for (const e of stage.enemies) perSeg[segmentOf(e.x, e.z)].push(e.kind);
   perSeg.forEach((kinds, i) => console.log(`# forest segment ${i + 1}: ${kinds.length} enemies (${[...new Set(kinds)].sort().join(", ")})`));
   perSeg.forEach((kinds, i) => {
-    assert.ok(kinds.length >= 8 && kinds.length <= 15, `segment ${i + 1} has ${kinds.length} enemies (8-15)`);
+    assert.ok(kinds.length >= 10 && kinds.length <= 15, `segment ${i + 1} has ${kinds.length} enemies (10-15)`);
     for (const k of ["mushroom", "sprout", "stump"]) assert.ok(kinds.includes(k), `segment ${i + 1} has no ${k}`);
   });
 });
