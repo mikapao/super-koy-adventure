@@ -7,7 +7,11 @@
 //     profile?: [{ s, y }, ...]       -> knots by arc length s (m), eased in/out (smoothstep) between knots
 //     y?: number                      -> flat ribbon (used when neither elev nor profile is given; default 0)
 //     openStart?, openEnd?: bool      -> ends are closed (walls) unless marked open (default false)
-//     openEdges?: [{ from, to, side }] -> side openings; from/to = arc length (m); side "left" | "right" | "both" }
+//     openEdges?: [{ from, to, side }] -> side openings; from/to = arc length (m); side "left" | "right" | "both"
+//     startCut?, endCut?: radians       -> T56 angled OPEN ends (ignored on closed ends): the end line is turned this far
+//                                          from square, so the walkable area runs from s = startK * t to
+//                                          s = length + endK * t (k = tan(cut), t = signed lateral, + = left). The end
+//                                          segments must be straight for at least hw * |k| m (gapRun platforms are). }
 // Directions: travel runs from points[0] to the last point. "left" is to the left of the direction of travel
 // seen from above with +y up in Babylon's frame (facing +z, left is -x). Local coordinates of a point:
 //   s = arc length (m) of the closest centreline point (< 0 before the start, > length past the end, measured
@@ -45,6 +49,8 @@ export function createRibbon(def) {
     def, pts, segs, length: acc, hw: def.width / 2,
     perPoint, profile, y: typeof def.y === "number" ? def.y : 0,
     openStart: !!def.openStart, openEnd: !!def.openEnd,
+    startK: def.openStart && def.startCut ? Math.tan(def.startCut) : 0,
+    endK: def.openEnd && def.endCut ? Math.tan(def.endCut) : 0,
     openEdges: (def.openEdges || []).map((e) => ({ from: Math.min(e.from, e.to), to: Math.max(e.from, e.to), side: e.side || "both" })),
   };
 }
@@ -134,9 +140,14 @@ export function ribbonLocal(rb, x, z, cands) {
   };
 }
 
-// True when the ribbon's walkable area holds local point (s, t): 0 <= s <= length and |t| <= half width.
+// T56: arc length of the start / end line at lateral offset t (0 / length unless the open end is cut at an angle).
+export const ribbonStartS = (rb, t) => (rb.startK ? rb.startK * t : 0);
+export const ribbonEndS = (rb, t) => rb.length + (rb.endK ? rb.endK * t : 0);
+
+// True when the ribbon's walkable area holds local point (s, t): between the end lines (0 <= s <= length on square
+// ends) and |t| <= half width.
 export function ribbonInside(rb, s, t) {
-  return s >= 0 && s <= rb.length && Math.abs(t) <= rb.hw;
+  return s >= ribbonStartS(rb, t) && s <= ribbonEndS(rb, t) && Math.abs(t) <= rb.hw;
 }
 
 // Is the side edge open at arc length s on side sign (+1 left, -1 right)?
@@ -152,8 +163,9 @@ export function ribbonEdgeOpen(rb, s, sign) {
 // or open end. Closed edges and ends are walls, so they do not count. Infinity when nothing is open.
 export function ribbonDistanceToEdge(rb, s, t) {
   let best = Infinity;
-  if (rb.openStart) best = Math.min(best, s);
-  if (rb.openEnd) best = Math.min(best, rb.length - s);
+  // distance to an (angled, T56) end line: the along-path distance times cos(cut)
+  if (rb.openStart) best = Math.min(best, (s - ribbonStartS(rb, t)) / Math.hypot(1, rb.startK || 0));
+  if (rb.openEnd) best = Math.min(best, (ribbonEndS(rb, t) - s) / Math.hypot(1, rb.endK || 0));
   for (const e of rb.openEdges) {
     const ds = s < e.from ? e.from - s : s > e.to ? s - e.to : 0;
     if (e.side !== "right") best = Math.min(best, Math.hypot(ds, Math.max(0, rb.hw - t)));

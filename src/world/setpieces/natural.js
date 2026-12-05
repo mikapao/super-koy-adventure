@@ -7,7 +7,7 @@
 //   - no wall pieces: ribbon edges and ends are invisible walls unless marked open (gaps, side openings,
 //     moving-platform docks); stepping stones are `disc` pieces; stairs are `obox` pieces.
 // Each piece is (params, cursor) -> { path, pieces, rail, checkpoints?, enemies?, gems?, movers?, rollers?,
-// exit, breakStart?, breakEnd?, detour? }:
+// brooks? (T56, gapRun), exit, breakStart?, breakEnd?, detour? }:
 //   path        main-path ribbons in walking order (the assembler joins them to their neighbours)
 //   pieces      everything else (side ribbons, discs, oboxes)
 //   breakStart  the section does not start with a ribbon at the cursor: the previous ribbon's end is opened
@@ -144,19 +144,51 @@ export function enemyClearing(params, cursor) {
 
 // Platforms in a line with gaps (<= 2 m) between them; the ends at each gap are open.
 // params: gaps (3), gap (1.5, 0.5-2), platform (5), width (6), walls, color.
+// T56 (all optional; without them the output is as before):
+//   angle  degrees (-25..25, default 0): every gap's two ends are cut at this angle from square (ribbon startCut /
+//          endCut), parallel, so the jump measured ALONG the path is still `gap` at every lateral offset (across its
+//          own direction the slot is gap * cos(angle)).
+//   arc    gems per gap (0-4, default 0): an arc of gems over the middle of each gap following the jump, marked
+//          `arc: true` (they float, so their y is the arc height, not a floor top).
+//   brook  true: each gap is a stream crossing; the gap is listed in `brooks` ({ x, y, z, yaw, gap, angle, width }:
+//          the gap's centre on the rail, the path heading, the jump length, the cut angle in radians, the path
+//          width) for the decor (decor/ground.js stream, decor/brook.js lips and broken-bridge posts).
+export const ARC = { lift: 1.0, end: 0.45 }; // arc peak height over the gap centre (m), and how far past each lip the end gems sit
 export function gapRun(params, cursor) {
   const W = widthOf(params);
   const gaps = clamp(Math.round(num(params.gaps, 3)), 1, 20);
   const gap = clamp(num(params.gap, 1.5), 0.5, MAX_GAP);
   const P = clamp(num(params.platform, 5), 2, 50);
+  const cutDeg = clamp(num(params.angle, 0), -25, 25);
+  const cut = params.angle !== undefined || params.brook ? { cut: round(cutDeg * DEG) } : null;
+  const nArc = clamp(Math.round(num(params.arc, 0)), 0, 4);
   const T = createTracer(cursor);
-  const path = [];
+  const path = [], gems = [], brooks = [];
   for (let i = 0; i <= gaps; i++) {
     T.line(P);
-    path.push(T.ribbon(W, { openStart: i > 0, openEnd: i < gaps, openEdges: openSides(params, P) }, look(params)));
-    if (i < gaps) T.skip(gap);
+    const ext = look(params);
+    if (cut && i > 0) ext.startCut = cut.cut;
+    if (cut && i < gaps) ext.endCut = cut.cut;
+    path.push(T.ribbon(W, { openStart: i > 0, openEnd: i < gaps, openEdges: openSides(params, P) }, ext));
+    if (i < gaps) {
+      const F = frame2(T.exit());
+      const c = F.point(gap / 2);
+      if (params.brook) brooks.push({ x: c.x, y: c.y, z: c.z, yaw: round(F.yaw), gap: round(gap), angle: cut.cut, width: round(W) });
+      // gem arc: evenly from `end` m before the near lip to `end` m past the far lip, heights on a parabola
+      const half = gap / 2 + ARC.end;
+      for (let k = 0; k < nArc; k++) {
+        const u = nArc === 1 ? 0 : -half + (2 * half * k) / (nArc - 1);
+        const h = ARC.lift * (1 - 0.55 * (u / half) ** 2);
+        const g = F.point(gap / 2 + u, 0, h);
+        gems.push({ x: g.x, y: g.y, z: g.z, arc: true });
+      }
+      T.skip(gap);
+    }
   }
-  return { path, pieces: [], rail: T.rail(), exit: T.exit(W) };
+  const out = { path, pieces: [], rail: T.rail(), exit: T.exit(W) };
+  if (gems.length) out.gems = gems;
+  if (brooks.length) out.brooks = brooks;
+  return out;
 }
 
 // Irregular round stones (disc pieces) zig-zagging a little across the path, with a gap (<= 2 m edge to edge)

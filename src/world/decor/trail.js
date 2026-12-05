@@ -40,23 +40,38 @@ function face(pos, idx, a, b, c, expect) {
 
 // Does the ribbon part's end at arc length `s` (with travel direction (tx, tz) pointing away from the ribbon when
 // `out` = +1) have walkable ground right beyond its centre? Then no deep end face is needed.
-function continues(q, out, hw, walkable) {
+// k (T56) = tan of the end's cut angle: the end line sits k * t further along at lateral offset t, so the probes
+// start from it (on a square end k = 0, as before).
+function continues(q, out, hw, walkable, k = 0) {
   if (!walkable) return false;
   for (const f of [0, 0.5, -0.5]) {
-    const x = q.x + q.tx * out * 0.4 - q.tz * f * hw, z = q.z + q.tz * out * 0.4 + q.tx * f * hw;
+    const a = out * 0.4 + k * f * hw;
+    const x = q.x + q.tx * a - q.tz * f * hw, z = q.z + q.tz * a + q.tx * f * hw;
     if (walkable(x, z, q.y)) return true;
   }
   return false;
 }
 
 // Is the gap beyond this ribbon end narrow (walkable ground again within NARROW_GAP m)?
-function narrowBeyond(q, out, hw, walkable) {
+function narrowBeyond(q, out, hw, walkable, k = 0) {
   for (let d = 0.8; d <= NARROW_GAP + 0.4; d += 0.4) {
     for (const f of [0, 0.5, -0.5]) {
-      if (walkable(q.x + q.tx * out * d - q.tz * f * hw, q.z + q.tz * out * d + q.tx * f * hw, q.y)) return true;
+      const a = out * d + k * f * hw;
+      if (walkable(q.x + q.tx * a - q.tz * f * hw, q.z + q.tz * a + q.tx * f * hw, q.y)) return true;
     }
   }
   return false;
+}
+
+// T56: along-path shift of a trail vertex at arc length s and lateral offset t on a ribbon with angled open ends, so
+// the end rows lie on the cut lines (s = startK * t, s = length + endK * t). The shear eases in over CUT_EASE m
+// before each cut end (at most half the ribbon), so rows never fold over each other. 0 on square ends.
+export const CUT_EASE = 3;
+export function cutShift(rb, s, t) {
+  if (!rb || (!rb.startK && !rb.endK)) return 0;
+  const R = Math.max(1e-6, Math.min(CUT_EASE, rb.length / 2));
+  const wS = Math.max(0, Math.min(1, (R - s) / R)), wE = Math.max(0, Math.min(1, (s - (rb.length - R)) / R));
+  return t * ((rb.startK || 0) * wS + (rb.endK || 0) * wE);
 }
 
 // Baked ambient occlusion of the trail cross-section (T43), per column (bank bottom .. bank bottom): the bank sides
@@ -84,10 +99,11 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
   const L = rb ? rb.length : S[S.length - 1].s;
   // deep end faces: only at the ribbon's real ends, and only where nothing walkable carries on
   const first = S[0], last = S[S.length - 1];
-  const capStart = rb && first.s <= 1e-6 && !continues(first, -1, hw, walkable);
-  const capEnd = rb && last.s >= L - 1e-6 && !continues(last, 1, hw, walkable);
-  const depthStart = capStart && walkable && narrowBeyond(first, -1, hw, walkable) ? NARROW_CAP_DEPTH : CAP_DEPTH;
-  const depthEnd = capEnd && walkable && narrowBeyond(last, 1, hw, walkable) ? NARROW_CAP_DEPTH : CAP_DEPTH;
+  const kS = rb ? rb.startK || 0 : 0, kE = rb ? rb.endK || 0 : 0; // T56: angled open ends
+  const capStart = rb && first.s <= 1e-6 && !continues(first, -1, hw, walkable, kS);
+  const capEnd = rb && last.s >= L - 1e-6 && !continues(last, 1, hw, walkable, kE);
+  const depthStart = capStart && walkable && narrowBeyond(first, -1, hw, walkable, kS) ? NARROW_CAP_DEPTH : CAP_DEPTH;
+  const depthEnd = capEnd && walkable && narrowBeyond(last, 1, hw, walkable, kE) ? NARROW_CAP_DEPTH : CAP_DEPTH;
   const U = [TRAIL_U.bankBottom, TRAIL_U.bankMid, TRAIL_U.edge, TRAIL_U.inner, 1 - TRAIL_U.inner, 1 - TRAIL_U.edge, 1 - TRAIL_U.bankMid, 1 - TRAIL_U.bankBottom];
   const COLS = U.length;
   // T43: edging along each side (the same cached layout edging.js draws; only known with a walk test, as there)
@@ -116,9 +132,10 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
     const near = layouts ? [edgingNear(layouts[0], q.s), edgingNear(layouts[1], q.s)] : [0, 0];
     for (let j = 0; j < COLS; j++) {
       const [t, dy] = lat[j];
-      const x = q.x + lx * t, z = q.z + lz * t;
+      const sh = cutShift(rb, q.s, t); // T56: rows near an angled end are sheared onto the cut line
+      const x = q.x + lx * t + q.tx * sh, z = q.z + lz * t + q.tz * sh;
       positions.push(x, q.y + dy, z);
-      uvs.push(U[j], q.s / TRAIL_LEN);
+      uvs.push(U[j], (q.s + sh) / TRAIL_LEN);
       const w = near[j < COLS / 2 ? 0 : 1];
       const k = AO.COL[j] * (1 - (1 - EDG[j]) * w) * (shade ? shade.at(x, z) : 1);
       colors.push(k, k, k, 1);

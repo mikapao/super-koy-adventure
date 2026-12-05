@@ -23,6 +23,7 @@
 import { platformAt } from "../logic/movers.js";
 import {
   createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonInside, ribbonEdgeOpen, ribbonDistanceToEdge, segmentBounds,
+  ribbonStartS, ribbonEndS,
 } from "./ribbon.js";
 
 const EPS = 1e-4;
@@ -34,7 +35,8 @@ const LAND_PAD = 0.25;   // a platform's top catches the feet this much further 
 const WALL_ABOVE = 3;    // ribbon walls hold while the feet are up to this far above the ribbon (jumps)
 const HANDOFF = 0.5;     // a closed ribbon edge may be crossed onto another ribbon whose surface is this close in y
 const CELL = 8;          // spatial grid cell size (m)
-const RIBBON_PAD = 2;    // ribbon segments are indexed this far beyond their half width (finds points past an end)
+const RIBBON_PAD = 2;    // ribbon segments are indexed this far beyond their half width (finds points past an end;
+                         // also covers T56 angled ends, which reach at most hw * tan(25 deg) = 1.4 m past the centre end)
 const MAX_CELLS = 200000; // a piece covering more cells than this is tested on every lookup instead
 
 // Ramp-local coordinates of (x, z): a = metres along the ramp from its `from` end, t = metres to the side.
@@ -368,7 +370,8 @@ export function createWorld(spec) {
     for (let pass = 0; pass < 3; pass++) {
       const L = localOn(rb, pos.x, pos.z);
       if (!L) return;
-      if ((L.s < 0 && rb.openStart) || (L.s > len && rb.openEnd)) return; // left through an open end
+      // left through an open end (T56: an open end may be cut at an angle, its line is s = startS(t) / endS(t))
+      if ((rb.openStart && L.s < ribbonStartS(rb, L.t)) || (rb.openEnd && L.s > ribbonEndS(rb, L.t))) return;
       const atStart = L.s < startLim && !rb.openStart, atEnd = L.s > endLim && !rb.openEnd;
       if (atStart || atEnd) {
         if (onOtherRibbon(rb, pos.x, pos.z, ribbonElevation(rb, L.s))) return;

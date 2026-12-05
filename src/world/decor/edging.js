@@ -16,7 +16,7 @@
 //     shared wood texture (textures/wood.js, grain along the length, end caps drawn as growth rings); everything else
 //     (hedges, rocks, moss, rope) points at WOOD_NEUTRAL_UV. T54: hedge puffs lie on the shared foliage texture instead
 //     (uv.v + FOLIAGE_FLAG, textures/foliage.js; the light plugin samples it, pieces.js). pieces.js divides the vertex colours by the texture mean.
-import { createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
+import { createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonEdgeOpen, ribbonInside } from "../ribbon.js";
 import { mulberry32 } from "../../logic/animals.js";
 import { tri, rgb, mix, blob, frustum, geo, wuv, capDisc, DECOR_COLORS } from "./models.js";
 import { WOOD_V, WOOD_U, WOOD_NEUTRAL_UV } from "../textures/wood.js";
@@ -25,6 +25,7 @@ import { FOLIAGE_TILE_HEDGE } from "../textures/foliage.js";
 export const WALK_DY = 0.45;  // walkable ground this close in height counts as "the path carries on"
 export const PROBE = 0.45;    // probe this far outside an edge
 export const EDGE_OUT = 0.3;  // element centre line sits this far outside the edge (the wall is at the edge)
+export const CUT_ROOM = 0.55; // T56: edging stops this far before a gapRun gap's end line (room for the broken-bridge posts)
 
 export const EDGING_COLORS = {
   log: "#9c6d4e", logDark: "#6f4a38", logEnd: "#e3c9a8", logRing: "#c9a487",
@@ -52,7 +53,7 @@ export function createWalkTest(pieces = []) {
       const rb = createRibbon(p);
       if (!rb) continue;
       rb.segs.forEach((g, i) => {
-        const bx = g.ax + g.dx * g.len, bz = g.az + g.dz * g.len, pad = rb.hw + 0.1;
+        const bx = g.ax + g.dx * g.len, bz = g.az + g.dz * g.len, pad = rb.hw * Math.hypot(1, rb.startK, rb.endK) + 0.1; // T56: angled ends reach further
         put(Math.min(g.ax, bx) - pad, Math.min(g.az, bz) - pad, Math.max(g.ax, bx) + pad, Math.max(g.az, bz) + pad, { rb, i });
       });
     } else if (p.type === "disc") {
@@ -89,7 +90,7 @@ export function createWalkTest(pieces = []) {
     }
     for (const [rb, cands] of seen) {
       const loc = ribbonLocal(rb, x, z, cands);
-      if (!loc || loc.s < 0 || loc.s > rb.length || Math.abs(loc.t) > rb.hw) continue;
+      if (!loc || !ribbonInside(rb, loc.s, loc.t)) continue; // T56: angled open ends
       if (Math.abs(ribbonElevation(rb, loc.s) - y) <= WALK_DY) return true;
     }
     return false;
@@ -120,7 +121,12 @@ export function edgingLayout(rb, side, walkable = null) {
   const def = rb.def || {};
   const L = rb.length;
   const rng = mulberry32(seedOf(rb, side));
+  // T56: at a gapRun gap end (startCut / endCut in the def, even 0) the edge on this side ends at the cut line (s =
+  // startK * t / length + endK * t at t = side * hw); leave CUT_ROOM before it.
+  const lo = def.startCut !== undefined && rb.openStart ? Math.max(0, (rb.startK || 0) * side * rb.hw + CUT_ROOM) : -Infinity;
+  const hi = def.endCut !== undefined && rb.openEnd ? Math.min(L, L + (rb.endK || 0) * side * rb.hw - CUT_ROOM) : Infinity;
   const closed = (s) => {
+    if (s < lo - 1e-9 || s > hi + 1e-9) return false;
     const c = Math.max(0, Math.min(L, s));
     if (ribbonEdgeOpen(rb, c, side)) return false;
     if (!walkable) return true;

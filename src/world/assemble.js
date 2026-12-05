@@ -105,6 +105,8 @@ export function assembleStage(json) {
 //   - a section with breakStart / breakEnd (stepping stones, stairs) opens the neighbouring ribbon end.
 // The start and the far end of the goal pad are closed ribbon ends (no wall pieces). Main-path ribbons come
 // first in `pieces` (so they are the "home" ribbon where side ribbons overlap them), then the other pieces.
+// T56: gapRun `brooks` (stream crossings, decor only) are collected into the stage's `brooks` (absent when none); a
+// ribbon end cut at an angle (endCut) travels with the ribbon it is merged into.
 const PATROL_SECTIONS = new Set(["straight", "bend", "curve"]);
 const LOOK_KEYS = ["color", "role", "bridge", "clearing", "side"];
 const sameLook = (a, b) => LOOK_KEYS.every((k) => a[k] === b[k]);
@@ -114,7 +116,7 @@ function assembleV2(json) {
   const s0 = json.start || {};
   let cursor = { x: num(s0.x, 0), y: num(s0.y, 0), z: num(s0.z, 0), yaw: num(s0.yaw, 0) };
   const F0 = frame2(cursor);
-  const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [];
+  const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [], brooks = [];
   let openNext = false; // the previous section ended with a break: the next ribbon's start is open
   const density = json.enemyDensity === undefined ? 1 : num(json.enemyDensity, 1); // roadside patrols (0 = none)
 
@@ -131,6 +133,7 @@ function assembleV2(json) {
       a.elev.push(...b.elev.slice(1));
       a.openEdges.push(...b.openEdges.map((e) => ({ ...e, from: round(e.from + La), to: round(e.to + La) })));
       a.openEnd = b.openEnd;
+      if (b.endCut !== undefined) a.endCut = b.endCut; else delete a.endCut; // T56: the merged ribbon ends where b ends
       return;
     }
     // Different widths: extend the narrower one straight into the wider one.
@@ -169,6 +172,7 @@ function assembleV2(json) {
     if (out.gems) gems.push(...out.gems);
     if (out.movers) movers.push(...out.movers);
     if (out.rollers) rollers.push(...out.rollers);
+    if (out.brooks) brooks.push(...out.brooks);
   };
 
   json.sections.forEach((sec, i) => {
@@ -215,6 +219,7 @@ function assembleV2(json) {
     spawn: json.spawn || F0.point(2),
     killY: num(json.killY, round((Number.isFinite(lowest) ? lowest : 0) - 8)),
     rail, pieces, checkpoints, enemies, gems, movers, rollers, goal,
+    ...(brooks.length ? { brooks } : {}), // T56: stream crossings at gapRun gaps (decor only)
   };
 }
 

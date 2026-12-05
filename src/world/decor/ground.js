@@ -24,7 +24,7 @@
 // Each grid cell belongs to exactly one chunk (the chunk of the rail point nearest its centre), and heights are a
 // pure function of the vertex position, so neighbouring chunks meet without seams or overlaps.
 import { tri, rgb, mix, geo } from "./models.js";
-import { createRibbon, ribbonLocal, ribbonElevation } from "../ribbon.js";
+import { createRibbon, ribbonLocal, ribbonElevation, ribbonStartS, ribbonEndS } from "../ribbon.js";
 
 export const GROUND = {
   CELL: 3,          // grid cell (m)
@@ -44,6 +44,33 @@ export const GROUND = {
   GAP_STRIP: 7,     // half width of the river strip under a narrow gap (m)
   WATER_DROP: 5,    // river surface below the rail (m): clearly below the walkable height, above the ravine bottom (T51)
 };
+
+// T56: a stream crossing the path at each `brook` gap of a gapRun (stage `brooks`, setpieces/natural.js). Seen along the
+// stream: u = metres along it from the gap centre (it runs along the gap's cut line), p = metres across it. The water
+// sits NARROW_DROP below the rail in the slot and out to just past the path edges (|u| <= uIn = hw / cos(angle) +
+// IN_PAD), then falls over FALL m to FLOOR_DROP + LOW below the rail (a little cascade off each side of the path) and
+// runs on into the forest until it nears other path (RAIL_CLEAR m from the rail beyond OTHER m of rail) or MAX m, its
+// last TAPER m sinking under the forest floor. The ground is carved into a bed (BED_DEPTH under the water within BED_IN
+// of the stream's wandering centre line, rising to SHORE_UP above it at BED_OUT); the water quads are HALF wide, so
+// the shore is where the ground comes up through them (depth buffer), as T51.
+export const BROOK = {
+  IN_PAD: 0.6, FALL: 4.5, LOW: 0.9, MAX: 34, TAPER: 5, RAIL_CLEAR: 9, OTHER: 10, STEP: 0.75,
+  BED_DEPTH: 0.6, BED_IN: 1.2, BED_OUT: 3.0, SHORE_UP: 0.6, HALF: 3.2, WANDER: 0.7,
+};
+
+// Frame of a brook def { x, y, z, yaw, gap, angle, width }: unit vectors T (path heading), N (left), D (along the
+// stream, the cut line's direction), Q (across it), uIn, and local(x, z) -> { u, p }.
+export function brookFrame(b) {
+  const tx = Math.sin(b.yaw || 0), tz = Math.cos(b.yaw || 0), nx = -tz, nz = tx, k = Math.tan(b.angle || 0), n = Math.hypot(1, k);
+  const D = [(tx * k + nx) / n, (tz * k + nz) / n], Q = [(tx - nx * k) / n, (tz - nz * k) / n];
+  const uIn = (b.width || 6) / 2 * n + BROOK.IN_PAD;
+  const local = (x, z) => { const dx = x - b.x, dz = z - b.z; return { u: dx * D[0] + dz * D[1], p: dx * Q[0] + dz * Q[1] }; };
+  return { T: [tx, tz], N: [nx, nz], D, Q, k, uIn, local };
+}
+const brookSmooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+// Water level (absolute y) at u, and the stream's centre-line wander (m across) at u.
+export const brookLevel = (b, f, u) => b.y - GROUND.NARROW_DROP - (GROUND.FLOOR_DROP + BROOK.LOW - GROUND.NARROW_DROP) * brookSmooth(f.uIn, f.uIn + BROOK.FALL, Math.abs(u));
+export const brookWander = (b, f, u) => BROOK.WANDER * Math.sin(0.31 * u + b.x * 0.7 + b.z * 0.3) * brookSmooth(f.uIn, f.uIn + 4, Math.abs(u));
 
 export const GROUND_COLORS = {
   bank: "#5cd08c", bankDark: "#46bf80", floor: ["#3fb27a", "#4cc47e", "#37a676"], floorFar: "#3a9f7e",
@@ -99,7 +126,7 @@ function footprints(p) {
     };
     return [{
       bbox: [x0 - rb.hw, z0 - rb.hw, x1 + rb.hw, z1 + rb.hw], drop, bridge: !!p.bridge,
-      dist(x, z) { const q = L(x, z); return q ? Math.hypot(Math.max(0, -q.s, q.s - rb.length), Math.max(0, q.d - rb.hw)) : Infinity; },
+      dist(x, z) { const q = L(x, z); return q ? Math.hypot(Math.max(0, ribbonStartS(rb, q.t) - q.s, q.s - ribbonEndS(rb, q.t)), Math.max(0, q.d - rb.hw)) : Infinity; },
       top(x, z) { const q = L(x, z); return ribbonElevation(rb, q ? q.s : 0); },
       dip(x, z) { const q = L(x, z); return q ? Math.min(GROUND.DIP_MAX, Math.max(0, rb.hw - q.d) * GROUND.DIP) : 0; },
     }];
@@ -143,7 +170,7 @@ function footprint(p) {
   };
 }
 
-export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
+export function createGroundField({ rail = [], pieces = [], killY = -8, brooks = [] } = {}) {
   const G = GROUND;
   // rail segments in x/z with heights, bucketed so the nearest rail point within the band is found quickly
   const segs = [];
@@ -176,6 +203,55 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
   }
   const supported = (x, z) => feet.get(x, z).some((f) => f.support !== false && f.dist(x, z) < 0.05);
 
+  // T56 streams: each brook with its frame, rail distance t and how far it runs each way (uMin < 0 < uMax).
+  const streams = [];
+  for (const b of brooks || []) {
+    const f = brookFrame(b), c = nearest(b.x, b.z);
+    if (!c) continue;
+    const reach = (dir) => {
+      let u = f.uIn + BROOK.FALL;
+      for (; u < BROOK.MAX; u += 1) {
+        const x = b.x + f.D[0] * u * dir, z = b.z + f.D[1] * u * dir, r = nearest(x, z);
+        if (!r || r.d > G.BAND - 6) break;
+        if (Math.abs(r.t - c.t) > BROOK.OTHER && r.d < BROOK.RAIL_CLEAR + BROOK.HALF) break; // other path ahead
+      }
+      return u;
+    };
+    const uMax = reach(1), uMin = -reach(-1), R = Math.max(uMax, -uMin) + BROOK.HALF;
+    streams.push({ b, f, t: c.t, uMin, uMax, box: [b.x - R, b.z - R, b.x + R, b.z + R] });
+  }
+  const streamsAt = (x, z) => streams.filter((S) => x >= S.box[0] && x <= S.box[2] && z >= S.box[1] && z <= S.box[3]);
+  // Is the rail point (x, z) inside a brook gap (no ravine there: the stream runs through)?
+  const inBrookGap = (x, z) => streams.some(({ b, f }) => {
+    const dx = x - b.x, dz = z - b.z;
+    return Math.abs(dx * f.T[0] + dz * f.T[1]) <= b.gap / 2 + 0.35 && Math.abs(dx * f.N[0] + dz * f.N[1]) < 0.5;
+  });
+  // 1 inside the stream's run, 0 at its ends (the last TAPER m sink under the floor).
+  const streamFade = (S, u) => brookSmooth(0, BROOK.TAPER, Math.min(S.uMax - u, u - S.uMin));
+  // Carved ground at (x, z) for the streams near it (Infinity: no carving).
+  function streamBed(x, z) {
+    let best = Infinity;
+    for (const S of streamsAt(x, z)) {
+      const { u, p } = S.f.local(x, z);
+      if (u < S.uMin || u > S.uMax) continue;
+      const a = Math.abs(p - brookWander(S.b, S.f, u));
+      if (a > BROOK.BED_OUT + 0.5) continue;
+      const shore = brookSmooth(BROOK.BED_IN, BROOK.BED_OUT, a);
+      const y = brookLevel(S.b, S.f, u) - BROOK.BED_DEPTH * (1 - shore) + BROOK.SHORE_UP * shore + (1 - streamFade(S, u)) * 4;
+      best = Math.min(best, y);
+    }
+    return best;
+  }
+  // Is (x, z) in a stream's bed (within margin m of its wet part)? Used to keep decor out of the water.
+  function inStream(x, z, margin = 0) {
+    for (const S of streamsAt(x, z)) {
+      const { u, p } = S.f.local(x, z);
+      if (u < S.uMin + BROOK.TAPER * 0.5 - margin || u > S.uMax - BROOK.TAPER * 0.5 + margin) continue;
+      if (Math.abs(p - brookWander(S.b, S.f, u)) < (BROOK.BED_IN + BROOK.BED_OUT) / 2 + margin) return true;
+    }
+    return false;
+  }
+
   function height(x, z) {
     const r = nearest(x, z);
     if (!r || r.d > G.BAND + G.CELL * 2) return null;
@@ -195,7 +271,7 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
     }
     if (bank > h) { h = bank; kind = "bank"; }
     // a gap of the path: the nearest rail point has no floor under it -> deep ravine
-    if (!supported(r.x, r.z)) {
+    if (!supported(r.x, r.z) && !(streams.length && inBrookGap(r.x, r.z))) { // T56: a brook gap is a stream, not a ravine
       const g = 1 - smooth(G.RAVINE_NEAR, G.RAVINE_FAR, r.d);
       if (g > 0) {
         const bottom = Math.min(r.y - G.RAVINE, killY - 4);
@@ -207,6 +283,7 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
       const e = f.dist(x, z);
       if (e <= G.REACH) h = Math.min(h, f.top(x, z) - G.EDGE_DROP + G.CLAMP_SLOPE * e - (f.dip && e === 0 ? f.dip(x, z) : 0));
     }
+    if (streams.length) h = Math.min(h, streamBed(x, z)); // T56: the stream's bed
     return { h, kind, y: r.y, d: r.d, t: r.t, edge, bridge, water: r.y - G.WATER_DROP };
   }
 
@@ -247,13 +324,14 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
       if (s.start + s.len < t0 || s.start >= t1) continue;
       for (let u = Math.max(0, Math.ceil((t0 - s.start) / step) * step); u < s.len && s.start + u < t1; u += step) {
         const x = s.ax + s.dx * u, z = s.az + s.dz * u;
-        if (!supported(x, z)) out.push({ x, z, y: s.ay + (s.by - s.ay) * (u / s.len), dx: s.dx, dz: s.dz, narrow: narrowGap(x, z, s.dx, s.dz) });
+        // T56: brook gaps get the stream instead
+        if (!supported(x, z) && !(streams.length && inBrookGap(x, z))) out.push({ x, z, y: s.ay + (s.by - s.ay) * (u / s.len), dx: s.dx, dz: s.dz, narrow: narrowGap(x, z, s.dx, s.dz) });
       }
     }
     return out;
   }
 
-  return { height, cellChunk, railBox, gapPoints, total, ok: segs.length > 0 };
+  return { height, cellChunk, railBox, gapPoints, inStream, streams, total, ok: segs.length > 0 };
 }
 
 const C = GROUND_COLORS;
@@ -333,6 +411,25 @@ export function bakeWater(field, index, size, tile = 10) {
         out.p.push(q.x, q.w, q.z); out.n.push(0, 1, 0); out.uv.push(q.x / tile, q.z / tile);
       }
       out.quads++;
+    }
+  }
+  for (const S of field.streams || []) { // T56: the stream of each brook in this chunk (by the gap's rail distance)
+    if (Math.max(0, Math.floor(S.t / size)) !== index) continue;
+    const { b, f } = S, n = Math.max(2, Math.ceil((S.uMax - S.uMin) / BROOK.STEP));
+    const row = (i) => {
+      const u = S.uMin + ((S.uMax - S.uMin) * i) / n, m = brookWander(b, f, u), y = brookLevel(b, f, u);
+      const P = (p) => [b.x + f.D[0] * u + f.Q[0] * p, y, b.z + f.D[1] * u + f.Q[1] * p];
+      return [P(m - BROOK.HALF), P(m + BROOK.HALF)];
+    };
+    let prev = row(0);
+    for (let i = 1; i <= n; i++) {
+      const cur = row(i);
+      const [A, B] = prev, [D, Cc] = cur;
+      const n0 = (A[2] - B[2]) * (D[0] - A[0]) - (A[0] - B[0]) * (D[2] - A[2]) > 0; // keep the quad facing up
+      const quad = n0 ? [A, B, Cc, A, Cc, D] : [A, D, Cc, A, Cc, B];
+      for (const q of quad) { out.p.push(q[0], q[1], q[2]); out.n.push(0, 1, 0); out.uv.push(q[0] / tile, q[2] / tile); }
+      out.quads++;
+      prev = cur;
     }
   }
   if (field.gapPoints) { // strips under gaps narrower than the grid (T51)

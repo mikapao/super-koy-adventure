@@ -41,6 +41,7 @@ export function buildStage(scene, stageJson, playerSpec) {
   const decor = decorSpec ? createDecor(scene, {
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
     density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
+    brooks: stage.brooks || [], // T56: stream crossings at gapRun gaps
   }) : null;
   // T43: the trail and edging take the canopy shade from the decor (Commander wiring).
   const ctx = { walkable: stage.pieces.some(v2) ? createWalkTest(stage.pieces) : null, shade: decor ? decor.shade : null };

@@ -6,7 +6,10 @@
 // distance from Mikoy, disabled up to 120 m, disposed beyond. Decor has no collision and is not pickable (camera and
 // shadow rays ignore it), so it never blocks anything.
 //
-// createDecor(scene, { rail, pieces, stageId, theme, density, seed, killY }) -> { items, update(x, z), counts(), dispose(), shade }
+// createDecor(scene, { rail, pieces, stageId, theme, density, seed, killY, brooks }) -> { items, update(x, z), counts(), dispose(), shade }
+//   brooks = the stage's stream crossings (T56, assemble.js `brooks`): the ground carves a stream bed through the forest
+//            (ground.js), the river mesh carries the stream, decor is kept out of the water, and the lit mesh of the
+//            gap's chunk carries the pale lip stones and broken-bridge posts (brook.js).
 //   shade = decor/shade.js canopy shade of the 3D trees (T43), baked into the ground, knolls and small plants here;
 //           pieces.js buildRibbonPart bakes it into the trail and edging when given as ctx.shade.
 //   counts() = { items, chunks, built, active, triangles (active 3D decor), ground (active ground triangles),
@@ -24,6 +27,7 @@ import { scatterDecor, decorByChunk } from "./scatter.js";
 import { bakeChunk } from "./models.js";
 import { createCanopyShade } from "./shade.js";
 import { createGroundField, bakeGround, bakeWater, groundUVs } from "./ground.js";
+import { brookGeometry } from "./brook.js";
 import { buildGroundTexture, GROUND_TILE } from "../textures/ground.js";
 import { buildWaterTexture, WATER_TILE } from "../textures/water.js";
 import { splitLayers, scatterTreeWall } from "./layers.js";
@@ -49,11 +53,24 @@ function shaftTexture(scene) {
   return t;
 }
 
-export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1, killY = -8 } = {}) {
-  const { items } = scatterDecor({ rail, pieces, seed, density, stageId });
-  const field = createGroundField({ rail, pieces, killY });
+// T56: scatter items standing in a stream are dropped; a knoll reaching into one is dropped with everything on it.
+function keepOutOfStreams(items, field) {
+  if (!field.streams.length) return items;
+  const gone = items.filter((it) => it.kind === "knoll" && field.inStream(it.x, it.z, it.r * 0.9));
+  const onGone = (it) => gone.some((k) => k.t === it.t && Math.hypot(it.x - k.x, it.z - k.z) <= k.r + 0.3);
+  return items.filter((it) => {
+    if (it.kind === "knoll") return !gone.includes(it);
+    if (gone.length && onGone(it)) return false;
+    return !field.inStream(it.x, it.z, it.kind === "tree" ? 0.7 * (it.scale || 1) : 0.3);
+  });
+}
+
+export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1, killY = -8, brooks = [] } = {}) {
+  const field = createGroundField({ rail, pieces, killY, brooks });
+  const items = keepOutOfStreams(scatterDecor({ rail, pieces, seed, density, stageId }).items, field);
   const { near, far } = splitLayers(items, { rail, pieces, field });
-  const wall = scatterTreeWall({ rail, pieces, seed, density, stageId, field });
+  let wall = scatterTreeWall({ rail, pieces, seed, density, stageId, field });
+  if (field.streams.length) wall = wall.filter((it) => !field.inStream(it.x, it.z, 1.2 * it.scale));
   // T43: soft canopy shade under every 3D tree (whole stage, so chunks meet without seams); also handed to the
   // trail and edging (returned as `shade`).
   const shade = createCanopyShade(near.filter((it) => it.kind === "tree"), { sunDir: theme.light && theme.light.sunDir });
@@ -175,6 +192,11 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
 
   function build(index) {
     const { solid, glow, earth } = bakeChunk(nearByChunk.get(index) || [], fog, { shade });
+    for (const S of field.streams) { // T56: lip stones and broken-bridge posts at the stream crossings of this chunk
+      if (Math.max(0, Math.floor(S.t / CHUNK_SIZE)) !== index) continue;
+      const bg = brookGeometry(S.b);
+      solid.p.push(...bg.p); solid.n.push(...bg.n); solid.c.push(...bg.c); solid.uv.push(...bg.uv);
+    }
     const ground = bakeGround(field, index, CHUNK_SIZE, fog, { shade });
     const decorTris = solid.p.length / 9 + glow.p.length / 9 + earth.p.length / 9;
     const painted = { p: earth.p.concat(ground.p), n: earth.n.concat(ground.n), c: earth.c.concat(ground.c) };

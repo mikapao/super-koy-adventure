@@ -62,3 +62,17 @@ T45 dappled leaf light + faint glade light shafts (High only); T47 see-through d
 7. Dappled light on the trail and the occasional faint light beam in glades: calm, not distracting.
 8. On curves, logs/stumps/trunks between the camera and Mikoy fade so she stays visible.
 9. Load: how long until the forest appears, and does it look washed out for the first seconds?
+
+## Round 3 (2026-12-05): what changed
+T49 phone lighting profile (freeze fix); T50 no sprint button (sprint motion at walk speed); T51 water in gaps; T52 crystal
+totem checkpoints (pale -> glowing blue); T53 wood texture; T54 leaf texture on canopies/hedges/far trees; T55 forest BGM +
+ambience (public/audio/forest/); T56 obvious gaps: angled 16-22 degrees, a stream crossing the forest at each gap, pale stone
+lips, broken bridge posts, 3-gem arc over each jump (forest gems 28 -> 70). Jump distance along the path unchanged (1.2-1.6 m).
+
+## Round 3 play-test checklist (owner)
+1. Gaps are obvious from a distance (stream, pale edges, posts) and the jump feels the same as before.
+2. The middle arc gem needs a jump; collecting arc gems feels fun, not fiddly. Is 3 per gap (70 total) right?
+3. Leaves and wood look good up close; no shimmering at a distance.
+4. Music and ambience loop without a gap; pause fades them out.
+5. Crystal totems light up when reached.
+6. Phone: no freeze, fps on High (`?stats`), load time.

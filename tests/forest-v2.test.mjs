@@ -42,8 +42,19 @@ test("forest.json is a version 2 stage with 5 checkpoints and a goal", () => {
 
 test("forest.json: 20-30 gems, every gem on walkable ground", () => {
   const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: stage.movers || [] });
-  assert.ok(stage.gems.length >= 20 && stage.gems.length <= 30, `gem count ${stage.gems.length} (20-30)`);
-  const off = stage.gems.filter((g) => {
+  // T56: gems with arc: true are the mid-air jump arcs over gaps (3 per gapRun gap) and float on purpose.
+  const ground = stage.gems.filter((g) => !g.arc), arcGems = stage.gems.filter((g) => g.arc);
+  assert.ok(ground.length >= 20 && ground.length <= 30, `ground gem count ${ground.length} (20-30)`);
+  const gapTotal = raw.sections.filter((s) => s.type === "gapRun" && s.arc === 3).reduce((n, s) => n + s.gaps, 0);
+  assert.equal(arcGems.length, 3 * gapTotal, `arc gems ${arcGems.length}, want 3 per gap (${gapTotal} gaps)`);
+  assert.equal(stage.brooks.length, gapTotal, "one brook (gap centre) per arc gap");
+  const far = arcGems.filter((g) => !stage.brooks.some((b) => Math.hypot(g.x - b.x, g.z - b.z) <= 1.5));
+  assert.equal(far.length, 0, `arc gems more than 1.5 m from a gap centre: ${far.map((g) => `(${g.x.toFixed(1)}, ${g.z.toFixed(1)})`).join(" ")}`);
+  for (const b of stage.brooks) {
+    const n = arcGems.filter((g) => Math.hypot(g.x - b.x, g.z - b.z) <= 1.5).length;
+    assert.equal(n, 3, `gap at (${b.x.toFixed(1)}, ${b.z.toFixed(1)}) has ${n} arc gems`);
+  }
+  const off = ground.filter((g) => {
     const gh = world.groundHeight(g.x, g.z, g.y + 1);
     return !Number.isFinite(gh) || Math.abs(g.y - gh) > 0.05;
   });
