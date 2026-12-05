@@ -96,3 +96,5 @@
 | 2026-12-05 | T52 done; before T53 | | |
 | 2026-12-05 | T53 built | | |
 | 2026-12-05 | T53 done; before T54 | | |
+| 2026-12-05 | 5h 85%%: run T55 (small) before T54 (after reset) | 5h 85%%, weekly 58%% | |
+| 2026-12-05 | T55 done (Commander review); STOP until 5h reset; next: T55 tests, T54 | | |

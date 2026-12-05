@@ -1,0 +1,123 @@
+// Stage music + looping ambience (T55). Web Audio buffer loops (gapless), fed through the sfx master gain
+// so Sound Off mutes everything and the SFX stay on top. The top half is pure and works in Node.
+
+export const MUSIC_VOLUME = 0.35;
+export const AMBIENCE_VOLUME = 0.5;
+export const FADE_IN = 1.5; // seconds
+export const FADE_OUT = 0.6;
+
+// Files for a stage: public/audio/<stageId>/bgm.mp3 and ambience.mp3 (null for a bad id).
+export function audioPaths(stageId, base = "/") {
+  if (typeof stageId !== "string" || !/^[a-z0-9_-]+$/i.test(stageId)) return null;
+  return { bgm: `${base}audio/${stageId}/bgm.mp3`, ambience: `${base}audio/${stageId}/ambience.mp3` };
+}
+
+// Gain at time t of a linear fade from `from` to `to` over `dur` seconds (clamped).
+export function fadeValue(from, to, t, dur) {
+  if (dur <= 0 || t >= dur) return to;
+  if (t <= 0) return from;
+  return from + (to - from) * (t / dur);
+}
+
+// Offset (seconds) into a looping buffer after `elapsed` seconds of playing from `offset`.
+export function loopOffset(offset, elapsed, duration) {
+  return duration > 0 ? (((offset + elapsed) % duration) + duration) % duration : 0;
+}
+
+// sfx = the object from createSfx (needs getContext() and getOutput()). Every call is a safe no-op without audio.
+export function createMusic(sfx, base = "/") {
+  const TRACKS = [["bgm", MUSIC_VOLUME], ["ambience", AMBIENCE_VOLUME]];
+  let stageId = null;
+  let token = 0; // bumps on every start/stop so late loads are dropped
+  let want = false; // should be audible (playing, not paused)
+  let tracks = []; // { buffer, vol, gain, src, startedAt, offset }
+
+  function begin(tr) {
+    const ctx = sfx.getContext();
+    if (!ctx || !tr.buffer || tr.src) return;
+    const src = ctx.createBufferSource();
+    src.buffer = tr.buffer;
+    src.loop = true;
+    src.connect(tr.gain);
+    src.start(0, tr.offset);
+    tr.src = src;
+    tr.startedAt = ctx.currentTime;
+  }
+  function fadeTo(tr, target, dur) {
+    const ctx = sfx.getContext();
+    if (!ctx) return;
+    const g = tr.gain.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(target, now + dur);
+  }
+  function halt(tr, delay) {
+    const ctx = sfx.getContext();
+    const src = tr.src;
+    if (!src || !ctx) return;
+    tr.offset = loopOffset(tr.offset, ctx.currentTime - tr.startedAt, tr.buffer.duration);
+    tr.src = null;
+    try { src.stop(ctx.currentTime + delay); } catch (e) { /* ignore */ }
+  }
+  function fadeIn() {
+    want = true;
+    for (const tr of tracks) { begin(tr); fadeTo(tr, tr.vol, FADE_IN); }
+  }
+  async function load(url, ctx) {
+    try {
+      const res = await fetch(url);
+      const type = res.headers.get("content-type") || "";
+      if (!res.ok || type.includes("text/html")) return null; // missing file (dev server answers with the page)
+      return await ctx.decodeAudioData(await res.arrayBuffer());
+    } catch (e) { return null; }
+  }
+
+  return {
+    // Load (once per stage) and fade in. Safe to call before the first tap: it waits for the audio context.
+    async start(id) {
+      if (id === stageId && tracks.length) { fadeIn(); return; }
+      this.stop(true);
+      const paths = audioPaths(id, base);
+      if (!paths) return;
+      const my = ++token;
+      stageId = id;
+      want = true;
+      let ctx = sfx.getContext();
+      for (let i = 0; !ctx && i < 600; i++) { // wait up to ~5 min for the first tap
+        await new Promise((r) => setTimeout(r, 500));
+        if (my !== token) return;
+        ctx = sfx.getContext();
+      }
+      if (!ctx) return;
+      const buffers = await Promise.all(TRACKS.map(([k]) => load(paths[k], ctx)));
+      if (my !== token) return;
+      tracks = TRACKS.map(([, vol], i) => {
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        gain.connect(sfx.getOutput());
+        return { buffer: buffers[i], vol, gain, src: null, startedAt: 0, offset: 0 };
+      });
+      if (want) fadeIn();
+    },
+    // Pause / stage clear: fade out and remember the position.
+    fadeOut(dur = FADE_OUT) {
+      want = false;
+      for (const tr of tracks) { fadeTo(tr, 0, dur); halt(tr, dur + 0.05); }
+    },
+    resume() { if (tracks.length) fadeIn(); else want = !!stageId; },
+    // Leave the stage: fade out and forget the decoded buffers.
+    stop(immediate = false) {
+      token++;
+      want = false;
+      const old = tracks;
+      tracks = [];
+      stageId = null;
+      const dur = immediate ? 0.05 : FADE_OUT;
+      for (const tr of old) {
+        fadeTo(tr, 0, dur);
+        halt(tr, dur + 0.05);
+        setTimeout(() => { try { tr.gain.disconnect(); } catch (e) { /* ignore */ } }, (dur + 0.2) * 1000);
+      }
+    },
+  };
+}

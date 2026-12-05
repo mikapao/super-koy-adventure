@@ -97,6 +97,8 @@ export function createSfx(storage = null) {
   const api = {
     unlock,
     play,
+    getContext: () => ctx, // for the music module (T55); null until the first tap
+    getOutput: () => master,
     isMuted: () => muted,
     setMuted(b) { muted = !!b; saveMuted(storage, muted); applyVolume(); },
     toggleMuted() { api.setMuted(!muted); return muted; },

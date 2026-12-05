@@ -31,6 +31,7 @@ import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from
 import { createTitle } from "./ui/title.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
+import { createMusic } from "./audio/music.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
@@ -177,6 +178,7 @@ async function boot() {
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
   const sfx = createSfx((() => { try { return window.localStorage; } catch (e) { return null; } })());
+  const music = createMusic(sfx, import.meta.env.BASE_URL);
   // Browsers only allow sound after a tap / key press.
   for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, () => sfx.unlock(), { capture: true });
   // Soft tick on every menu button.
@@ -216,6 +218,7 @@ async function boot() {
   }
 
   function unloadStage() {
+    music.stop();
     if (enemies) { enemies.dispose(); enemies = null; }
     if (gems) { gems.dispose(); gems = null; }
     if (animals) { animals.dispose(); animals = null; }
@@ -302,6 +305,7 @@ async function boot() {
     if (new URLSearchParams(location.search).has("stats")) console.log(`[Super Koy] shaders warmed: ${warm.checks} checks in ${warm.ms} ms${warm.pending ? ` (${warm.pending} not ready)` : ""}`);
     if (stage !== loading) return; // the player left during the warm-up
     setState("playing");
+    music.start(stage.id);
   }
 
   // Pillars stand ~2 m beside the path (on the side the checkpoint point already leans to, left of the
@@ -320,6 +324,7 @@ async function boot() {
   function pause() {
     if (state !== "playing") return;
     setState("paused");
+    music.fadeOut();
     hud.showPause();
   }
   function resume() {
@@ -327,6 +332,7 @@ async function boot() {
     hud.hidePause();
     takeShootPress(); // drop a Shoot tap made while paused (T39 review)
     setState("playing");
+    music.resume();
   }
 
   // Esc toggles pause while playing (the pause menu handles Esc itself while it is open).
@@ -560,6 +566,7 @@ async function boot() {
       const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
       recordGems(progress, stage.id, found);
       sfx.clear();
+      music.fadeOut(1.2);
       setState("clear");
       clearScreen.show({ hasNext: !!nextStage(stage.id), gemsFound: found, gemsTotal: total });
     }
