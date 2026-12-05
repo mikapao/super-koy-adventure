@@ -243,6 +243,7 @@ async function boot() {
     clearScreen.hide();
     setState("title");
     title.show(message);
+    music.start("title"); // T58: title music (waits for the first tap if the audio context does not exist yet)
   }
 
   // ---- T57: fades. Timings are logged with ?stats. ----
@@ -276,7 +277,7 @@ async function boot() {
   async function startStage(id, fromBlack = false) {
     if (busy) return;
     busy = true;
-    if (!fromBlack) { logT("start: fade out"); await fader.fadeOut(FADE_MS); }
+    if (!fromBlack) { logT("start: fade out"); music.fadeOut(FADE_MS / 1000); await fader.fadeOut(FADE_MS); } // title music fades with the screen
     fader.showLoading(true);
     logT("start: loading");
     let data;

@@ -4,7 +4,7 @@ import { CreatePolyhedron } from "@babylonjs/core/Meshes/Builders/polyhedronBuil
 import "@babylonjs/core/Meshes/instancedMesh"; // side effect: mesh.createInstance()
 import { createGemState, collectGems, gemsNear, gemMotion, GEM } from "../logic/gems.js";
 import { ACTIVE_RANGE } from "../world/chunks.js";
-import { shadowCaster } from "../world/pieces.js";
+import { shadowCaster, seeThrough } from "../world/pieces.js";
 
 // Faceted crystal gems drawn from stage.gemDefs. One source mesh, one instance per gem; only gems within the
 // chunk streaming range of Mikoy are enabled. Collected gems are hidden for the rest of the run.
@@ -12,12 +12,15 @@ import { shadowCaster } from "../world/pieces.js";
 export function createGems(scene, defs, theme, onCollect) {
   const state = createGemState(defs);
   const mat = new StandardMaterial("gem-mat", scene);
-  const c = Color3.FromHexString(theme.gem);
-  mat.diffuseColor = c;
-  mat.emissiveColor = c.scale(0.55);
-  mat.specularColor = new Color3(1, 1, 1);
-  mat.specularPower = 32;
-  const source = CreatePolyhedron("gem-src", { type: 1, size: 0.3 }, scene); // octahedron, flat-shaded facets
+  // T58: glossy gold (the stage theme colour only tints the pickup sparkles now): warm gold base, a little emissive so
+  // it reads in shade, and a tight bright specular for the sheen on each facet.
+  const gold = Color3.FromHexString("#f5c542");
+  mat.diffuseColor = gold;
+  mat.emissiveColor = gold.scale(0.35);
+  mat.specularColor = new Color3(1, 0.95, 0.8);
+  mat.specularPower = 96;
+  seeThrough(mat); // T49: the light plugin from the start (never cloned)
+  const source = CreatePolyhedron("gem-src", { type: 1, size: 0.21 }, scene); // octahedron, flat-shaded facets; T58: 0.7 x the old 0.3
   source.scaling.y = 1.5;
   source.bakeCurrentTransformIntoVertices();
   source.material = mat;

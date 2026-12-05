@@ -12,7 +12,7 @@
 #ui .hud { position: absolute; inset: 0; pointer-events: none; }
 #ui .hearts { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 6px; font-size: 48px; line-height: 1; color: var(--ui-heart, #ff0076); text-shadow: 0 2px 4px rgba(0,0,0,.25); }
 #ui .gemcount { position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 58px); align-items: center; gap: 10px; padding: 4px 18px 4px 12px; border-radius: 28px; background: color-mix(in srgb, var(--ui-deep, #300076) 65%, transparent); color: #fff; font-size: 34px; font-weight: bold; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,.35); transform-origin: left center; }
-#ui .gemcount .gem-icon { color: var(--ui-title, #cd0076); font-size: 34px; text-shadow: 0 0 6px rgba(255,255,255,.6); }
+#ui .gemcount .gem-icon { color: #f5c542; font-size: 34px; text-shadow: 0 0 6px rgba(255,236,160,.8), 0 1px 0 #9a5b0a; }
 #ui .gemcount.pop { animation: gem-pop .4s ease-out; }
 @keyframes gem-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 #ui .heart.empty { color: rgba(255,255,255,.7); }
@@ -21,7 +21,16 @@
 @media (max-height: 520px) {
   #ui .screen.pause { gap: 10px; }
   #ui .screen.pause h1 { font-size: 40px; margin: 0; }
-  #ui .screen.pause .btn { min-height: 64px; }
+}
+/* T58: the pause-menu buttons are about 28% smaller (still >= 56 px tall touch targets). */
+#ui .screen.pause { gap: 14px; }
+#ui .screen.pause h1 { font-size: 42px; margin: 0 0 4px; }
+#ui .screen.pause .btn { min-width: 58px; min-height: 58px; padding: 0 28px; font-size: 20px; border-radius: 29px; border-width: 3px; }
+#ui .screen.pause .btn.big { min-width: 175px; font-size: 26px; }
+@media (max-height: 520px) {
+  #ui .screen.pause { gap: 8px; }
+  #ui .screen.pause h1 { font-size: 32px; margin: 0; }
+  #ui .screen.pause .btn { min-height: 56px; }
 }
 
 /* T57: key-art title screen, gold buttons, black fader + loading mark. */

@@ -6,9 +6,11 @@ export const AMBIENCE_VOLUME = 0.5;
 export const FADE_IN = 1.5; // seconds
 export const FADE_OUT = 0.6;
 
-// Files for a stage: public/audio/<stageId>/bgm.mp3 and ambience.mp3 (null for a bad id).
+// Files for a stage: public/audio/<stageId>/bgm.mp3 and ambience.mp3 (null for a bad id). The id "title" is the title
+// screen: public/audio/title/title.mp3.
 export function audioPaths(stageId, base = "/") {
   if (typeof stageId !== "string" || !/^[a-z0-9_-]+$/i.test(stageId)) return null;
+  if (stageId === "title") return { bgm: `${base}audio/title/title.mp3`, ambience: null }; // T58: title screen music, no ambience
   return { bgm: `${base}audio/${stageId}/bgm.mp3`, ambience: `${base}audio/${stageId}/ambience.mp3` };
 }
 
@@ -68,6 +70,7 @@ export function createMusic(sfx, base = "/") {
     for (const tr of tracks) { begin(tr); fadeTo(tr, tr.vol, FADE_IN); }
   }
   async function load(url, ctx) {
+    if (!url) return null;
     try {
       const res = await fetch(url);
       const type = res.headers.get("content-type") || "";
