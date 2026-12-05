@@ -34,6 +34,7 @@ export function createMusic(sfx, base = "/") {
   let token = 0; // bumps on every start/stop so late loads are dropped
   let want = false; // should be audible (playing, not paused)
   let tracks = []; // { buffer, vol, gain, src, startedAt, offset }
+  let hold = false; // T57: loaded but kept silent until play() is called
 
   function begin(tr) {
     const ctx = sfx.getContext();
@@ -77,9 +78,12 @@ export function createMusic(sfx, base = "/") {
 
   return {
     // Load (once per stage) and fade in. Safe to call before the first tap: it waits for the audio context.
-    async start(id) {
-      if (id === stageId && tracks.length) { fadeIn(); return; }
+    // The returned promise resolves when the buffers are ready (a missing file just gives silence, never an error).
+    // opts.hold: stay silent after loading until play() (T57: the loading screen waits for this promise).
+    async start(id, opts = {}) {
+      if (id === stageId && tracks.length) { if (!opts.hold) fadeIn(); return; }
       this.stop(true);
+      hold = !!opts.hold;
       const paths = audioPaths(id, base);
       if (!paths) return;
       const my = ++token;
@@ -100,8 +104,10 @@ export function createMusic(sfx, base = "/") {
         gain.connect(sfx.getOutput());
         return { buffer: buffers[i], vol, gain, src: null, startedAt: 0, offset: 0 };
       });
-      if (want) fadeIn();
+      if (want && !hold) fadeIn();
     },
+    // End of a held start: fade in now (or as soon as the buffers arrive).
+    play() { hold = false; if (tracks.length && want) fadeIn(); },
     // Pause / stage clear: fade out and remember the position.
     fadeOut(dur = FADE_OUT) {
       want = false;

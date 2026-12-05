@@ -23,3 +23,28 @@
   #ui .screen.pause h1 { font-size: 40px; margin: 0; }
   #ui .screen.pause .btn { min-height: 64px; }
 }
+
+/* T57: key-art title screen, gold buttons, black fader + loading mark. */
+#ui .screen.title { display: block; background: #12061f; overflow: hidden; }
+#ui .title .keyart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 25%; user-select: none; pointer-events: none; }
+#ui .title .title-main { position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); flex-direction: column; align-items: stretch; gap: 16px; }
+#ui .title .stage-panel { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); max-width: calc(100vw - 40px); grid-template-columns: repeat(2, auto); gap: 12px; padding: 16px; border-radius: 34px; border: 5px solid #9a5b0a; background: rgba(48, 0, 90, 0.82); box-shadow: 0 0 0 3px #ffe27a, 0 10px 24px rgba(20, 0, 40, .6); }
+#ui .title .note { position: absolute; right: max(28px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); padding: 8px 20px; border-radius: 24px; background: rgba(48, 0, 90, .8); color: #ffe27a; }
+#ui .btn.gold { background: linear-gradient(#fff0a0, #f5b82e 55%, #d98c12); border: 4px solid #9a5b0a; color: #4a1a7a; font-weight: 800; letter-spacing: .5px; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); box-shadow: 0 5px 0 #4a1a7a, 0 9px 16px rgba(30, 0, 60, .55); }
+#ui .btn.gold.big { min-width: 260px; font-size: 40px; }
+#ui .btn.gold:focus, #ui .btn.gold.focus { border-color: #fff; box-shadow: 0 5px 0 #4a1a7a, 0 0 0 5px #fff, 0 0 18px 8px rgba(255, 226, 122, .8); }
+#ui .btn.gold:disabled, #ui .btn.gold.locked { background: linear-gradient(#d8d2c0, #a8a08a); border-color: #7a735f; color: #6f6857; text-shadow: none; box-shadow: 0 5px 0 #5a5470, 0 9px 16px rgba(30, 0, 60, .4); }
+#ui .btn.gold.stage { background: linear-gradient(#fff0a0, #f5b82e 55%, #d98c12); font-size: 24px; padding: 0 24px; }
+#ui .btn.gold.stage:disabled, #ui .btn.gold.stage.locked { background: linear-gradient(#d8d2c0, #a8a08a); }
+#ui .btn.gold.back { grid-column: auto; }
+@media (max-height: 520px) {
+  #ui .title .title-main { gap: 10px; right: max(20px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  #ui .btn.gold.big { min-width: 200px; font-size: 32px; }
+  #ui .title .btn.gold { padding: 0 24px; }
+  #ui .title .stage-panel { padding: 10px; gap: 10px; }
+}
+.fader { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+.fader .loading { display: none; align-items: center; gap: 16px; font-family: system-ui, sans-serif; font-size: 30px; color: #ffe27a; letter-spacing: 1px; }
+.fader .loading.on { display: flex; }
+.fader .loading-star { font-size: 44px; display: inline-block; animation: loading-spin 2.2s linear infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }

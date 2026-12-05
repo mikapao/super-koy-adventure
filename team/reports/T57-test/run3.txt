@@ -1,0 +1,43 @@
+PASS | 1 boot early: fader black (opacity 1) or title not yet shown | opacity=nofader
+PASS | 1 boot: title ready log | 
+PASS | 1 boot: title visible (fade in done) | 
+PASS | 1 boot: fader transparent after fade | opacity=0
+PASS | 1 boot: Start and Stages visible | Start,Stages
+panel: forest:ok snow:disabled/locked candy:disabled/locked undefined:ok
+PASS | 6 panel: snow and candy locked+disabled | forest:ok snow:disabled/locked candy:disabled/locked undefined:ok
+PASS | 6 panel: clicking locked stage starts nothing | opacity=0
+PASS | 6 panel: Back closes panel | 
+PASS | 6 panel: Esc closes panel | 
+PASS | 2 start: black during loading | opacity=1
+PASS | 2 start: fade in done | 
+PASS | 2 start: fader transparent and non-blocking | opacity=0 pe=none
+PASS | 7 repeated taps: exactly one load started | fadeout=1 ready=1
+[Super Koy] t=12207ms start: fade out
+[Super Koy] t=12940ms start: loading
+[Super Koy] shaders warmed: 1757 checks in 8297 ms
+[Super Koy] t=46555ms start: ready
+[Super Koy] t=47638ms start: fade in done
+PASS | 2 game state playing | 
+PASS | 2 pause button clickable | 
+PASS | 2 state paused after tap | 
+leave sample 0 0 77347
+leave sample 5 1 78466
+leave sample 10 0 79943
+leave sample 15 0 80311
+leave sample 20 0 80910
+PASS | 3 leave: fades to black (max opacity >=0.99, saw intermediate) | max=1 mid=true
+PASS | 3 leave: title visible log | 
+PASS | 3 leave: title buttons visible, fader clear | 
+PASS | 3 second start: fade in done | 
+PASS | 3 second start: state playing, fader clear | 
+[Super Koy] t=81420ms start: fade out
+[Super Koy] t=82160ms start: loading
+[Super Koy] shaders warmed: 1757 checks in 160 ms
+[Super Koy] t=93467ms start: ready
+[Super Koy] t=94209ms start: fade in done
+teleport to rail end [-851.392791,0,4817.549277]
+FAIL | 4 stage clear reached by teleport | state=playing
+---- console/page errors ----
+log: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico
+log: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico
+TOTAL 21 pass, 1 fail

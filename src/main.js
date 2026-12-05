@@ -29,6 +29,7 @@ import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
+import { createFader } from "./ui/fade.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
 import { createMusic } from "./audio/music.js";
@@ -53,6 +54,7 @@ import { PALETTES } from "./world/themes.js";
   root.setProperty("--ui-heart", hot);
 }
 
+const fader = createFader(); // black from the very first frame; the title fades in from it (T57)
 const stats = createStats(0); // 0 = page-open time on the performance clock
 const canvas = document.getElementById("game");
 const { engine, scene } = createEngine(canvas);
@@ -196,20 +198,20 @@ async function boot() {
   const padEdges = createPadEdges();
 
   // ---- Screens ----
-  const title = createTitle({ isUnlocked: (id) => isUnlocked(progress, id), onPlay: (id) => startStage(id) });
+  const title = createTitle({ isUnlocked: (id) => isUnlocked(progress, id), onPlay: (id) => startStage(id), base: import.meta.env.BASE_URL });
   const hud = createHud({
     max: health.max,
     onPause: () => pause(),
     onResume: () => resume(),
-    onTitle: () => toTitle(),
+    onTitle: () => leaveToTitle(),
     isMuted: () => sfx.isMuted(),
     onToggleSound: () => sfx.toggleMuted(),
     getGraphics: () => graphics,
     onToggleGraphics: () => setGraphics(graphics === "high" ? "low" : "high", true),
   });
   const clearScreen = createStageClear({
-    onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else toTitle(); },
-    onTitle: () => toTitle(),
+    onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else leaveToTitle(); },
+    onTitle: () => leaveToTitle(),
   });
 
   function setState(s) {
@@ -243,15 +245,56 @@ async function boot() {
     title.show(message);
   }
 
-  async function startStage(id) {
+  // ---- T57: fades. Timings are logged with ?stats. ----
+  const FADE_MS = 700;
+  const logT = new URLSearchParams(location.search).has("stats") ? (m) => console.log(`[Super Koy] t=${Math.round(performance.now())}ms ${m}`) : () => {};
+  const nextFrames = (n) => new Promise((resolve) => { const f = () => (--n <= 0 ? resolve() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+  let busy = false; // a fade / load is running: taps on the menus are ignored meanwhile
+
+  async function bootTitle() {
+    toTitle();
+    await title.ready();
+    logT("boot: title ready, fade in");
+    await fader.fadeIn(FADE_MS);
+    logT("boot: title visible");
+  }
+
+  // Pause -> title, stage clear -> title: fade to black, unload, show the title, fade in.
+  async function leaveToTitle(message) {
+    if (busy) return;
+    busy = true;
+    logT("leave: fade out");
+    await fader.fadeOut(FADE_MS);
+    toTitle(message);
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+    logT("leave: title visible");
+  }
+
+  // fromBlack: the screen is already black (the ?stage= direct load), so skip the fade out.
+  async function startStage(id, fromBlack = false) {
+    if (busy) return;
+    busy = true;
+    if (!fromBlack) { logT("start: fade out"); await fader.fadeOut(FADE_MS); }
+    fader.showLoading(true);
+    logT("start: loading");
     let data;
     try {
       data = await fetchStage(id);
     } catch (e) {
       toTitle("Coming soon!");
+      fader.showLoading(false);
+      await nextFrames(2);
+      await fader.fadeIn(FADE_MS);
+      busy = false;
       return;
     }
     unloadStage();
+    // Music starts loading now (silent, held) while the stage builds. Without an audio context yet (no tap so far) it
+    // would only wait for one, so it is not waited for.
+    const musicLoad = music.start(id, { hold: true });
+    const musicReady = sfx.getContext() ? musicLoad : null;
     title.hide();
     clearScreen.hide();
     hud.hidePause();
@@ -303,9 +346,19 @@ async function boot() {
     } catch (e) { console.warn("[Super Koy] shader warm-up sample failed", e); }
     const warm = await warmShaders(scene, { shadows: nearShadows, samples });
     if (new URLSearchParams(location.search).has("stats")) console.log(`[Super Koy] shaders warmed: ${warm.checks} checks in ${warm.ms} ms${warm.pending ? ` (${warm.pending} not ready)` : ""}`);
-    if (stage !== loading) return; // the player left during the warm-up
+    if (stage !== loading) { busy = false; return; } // the player left during the warm-up
+    // The music loads in parallel with the build above; wait for it (at most 8 s, and not at all when there is no audio
+    // context yet, e.g. a direct ?stage= load before any tap), then show the first frame and fade in.
+    if (musicReady) await Promise.race([musicReady, new Promise((r) => setTimeout(r, 8000))]);
+    if (stage !== loading) { busy = false; return; }
     setState("playing");
-    music.start(stage.id);
+    await nextFrames(3); // let a real frame of the stage render under the black
+    logT("start: ready");
+    fader.showLoading(false);
+    music.play();
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+    logT("start: fade in done");
   }
 
   // Pillars stand ~2 m beside the path (on the side the checkpoint point already leans to, left of the
@@ -616,8 +669,8 @@ async function boot() {
   // ---- Start ----
   unloadStage();
   const direct = new URLSearchParams(location.search).get("stage");
-  if (direct) startStage(direct);
-  else toTitle();
+  if (direct) startStage(direct, true);
+  else bootTitle();
 }
 
 // T49: Mikoy's shadow on phones: head + ears, body / skirt and legs as one low-poly mesh (~130 triangles) that follows
