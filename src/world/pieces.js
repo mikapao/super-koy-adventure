@@ -454,35 +454,250 @@ export function buildPiece(scene, piece, theme, index = 0, ctx = {}) {
   return mesh;
 }
 
-// Checkpoint: a small stone pillar in the theme's checkpoint colour until the player passes it, then its lit colour.
-// Visual only (no collision, not pickable). Returns { x, y, z, radius, lit, setLit(on), meshes }.
+// ---- Checkpoint: crystal totem (T52) ----
+// Our own low-poly stone totem: a stepped base (sunk 1 m, so it still stands on something just off the path), a carved
+// middle (core with four corner posts, so the panels read as recessed), a flaring cup on top, faint carved runes
+// (zigzag band on the base, small glyphs on the step, chevrons on the panels, a frame on each cup face) and a crystal
+// floating above the cup that slowly turns and bobs. Inactive: pale blue crystal, dull dark runes. Active (passed): the
+// crystal glows bright blue and the runes glow softly, after one gentle swell (CP_LOOK.pulse seconds, no flashing).
+// Three meshes per checkpoint (stone, runes, crystal; ~0.45k triangles). Materials: the stone one is shared per scene;
+// runes and crystal get their own per checkpoint (same shader defines, so one compiled shader each) and only their
+// colours change at play time, never their defines: nothing compiles when a checkpoint lights up (T49).
+// Visual only (no collision, not pickable). Returns { x, y, z, radius, lit, setLit(on), placeBeside(nx, nz, dist), meshes }.
+const CP_LOOK = {
+  stone: [0.5, 0.48, 0.57], // cool lavender grey
+  runeOff: ["#353d52", "#1c2538"], // [diffuse, emissive]: dark carved grooves
+  runeOn: ["#3a4a66", "#58c4f4"], // soft blue glow
+  crystalOff: ["#000000", "#9cc4e4"], // pale blue (the crystal is unlit: emissive only, facets from vertex colours)
+  crystalOn: ["#000000", "#6fe8ff"], // bright blue
+  crystalY: 2.52, bob: 0.07, spin: 0.6, pulse: 1.4, swell: 0.22,
+};
+
+// Adds a flat polygon (3 or 4 points, in order around it) facing the side of `hint`, with one normal and colour.
+function cpFace(g, pts, hint, col) {
+  const [A, B, C] = pts;
+  const u = [A[0] - B[0], A[1] - B[1], A[2] - B[2]], v = [C[0] - B[0], C[1] - B[1], C[2] - B[2]];
+  let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const flip = n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0;
+  const len = Math.hypot(n[0], n[1], n[2]) || 1;
+  n = n.map((k) => (flip ? -k : k) / len);
+  const b = g.positions.length / 3;
+  for (const p of pts) {
+    g.positions.push(p[0], p[1], p[2]);
+    g.normals.push(n[0], n[1], n[2]);
+    if (g.colors) g.colors.push(col[0], col[1], col[2], 1);
+  }
+  const tri = (a, c, d) => (flip ? g.indices.push(b + a, b + d, b + c) : g.indices.push(b + a, b + c, b + d));
+  tri(0, 1, 2);
+  if (pts.length === 4) tri(0, 2, 3);
+}
+// Side k (0..3) of a square frustum: outward direction and the direction to its right.
+const cpSide = (k) => { const a = k * Math.PI / 2; return { out: [Math.sin(a), 0, Math.cos(a)], right: [Math.cos(a), 0, -Math.sin(a)] }; };
+// A point on side k of the layer { y0, y1, h0, h1 } (half widths at the bottom / top): s in -1..1 across, at height y,
+// pushed `lift` metres out of the face.
+function cpOnSide(L, k, s, y, lift = 0) {
+  const { out, right } = cpSide(k);
+  const h = L.h0 + (L.h1 - L.h0) * ((y - L.y0) / (L.y1 - L.y0));
+  const cx = L.cx || 0, cz = L.cz || 0;
+  return [cx + out[0] * (h + lift) + right[0] * s * h, y, cz + out[2] * (h + lift) + right[2] * s * h];
+}
+const cpShade = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
+// A square frustum layer: four sides (each a little differently shaded, baked into the vertex colours) and a top.
+function cpLayer(g, L, col, { top = true } = {}) {
+  const sides = [1, 0.9, 0.82, 0.94];
+  for (let k = 0; k < 4; k++) {
+    const pts = [cpOnSide(L, k, -1, L.y0), cpOnSide(L, k, 1, L.y0), cpOnSide(L, k, 1, L.y1), cpOnSide(L, k, -1, L.y1)];
+    cpFace(g, pts, cpSide(k).out, cpShade(col, sides[k] * (0.97 + 0.06 * ((k * 7 + Math.round(L.y1 * 10)) % 3) / 2)));
+  }
+  if (top) {
+    const cx = L.cx || 0, cz = L.cz || 0, h = L.h1;
+    cpFace(g, [[cx - h, L.y1, cz - h], [cx + h, L.y1, cz - h], [cx + h, L.y1, cz + h], [cx - h, L.y1, cz + h]], [0, 1, 0], cpShade(col, 1.12));
+  }
+}
+// A rune stroke from A to B (on a face with outward normal n), w metres wide, ends extended so joints overlap.
+function cpStroke(g, A, B, n, w = 0.026) {
+  let d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+  const len = Math.hypot(d[0], d[1], d[2]) || 1;
+  d = d.map((k) => k / len);
+  let p = [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]];
+  const pl = Math.hypot(p[0], p[1], p[2]) || 1;
+  p = p.map((k) => k * w / 2 / pl);
+  const e = d.map((k) => k * w / 2);
+  const a = [A[0] - e[0], A[1] - e[1], A[2] - e[2]], b = [B[0] + e[0], B[1] + e[1], B[2] + e[2]];
+  cpFace(g, [[a[0] - p[0], a[1] - p[1], a[2] - p[2]], [b[0] - p[0], b[1] - p[1], b[2] - p[2]],
+    [b[0] + p[0], b[1] + p[1], b[2] + p[2]], [a[0] + p[0], a[1] + p[1], a[2] + p[2]]], n);
+}
+
+// Local geometry of the totem (feet at y = 0, centred on x = z = 0): { stone, runes, crystal } as plain arrays.
+export function totemGeometry() {
+  const stone = { positions: [], normals: [], colors: [], indices: [] };
+  const runes = { positions: [], normals: [], indices: [] };
+  const crystal = { positions: [], normals: [], colors: [], indices: [] };
+  const S = CP_LOOK.stone, dark = cpShade(S, 0.86), light = cpShade(S, 1.1);
+  const base = { y0: -1, y1: 0.34, h0: 0.7, h1: 0.66 };
+  const step = { y0: 0.4, y1: 0.7, h0: 0.5, h1: 0.45 };
+  const core = { y0: 0.76, y1: 1.44, h0: 0.2, h1: 0.18 };
+  const cup = { y0: 1.52, y1: 1.88, h0: 0.3, h1: 0.46 };
+  cpLayer(stone, base, dark);
+  cpLayer(stone, { y0: 0.34, y1: 0.4, h0: 0.66, h1: 0.56 }, dark); // chamfer
+  cpLayer(stone, step, S);
+  cpLayer(stone, { y0: 0.7, y1: 0.76, h0: 0.45, h1: 0.36 }, S); // chamfer
+  cpLayer(stone, core, cpShade(S, 0.8), { top: false });
+  for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    cpLayer(stone, { y0: 0.76, y1: 1.44, h0: 0.07, h1: 0.065, cx: cx * 0.2, cz: cz * 0.2 }, light, { top: false });
+  }
+  cpLayer(stone, { y0: 1.44, y1: 1.52, h0: 0.3, h1: 0.3 }, S, { top: false }); // collar
+  cpLayer(stone, cup, S, { top: false });
+  // Cup rim (a square ring), inner walls and floor.
+  const ri = 0.37, fy = 1.78, fh = 0.33;
+  for (let k = 0; k < 4; k++) {
+    const P = (s, h, y) => { const { out, right } = cpSide(k); return [out[0] * h + right[0] * s * h, y, out[2] * h + right[2] * s * h]; };
+    cpFace(stone, [P(-1, ri, cup.y1), P(1, ri, cup.y1), P(1, cup.h1, cup.y1), P(-1, cup.h1, cup.y1)], [0, 1, 0], cpShade(S, 1.14));
+    const inward = cpSide(k).out.map((v) => -v);
+    cpFace(stone, [P(-1, fh, fy), P(1, fh, fy), P(1, ri, cup.y1), P(-1, ri, cup.y1)], inward, cpShade(S, 0.7));
+  }
+  cpFace(stone, [[-fh, fy, -fh], [fh, fy, -fh], [fh, fy, fh], [-fh, fy, fh]], [0, 1, 0], cpShade(S, 0.62));
+
+  // Runes (faint carved lines; their own mesh so they can glow).
+  const lift = 0.012;
+  for (let k = 0; k < 4; k++) {
+    const { out } = cpSide(k);
+    const on = (L, s, y) => cpOnSide(L, k, s, y, lift);
+    // Base: a zigzag band.
+    const zy0 = 0.1, zy1 = 0.26, n = 7;
+    for (let i = 0; i < n; i++) {
+      const s0 = -0.82 + (1.64 * i) / n, s1 = -0.82 + (1.64 * (i + 1)) / n;
+      cpStroke(runes, on(base, s0, i % 2 ? zy1 : zy0), on(base, s1, i % 2 ? zy0 : zy1), out);
+    }
+    // Step: four small glyphs (a V, a bar with a dot, a little square, a hook), turned per side.
+    const gy = 0.49, gh = 0.13;
+    for (let j = 0; j < 4; j++) {
+      const s = -0.6 + j * 0.4, w = 0.12, kind = (j + k) % 4;
+      const P = (ds, dy) => on(step, s + ds / step.h1, gy + dy);
+      if (kind === 0) { cpStroke(runes, P(-w / 2, gh), P(0, 0), out, 0.02); cpStroke(runes, P(0, 0), P(w / 2, gh), out, 0.02); }
+      else if (kind === 1) { cpStroke(runes, P(-w / 4, 0), P(-w / 4, gh), out, 0.02); cpStroke(runes, P(w / 4, gh * 0.4), P(w / 4, gh * 0.6), out, 0.02); }
+      else if (kind === 2) {
+        cpStroke(runes, P(-w / 2, 0), P(w / 2, 0), out, 0.02); cpStroke(runes, P(w / 2, 0), P(w / 2, gh), out, 0.02);
+        cpStroke(runes, P(w / 2, gh), P(-w / 2, gh), out, 0.02); cpStroke(runes, P(-w / 2, gh), P(-w / 2, 0), out, 0.02);
+      } else { cpStroke(runes, P(-w / 2, gh), P(w / 2, gh), out, 0.02); cpStroke(runes, P(w / 2, gh), P(w / 2, 0), out, 0.02); cpStroke(runes, P(w / 2, 0), P(0, 0), out, 0.02); }
+    }
+    // Carved middle: three chevrons down the recessed panel.
+    for (let j = 0; j < 3; j++) {
+      const y = 0.98 + j * 0.16;
+      cpStroke(runes, on(core, -0.45, y + 0.06), on(core, 0, y), out, 0.022);
+      cpStroke(runes, on(core, 0, y), on(core, 0.45, y + 0.06), out, 0.022);
+    }
+    // Cup: a frame with a short inner mark.
+    const c0 = 1.6, c1 = 1.8, P = (s, y) => on(cup, s, y);
+    cpStroke(runes, P(-0.55, c0), P(0.55, c0), out, 0.022); cpStroke(runes, P(0.55, c0), P(0.55, c1), out, 0.022);
+    cpStroke(runes, P(0.55, c1), P(-0.55, c1), out, 0.022); cpStroke(runes, P(-0.55, c1), P(-0.55, c0), out, 0.022);
+    cpStroke(runes, P(-0.22, (c0 + c1) / 2), P(0.22, (c0 + c1) / 2), out, 0.022);
+  }
+  // A small rune diamond on the cup floor, under the crystal.
+  const fd = 0.15, up = [0, 1, 0], ry = fy + 0.008;
+  const dia = [[0, ry, -fd], [fd, ry, 0], [0, ry, fd], [-fd, ry, 0]];
+  for (let i = 0; i < 4; i++) cpStroke(runes, dia[i], dia[(i + 1) % 4], up, 0.024);
+
+  // Crystal: a six-sided cut gem (short prism between two points), a little irregular, centred on y = 0.
+  const ring = (y, r, j) => { const a = (j * Math.PI) / 3 + 0.12 * Math.sin(j * 2.3); const rr = r * (1 + 0.07 * Math.sin(j * 1.7)); return [Math.sin(a) * rr, y, Math.cos(a) * rr]; };
+  const top = [0, 0.62, 0], bot = [0, -0.5, 0];
+  const facet = (j) => [1, 0.84, 0.93, 0.78, 0.96, 0.86][j % 6];
+  for (let j = 0; j < 6; j++) {
+    const a0 = ring(-0.08, 0.25, j), a1 = ring(-0.08, 0.25, j + 1), b0 = ring(0.2, 0.235, j), b1 = ring(0.2, 0.235, j + 1);
+    const mid = [(a0[0] + a1[0]) / 2, 0, (a0[2] + a1[2]) / 2];
+    const c = (f) => [f, f, f];
+    cpFace(crystal, [a0, a1, b1, b0], mid, c(facet(j)));
+    cpFace(crystal, [b0, b1, top], [mid[0], 0.6, mid[2]], c(facet(j + 2) * 1.05));
+    cpFace(crystal, [a0, bot, a1], [mid[0], -0.6, mid[2]], c(facet(j + 4) * 0.9));
+  }
+  return { stone, runes, crystal };
+}
+
+function cpMaterial(scene, name, [diffuse, emissive]) {
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = Color3.FromHexString(diffuse);
+  m.emissiveColor = Color3.FromHexString(emissive);
+  m.specularColor = Color3.Black();
+  seeThrough(m); // T49: the light plugin from the start
+  return m;
+}
+function cpStoneMaterial(scene) {
+  const k = scene.uid + "cp-stone";
+  if (matCache.has(k)) return matCache.get(k);
+  const m = new StandardMaterial("m-cp-stone", scene);
+  m.diffuseColor = Color3.White();
+  m.emissiveColor = new Color3(0.5, 0.5, 0.5); // the soft, flat look (multiplied by the vertex colours)
+  m.specularColor = Color3.Black();
+  seeThrough(m);
+  matCache.set(k, m);
+  return m;
+}
+
+// `theme` is kept for the call signature (stage.js); the totem looks the same in every theme.
 export function buildCheckpoint(scene, c, theme = THEMES.forest) {
-  const unlit = flatMaterial(scene, theme.checkpoint);
-  const lit = flatMaterial(scene, theme.checkpointLit);
-  const pillar = CreateBox("cp-pillar", { width: 0.5, height: 1.6, depth: 0.5 }, scene);
-  pillar.position.set(c.x, c.y + 0.8, c.z);
-  const cap = CreateBox("cp-cap", { width: 0.75, height: 0.2, depth: 0.75 }, scene);
-  cap.parent = pillar;
-  cap.position.y = 0.9;
-  // A small stone slab under the pillar, so it still stands on something when it sits just off the path.
-  const base = CreateBox("cp-base", { width: 1.3, height: 1, depth: 1.3 }, scene);
-  base.position.set(c.x, c.y - 0.5, c.z);
-  base.material = flatMaterial(scene, theme.groundSide);
-  const cp = { x: c.x, y: c.y, z: c.z, radius: c.radius ?? 3, lit: false, meshes: [pillar, cap, base] };
-  // Moves the pillar `dist` metres from the checkpoint point along the unit direction (nx, nz), so it stands
-  // beside the path instead of on it. The checkpoint point (x, z) used for the trigger does not move.
+  const geo = totemGeometry();
+  const stone = meshFrom(scene, "cp-stone", geo.stone, cpStoneMaterial(scene), false);
+  const runeMat = cpMaterial(scene, "cp-runes", CP_LOOK.runeOff);
+  const crystalMat = cpMaterial(scene, "cp-crystal", CP_LOOK.crystalOff);
+  crystalMat.disableLighting = true; // a glowing gem: set once here, before the warm-up (it is a shader define)
+  const runes = meshFrom(scene, "cp-runes", geo.runes, runeMat, false);
+  const crystal = meshFrom(scene, "cp-crystal", geo.crystal, crystalMat, false);
+  runes.parent = crystal.parent = stone;
+  stone.position.set(c.x, c.y, c.z);
+  crystal.position.y = CP_LOOK.crystalY;
+  const cp = { x: c.x, y: c.y, z: c.z, radius: c.radius ?? 3, lit: false, meshes: [runes, crystal, stone] }; // children first (dispose order)
+  // Moves the totem `dist` metres from the checkpoint point along the unit direction (nx, nz), so it stands beside
+  // the path instead of on it, with a face turned to the path. The checkpoint point (x, z) used for the trigger does not move.
   cp.placeBeside = (nx, nz, dist = 2) => {
-    pillar.position.x = c.x + nx * dist;
-    pillar.position.z = c.z + nz * dist;
-    base.position.x = pillar.position.x;
-    base.position.z = pillar.position.z;
+    stone.position.x = c.x + nx * dist;
+    stone.position.z = c.z + nz * dist;
+    stone.rotation.y = Math.atan2(-nx, -nz);
   };
+
+  // Colours between off (0) and on (1); `boost` brightens on top during the one-time pulse.
+  const set = (mat, off, on, f, boost = 0) => {
+    const d0 = Color3.FromHexString(off[0]), d1 = Color3.FromHexString(on[0]);
+    const e0 = Color3.FromHexString(off[1]), e1 = Color3.FromHexString(on[1]);
+    Color3.LerpToRef(d0, d1, f, mat.diffuseColor);
+    Color3.LerpToRef(e0, e1, f, mat.emissiveColor);
+    if (boost) mat.emissiveColor.scaleToRef(1 + boost, mat.emissiveColor);
+  };
+  const look = (f, boost = 0) => {
+    set(runeMat, CP_LOOK.runeOff, CP_LOOK.runeOn, f, boost * 0.5);
+    set(crystalMat, CP_LOOK.crystalOff, CP_LOOK.crystalOn, f, boost);
+  };
+  let pulse = -1; // seconds into the lighting pulse (-1 = none)
   cp.setLit = (on) => {
-    cp.lit = !!on;
-    pillar.material = cap.material = on ? lit : unlit;
+    on = !!on;
+    if (on === cp.lit) return; // main.js calls setLit(true) every frame inside the radius: only the change counts
+    cp.lit = on;
+    pulse = on ? 0 : -1;
+    if (!on) { look(0); crystal.scaling.setAll(1); }
   };
-  pillar.isPickable = cap.isPickable = base.isPickable = false;
-  cp.setLit(false);
+
+  const phase = (c.x * 0.37 + c.z * 0.23) % (Math.PI * 2);
+  let t = phase;
+  const obs = scene.onBeforeRenderObservable.add(() => {
+    const dt = Math.min(scene.getEngine().getDeltaTime() / 1000 || 0, 0.1);
+    t += dt;
+    crystal.rotation.y += CP_LOOK.spin * dt;
+    crystal.position.y = CP_LOOK.crystalY + CP_LOOK.bob * Math.sin(t * 1.5);
+    if (pulse >= 0) {
+      pulse += dt;
+      const p = Math.min(pulse / CP_LOOK.pulse, 1);
+      const ease = p < 0.6 ? (p / 0.6) * (p / 0.6) * (3 - 2 * (p / 0.6)) : 1; // smooth fade in to the lit colours
+      const swell = Math.sin(Math.PI * p); // one smooth rise and fall
+      look(ease, 0.35 * swell);
+      crystal.scaling.setAll(1 + CP_LOOK.swell * swell);
+      if (p >= 1) { pulse = -1; look(1); crystal.scaling.setAll(1); }
+    }
+  });
+  stone.onDisposeObservable.add(() => {
+    scene.onBeforeRenderObservable.remove(obs);
+    runeMat.dispose();
+    crystalMat.dispose();
+  });
+  look(0);
   return cp;
 }
 
