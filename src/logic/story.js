@@ -2,12 +2,13 @@
 //
 // A script is a plain text file (public/story/<id>.txt):
 //   # a note (ignored)          [scene forest_scene01]   picture        [music forest-a] / [music off]
-//   mikha: Hello!               [wait 2]  pause 2 s                     [shake]  small screen shake
+//   mikha: Hello!   narrator: ...  (no name tag)   [wait 2]  pause 2 s                     [shake]  small screen shake
 // The cast file (public/story/cast.txt) has one line per character:   key = Name | Alias | #colour
 
 export const BOX_LIMIT = 140; // most characters in one dialog box (about three lines on a phone)
 export const COMMANDS = ["scene", "music", "wait", "shake"];
 export const MAX_WAIT = 30;
+export const NARRATOR = "narrator"; // built-in speaker: no cast entry needed, no name tag
 
 const NAME_RE = /^[a-z0-9_-]+$/i;
 const COLOUR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -72,7 +73,7 @@ export function parseScript(text, cast = null) {
     const say = /^([a-z0-9_-]+)\s*:\s*(.*)$/i.exec(s);
     if (!say) { err(line, `I do not understand this line. A dialog line looks like  mikha: Hello!  (got "${s}")`); return; }
     const who = say[1].toLowerCase(), body = say[2].trim();
-    if (cast && !cast[who]) { err(line, `Unknown speaker "${say[1]}". The cast has: ${Object.keys(cast).join(", ") || "(nobody)"}`); return; }
+    if (cast && who !== NARRATOR && !cast[who]) { err(line, `Unknown speaker "${say[1]}". The cast has: ${Object.keys(cast).join(", ") || "(nobody)"}`); return; }
     if (!body) { err(line, `"${say[1]}:" has no text after it`); return; }
     if (body.length > BOX_LIMIT) { err(line, `This line is ${body.length} characters; the box fits ${BOX_LIMIT}. Split it into two lines.`); return; }
     if (!haveScene) { err(line, "Put a [scene ...] line before the first dialog line"); return; }

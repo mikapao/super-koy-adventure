@@ -87,7 +87,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".txt") && f !== "c
     assert.deepEqual(formatErrors(file, errors), []);
     for (const st of steps) {
       if (st.type === "scene") assert.ok(existsSync(join(root, "public", "keyarts", `${st.name}-1920.jpg`)), `${file} line ${st.line}: picture ${st.name}-1920.jpg is missing (run scripts/story-art.ps1)`);
-      if (st.type === "say") { assert.ok(shipped.cast[st.who], `${file} line ${st.line}: speaker ${st.who}`); assert.ok(st.text.length <= BOX_LIMIT, `${file} line ${st.line}: too long`); }
+      if (st.type === "say") { assert.ok(st.who === "narrator" || shipped.cast[st.who], `${file} line ${st.line}: speaker ${st.who}`); assert.ok(st.text.length <= BOX_LIMIT, `${file} line ${st.line}: too long`); }
       if (st.type === "music" && st.name) assert.match(st.name, /^[a-z0-9_-]+$/i);
     }
   });
@@ -97,4 +97,16 @@ test("the forest intro has the five placeholder scenes", () => {
   const { steps } = parseScript(readFileSync(join(dir, "forest-intro.txt"), "utf8"), shipped.cast);
   assert.equal(steps[0].type, "music");
   assert.deepEqual(steps.filter((s) => s.type === "scene").map((s) => s.name), [1, 2, 3, 4, 5].map((n) => `forest_scene0${n}`));
+});
+
+test("narrator: built-in speaker, no cast entry needed, any case", () => {
+  const src = "[scene a]\nnarrator: Dark clouds came.\nNARRATOR: Then rain.";
+  for (const cast of [CAST, {}, null]) {
+    const r = parseScript(src, cast);
+    assert.deepEqual(r.errors, []);
+    assert.deepEqual(r.steps.slice(1).map((s) => [s.type, s.who, s.text]), [["say", "narrator", "Dark clouds came."], ["say", "narrator", "Then rain."]]);
+  }
+  assert.equal(parseScript("[scene a]\nmikha: Hi", {}).errors.length, 1); // other speakers still need the cast
+  assert.equal(parseScript("[scene a]\nnarrator:", CAST).errors.length, 1); // text still required
+  assert.equal(parseScript("[scene a]\nDark clouds came.", CAST).errors.length, 1); // typo check unchanged
 });

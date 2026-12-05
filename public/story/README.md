@@ -8,6 +8,7 @@ Each stage can show pictures with dialog before it starts (`forest-intro.txt`) a
     [music forest-a]            music: public/audio/story/forest-a.mp3 (loops, keeps going over scenes)
     [scene forest_scene01]      show the picture public/keyarts/forest_scene01-1920.jpg
     mikha: Hello there!         one dialog box. "mikha" must be in cast.txt
+    narrator: Dark clouds came.  a line with no name tag, in italics (built in, not in cast.txt)
     [wait 2]                    pause 2 seconds        [shake]  small shake
     [music off]                 fade the music out
     # a note                    ignored

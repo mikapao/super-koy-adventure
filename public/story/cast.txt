@@ -5,6 +5,7 @@
 #   Alias  small text next to the name (leave empty for none)
 #   colour the colour of the name tag, like #ffd54a
 # Add a new character by adding a line here. Refresh the game to see it.
+# "narrator" is built in: write  narrator: text  in a script (no name tag, italic). It needs no line here.
 
 mikha  = Mikha  | Super Koy       | #ffd54a
 andi   = Andi   | Papa            | #7ec8ff

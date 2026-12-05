@@ -1,5 +1,5 @@
 import { el, UI_ROOT, createPadEdges } from "./util.js";
-import { parseCast, parseScript, stepsFrom, splitWords, wordDelay, formatErrors } from "../logic/story.js";
+import { parseCast, parseScript, stepsFrom, splitWords, NARRATOR, wordDelay, formatErrors } from "../logic/story.js";
 import { MUSIC_VOLUME } from "../audio/music.js";
 
 // Story scenes (T59): full-screen pictures with a slow pan, a gold / purple dialog box with a name tag, text that
@@ -196,7 +196,9 @@ export function createStory({ base = "/", sfx, fader }) {
 
   // ---- dialog ----
   async function say(step, cast) {
-    const who = cast[step.who] || { name: step.who, alias: "", color: "#ffd54a" };
+    const narrator = step.who === NARRATOR; // built-in, always wins over a cast entry: no name tag at all
+    const who = narrator ? { name: "", alias: "", color: "#ffd54a" } : cast[step.who] || { name: step.who, alias: "", color: "#ffd54a" };
+    box.classList.toggle("narrator", narrator);
     tagName.textContent = who.name;
     tagAlias.textContent = who.alias;
     tagAlias.style.display = who.alias ? "" : "none";

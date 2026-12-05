@@ -71,6 +71,8 @@
 #ui .story-box { z-index: 3; position: absolute; left: 0; right: 0; margin: 0 auto; bottom: max(16px, env(safe-area-inset-bottom)); width: min(1100px, calc(100% - 40px)); box-sizing: border-box; min-height: calc(3 * 1.35em + 40px); padding: 20px 30px 16px; border-radius: 30px; border: 5px solid #9a5b0a; background: rgba(48, 0, 90, .88); box-shadow: 0 0 0 3px #ffe27a, 0 10px 24px rgba(20, 0, 40, .6); color: #fff7dc; font-size: clamp(17px, 3.6vh, 30px); line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #ui .story-box.on { opacity: 1; }
 #ui .story-tag { position: absolute; left: 26px; top: 0; transform: translateY(-62%); display: flex; align-items: baseline; gap: .5em; padding: .15em .9em .2em; border-radius: 999px; border: 3px solid #9a5b0a; background: linear-gradient(color-mix(in srgb, var(--tag, #ffd54a) 40%, #fff), var(--tag, #ffd54a)); color: #4a1a7a; font-weight: 800; box-shadow: 0 3px 0 #4a1a7a, 0 5px 10px rgba(30, 0, 60, .5); text-shadow: 0 1px 0 rgba(255, 255, 255, .55); }
+#ui .story-box.narrator .story-tag { display: none; }
+#ui .story-box.narrator .story-text { font-style: italic; }
 #ui .story-alias { font-size: .62em; font-weight: 700; opacity: .85; }
 #ui .story-word { opacity: 0; }
 #ui .story-word.on { opacity: 1; }
