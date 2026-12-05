@@ -14,14 +14,17 @@ export function audioPaths(stageId, base = "/") {
 
 // Gain at time t of a linear fade from `from` to `to` over `dur` seconds (clamped).
 export function fadeValue(from, to, t, dur) {
-  if (dur <= 0 || t >= dur) return to;
+  if (!Number.isFinite(t)) return t === Infinity ? to : from; // NaN / -Infinity -> start value
+  if (!(dur > 0) || t >= dur) return to;
   if (t <= 0) return from;
   return from + (to - from) * (t / dur);
 }
 
 // Offset (seconds) into a looping buffer after `elapsed` seconds of playing from `offset`.
 export function loopOffset(offset, elapsed, duration) {
-  return duration > 0 ? (((offset + elapsed) % duration) + duration) % duration : 0;
+  if (!(duration > 0) || !Number.isFinite(duration)) return 0;
+  const o = Number.isFinite(offset) ? offset : 0, e = Number.isFinite(elapsed) ? elapsed : 0;
+  return (((o + e) % duration) + duration) % duration;
 }
 
 // sfx = the object from createSfx (needs getContext() and getOutput()). Every call is a safe no-op without audio.
