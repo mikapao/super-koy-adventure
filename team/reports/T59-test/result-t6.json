@@ -1,0 +1,27 @@
+[
+ {
+  "name": "6 stage loads",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "6 fell and was respawned (y back near rail)",
+  "ok": true,
+  "info": "{\"x\":0,\"y\":0,\"z\":2}"
+ },
+ {
+  "name": "6 story not replayed after respawn",
+  "ok": true,
+  "info": "display=none events=0"
+ },
+ {
+  "name": "6 story not replayed after hearts depleted",
+  "ok": true,
+  "info": "events=0 state=playing"
+ },
+ {
+  "name": "6 no console errors",
+  "ok": false,
+  "info": "[\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\",\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\"]"
+ }
+]

@@ -1,0 +1,32 @@
+[
+ {
+  "name": "2 line=4 starts at 'Hello, forest' on forest_scene01",
+  "ok": true,
+  "info": "text=(placeholder) Hello, forest! pic=forest_scene01-1920.jpg"
+ },
+ {
+  "name": "2 line=17 starts at 'We believe' on forest_scene02",
+  "ok": true,
+  "info": "text=(placeholder) We believe in you! pic=forest_scene02-1920.jpg"
+ },
+ {
+  "name": "2 line=20 starts at 'Hehehe' on forest_scene03",
+  "ok": true,
+  "info": "text=(placeholder) Hehehe, the forest is mine! pic=forest_scene03-1920.jpg"
+ },
+ {
+  "name": "2 line=26 starts at 'Here I come' on forest_scene05",
+  "ok": true,
+  "info": "text=(placeholder) Here I come! pic=forest_scene05-1920.jpg"
+ },
+ {
+  "name": "2b story ends and returns to title (no stage load)",
+  "ok": true,
+  "info": "taps=14"
+ },
+ {
+  "name": "2b no stage loaded",
+  "ok": true,
+  "info": ""
+ }
+]

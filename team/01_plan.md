@@ -171,3 +171,24 @@ Next: a proposal for natural lighting and shadows on the map and Mikoy (owner ap
 6. A fixed path/filename for forest BGM and 7. for a looping forest ambience (birds, crickets), which the owner supplies.
 Tasks T50-T55 (after T49).
 - Round 3b (2026-12-05): gaps must be obvious -> T56 (crossing stream, broken bridge, gem arc, bright lip, angled gaps, same jump difficulty).
+
+## Story scenes before each stage (owner request 2026-12-05) - APPROVED by the owner 2026-12-05
+Still pictures with scripted dialog, shown between pressing Start and the stage loading. Goal: the owner edits the
+text in a plain file and refreshes; no code change and almost no testing per edit.
+- **Owner decisions:** plays every time a stage is started from the title (Start or the Stages panel), no Skip button;
+  tapping the dialog box shows the rest of the line at once, the next tap goes on. The owner writes all dialog.
+  Official names with alias: Mikha (Super Koy), Andi (Papa), Dea (Mama), Akamin (Penyihir Jahat). Story music track
+  per story part, mapped in the script with `[music <name>]` (owner 2026-12-05: e.g. forest_scene01-05 = track A, continuous; end-of-stage scenes = track B). Format must cover every stage intro, end-of-stage scenes and the ending; the owner adds images + text later.
+- **Files:** script `public/story/<id>.txt` (forest-intro, forest-outro, snow-intro, snow-outro, candy-intro, candy-outro, ending); cast `public/story/cast.txt`
+  (short key -> name shown, alias, tag colour); pictures `public/keyarts/<stage>_sceneNN.jpeg` (originals kept, web
+  copies made by a script); music `public/audio/story/<name>.mp3` chosen by `[music <name>]` in the script; it plays continuously across scene changes until the next `[music]`, `[music off]` or the script ends (fade out); a missing file = silence, no error.
+- **Script format:** `[scene forest_scene01]` picture; `mikha: text` one dialog box (one tap); `# note` ignored;
+  optional `[music name]`, `[wait 2]`, `[shake]`. A file that is missing or empty means no scenes for that stage.
+- **Look:** full-screen picture with a slow gentle pan, cross-fade between pictures; gold/purple dialog box at the
+  bottom; gold name tag ("Mikha" with a small "Super Koy" alias), colour per character; text appears word by word
+  with a soft blip.
+- **Fast editing:** `?story=forest-intro` plays a script directly, `&line=N` starts at a line; one automatic test checks
+  every script (picture exists, speaker is in the cast, line fits the box).
+- **Flow:** Start -> fade to black -> `<stage>-intro` scenes -> fade to black -> loading screen (stage + BGM) -> stage. At the goal: stage music fades -> `<stage>-outro` scenes (if any) -> the stage-clear screen. Restarting from
+  a checkpoint or after stage clear never replays the scenes.
+- Task: T59 (Sonnet).

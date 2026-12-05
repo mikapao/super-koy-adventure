@@ -1,0 +1,8 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   [music forest-a]         play public/audio/story/forest-a.mp3 (keeps going over scenes); [music off] stops it
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+# (empty for now: no scenes are shown here until you add lines)

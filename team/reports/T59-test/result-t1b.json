@@ -1,0 +1,17 @@
+[
+ {
+  "name": "1 caught Dea line mid-typing",
+  "ok": true,
+  "info": "{\"on\":1,\"words\":4}"
+ },
+ {
+  "name": "1 one tap finishes the line (all words on, same line, arrow visible)",
+  "ok": true,
+  "info": "{\"on\":4,\"words\":4,\"name\":\"Dea\",\"arrow\":\"visible\"}"
+ },
+ {
+  "name": "1 next tap advances to next line (Andi)",
+  "ok": true,
+  "info": "name=Andi text=(placeholder) We believe in you!"
+ }
+]

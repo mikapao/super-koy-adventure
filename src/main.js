@@ -30,6 +30,7 @@ import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
 import { createTitle } from "./ui/title.js";
 import { createFader } from "./ui/fade.js";
+import { createStory, loadStory } from "./ui/story.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
 import { createMusic } from "./audio/music.js";
@@ -209,6 +210,19 @@ async function boot() {
     getGraphics: () => graphics,
     onToggleGraphics: () => setGraphics(graphics === "high" ? "low" : "high", true),
   });
+  const story = createStory({ base: import.meta.env.BASE_URL, sfx, fader });
+  // T59: the scenes of a script (a missing / empty script = none). Never blocks the game: any problem is logged and skipped.
+  async function playStory(id, startLine) {
+    try {
+      const script = await loadStory(id, import.meta.env.BASE_URL);
+      if (!script.steps.length && !script.errors.length) return false;
+      await story.play(script, { startLine });
+      return true;
+    } catch (e) {
+      console.error("[Super Koy] story failed", e);
+      return false;
+    }
+  }
   const clearScreen = createStageClear({
     onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else leaveToTitle(); },
     onTitle: () => leaveToTitle(),
@@ -277,7 +291,13 @@ async function boot() {
   async function startStage(id, fromBlack = false) {
     if (busy) return;
     busy = true;
-    if (!fromBlack) { logT("start: fade out"); music.fadeOut(FADE_MS / 1000); await fader.fadeOut(FADE_MS); } // title music fades with the screen
+    if (!fromBlack) {
+      logT("start: fade out");
+      music.fadeOut(FADE_MS / 1000);
+      await fader.fadeOut(FADE_MS); // title music fades with the screen
+      logT("start: story");
+      await playStory(`${id}-intro`); // T59: intro scenes (if the script has any); ends on black
+    }
     fader.showLoading(true);
     logT("start: loading");
     let data;
@@ -449,6 +469,7 @@ async function boot() {
       pos: () => ({ ...pos }),
       state: () => state,
       rail: () => (stage ? stage.rail : null),
+      goal: () => (stage ? stage.goal : null),
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
     };
   }
@@ -619,11 +640,25 @@ async function boot() {
       completeStage(progress, stage.id);
       const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
       recordGems(progress, stage.id, found);
-      sfx.clear();
       music.fadeOut(1.2);
       setState("clear");
-      clearScreen.show({ hasNext: !!nextStage(stage.id), gemsFound: found, gemsTotal: total });
+      showClear(stage.id, found, total);
     }
+  }
+
+  // T59: the outro scenes (if any) play before the stage-clear screen: fade to black -> scenes -> clear screen -> fade in.
+  async function showClear(id, found, total) {
+    const reveal = () => { sfx.clear(); clearScreen.show({ hasNext: !!nextStage(id), gemsFound: found, gemsTotal: total }); };
+    busy = true;
+    let script = null;
+    try { script = await loadStory(`${id}-outro`, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    if (!script || (!script.steps.length && !script.errors.length)) { reveal(); busy = false; return; }
+    await fader.fadeOut(FADE_MS);
+    try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
+    reveal();
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
   }
 
   let fpsFrames = 0, fpsTime = 0; // auto-Low watch (T44), counted only while playing
@@ -669,9 +704,19 @@ async function boot() {
 
   // ---- Start ----
   unloadStage();
-  const direct = new URLSearchParams(location.search).get("stage");
-  if (direct) startStage(direct, true);
-  else bootTitle();
+  const query = new URLSearchParams(location.search);
+  const direct = query.get("stage");
+  const storyOnly = query.get("story"); // T59 dev option: play one script alone, then the title (&line=N starts at a line)
+  if (direct) startStage(direct, true); // straight into the stage: no intro scenes
+  else if (storyOnly) {
+    busy = true;
+    playStory(storyOnly, Number(query.get("line")) || 0).then(async () => {
+      toTitle();
+      await title.ready();
+      await fader.fadeIn(FADE_MS);
+      busy = false;
+    });
+  } else bootTitle();
 }
 
 // T49: Mikoy's shadow on phones: head + ears, body / skirt and legs as one low-poly mesh (~130 triangles) that follows

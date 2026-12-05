@@ -1,0 +1,17 @@
+[
+ {
+  "name": "3 box fully on screen 915x412",
+  "ok": true,
+  "info": "{\"l\":20,\"t\":287.15625,\"r\":895,\"b\":396}"
+ },
+ {
+  "name": "3 name tag fully on screen",
+  "ok": true,
+  "info": "{\"l\":51,\"t\":270.53375244140625,\"r\":159.640625,\"b\":305.40875244140625}"
+ },
+ {
+  "name": "3 text inside box, font >= 12px",
+  "ok": true,
+  "info": "17px"
+ }
+]

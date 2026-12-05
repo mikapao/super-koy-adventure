@@ -1,0 +1,26 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   [music forest-a]         play public/audio/story/forest-a.mp3 (keeps going over scenes); [music off] stops it
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- PLACEHOLDER lines below: the owner writes the real story text ----
+[music forest-a]
+
+[scene forest_scene01]
+mikha: (placeholder) Hello, forest!
+
+[scene forest_scene02]
+dea: (placeholder) Be careful, Mikha.
+andi: (placeholder) We believe in you!
+
+[scene forest_scene03]
+akamin: (placeholder) Hehehe, the forest is mine!
+
+[scene forest_scene04]
+mikha: (placeholder) Let's go!
+
+[scene forest_scene05]
+mikha: (placeholder) Here I come!

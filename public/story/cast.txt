@@ -1,0 +1,12 @@
+# Who can speak in the story scripts.
+# One line per character:   key = Name | Alias | tag colour
+#   key    the short word you type before the colon in a script  (mikha: Hello!)
+#   Name   shown on the gold name tag
+#   Alias  small text next to the name (leave empty for none)
+#   colour the colour of the name tag, like #ffd54a
+# Add a new character by adding a line here. Refresh the game to see it.
+
+mikha  = Mikha  | Super Koy       | #ffd54a
+andi   = Andi   | Papa            | #7ec8ff
+dea    = Dea    | Mama            | #ff9ec8
+akamin = Akamin | Penyihir Jahat  | #c58cff

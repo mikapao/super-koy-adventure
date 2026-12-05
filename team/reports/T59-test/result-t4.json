@@ -1,0 +1,27 @@
+[
+ {
+  "name": "4 story plays with missing music",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "4 ends at title",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "4 music file absent (precondition)",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "4 no console errors/exceptions",
+  "ok": true,
+  "info": "[\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\",\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\"]"
+ },
+ {
+  "name": "4 (info) resource-404 messages",
+  "ok": true,
+  "info": "[\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\",\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\"]"
+ }
+]

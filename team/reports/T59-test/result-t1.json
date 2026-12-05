@@ -1,0 +1,97 @@
+[
+ {
+  "name": "1 title shows Start",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 story screen appears",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 line 1 shows (Mikha, forest_scene01)",
+  "ok": true,
+  "info": "name=Mikha alias=Super Koy pic=forest_scene01-1920.jpg words 3/3 then 3/3"
+ },
+ {
+  "name": "1 line 1 no Skip/button in story",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 line 1 words appear progressively (on<total early)",
+  "ok": false,
+  "info": "3/3 at ~400ms"
+ },
+ {
+  "name": "1 line 2 shows (Dea, forest_scene02)",
+  "ok": true,
+  "info": "name=Dea alias=Mama pic=forest_scene02-1920.jpg words 2/4 then 4/4"
+ },
+ {
+  "name": "1 line 2 no Skip/button in story",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 line 2 words appear progressively (on<total early)",
+  "ok": true,
+  "info": "2/4 at ~150ms"
+ },
+ {
+  "name": "1 line 3 shows (Andi, forest_scene02)",
+  "ok": true,
+  "info": "name=Andi alias=Papa pic=forest_scene02-1920.jpg words 5/5 then 5/5"
+ },
+ {
+  "name": "1 line 3 no Skip/button in story",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 line 4 shows (Akamin, forest_scene03)",
+  "ok": true,
+  "info": "name=Akamin alias=Penyihir Jahat pic=forest_scene03-1920.jpg words 5/6 then 6/6"
+ },
+ {
+  "name": "1 line 4 no Skip/button in story",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 line 5 shows (Mikha, forest_scene04)",
+  "ok": true,
+  "info": "name=Mikha alias=Super Koy pic=forest_scene04-1920.jpg words 3/3 then 3/3"
+ },
+ {
+  "name": "1 line 5 no Skip/button in story",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 line 6 shows (Mikha, forest_scene05)",
+  "ok": true,
+  "info": "name=Mikha alias=Super Koy pic=forest_scene05-1920.jpg words 3/4 then 4/4"
+ },
+ {
+  "name": "1 line 6 no Skip/button in story",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 scenes in order",
+  "ok": true,
+  "info": "forest_scene01-1920.jpg,forest_scene02-1920.jpg,forest_scene02-1920.jpg,forest_scene03-1920.jpg,forest_scene04-1920.jpg,forest_scene05-1920.jpg"
+ },
+ {
+  "name": "1 story hidden after last tap",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "1 stage loads after story",
+  "ok": true,
+  "info": ""
+ }
+]

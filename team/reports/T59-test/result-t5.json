@@ -1,0 +1,42 @@
+[
+ {
+  "name": "5 stage loads",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "5 outro story appears",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "5 outro line 1",
+  "ok": true,
+  "info": "Outro line one!"
+ },
+ {
+  "name": "5 outro line 2",
+  "ok": true,
+  "info": "Outro line two!"
+ },
+ {
+  "name": "5 clear screen with buttons after outro",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "5 Back to title works",
+  "ok": true,
+  "info": ""
+ },
+ {
+  "name": "5 no console errors",
+  "ok": false,
+  "info": "[\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\",\"LOG-error: Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5180/favicon.ico\"]"
+ },
+ {
+  "name": "5 Next button clicked and leaves clear screen",
+  "ok": true,
+  "info": "{\"story\":\"none\",\"loading\":false,\"start\":true,\"nextVisible\":false}"
+ }
+]
