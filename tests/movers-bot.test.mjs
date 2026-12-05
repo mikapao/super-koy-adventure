@@ -5,7 +5,7 @@
 //
 // Bots:
 //   walk   walks (4 m/s), jumps over a rolling log when it is about to reach Mikoy.
-//   sprint sprints (7 m/s), same jump rule with the faster closing speed.
+//   sprint: T50 removed sprint from the game, so this bot also walks (4 m/s). Same jump rule.
 //   never  walks and never jumps (should be hit by a log).
 // All three steer toward a point 1.2 m ahead on the assembled rail. At a gap (no floor 0.8 m ahead) the bot
 // stops and waits until a moving platform is under that point. Jumps are only for logs and small steps.
@@ -87,7 +87,7 @@ function runBot({ name, sprint, jumpLogs, jumpsAllowed = true }) {
   const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: false };
   const lanes = stage.rollers.map((def) => ({ def, r: createRoller(def), fwd: laneDir(def) }));
   const goal = stage.goal;
-  const botSpeed = sprint ? cfg.player.sprintSpeed : cfg.player.walkSpeed;
+  const botSpeed = cfg.player.walkSpeed; // T50: no sprint; every bot walks at 4 m/s
 
   let gameTime = 0, simT = 0, bestT = -Infinity, bestAt = 0;
   let jumps = 0, falls = 0, holdFrames = 0, touches = 0, hurts = 0, rideSteps = 0;
@@ -126,7 +126,7 @@ function runBot({ name, sprint, jumpLogs, jumpsAllowed = true }) {
 
     input.moveX = gapAhead ? 0 : dx;
     input.moveY = gapAhead ? 0 : dz;
-    input.sprint = !!sprint;
+    input.sprint = false; // T50: no sprint in the game
     input.jumpPressed = jumpsAllowed && grounded && (logComing || stepAhead);
     if (gapAhead && grounded) holdFrames++;
     if (input.jumpPressed) {
@@ -175,7 +175,7 @@ function runBot({ name, sprint, jumpLogs, jumpsAllowed = true }) {
 
 // One run per bot, shared by the tests (the bots are deterministic).
 const WALK = runBot({ name: "walk", sprint: false, jumpLogs: true });
-const SPRINT = runBot({ name: "sprint", sprint: true, jumpLogs: true });
+const SPRINT = runBot({ name: "sprint", sprint: false, jumpLogs: true }); // T50: walks at 4 m/s (sprint removed)
 const NEVER = runBot({ name: "never", sprint: false, jumpLogs: false, jumpsAllowed: false });
 
 const line = (r) => `# ${r.name} bot: outcome=${r.outcome} time=${r.simT.toFixed(1)} s jumps=${r.jumps} (log jumps ${r.logJumps}) falls=${r.falls} waiting frames=${r.holdFrames} riding steps=${r.rideSteps} log touches=${r.touches} hurts=${r.hurts} rail=${r.bestT.toFixed(1)} m ${r.lastNote}`;

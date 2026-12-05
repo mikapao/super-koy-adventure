@@ -1,14 +1,15 @@
 // T25 length check. A speed-run bot takes a stage file from spawn to goal, using the real controller
 // (src/logic/controller.js), fixed-step loop (src/core/loop.js) and collision (src/world/collision.js), in the
-// same order as physicsStep() in src/main.js. It sprints the whole way, jumps when the ground ahead drops or
-// rises, and steers 1.2 m ahead along the rail (no detours). Checkpoints and the goal use the same rules as main.js.
+// same order as physicsStep() in src/main.js. It walks the whole way (T50: no sprint in the game, Mikoy always moves
+// at walk speed 4 m/s), jumps when the ground ahead drops or rises, and steers 1.2 m ahead along the rail (no detours).
+// Checkpoints and the goal use the same rules as main.js.
 //
 // Moving platforms (T32b): the world gets stage.movers, and the bot calls world.update(simT, pos) every frame, as
 // main.js does. The platform rules are the v2-demo ones (tests/v2-demo-bots.test.mjs):
 //   (a) never jump while on a moving platform with a gap 0.4 m ahead;
 //   (b) on static ground, wait while the ground 0.4 m ahead is a gap and a platform is within 6 m of the point 1.5 m ahead;
-//   (c) while riding a platform, hold still until it is parked at its far end and static ground is within 3 m ahead;
-//   (d) release sprint (walk speed) when a gap is within 3 m ahead, so braking does not carry her over an edge.
+//   (c) while riding a platform, hold still until it is parked at its far end and static ground is within 3 m ahead.
+//   (T50: the old sprint-release rule for gaps was removed with sprint.)
 //
 // Checks, per stage file:
 //   1. The bot reaches the goal with no falls.
@@ -36,7 +37,7 @@ const LOOK_AHEAD = 1.2;    // metres along the rail the bot steers toward
 const PROBE = 0.4;         // metres ahead of the feet to check for a gap or a step
 const WAIT_PROBE = 1.5;    // metres ahead to check for a platform the bot should wait for
 const STUCK_S = 8;         // no rail progress for this long counts as stuck
-const MAX_SIM_S = 1500;    // generous: a 5.6 km stage at sprint speed is about 800 s
+const MAX_SIM_S = 1500;    // generous: a 5.8 km stage at walk speed (4 m/s) is about 1,460 s (T50)
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const cfg = read("../../src/config.json");
@@ -68,7 +69,7 @@ function speedRun(file) {
   const ctrl = createController(cfg);
   const loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z }; // main.js respawn: feet 0.05 above the spawn
-  const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: true };
+  const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: false }; // T50: walk speed only
   const cps = stage.checkpoints;
   const cpTime = cps.map(() => null);
   const goal = stage.goal;
@@ -109,9 +110,7 @@ function speedRun(file) {
     const docked = parkedFar && staticAhead;
     const holdOnMover = onPlatform && !docked;
 
-    // Rule (d): release sprint when a gap is within 3 m ahead.
-    const gapWithin3 = [0.5, 1, 1.5, 2, 2.5, 3].some((d) => world.groundHeight(pos.x + dx * d, pos.z + dz * d, pos.y + 1) === -Infinity);
-    input.sprint = !gapWithin3;
+    input.sprint = false; // T50: no sprint in the game
 
     const hold = wait || holdOnMover;
     input.moveX = hold ? 0 : dx;

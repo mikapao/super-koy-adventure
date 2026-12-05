@@ -498,8 +498,7 @@ async function boot() {
     if (hurtTime > 0) anim = "hurt";
     else if (shootTime > 0) anim = "shoot";
     else if (ctrl.jumping || airTime > 0.08) anim = ctrl.vy > 0 ? "jump" : "fall";
-    else if (speed > P.walkSpeed + 0.5) anim = "sprint";
-    else if (speed > 0.3) anim = "run";
+    else if (speed > 0.3) anim = "run"; // no sprint any more: the run motion is the only way she moves
     else anim = "idle";
     mikoy.setState(anim);
     mikoy.update(dt, speed / P.sprintSpeed);
@@ -520,7 +519,7 @@ async function boot() {
     stage.world.update(gameTime, pos);
     const grounded = stage.world.groundedAt(pos);
     airTime = grounded ? 0 : airTime + dt;
-    const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: inp.sprint }, dt, grounded);
+    const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded);
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     player.position.set(pos.x, pos.y + half, pos.z);
 

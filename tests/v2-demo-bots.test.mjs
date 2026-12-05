@@ -11,7 +11,8 @@
 //     6 m of the point 1.5 m ahead, stand still until it docks, then walk on. Without this a walking bot jumps too early.
 //   - never jump while standing on a moving platform with a gap 0.4 m ahead (she may step off, but the bot does not
 //     jump off the platform's open side). Mikoy may step or jump off a platform (no guard, owner decision T32a).
-//   - (T32a rework) release sprint (walk speed) when a gap is within 3 m ahead, so braking does not carry her over an edge.
+//   - (T50) no sprint in the game: both the "walk" and the "sprint" bot walk at 4 m/s (sprint: false), so they give the
+//     same run. The "sprint" names are kept so the checks and their history stay readable.
 //   - (T32a rework) while riding a platform, hold still until it is parked at its far end (progress 1) and static
 //     ground at her height is within 3 m ahead; then walk on. She stands at the platform centre, so the far edge is
 //     reached only by the platform itself (a 0.3 m probe from the centre would never see the tail floor).

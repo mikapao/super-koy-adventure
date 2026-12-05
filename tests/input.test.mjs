@@ -151,13 +151,18 @@ test("touch: releasing the jump button clears jumpHeld", () => {
   assert.equal(readInput().jumpHeld, false);
 });
 
-test("touch: sprint button is held sprint, and does not jump", () => {
-  fire("pointerdown", ptr(3, 800, 500, els["btn-sprint"]));
-  const i = readInput();
-  assert.equal(i.sprint, true);
-  assert.equal(i.jumpPressed, false);
-  fire("pointerup", ptr(3, 800, 500));
-  assert.equal(readInput().sprint, false);
+// T50: sprint was removed. There is no sprint button; touching the jump and shoot buttons never sets sprint.
+test("touch: no sprint (T50): touching jump and shoot leaves sprint false", () => {
+  fire("pointerdown", ptr(3, 900, 500, els["btn-jump"]));
+  const jump = readInput();
+  assert.equal(jump.jumpPressed, true, "jump still works");
+  assert.equal(jump.sprint, false, "jump does not sprint");
+  fire("pointerup", ptr(3, 900, 500));
+  fire("pointerdown", ptr(4, 900, 400, els["btn-shoot"]));
+  const shoot = readInput();
+  assert.equal(shoot.shoot, true, "shoot still works");
+  assert.equal(shoot.sprint, false, "shoot does not sprint");
+  fire("pointerup", ptr(4, 900, 400));
 });
 
 test("touch: shoot button sets shoot while held", () => {
@@ -218,12 +223,15 @@ test("keyboard: diagonal W+D is normalised to length 1", () => {
   assert.ok(near(i.x, Math.SQRT1_2) && near(i.y, Math.SQRT1_2));
 });
 
-test("keyboard: Shift is sprint and J is shoot", () => {
+// T50: Shift no longer sprints. J still shoots.
+test("keyboard: Shift does not sprint (T50) and J is shoot", () => {
   fire("keydown", key("ShiftLeft"));
   fire("keydown", key("KeyJ"));
   const i = readInput();
-  assert.equal(i.sprint, true);
+  assert.equal(i.sprint, false, "Shift does not sprint");
   assert.equal(i.shoot, true);
+  fire("keyup", key("ShiftLeft"));
+  fire("keyup", key("KeyJ"));
 });
 
 test("combined: keyboard right plus a full stick right is clamped to length 1", () => {
@@ -274,13 +282,15 @@ test("gamepad: A (button 0) is a jump press on the edge, and held while down", (
   assert.equal(readInput().jumpHeld, false);
 });
 
-test("gamepad: B (button 1) shoots; RT (7) and X (2) sprint", () => {
+// T50: RT and X no longer sprint. B still shoots.
+test("gamepad: B (button 1) shoots; RT (7) and X (2) do not sprint (T50)", () => {
   pads = [pad({ buttons: [, btn(true)] })];
   assert.equal(readInput().shoot, true);
   pads = [pad({ buttons: [, , , , , , , btn(true)] })];
-  assert.equal(readInput().sprint, true, "RT");
+  assert.equal(readInput().sprint, false, "RT does not sprint");
   pads = [pad({ buttons: [, , btn(true)] })];
-  assert.equal(readInput().sprint, true, "X");
+  assert.equal(readInput().sprint, false, "X does not sprint");
+  pads = [pad()];
 });
 
 test("gamepad: touch UI hides while a pad is in use and comes back on the next touch", () => {

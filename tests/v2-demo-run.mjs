@@ -1,6 +1,8 @@
 // T46 shared bot runner for the v2 demo stages (T34 rules, see the header of tests/v2-demo-bots.test.mjs).
-// runOnce(file, sprint) runs one walk or sprint bot over one stage file. The assembled stage is built once per file
-// per process and shared by the walk and sprint runs. Used by tests/v2-demo-bots.test.mjs (sections-demo, m2b-demo)
+// runOnce(file, sprint) runs one bot over one stage file. T50: sprint was removed from the game, so the "sprint" bot
+// now runs at walk speed (sprint: false) and gives the same run as the walk bot. The `sprint` argument is kept so the
+// callers and test names stay the same, and it no longer changes the run. The run is cached per file.
+// The assembled stage is built once per file per process. Used by tests/v2-demo-bots.test.mjs (sections-demo, m2b-demo)
 // and by tests/stages/v2-demo-m2a.mjs (m2a-test, the long runs).
 import { readFileSync } from "node:fs";
 import { createWorld } from "../src/world/collision.js";
@@ -17,7 +19,7 @@ const LOOK_AHEAD = 1.2;    // metres along the rail the bot steers toward
 const PROBE = 0.4;         // metres ahead of the feet to check for a gap or a step
 const WAIT_PROBE = 1.5;    // metres ahead to check for a platform the bot should wait for
 const STUCK_S = 8;         // no rail progress for this long counts as stuck
-const MAX_SIM_S = 2400;    // the 5.8 km m2a-test takes about 835 s at sprint and about 1460 s at walk speed (4 m/s)
+const MAX_SIM_S = 2400;    // the 5.8 km m2a-test takes about 1460 s at walk speed (4 m/s, T50: the only speed now)
 
 const stages = new Map();
 function stageOf(file) {
@@ -26,7 +28,8 @@ function stageOf(file) {
 }
 
 // Runs one stage with one bot. Returns the outcome, falls, the checkpoint times and the segment times.
-function runBot(file, { sprint }) {
+// T50: `sprint` is accepted but ignored; the bot always walks (sprint: false).
+function runBot(file, { sprint: _ignored } = {}) {
   const stage = stageOf(file);
   const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
   const cum = [0];
@@ -50,7 +53,7 @@ function runBot(file, { sprint }) {
   const ctrl = createController(cfg);
   const loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z }; // main.js respawn: feet 0.05 above the spawn
-  const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint };
+  const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: false };
   const cps = stage.checkpoints;
   const cpTime = cps.map(() => null);
   const goal = stage.goal;
@@ -93,9 +96,8 @@ function runBot(file, { sprint }) {
     const docked = parkedFar && staticAhead;
     const holdOnMover = onPlatform && !docked;
 
-    // Rule (d), T32a rework: release sprint when a gap is within 3 m ahead, so braking does not carry her over the edge.
-    const gapWithin3 = [0.5, 1, 1.5, 2, 2.5, 3].some((d) => world.groundHeight(pos.x + dx * d, pos.z + dz * d, pos.y + 1) === -Infinity);
-    input.sprint = sprint && !gapWithin3;
+    // Rule (d) (sprint release for gaps) was removed in T50: there is no sprint, so there is nothing to release.
+    input.sprint = false;
 
     const hold = wait || holdOnMover;
     input.moveX = hold ? 0 : dx;
@@ -150,8 +152,7 @@ function runBot(file, { sprint }) {
 }
 
 const cache = new Map();
-export function runOnce(file, sprint) {
-  const key = `${file}:${sprint}`;
-  if (!cache.has(key)) cache.set(key, runBot(file, { sprint }));
-  return cache.get(key);
+export function runOnce(file) {
+  if (!cache.has(file)) cache.set(file, runBot(file));
+  return cache.get(file);
 }

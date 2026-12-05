@@ -89,3 +89,4 @@
 | 2026-12-05 | T48 regression test done; before T49 (Opus) | | |
 | 2026-12-05 | T49 built; before Tester | 5h 46%, weekly 52% | |
 | 2026-12-05 | T49 done; before T50 | | |
+| 2026-12-05 | T50 done; before T51 | 5h ~53%% | |

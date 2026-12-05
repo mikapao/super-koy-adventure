@@ -23,10 +23,11 @@ const LOOK_AHEAD = 1.2;
 const PROBE = 0.4;
 const WAIT_PROBE = 1.5;
 const STUCK_S = 8;
-const MAX_SIM_S = 2400; // the forest takes about 1,450 s at walk speed and about 870 s at sprint
+const MAX_SIM_S = 2400; // the forest takes about 1,460 s at walk speed (4 m/s, the only speed since T50)
 
-// Walk or sprint bot, v2-demo rules (moving platforms on). Returns outcome, falls, checkpoint and segment times.
-function runBot({ sprint }) {
+// Walk or "sprint" bot, v2-demo rules (moving platforms on). Returns outcome, falls, checkpoint and segment times.
+// T50: sprint was removed from the game. Both bots walk at 4 m/s (sprint: false), so the two modes give the same run.
+function runBot({ sprint: _ignored }) {
   const cum = [0];
   for (let i = 1; i < RAIL.length; i++) cum.push(cum[i - 1] + Math.hypot(RAIL[i][0] - RAIL[i - 1][0], RAIL[i][2] - RAIL[i - 1][2]));
   const RAIL_LEN = cum[cum.length - 1];
@@ -47,7 +48,7 @@ function runBot({ sprint }) {
   const ctrl = createController(cfg);
   const loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z };
-  const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint };
+  const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: false };
   const cps = stage.checkpoints;
   const cpTime = cps.map(() => null);
   const goal = stage.goal;
@@ -83,9 +84,7 @@ function runBot({ sprint }) {
     });
     const holdOnMover = onPlatform && !(parkedFar && staticAhead);
 
-    // Rule (d): release sprint when a gap is within 3 m ahead.
-    const gapWithin3 = [0.5, 1, 1.5, 2, 2.5, 3].some((d) => world.groundHeight(pos.x + dx * d, pos.z + dz * d, pos.y + 1) === -Infinity);
-    input.sprint = sprint && !gapWithin3;
+    input.sprint = false; // T50: no sprint in the game (rule (d) removed)
 
     const hold = wait || holdOnMover;
     input.moveX = hold ? 0 : dx;
@@ -141,6 +140,7 @@ function runOnce(sprint) {
   if (!cache.has(sprint)) cache.set(sprint, runBot({ sprint }));
   return cache.get(sprint);
 }
+// (T50) Each mode runs in its own process (forest-v2-walk / forest-v2-sprint), so the cache is per process.
 export function registerForestV2Bots(modes) {
   for (const sprint of modes) {
     const mode = sprint ? "sprint" : "walk";

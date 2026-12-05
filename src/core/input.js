@@ -25,7 +25,7 @@ const DEAD_ZONE = 0.1;
 const ui = document.getElementById("touch");
 const stickBase = document.getElementById("stick-base");
 const stickKnob = document.getElementById("stick-knob");
-const btns = { jump: document.getElementById("btn-jump"), sprint: document.getElementById("btn-sprint"), shoot: document.getElementById("btn-shoot") };
+const btns = { jump: document.getElementById("btn-jump"), shoot: document.getElementById("btn-shoot") };
 
 const touch = {
   stickId: null, ox: 0, oy: 0, x: 0, y: 0,
@@ -138,10 +138,9 @@ function readPad() {
     else { const s = (Math.min(m, 1) - PAD_DEAD) / (1 - PAD_DEAD) / m; x *= s; y *= s; }
     const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed);
     const jump = b(0);
-    const sprint = b(7) || b(2);
     const shoot = b(1);
-    const any = x !== 0 || y !== 0 || jump || sprint || shoot;
-    const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, sprint, shoot, any };
+    const any = x !== 0 || y !== 0 || jump || shoot;
+    const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, shoot, any };
     pad.jumpWas = jump;
     if (shoot && !pad.shootWas) shootPressLatched = true;
     pad.shootWas = shoot;
@@ -175,7 +174,7 @@ export function readInput() {
     x, y,
     jumpPressed,
     jumpHeld: keys.has("Space") || touchHeld("jump") || !!(g && g.jumpHeld),
-    sprint: down("ShiftLeft", "ShiftRight") || touchHeld("sprint") || !!(g && g.sprint),
+    sprint: false, // sprint was removed (T50); the field stays so the controller contract is unchanged
     shoot,
   };
 }
