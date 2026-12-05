@@ -90,3 +90,5 @@
 | 2026-12-05 | T49 built; before Tester | 5h 46%, weekly 52% | |
 | 2026-12-05 | T49 done; before T50 | | |
 | 2026-12-05 | T50 done; before T51 | 5h ~53%% | |
+| 2026-12-05 | T51 built (rework 2); before Tester | 5h 61%%, weekly 55%% | |
+| 2026-12-05 | T51 done; before T52 (Opus) | | |

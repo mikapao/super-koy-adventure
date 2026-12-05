@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { assembleStage } from "../src/world/assemble.js";
 import { createRibbon, ribbonPointAt, ribbonEdgeOpen, sampleCentreline } from "../src/world/ribbon.js";
 import { edgingLayout, createWalkTest, PROBE } from "../src/world/decor/edging.js";
-import { trailGeometry, stoneGeometry, CAP_DEPTH, CAP_BLEND, BANK } from "../src/world/decor/trail.js";
+import { trailGeometry, stoneGeometry, CAP_DEPTH, CAP_BLEND, BANK, NARROW_CAP_DEPTH, NARROW_GAP } from "../src/world/decor/trail.js";
 import { scatterDecor, pathTest, PATH_HALF, CANOPY, KNOLL_GAP } from "../src/world/decor/scatter.js";
 import { createGroundField, GROUND } from "../src/world/decor/ground.js";
 import { buildTrailTexture, buildStoneTexture, TRAIL_W, TRAIL_H, STONE_W, DEFAULT_TRAIL } from "../src/world/textures/trail.js";
@@ -103,52 +103,104 @@ test("edging across all v2 stages: some open edges and some walkable neighbours 
 
 // ---------------------------------------------------------------- end faces (per stage)
 
-let cappedEnds = 0, openEnds = 0;
+// Oracle for the narrow-slot case (T51): is walkable ground back within NARROW_GAP m beyond the ribbon end (out = -1
+// start, +1 end)? Probes every 0.4 m from 0.4 m out to NARROW_GAP m, across the ribbon at 0 and +-0.5 hw.
+function narrowAt(q, out, hw, walk) {
+  for (let d = 0.4; d <= NARROW_GAP + 1e-9; d += 0.4) {
+    for (const f of [0, 0.5, -0.5]) {
+      if (walk(q.x + q.tx * out * d - q.tz * f * hw, q.z + q.tz * out * d + q.tx * f * hw, q.y)) return true;
+    }
+  }
+  return false;
+}
+
+// Checks every ribbon of one piece list: cap presence, cap bottoms (CAP_DEPTH, or NARROW_CAP_DEPTH where the gap is
+// narrow), and bank depth. Returns the problems and the counts of capped / open / narrow ends seen.
+function endFaceCheck(pieces, walk) {
+  const bad = [];
+  const n = { capped: 0, open: 0, narrow: 0 };
+  for (const p of pieces.filter((q) => q.type === "ribbon")) {
+    const rb = createRibbon(p);
+    if (!rb) continue;
+    const S = sampleCentreline(rb, 1);
+    const g = trailGeometry({ rb, samples: S, width: p.width, clearing: !!p.clearing }, { walkable: walk });
+    const rows = S.length * COLS;
+    const startCap = !continuesAt(S[0], -1, rb.hw, walk);
+    const endCap = !continuesAt(S[S.length - 1], 1, rb.hw, walk);
+    const startNarrow = startCap && narrowAt(S[0], -1, rb.hw, walk);
+    const endNarrow = endCap && narrowAt(S[S.length - 1], 1, rb.hw, walk);
+    const depthStart = startNarrow ? NARROW_CAP_DEPTH : CAP_DEPTH;
+    const depthEnd = endNarrow ? NARROW_CAP_DEPTH : CAP_DEPTH;
+    for (const cap of [startCap, endCap]) { if (cap) n.capped++; else n.open++; }
+    n.narrow += +startNarrow + +endNarrow;
+    // appended vertices: 2 per column per capped end (the cap's top and bottom rows)
+    const appended = g.positions.length / 3 - rows;
+    if (appended !== 2 * COLS * (+startCap + +endCap)) bad.push(`ribbon at (${p.points[0].x}, ${p.points[0].z}): ${appended} cap vertices, want ${2 * COLS * (+startCap + +endCap)}`);
+    const yAt = (idx) => g.positions[idx * 3 + 1];
+    if (startCap) for (let j = 0; j < COLS; j++) {
+      const y = yAt(rows + 2 * j + 1), want = S[0].y - depthStart;
+      if (Math.abs(y - want) > EPS) bad.push(`start cap bottom at y=${y.toFixed(2)}, want ${want.toFixed(2)} (${startNarrow ? "narrow" : "deep"})`);
+    }
+    if (endCap) for (let j = 0; j < COLS; j++) {
+      const idx = rows + (startCap ? 2 * COLS : 0) + 2 * j + 1;
+      const y = yAt(idx), want = S[S.length - 1].y - depthEnd;
+      if (Math.abs(y - want) > EPS) bad.push(`end cap bottom at y=${y.toFixed(2)}, want ${want.toFixed(2)} (${endNarrow ? "narrow" : "deep"})`);
+    }
+    // banks: deeper than the normal BANK.DROP only near a DEEP capped end (within CAP_BLEND of it). Near a narrow
+    // capped end the bank drops between NARROW_CAP_DEPTH (at the end) and BANK.DROP, never deeper than BANK.DROP.
+    for (let i = 0; i < S.length; i++) {
+      let deepest = 0;
+      for (let j = 0; j < COLS; j++) deepest = Math.min(deepest, yAt(i * COLS + j) - S[i].y);
+      const nearStart = startCap && S[i].s < CAP_BLEND + 1e-6;
+      const nearEnd = endCap && rb.length - S[i].s < CAP_BLEND + 1e-6;
+      const nearDeep = (nearStart && !startNarrow) || (nearEnd && !endNarrow);
+      const nearNarrow = (nearStart && startNarrow) || (nearEnd && endNarrow);
+      if (nearDeep) continue; // a deep end: the bank may deepen (as before)
+      if (nearNarrow) {
+        if (deepest < -BANK.DROP - EPS || deepest > -NARROW_CAP_DEPTH + EPS) bad.push(`bank at s=${S[i].s.toFixed(1)} near a narrow end drops ${(-deepest).toFixed(2)} m, want ${NARROW_CAP_DEPTH}..${BANK.DROP} m`);
+        continue;
+      }
+      if (deepest < -BANK.DROP - EPS) bad.push(`bank at s=${S[i].s.toFixed(1)} drops ${(-deepest).toFixed(2)} m with no deep end near it`);
+    }
+  }
+  return { bad, n };
+}
+
+let cappedEnds = 0, openEnds = 0, narrowEnds = 0;
 for (const s of STAGES) {
   const walk = createWalkTest(s.pieces);
 
-  test(`${s.id}: a deep earth end face appears only where nothing walkable carries on past a ribbon end`, () => {
-    const bad = [];
-    for (const p of ribbonsOf(s)) {
-      const rb = createRibbon(p);
-      if (!rb) continue;
-      const S = sampleCentreline(rb, 1);
-      const g = trailGeometry({ rb, samples: S, width: p.width, clearing: !!p.clearing }, { walkable: walk });
-      const rows = S.length * COLS;
-      const startCap = !continuesAt(S[0], -1, rb.hw, walk);
-      const endCap = !continuesAt(S[S.length - 1], 1, rb.hw, walk);
-      if (startCap) cappedEnds++; else openEnds++;
-      if (endCap) cappedEnds++; else openEnds++;
-      // appended vertices: 2 per column per capped end (the cap's top and bottom rows)
-      const appended = g.positions.length / 3 - rows;
-      if (appended !== 2 * COLS * (+startCap + +endCap)) bad.push(`ribbon at (${p.points[0].x}, ${p.points[0].z}): ${appended} cap vertices, want ${2 * COLS * (+startCap + +endCap)}`);
-      const yAt = (idx) => g.positions[idx * 3 + 1];
-      if (startCap) for (let j = 0; j < COLS; j++) {
-        const y = yAt(rows + 2 * j + 1);
-        if (Math.abs(y - (S[0].y - CAP_DEPTH)) > EPS) bad.push(`start cap bottom at y=${y.toFixed(2)}, want ${(S[0].y - CAP_DEPTH).toFixed(2)}`);
-      }
-      if (endCap) for (let j = 0; j < COLS; j++) {
-        const idx = rows + (startCap ? 2 * COLS : 0) + 2 * j + 1;
-        const y = yAt(idx), want = S[S.length - 1].y - CAP_DEPTH;
-        if (Math.abs(y - want) > EPS) bad.push(`end cap bottom at y=${y.toFixed(2)}, want ${want.toFixed(2)}`);
-      }
-      // banks go deeper than the normal 2.6 m only near a capped end (within CAP_BLEND of it)
-      for (let i = 0; i < S.length; i++) {
-        let deepest = 0;
-        for (let j = 0; j < COLS; j++) deepest = Math.min(deepest, yAt(i * COLS + j) - S[i].y);
-        if (deepest >= -BANK.DROP - EPS) continue;
-        const nearStart = startCap && S[i].s < CAP_BLEND + 1e-6;
-        const nearEnd = endCap && rb.length - S[i].s < CAP_BLEND + 1e-6;
-        if (!nearStart && !nearEnd) bad.push(`bank at s=${S[i].s.toFixed(1)} drops ${(-deepest).toFixed(2)} m with no deep end near it`);
-      }
-    }
+  test(`${s.id}: a deep earth end face appears only where nothing walkable carries on past a ribbon end (narrow slots: NARROW_CAP_DEPTH)`, () => {
+    const { bad, n } = endFaceCheck(s.pieces, walk);
+    cappedEnds += n.capped; openEnds += n.open; narrowEnds += n.narrow;
     assert.deepEqual(bad.slice(0, 5), [], `${bad.length} end-face problems`);
   });
 }
 
-test("end faces across all v2 stages: both capped and open ribbon ends are present (checks above had teeth)", () => {
+// T51 teeth: a synthetic ribbon with a 1.6 m slot (narrow) and one with a 6 m gap (wide), so both depths are checked
+// even if no stage has a narrow slot.
+function slotPieces(gap) {
+  return [
+    { type: "ribbon", points: [{ x: 0, z: 0 }, { x: 0, z: 20 }], width: 6 },
+    { type: "box", x: 0, y: 0, z: 20 + gap + 10, w: 6, h: 0.2, d: 20 }, // walkable floor from 20 + gap m on
+  ];
+}
+test("synthetic slots: a 1.6 m gap gets NARROW_CAP_DEPTH end faces (0.9 m), a 6 m gap gets CAP_DEPTH (14 m)", () => {
+  for (const [gap, want] of [[1.6, NARROW_CAP_DEPTH], [6, CAP_DEPTH]]) {
+    const pieces = slotPieces(gap);
+    const walk = createWalkTest(pieces);
+    const { bad, n } = endFaceCheck(pieces, walk);
+    assert.deepEqual(bad, [], `gap ${gap} m: ${bad.join("; ")}`);
+    // the far end (z = 20) faces the gap and is capped; the start end (z = 0) has no floor beyond it and is capped too
+    assert.equal(n.capped, 2, `gap ${gap} m: capped ends ${n.capped}`);
+    assert.equal(n.narrow, want === NARROW_CAP_DEPTH ? 1 : 0, `gap ${gap} m: narrow ends ${n.narrow}`);
+  }
+});
+
+test("end faces across all v2 stages: both capped and open ribbon ends are present, and narrow slots occur (checks above had teeth)", () => {
   assert.ok(cappedEnds > 0, "no capped ribbon end in any stage");
   assert.ok(openEnds > 0, "no uncapped ribbon end in any stage");
+  console.log(`# end faces across stages: ${cappedEnds} capped, ${openEnds} open, ${narrowEnds} narrow (NARROW_CAP_DEPTH)`);
 });
 
 // ---------------------------------------------------------------- stepping stones

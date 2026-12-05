@@ -38,6 +38,11 @@ export const GROUND = {
   RAVINE_NEAR: 6, RAVINE_FAR: 16, // the ravine is full depth within RAVINE_NEAR of the rail, gone at RAVINE_FAR
   BRIDGE_DROP: 1.4, // ground at a bridge edge sits this far below the planks (m)
   DIP: 0.6, DIP_MAX: 1.2, // under a ribbon the ground sinks DIP per metre in from the edge, at most DIP_MAX (m)
+  NARROW_MAX: 2.4,  // a gap this wide or less is a narrow slot: its river is raised to NARROW_DROP and its end faces are short
+  NARROW_DROP: 0.5, // river surface below the rail in a narrow slot (m): clearly visible from the game camera
+  NARROW_HALF: 3.6, // half width of that river strip (m; the path is 6 m wide)
+  GAP_STRIP: 7,     // half width of the river strip under a narrow gap (m)
+  WATER_DROP: 5,    // river surface below the rail (m): clearly below the walkable height, above the ravine bottom (T51)
 };
 
 export const GROUND_COLORS = {
@@ -202,7 +207,7 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
       const e = f.dist(x, z);
       if (e <= G.REACH) h = Math.min(h, f.top(x, z) - G.EDGE_DROP + G.CLAMP_SLOPE * e - (f.dip && e === 0 ? f.dip(x, z) : 0));
     }
-    return { h, kind, y: r.y, d: r.d, t: r.t, edge, bridge };
+    return { h, kind, y: r.y, d: r.d, t: r.t, edge, bridge, water: r.y - G.WATER_DROP };
   }
 
   // The chunk a grid cell belongs to (rail distance of its centre), or -1 beyond the band.
@@ -226,7 +231,29 @@ export function createGroundField({ rail = [], pieces = [], killY = -8 } = {}) {
     return x0 <= x1 ? [x0, z0, x1, z1] : null;
   }
 
-  return { height, cellChunk, railBox, total, ok: segs.length > 0 };
+  // T51: is the unsupported rail point (x, z) in a narrow gap (floor again within NARROW_MAX m along the rail, both ways)?
+  function narrowGap(x, z, dx, dz) {
+    let a = 0, b = 0;
+    while (a <= GROUND.NARROW_MAX && !supported(x - dx * a, z - dz * a)) a += 0.2;
+    while (b <= GROUND.NARROW_MAX && !supported(x + dx * b, z + dz * b)) b += 0.2;
+    return a <= GROUND.NARROW_MAX && b <= GROUND.NARROW_MAX && a + b <= GROUND.NARROW_MAX + 0.4;
+  }
+
+  // T51: rail points (every `step` m, rail distance in [t0, t1)) with no floor under them -> [{ x, z, y, dx, dz }] (dx/dz =
+  // rail direction). The grid above is 3 m, too coarse to see a 1 m gap: the river also gets a strip under each of these.
+  function gapPoints(t0, t1, step = 0.4) {
+    const out = [];
+    for (const s of segs) {
+      if (s.start + s.len < t0 || s.start >= t1) continue;
+      for (let u = Math.max(0, Math.ceil((t0 - s.start) / step) * step); u < s.len && s.start + u < t1; u += step) {
+        const x = s.ax + s.dx * u, z = s.az + s.dz * u;
+        if (!supported(x, z)) out.push({ x, z, y: s.ay + (s.by - s.ay) * (u / s.len), dx: s.dx, dz: s.dz, narrow: narrowGap(x, z, s.dx, s.dz) });
+      }
+    }
+    return out;
+  }
+
+  return { height, cellChunk, railBox, gapPoints, total, ok: segs.length > 0 };
 }
 
 const C = GROUND_COLORS;
@@ -276,6 +303,50 @@ export function groundAO(s) {
   const edge = 1 - A.EDGE * (1 - smooth(A.EDGE_FROM, A.EDGE_TO, e));
   const under = 1 - A.BRIDGE * (1 - smooth(0, A.BRIDGE_TO, b));
   return Math.min(edge, under);
+}
+
+// Pure (T51). River surface of one chunk: flat quads (world space, up-facing) over the grid cells of this chunk whose
+// ground dips below the water level (GROUND.WATER_DROP below the rail), i.e. the ravines under gaps, stepping-stone runs
+// and crossings. Quads reaching under higher ground are hidden by the depth buffer, so the shore follows the ground.
+// -> { p, n, uv (x / tile, z / tile), quads }; empty when the chunk has no ravine.
+export function bakeWater(field, index, size, tile = 10) {
+  const out = { p: [], n: [], uv: [], quads: 0 };
+  if (!field.ok) return out;
+  const box = field.railBox(index * size, (index + 1) * size);
+  if (!box) return out;
+  const S = GROUND.CELL, R = GROUND.BAND + S;
+  const i0 = Math.floor((box[0] - R) / S), i1 = Math.floor((box[2] + R) / S);
+  const j0 = Math.floor((box[1] - R) / S), j1 = Math.floor((box[3] + R) / S);
+  const cache = new Map();
+  const vert = (i, j) => {
+    const k = i + "," + j;
+    if (!cache.has(k)) { const s = field.height(i * S, j * S); cache.set(k, s ? { x: i * S, z: j * S, h: s.h, w: s.water } : null); }
+    return cache.get(k);
+  };
+  for (let i = i0; i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
+      const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
+      if (!a || !b || !c || !d) continue;
+      if (!(Math.min(a.h - a.w, b.h - b.w, c.h - c.w, d.h - d.w) < -0.1)) continue; // some corner's ground under the water
+      if (field.cellChunk(i, j, size) !== index) continue;
+      for (const q of [a, d, c, a, c, b]) { // counter-clockwise seen from above (+y)
+        out.p.push(q.x, q.w, q.z); out.n.push(0, 1, 0); out.uv.push(q.x / tile, q.z / tile);
+      }
+      out.quads++;
+    }
+  }
+  if (field.gapPoints) { // strips under gaps narrower than the grid (T51)
+    const hl = 0.3;
+    for (const g of field.gapPoints(index * size, (index + 1) * size, 0.4)) {
+      const hw = g.narrow ? GROUND.NARROW_HALF : GROUND.GAP_STRIP;
+      const y = g.y - (g.narrow ? GROUND.NARROW_DROP : GROUND.WATER_DROP), nx = -g.dz, nz = g.dx;
+      const c = (a, b) => [g.x + g.dx * a + nx * b, g.z + g.dz * a + nz * b];
+      const A = c(-hl, -hw), B = c(hl, -hw), Cc = c(hl, hw), D = c(-hl, hw);
+      for (const q of [A, D, Cc, A, Cc, B]) { out.p.push(q[0], y, q[1]); out.n.push(0, 1, 0); out.uv.push(q[0] / tile, q[1] / tile); }
+      out.quads++;
+    }
+  }
+  return out;
 }
 
 // Pure. Ground triangles of one chunk (cells whose centre's nearest rail point lies in [index*size, (index+1)*size)).

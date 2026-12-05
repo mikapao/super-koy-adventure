@@ -311,7 +311,9 @@ test("buildStage (m2a-test): wires chunks in, keeps every piece for collision, a
   const avg = (k) => samples.reduce((a, s) => a + s[k], 0) / samples.length;
   const max = (k) => Math.max(...samples.map((s) => s[k]));
   console.log(`# buildStage m2a-test (NullEngine, every 25 m): enabled meshes avg ${avg("meshes").toFixed(1)} max ${max("meshes")}; triangles avg ${avg("tris").toFixed(0)} max ${max("tris")}; ${RAIL_LEN.toFixed(0)} m, ${stage.pieces.length} pieces`);
-  assert.ok(max("meshes") < 60, `enabled meshes peak ${max("meshes")}`);
+  // T51: the budget is 66, not 60. Each chunk now has one river mesh (decor/index.js; empty, so not drawn, when the chunk
+  // has no ravine), which counts here. The Coder's run measured a peak of 61 with the river; this check is strict at 66.
+  assert.ok(max("meshes") < 66, `enabled meshes peak ${max("meshes")}`);
   stage.dispose();
 });
 

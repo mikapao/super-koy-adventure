@@ -20,6 +20,8 @@ export const BANK = { MID_OUT: 0.6, MID_DROP: 0.35, OUT: 1.4, DROP: 2.6 }; // ba
 export const CAP_DEPTH = 14;  // depth of an end face over a gap (m)
 export const CAP_BLEND = 2.5; // the banks deepen over this many metres before such an end
 export const STONE_DEPTH = 14;
+export const NARROW_CAP_DEPTH = 0.9; // end faces over a narrow slot (gap <= NARROW_GAP m) stop just under the river (T51)
+export const NARROW_GAP = 2.4;
 
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -43,6 +45,16 @@ function continues(q, out, hw, walkable) {
   for (const f of [0, 0.5, -0.5]) {
     const x = q.x + q.tx * out * 0.4 - q.tz * f * hw, z = q.z + q.tz * out * 0.4 + q.tx * f * hw;
     if (walkable(x, z, q.y)) return true;
+  }
+  return false;
+}
+
+// Is the gap beyond this ribbon end narrow (walkable ground again within NARROW_GAP m)?
+function narrowBeyond(q, out, hw, walkable) {
+  for (let d = 0.8; d <= NARROW_GAP + 0.4; d += 0.4) {
+    for (const f of [0, 0.5, -0.5]) {
+      if (walkable(q.x + q.tx * out * d - q.tz * f * hw, q.z + q.tz * out * d + q.tx * f * hw, q.y)) return true;
+    }
   }
   return false;
 }
@@ -74,6 +86,8 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
   const first = S[0], last = S[S.length - 1];
   const capStart = rb && first.s <= 1e-6 && !continues(first, -1, hw, walkable);
   const capEnd = rb && last.s >= L - 1e-6 && !continues(last, 1, hw, walkable);
+  const depthStart = capStart && walkable && narrowBeyond(first, -1, hw, walkable) ? NARROW_CAP_DEPTH : CAP_DEPTH;
+  const depthEnd = capEnd && walkable && narrowBeyond(last, 1, hw, walkable) ? NARROW_CAP_DEPTH : CAP_DEPTH;
   const U = [TRAIL_U.bankBottom, TRAIL_U.bankMid, TRAIL_U.edge, TRAIL_U.inner, 1 - TRAIL_U.inner, 1 - TRAIL_U.edge, 1 - TRAIL_U.bankMid, 1 - TRAIL_U.bankBottom];
   const COLS = U.length;
   // T43: edging along each side (the same cached layout edging.js draws; only known with a walk test, as there)
@@ -88,12 +102,13 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
     // deepen the banks near an end with a deep face
     const toCap = Math.min(capStart ? q.s : Infinity, capEnd ? L - q.s : Infinity);
     const deep = 1 - smooth(0, CAP_BLEND, toCap);
+    const capDepth = capStart && (!capEnd || q.s < L - q.s) ? depthStart : depthEnd;
     const lx = -q.tz, lz = q.tx; // unit left
     const cols = [];
     for (const side of [1, -1]) {
       const lim = side * k > 0 ? inner * 0.8 : Infinity; // the inner side of a turn
       const out = Math.min(BANK.OUT + (0.6 - BANK.OUT) * deep, lim), mid = Math.min(BANK.MID_OUT, lim * 0.5);
-      const drop = BANK.DROP + (CAP_DEPTH - BANK.DROP) * deep;
+      const drop = BANK.DROP + (capDepth - BANK.DROP) * deep;
       const c = [[hw + out, -drop], [hw + mid, -BANK.MID_DROP], [hw, 0], [hw - g, 0]];
       cols.push(side > 0 ? c : c.slice().reverse());
     }
@@ -120,7 +135,7 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
     }
   });
   // deep end faces
-  const cap = (q, row, out) => {
+  const cap = (q, row, out, depth) => {
     const base = positions.length / 3;
     for (let j = 0; j < COLS; j++) {
       const o = (row * COLS + j) * 3;
@@ -128,7 +143,7 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
       const t = (j - (COLS - 1) / 2) * 0.7;
       const k = colors[(row * COLS + j) * 4]; // T43: the cliff face starts as lit as the trail edge, darkens downward
       positions.push(x, y, z); uvs.push(0.05, t / TRAIL_LEN); colors.push(k, k, k, 1);
-      positions.push(x, q.y - CAP_DEPTH, z); uvs.push(0.0, t / TRAIL_LEN + 0.3); colors.push(k * 0.6, k * 0.6, k * 0.6, 1);
+      positions.push(x, q.y - depth, z); uvs.push(0.0, t / TRAIL_LEN + 0.3); colors.push(k * 0.6, k * 0.6, k * 0.6, 1);
     }
     const n = [q.tx * out, 0, q.tz * out];
     for (let j = 0; j < COLS - 1; j++) {
@@ -137,8 +152,8 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
       face(positions, indices, C, B, D, n);
     }
   };
-  if (capStart) cap(first, 0, -1);
-  if (capEnd) cap(last, S.length - 1, 1);
+  if (capStart) cap(first, 0, -1, depthStart);
+  if (capEnd) cap(last, S.length - 1, 1, depthEnd);
   return { positions, uvs, indices, colors };
 }
 

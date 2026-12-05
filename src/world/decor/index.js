@@ -23,8 +23,9 @@ import { planChunks, planDistance, CHUNK_SIZE, ACTIVE_RANGE, KEEP_RANGE } from "
 import { scatterDecor, decorByChunk } from "./scatter.js";
 import { bakeChunk } from "./models.js";
 import { createCanopyShade } from "./shade.js";
-import { createGroundField, bakeGround, groundUVs } from "./ground.js";
+import { createGroundField, bakeGround, bakeWater, groundUVs } from "./ground.js";
 import { buildGroundTexture, GROUND_TILE, NEUTRAL_UV } from "../textures/ground.js";
+import { buildWaterTexture, WATER_TILE } from "../textures/water.js";
 import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
@@ -83,6 +84,21 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   atlasTex.wrapU = atlasTex.wrapV = Texture.CLAMP_ADDRESSMODE;
   const boardMat = createBillboardMaterial(scene, atlasTex, `decor-${stageId}-boards`);
   const backdrop = createBackdrop(scene, { fog, stageId });
+  // T51: the river under every gap: one painted water tile (world-space UVs), one material, scrolled slowly; one flat
+  // mesh per chunk that has a ravine. Plugged at creation and warmed like the rest (T49), never cloned.
+  const wimg = buildWaterTexture(theme.water);
+  const waterTex = RawTexture.CreateRGBATexture(wimg.data, wimg.w, wimg.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  waterTex.wrapU = waterTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  waterTex.anisotropicFilteringLevel = 4;
+  waterTex.uOffset = 0.25; waterTex.vOffset = 0.25; // never the identity matrix: Babylon picks another shader for that
+  const waterMat = new StandardMaterial(`decor-${stageId}-water`, scene);
+  waterMat.diffuseTexture = waterTex;
+  waterMat.diffuseColor = Color3.Black();
+  waterMat.emissiveColor = new Color3(0.92, 0.92, 0.92);
+  waterMat.specularColor = Color3.Black();
+  waterMat.disableLighting = true;
+  waterMat.backFaceCulling = false;
+  seeThrough(waterMat);
   const shaftTex = shaftTexture(scene);
   const shaftMat = new StandardMaterial(`decor-${stageId}-shaft`, scene);
   shaftMat.diffuseTexture = shaftTex;
@@ -108,6 +124,17 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     s.visibility = 0;
     s.setEnabled(false);
     warmSample(s);
+  }
+  const waterWarm = new Mesh(`decor-${stageId}-water-warm`, scene); // same for the river shader
+  {
+    const vd = new VertexData();
+    vd.positions = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]; vd.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; vd.indices = [0, 1, 2, 0, 2, 3];
+    vd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    vd.applyToMesh(waterWarm);
+    waterWarm.material = waterMat;
+    waterWarm.isPickable = false;
+    waterWarm.setEnabled(false);
+    warmSample(waterWarm);
   }
 
   const toMesh = (name, g, material) => {
@@ -189,12 +216,24 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
         shaft.metadata = { period: 20 + (seed % 14), phase: (seed % 97) / 97 * 6.283 };
       }
     }
-    const meshes = [shaft, litMesh, toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards, caster].filter(Boolean);
+    // T51: the river (flat quads over the ravine); like the shaft mesh, one per chunk (empty when there is no ravine).
+    const wg = bakeWater(field, index, CHUNK_SIZE, WATER_TILE);
+    const water = new Mesh(`decor-${stageId}-c${index}-wt`, scene);
+    water.isPickable = false;
+    if (wg.quads) {
+      const vd = new VertexData();
+      vd.positions = wg.p; vd.normals = wg.n; vd.uvs = wg.uv; vd.indices = Array.from({ length: wg.p.length / 3 }, (_, i) => i);
+      vd.applyToMesh(water);
+      water.material = waterMat;
+      water.freezeWorldMatrix();
+    }
+    const meshes = [shaft, litMesh, toMesh(`decor-${stageId}-c${index}-1`, glow, glowMat), boards, caster, water].filter(Boolean);
     return { meshes, enabled: true, tris: decorTris, ground: ground.p.length / 9, boards: boards ? boards.metadata.billboards : 0 };
   }
   // Shaft fade: a slow sine, squared so each shaft is mostly faint and swells gently.
   const fadeObs = scene.onBeforeRenderObservable.add(() => {
     const t = performance.now() / 1000;
+    waterTex.uOffset = (t * 0.012) % 1; waterTex.vOffset = (t * 0.02) % 1; // T51: the river drifts slowly (a tile in 50-80 s)
     for (const e of built.values()) {
       if (!e.enabled) continue;
       for (const s of e.meshes) {
@@ -240,7 +279,8 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     backdrop.dispose();
     scene.onBeforeRenderObservable.remove(fadeObs);
     if (!shaftWarm.isDisposed()) shaftWarm.dispose();
-    shaftMat.dispose(); shaftTex.dispose();
+    if (!waterWarm.isDisposed()) waterWarm.dispose();
+    shaftMat.dispose(); shaftTex.dispose(); waterMat.dispose(); waterTex.dispose();
     groundTex.dispose(); mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
   }
 
