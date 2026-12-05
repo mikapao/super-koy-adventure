@@ -278,6 +278,13 @@ async function boot() {
     // T49: compile every shader this run can need (stage chunk kinds, decor, actors, gems, bolts, shadow casters; High
     // and Low share them) while the menu is still up, so nothing compiles during play.
     const loading = stage;
+    // Animals are built when Mikoy comes near: build one of each kind now so their shaders are compiled too (the far
+    // ones are dropped again by the update at her spawn; the shared templates stay).
+    if (animals) {
+      const kinds = new Set();
+      for (const a of animals.list) if (!kinds.has(a.kind)) { kinds.add(a.kind); animals.update(0, a.x, a.z); }
+      animals.update(0, pos.x, pos.z);
+    }
     const samples = [];
     try {
       for (const p of chunkSamplePieces(stage.pieces)) {

@@ -81,20 +81,21 @@ const fxTime = () => performance.now() / 1000;
 export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0, radius: 0.9 };
 
 // The light plugin (T49: T44 NearShadow + T45 dapple + T47 SeeThrough in one, so a material has one plugin and one set
-// of shader variants). Its Babylon name stays "SeeThrough" (T47), the name tests/t48-no-clone.test.mjs looks for.
+// of shader variants). It keeps the T47 class and plugin name (SeeThroughPlugin / "SeeThrough"), which
+// tests/t48-no-clone.test.mjs looks for.
 //  - See-through (all plugged materials, High and Low): whatever stands between the camera and Mikoy dithers away (a
 //    fixed screen-space pattern, no flicker) by its distance to the camera->Mikoy segment; fragments below feet + 0.35
 //    and everything beside or behind her stay. No raycasts.
 //  - Near shadow + dapple (receivers only, i.e. where Babylon defines SHADOWS): the colour times the sun's own shadow
 //    (aggShadow is the mean over all lights; only the sun casts, so its shadow is 1 - (1 - mean) * count), and two slow
 //    sine waves of leaf light within ~12 m of Mikoy on top faces, scaled by dapple.w (0 on Low).
-class LightFxPlugin extends MaterialPluginBase {
+class SeeThroughPlugin extends MaterialPluginBase {
   constructor(material) {
     super(material, "SeeThrough", 210, { SEETHROUGH: false });
     this._enable(true);
   }
   prepareDefines(defines) { defines.SEETHROUGH = true; }
-  getClassName() { return "LightFxPlugin"; }
+  getClassName() { return "SeeThroughPlugin"; }
   getUniforms() {
     return {
       ubo: [{ name: "seeA", size: 4, type: "vec4" }, { name: "seeB", size: 4, type: "vec4" }, { name: "dapple", size: 4, type: "vec4" }],
@@ -140,7 +141,7 @@ const seePlugged = new WeakSet();
 export function seeThrough(m) {
   if (typeof window === "undefined" || !m || seePlugged.has(m) || !(m instanceof StandardMaterial)) return;
   seePlugged.add(m);
-  new LightFxPlugin(m);
+  new SeeThroughPlugin(m);
 }
 
 // createNearShadows(scene, sun, opts?) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts(), warmChecks(), generator }
@@ -238,12 +239,14 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
       const key = src.uniqueId + (inst ? "i" : "");
       if (seen.has(key)) continue;
       seen.add(key);
-      for (const sm of src.subMeshes || []) {
-        checks.push(() => {
-          const pass = engine.currentRenderPassId;
-          engine.currentRenderPassId = map.renderPassId;
-          try { return gen.isReady(sm, inst, false); } finally { engine.currentRenderPassId = pass; }
-        });
+      for (const flip of scalingVariants(src)) {
+        for (const sm of src.subMeshes || []) {
+          checks.push(() => withScaling(src, flip, () => {
+            const pass = engine.currentRenderPassId;
+            engine.currentRenderPassId = map.renderPassId;
+            try { return gen.isReady(sm, inst, false); } finally { engine.currentRenderPassId = pass; }
+          }));
+        }
       }
     }
     return checks;
@@ -256,6 +259,15 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
 // Meshes made only so warmShaders can compile their material's shader (e.g. decor light shafts that may not be built
 // yet); warmShaders disposes them when it is done.
 const warmSamples = new Set();
+// Babylon picks another shader when a mesh's scaling turns non-uniform (squash and stretch of Mikoy, the enemies, the
+// animals) or back. Meshes that can move get both variants compiled; frozen ones (chunks, decor) only their own.
+const scalingVariants = (mesh) => (mesh.isWorldMatrixFrozen ? [false] : [false, true]);
+function withScaling(mesh, flip, fn) {
+  if (!flip) return fn();
+  const was = mesh.nonUniformScaling;
+  mesh._updateNonUniformScalingState(!was);
+  try { return fn(); } finally { mesh._updateNonUniformScalingState(was); }
+}
 export const warmSample = (mesh) => { if (mesh) warmSamples.add(mesh); };
 
 // Compiles, before play, the shader of every mesh in the scene (enabled or not, visible or not; instanced where it has
@@ -272,18 +284,31 @@ export function warmShaders(scene, { shadows = null, samples = [], timeout = 200
   for (const mesh of scene.meshes) {
     if (mesh.sourceMesh || mesh.isDisposed() || !mesh.subMeshes || !mesh.subMeshes.length || !mesh.getTotalIndices()) continue;
     if (!(mesh.layerMask & camMask)) continue; // shadow-only casters: never drawn by the camera
+    if (!mesh.isWorldMatrixFrozen) mesh.computeWorldMatrix(true); // current scaling state
     const variants = mesh.instances && mesh.instances.length ? (mesh.isEnabled(false) ? [false, true] : [true]) : [false];
     for (const sm of mesh.subMeshes) {
       for (const inst of variants) {
-        checks.push(() => {
-          const mat = sm.getMaterial();
-          if (!mat) return true;
-          const pass = engine.currentRenderPassId;
-          engine.currentRenderPassId = camPass; // the camera's pass, where the frame will look for the shader
-          try { return mat._storeEffectOnSubMeshes ? mat.isReadyForSubMesh(mesh, sm, inst) : mat.isReady(mesh, inst); }
-          finally { engine.currentRenderPassId = pass; }
-        });
+        for (const flip of scalingVariants(mesh)) {
+          checks.push(() => withScaling(mesh, flip, () => {
+            const mat = sm.getMaterial();
+            if (!mat) return true;
+            const pass = engine.currentRenderPassId;
+            engine.currentRenderPassId = camPass; // the camera's pass, where the frame will look for the shader
+            try { return mat._storeEffectOnSubMeshes ? mat.isReadyForSubMesh(mesh, sm, inst) : mat.isReady(mesh, inst); }
+            finally { engine.currentRenderPassId = pass; }
+          }));
+        }
       }
+    }
+  }
+  // The hit tint of the enemies (mesh.renderOverlay) draws with Babylon's outline shader: compile it for the meshes
+  // that move (actors) when that renderer is in the build.
+  const outline = typeof scene.getOutlineRenderer === "function" ? scene.getOutlineRenderer() : null;
+  if (outline) {
+    for (const mesh of scene.meshes) {
+      if (mesh.sourceMesh || mesh.isWorldMatrixFrozen || !mesh.material || !mesh.subMeshes || !mesh.getTotalIndices()) continue;
+      if (!(mesh.layerMask & camMask)) continue;
+      for (const sm of mesh.subMeshes) checks.push(() => outline.isReady(sm, false));
     }
   }
   if (shadows) checks.push(...shadows.warmChecks());

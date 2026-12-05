@@ -87,3 +87,5 @@
 | 2026-12-04 | T48 fixed (Commander review); T49 written; STOPPED at 5h 99%% (resets 16:40 UTC) | | 5h 99%%, weekly 46%% |
 | 2026-12-05 | Resume; before T48 Tester | 5h 16%, weekly 49% | |
 | 2026-12-05 | T48 regression test done; before T49 (Opus) | | |
+| 2026-12-05 | T49 built; before Tester | 5h 46%, weekly 52% | |
+| 2026-12-05 | T49 done; before T50 | | |

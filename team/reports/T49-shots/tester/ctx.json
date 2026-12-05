@@ -1,0 +1,24 @@
+{
+ "before": {
+  "stats": "draw calls 87; meshes 58; triangles 39834; chunks 3/144 (built 3); decor 3D 11728 / ground 3706 tris; billboards 138; shadows high 1024: 29 casters, 3 receivers",
+  "frame": 88
+ },
+ "lost": {
+  "frame": 183
+ },
+ "after": {
+  "stats": "draw calls 74; meshes 74; triangles 37102; chunks 5/144 (built 5); decor 3D 18526 / ground 5530 tris; billboards 251; shadows low (blob)",
+  "frame": 333,
+  "state": "playing"
+ },
+ "logs": [
+  "debug: [vite] connecting...",
+  "debug: [vite] connected.",
+  "log: BJS - [13:34:38]: Babylon.js v7.54.3 - WebGL2",
+  "log: [Super Koy] shaders warmed: 1814 checks in 2724 ms",
+  "warning: BJS - [13:34:51]: WebGL context lost.",
+  "error: [Super Koy] WebGL context LOST - the GPU dropped the game's drawing context ",
+  "warning: [Super Koy] WebGL context restored",
+  "warning: BJS - [13:34:53]: WebGL context successfully restored."
+ ]
+}
