@@ -14,11 +14,13 @@
 //     beams under a bridge, and the optional canopy shade (decor/shade.js) in the vertex colours.
 //     T53: the geometry also carries uv (g.uv): logs, branch stubs, stumps, roots, bridge planks, beams and posts lie on the
 //     shared wood texture (textures/wood.js, grain along the length, end caps drawn as growth rings); everything else
-//     (hedges, rocks, moss, rope) points at WOOD_NEUTRAL_UV. pieces.js divides the vertex colours by the texture mean.
+//     (hedges, rocks, moss, rope) points at WOOD_NEUTRAL_UV. T54: hedge puffs lie on the shared foliage texture instead
+//     (uv.v + FOLIAGE_FLAG, textures/foliage.js; the light plugin samples it, pieces.js). pieces.js divides the vertex colours by the texture mean.
 import { createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
 import { mulberry32 } from "../../logic/animals.js";
 import { tri, rgb, mix, blob, frustum, geo, wuv, capDisc, DECOR_COLORS } from "./models.js";
 import { WOOD_V, WOOD_U, WOOD_NEUTRAL_UV } from "../textures/wood.js";
+import { FOLIAGE_TILE_HEDGE } from "../textures/foliage.js";
 
 export const WALK_DY = 0.45;  // walkable ground this close in height counts as "the path carries on"
 export const PROBE = 0.45;    // probe this far outside an edge
@@ -221,8 +223,8 @@ function hedge(g, frames, rng) {
     const leaf = rng() < 0.75 ? C.hedge[v] : C.hedge[(v + 1) % 3];
     const P = at(f, 0, EDGE_OUT + 0.12 + rng() * 0.12, 0.08);
     // a round puff, and often a smaller lighter one on top, so the hedge has a soft, lumpy outline
-    blob(g, [r, h, r * (0.9 + rng() * 0.25)], P, leaf, { sides: 6, stacks: 3, yaw: rng() * 6.28, cBottom: C.hedgeDark[v], jitter: (a, b) => 0.1 * Math.sin(a * 5.1 + b * 3.7 + r * 40) });
-    if (rng() < 0.6) blob(g, [r * 0.6, h * 0.55, r * 0.6], [P[0] + (rng() - 0.5) * r * 0.6, P[1] + h * 0.65, P[2] + (rng() - 0.5) * r * 0.6], C.hedgeLight[v], { sides: 5, stacks: 2, yaw: rng() * 6.28, cBottom: leaf });
+    blob(g, [r, h, r * (0.9 + rng() * 0.25)], P, leaf, { sides: 6, stacks: 3, yaw: rng() * 6.28, cBottom: C.hedgeDark[v], leaf: FOLIAGE_TILE_HEDGE, jitter: (a, b) => 0.1 * Math.sin(a * 5.1 + b * 3.7 + r * 40) });
+    if (rng() < 0.6) blob(g, [r * 0.6, h * 0.55, r * 0.6], [P[0] + (rng() - 0.5) * r * 0.6, P[1] + h * 0.65, P[2] + (rng() - 0.5) * r * 0.6], C.hedgeLight[v], { sides: 5, stacks: 2, yaw: rng() * 6.28, cBottom: leaf, leaf: FOLIAGE_TILE_HEDGE });
     if (rng() < 0.35) { // a few berries / blossoms
       const a = rng() * 6.28;
       blob(g, [0.07, 0.07, 0.07], [f.x + f.ox * (EDGE_OUT + 0.15) + Math.sin(a) * r * 0.6, f.y + h * 0.75, f.z + f.oz * (EDGE_OUT + 0.15) + Math.cos(a) * r * 0.6], C.berry[Math.floor(rng() * 3)], { sides: 4, stacks: 2 });

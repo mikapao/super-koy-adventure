@@ -11,6 +11,7 @@
 //     a horizontally tiling band of tree silhouettes (the plain tree sprites, tinted towards `tint` by `mist`),
 //     with a solid strip along the bottom (SOLID_ROWS) so nothing below the treeline is see-through.
 import { decorTemplate, frustum, geo, DECOR_COLORS } from "../decor/models.js";
+import { buildFoliageTexture } from "../textures/foliage.js";
 import { createImage, drawGeometry, geometryBounds, bleed } from "./raster.js";
 
 export const ATLAS_SIZE = 1024;
@@ -35,13 +36,15 @@ export function buildForestAtlas() {
   const W = ATLAS_SIZE, H = ATLAS_SIZE;
   const img = createImage(W, H);
   const cells = {};
+  const leafTex = buildFoliageTexture(); // T54: canopies carry the same leaf pattern as the 3D trees
   for (const c of cellLayout()) {
     const t = decorTemplate(c.kind, c.v);
-    const solid = { p: t.solid.p.slice(), n: t.solid.n.slice(), c: t.solid.c.slice() };
+    const solid = { p: t.solid.p.slice(), n: t.solid.n.slice(), c: t.solid.c.slice(), uv: t.solid.uv ? t.solid.uv.slice() : null };
     if (c.kind === "tree") { // trunk running TRUNK_EXT m further down (hidden under the ground where it is lower)
       const ext = geo();
       frustum(ext, { r0: 0.62, r1: 0.56, y0: -TRUNK_EXT, y1: 0.05, c0: DECOR_COLORS.barkDark, sides: 7 });
       solid.p.push(...ext.p); solid.n.push(...ext.n); solid.c.push(...ext.c);
+      if (solid.uv) for (let i = 0; i < ext.p.length / 3; i++) solid.uv.push(0, 0);
     }
     const glow = c.glow ? t.glow : geo();
     const bs = geometryBounds(solid), bg = glow.p.length ? geometryBounds(glow) : bs;
@@ -50,7 +53,7 @@ export function buildForestAtlas() {
     const pad = 4, ppm = Math.min((c.w - pad * 2) / (half * 2), (c.h - pad * 2) / (maxY - minY));
     const x0 = c.x + c.w / 2, y0 = c.y + pad - minY * ppm;
     const clip = [c.x, c.y, c.x + c.w - 1, c.y + c.h - 1];
-    drawGeometry(img, solid, { x0, y0, ppm, lit: true, clip });
+    drawGeometry(img, solid, { x0, y0, ppm, lit: true, clip, tex: leafTex });
     if (glow.p.length) drawGeometry(img, glow, { x0, y0, ppm, lit: false, clip });
     cells[c.key] = {
       u0: (c.x + 0.5) / W, u1: (c.x + c.w - 0.5) / W, v0: (c.y + 0.5) / H, v1: (c.y + c.h - 0.5) / H,

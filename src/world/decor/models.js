@@ -13,6 +13,7 @@
 // feet; knolls: rim and foot), and the optional canopy shade (decor/shade.js) darkens knoll tops and small plants.
 
 import { WOOD_U, WOOD_V, WOOD_FLAG } from "../textures/wood.js";
+import { FOLIAGE_FLAG, FOLIAGE_TILE_CANOPY } from "../textures/foliage.js";
 import { NEUTRAL_UV as GROUND_NEUTRAL_UV } from "../textures/ground.js";
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
@@ -34,6 +35,17 @@ const C = DECOR_COLORS;
 const geo = (neutralUV = null, woodFlag = 0) => (neutralUV ? { p: [], n: [], c: [], uv: [], neutral: neutralUV, woodFlag } : { p: [], n: [], c: [] });
 // Wood uv at (u metres along the grain, v metres across it) on geometry g.
 const wuv = (g, u, v) => [u / WOOD_U, v / WOOD_V + g.woodFlag];
+
+// T54: foliage uvs of triangle a, b, c (shared leaf texture, textures/foliage.js): the triangle is projected along its
+// dominant normal axis (so each facet lies flat on the pattern), `tile` metres per texture repeat, v + FOLIAGE_FLAG so the
+// light plugin (pieces.js) samples the leaf texture there. Returns [uvA, uvB, uvC]; null when g carries no uv.
+export function leafUVs(g, a, b, c, tile) {
+  if (!g.uv) return null;
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const nx = Math.abs(uy * vz - uz * vy), ny = Math.abs(uz * vx - ux * vz), nz = Math.abs(ux * vy - uy * vx);
+  const pr = ny >= nx && ny >= nz ? (q) => [q[0], q[2]] : nx >= nz ? (q) => [q[2], q[1]] : (q) => [q[0], q[1]];
+  return [a, b, c].map((q) => { const t = pr(q); return [t[0] / tile, t[1] / tile + FOLIAGE_FLAG]; });
+}
 
 // Triangle; `col` is one rgb or [rgbA, rgbB, rgbC]. Winding flipped so the normal points along `expect`.
 // `uvs` (T53, optional [uvA, uvB, uvC]) are the wood uvs when g carries uv; without them the triangle is not wood.
@@ -62,8 +74,8 @@ function rot(v, { pitch = 0, yaw = 0, roll = 0 }) {
   return [x, y, z];
 }
 
-// Low-poly ellipsoid (flat faces), radii r at `at`; colours: c (upper half) / cBottom (lower half); jitter(i, j) roughens it.
-function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0, cBottom = c, jitter = null, wood = false } = {}) {
+// Low-poly ellipsoid (flat faces; wood = true: wood texture, leaf = tile metres: foliage texture, T54), radii r at `at`; colours: c (upper half) / cBottom (lower half); jitter(i, j) roughens it.
+function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0, cBottom = c, jitter = null, wood = false, leaf = 0 } = {}) {
   const rows = [];
   for (let i = 0; i <= stacks; i++) {
     const ph = (Math.PI * i) / stacks, s = Math.sin(ph), y = Math.cos(ph);
@@ -79,7 +91,7 @@ function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0
   const add = (a, b, cc, i) => {
     const A = T(a), B = T(b), D = T(cc);
     const m = [(A[0] + B[0] + D[0]) / 3 - ctr[0], (A[1] + B[1] + D[1]) / 3 - ctr[1], (A[2] + B[2] + D[2]) / 3 - ctr[2]];
-    tri(g, A, B, D, rgb(i < stacks / 2 ? c : cBottom), m, wood ? [A, B, D].map((q) => wuv(g, q[1], q[0] + q[2])) : null);
+    tri(g, A, B, D, rgb(i < stacks / 2 ? c : cBottom), m, wood ? [A, B, D].map((q) => wuv(g, q[1], q[0] + q[2])) : leaf ? leafUVs(g, A, B, D, leaf) : null);
   };
   for (let i = 0; i < stacks; i++) {
     const top = rows[i], bot = rows[i + 1];
@@ -126,7 +138,7 @@ export function capDisc(g, c, p0, p1, [light, dark], up = [0, 1, 0]) {
 }
 
 // A cone of `sides` faces, base radius r at height y, apex h above; underside disc in cUnder.
-function cone(g, { r, y, h, sides = 7, c, cTip = c, cUnder, turn = 0, droop = 0 }) {
+function cone(g, { r, y, h, sides = 7, c, cTip = c, cUnder, turn = 0, droop = 0, leaf = 0 }) {
   const A = rgb(c), T = rgb(cTip), U = rgb(cUnder || c);
   const apex = [0, y + h, 0], mid = [0, y + droop * 0.5, 0];
   for (let j = 0; j < sides; j++) {
@@ -134,8 +146,8 @@ function cone(g, { r, y, h, sides = 7, c, cTip = c, cUnder, turn = 0, droop = 0 
     const wob = (a) => 1 + 0.12 * Math.sin(a * 3 + turn * 5);
     const b0 = [r * wob(a0) * Math.sin(a0), y - droop, r * wob(a0) * Math.cos(a0)], b1 = [r * wob(a1) * Math.sin(a1), y - droop, r * wob(a1) * Math.cos(a1)];
     const am = (a0 + a1) / 2;
-    tri(g, b0, b1, apex, [A, A, T], [Math.sin(am), r / h, Math.cos(am)]);
-    tri(g, b0, b1, mid, U, [0, -1, 0]);
+    tri(g, b0, b1, apex, [A, A, T], [Math.sin(am), r / h, Math.cos(am)], leaf ? leafUVs(g, b0, b1, apex, leaf) : null);
+    tri(g, b0, b1, mid, U, [0, -1, 0], leaf ? leafUVs(g, b0, b1, mid, leaf) : null);
   }
 }
 
@@ -181,7 +193,7 @@ function tree(v) {
     frustum(g, { r0: 0.55, r1: 0.32, y0: -0.4, y1: 4.6, c0: C.barkDark, c1: C.bark, sides: 7, wood: true });
     const layers = [[2.7, 1.15, 4.6], [2.15, 1.0, 5.75], [1.4, 0.9, 6.75]];
     layers.forEach(([r, h, y], i) => {
-      blob(g, [r, h, r], [0, y, 0], i === 2 ? light : leaf, { sides: 8, stacks: 3, yaw: i * 0.7, cBottom: dark, jitter: (a, b) => 0.12 * (hash(i * 31 + a * 7 + b) - 0.5) });
+      blob(g, [r, h, r], [0, y, 0], i === 2 ? light : leaf, { sides: 8, stacks: 3, yaw: i * 0.7, cBottom: dark, leaf: FOLIAGE_TILE_CANOPY, jitter: (a, b) => 0.12 * (hash(i * 31 + a * 7 + b) - 0.5) });
       const n = 6 - i * 2;
       for (let k = 0; k < n; k++) {
         const a = (Math.PI * 2 * k) / n + i * 0.5;
@@ -192,7 +204,7 @@ function tree(v) {
     frustum(g, { r0: 0.5, r1: 0.22, y0: -0.4, y1: 7.6, c0: C.barkDark, c1: C.bark, sides: 6, wood: true });
     const layers = [[2.5, 2.4, 2.9], [2.05, 2.1, 4.3], [1.55, 1.9, 5.6], [0.95, 1.7, 6.8]];
     layers.forEach(([r, h, y], i) => {
-      cone(g, { r, y, h, c: leaf, cTip: light, cUnder: dark, sides: 7, turn: i * 0.45, droop: 0.25 });
+      cone(g, { r, y, h, c: leaf, cTip: light, cUnder: dark, sides: 7, turn: i * 0.45, droop: 0.25, leaf: FOLIAGE_TILE_CANOPY });
       for (let k = 0; k < 4; k++) {
         const a = (Math.PI * 2 * k) / 4 + i * 0.8;
         crystal(glow, [Math.sin(a) * r * 0.8, y - 0.35, Math.cos(a) * r * 0.8], { r: 0.09, h: 0.32, c: C.tip[(k + i + 2) % 3], cTip: "#ffffff", pitch: Math.PI });
@@ -201,9 +213,9 @@ function tree(v) {
   } else { // umbrella tree: leaning two-part trunk, wide flat canopy, glowing droplets hanging from the rim
     frustum(g, { r0: 0.6, r1: 0.4, y0: -0.4, y1: 3.0, x1: 0.45, c0: C.barkDark, c1: C.bark, sides: 7, wood: true });
     frustum(g, { r0: 0.4, r1: 0.28, y0: 3.0, y1: 5.4, x0: 0.45, x1: 0.1, c0: C.bark, c1: C.barkLight, sides: 7, wood: true });
-    blob(g, [3.3, 0.75, 3.3], [0.1, 5.6, 0], leaf, { sides: 9, stacks: 3, cBottom: dark, jitter: (a, b) => 0.14 * (hash(a * 5 + b * 3) - 0.5) });
-    blob(g, [2.3, 0.75, 2.3], [0.2, 6.3, 0.1], light, { sides: 8, stacks: 3, yaw: 0.4, cBottom: leaf });
-    blob(g, [1.1, 0.5, 1.1], [0.1, 6.9, -0.1], light, { sides: 6, stacks: 2, yaw: 0.9 });
+    blob(g, [3.3, 0.75, 3.3], [0.1, 5.6, 0], leaf, { sides: 9, stacks: 3, cBottom: dark, leaf: FOLIAGE_TILE_CANOPY, jitter: (a, b) => 0.14 * (hash(a * 5 + b * 3) - 0.5) });
+    blob(g, [2.3, 0.75, 2.3], [0.2, 6.3, 0.1], light, { sides: 8, stacks: 3, yaw: 0.4, cBottom: leaf, leaf: FOLIAGE_TILE_CANOPY });
+    blob(g, [1.1, 0.5, 1.1], [0.1, 6.9, -0.1], light, { sides: 6, stacks: 2, yaw: 0.9, leaf: FOLIAGE_TILE_CANOPY });
     for (let k = 0; k < 9; k++) {
       const a = (Math.PI * 2 * k) / 9, rr = 2.7 + 0.4 * hash(k);
       blob(glow, [0.13, 0.2, 0.13], [0.1 + Math.sin(a) * rr, 5.0 - 0.3 * hash(k + 9), Math.cos(a) * rr], C.tip[k % 3], { sides: 5, stacks: 2 });

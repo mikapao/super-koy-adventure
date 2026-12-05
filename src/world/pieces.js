@@ -18,6 +18,7 @@ import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase
 import { THEMES } from "./themes.js";
 import { buildTrailTexture, buildStoneTexture } from "./textures/trail.js";
 import { buildWoodTexture } from "./textures/wood.js";
+import { buildFoliageTexture } from "./textures/foliage.js";
 import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
 import { edgingGeometry } from "./decor/edging.js";
 
@@ -93,15 +94,17 @@ export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0,
 //  - Wood map (T53, only where seeThrough(m, woodTexture) asked for it, i.e. the decor material): a second sampler. Decor
 //    vertices that are wood carry uv.v + 1000 (decor/models.js WOOD_FLAG); there the wood texture replaces the diffuse
 //    (forest-floor) sample, so trunks, branches and stumps share the floor's mesh and draw call. Other vertices are unchanged.
+//  - Leaf map (T54, seeThrough(m, wood, leafTexture)): a third sampler, the shared foliage texture. Vertices of tree canopies
+//    and hedges carry uv.v + 2000 (textures/foliage.js FOLIAGE_FLAG); there the leaf sample replaces the diffuse one.
 class SeeThroughPlugin extends MaterialPluginBase {
-  constructor(material, wood = null) {
-    super(material, "SeeThrough", 210, { SEETHROUGH: false, WOODMAP: false });
-    this._wood = wood;
+  constructor(material, wood = null, leaf = null) {
+    super(material, "SeeThrough", 210, { SEETHROUGH: false, WOODMAP: false, LEAFMAP: false });
+    this._wood = wood; this._leaf = leaf;
     this._enable(true);
   }
-  prepareDefines(defines) { defines.SEETHROUGH = true; defines.WOODMAP = !!this._wood; }
-  getSamplers(samplers) { if (this._wood) samplers.push("woodSampler"); }
-  isReadyForSubMesh() { return !this._wood || this._wood.isReady(); }
+  prepareDefines(defines) { defines.SEETHROUGH = true; defines.WOODMAP = !!this._wood; defines.LEAFMAP = !!this._leaf; }
+  getSamplers(samplers) { if (this._wood) samplers.push("woodSampler"); if (this._leaf) samplers.push("leafSampler"); }
+  isReadyForSubMesh() { return (!this._wood || this._wood.isReady()) && (!this._leaf || this._leaf.isReady()); }
   getClassName() { return "SeeThroughPlugin"; }
   getUniforms() {
     return {
@@ -115,15 +118,21 @@ class SeeThroughPlugin extends MaterialPluginBase {
     ub.updateFloat4("seeB", s.mx, s.my, s.mz, s.radius);
     ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on ? 1 : 0);
     if (this._wood) ub.setTexture("woodSampler", this._wood);
+    if (this._leaf) ub.setTexture("leafSampler", this._leaf);
   }
   getCustomCode(shaderType) {
     return shaderType === "fragment" ? {
-      CUSTOM_FRAGMENT_DEFINITIONS: ["#ifdef WOODMAP", "uniform sampler2D woodSampler;", "#endif"].join("\n"),
+      CUSTOM_FRAGMENT_DEFINITIONS: ["#ifdef WOODMAP", "uniform sampler2D woodSampler;", "#endif", "#ifdef LEAFMAP", "uniform sampler2D leafSampler;", "#endif"].join("\n"),
       CUSTOM_FRAGMENT_UPDATE_ALPHA: [
         "#ifdef WOODMAP",
-        "{float wf=step(500.,vDiffuseUV.y);",
+        "{float wf=step(500.,vDiffuseUV.y)*(1.0-step(1500.,vDiffuseUV.y));",
         "vec3 wc=texture2D(woodSampler,vDiffuseUV-vec2(0.,1000.)*wf).rgb;",
         "baseColor.rgb=mix(baseColor.rgb,wc,wf);}",
+        "#endif",
+        "#ifdef LEAFMAP",
+        "{float lf=step(1500.,vDiffuseUV.y);",
+        "vec3 lc=texture2D(leafSampler,vDiffuseUV-vec2(0.,2000.)*lf).rgb;",
+        "baseColor.rgb=mix(baseColor.rgb,lc,lf);}",
         "#endif",
       ].join("\n"),
       CUSTOM_FRAGMENT_MAIN_BEGIN: [
@@ -154,10 +163,11 @@ const seePlugged = new WeakSet();
 // textured, decor); chunks.js calls it for the edging / bridge materials before their first chunk mesh is drawn.
 // No window = Node tests (no shaders there). Never clone a plugged material: the plugin class is not registered with
 // Babylon, so clone() throws (T48).
-export function seeThrough(m, wood = null) {
+const leafFor = new WeakMap(); // edging / bridge material -> its foliage texture (T54): they are plugged later, by chunks.js
+export function seeThrough(m, wood = null, leaf = null) {
   if (typeof window === "undefined" || !m || seePlugged.has(m) || !(m instanceof StandardMaterial)) return;
   seePlugged.add(m);
-  new SeeThroughPlugin(m, wood);
+  new SeeThroughPlugin(m, wood, leaf || leafFor.get(m) || null);
 }
 
 // ---- The shared wood texture (T53) ----
@@ -172,6 +182,22 @@ export function woodTexture(scene) {
   tex.anisotropicFilteringLevel = 4;
   const out = { tex, mean: img.mean };
   woodCache.set(scene.uid, out);
+  return out;
+}
+
+// ---- The shared foliage texture (T54) ----
+// ONE texture per scene (textures/foliage.js, 64 x 64, chunky leaves) for tree canopies and hedges; the leaf sampler of the
+// light plugin. Returns { tex, mean } (mean 0..1: meshes divide their tint by it). Never cloned or re-made.
+const leafCache = new Map();
+export function foliageTexture(scene) {
+  if (leafCache.has(scene.uid)) return leafCache.get(scene.uid);
+  const img = buildFoliageTexture();
+  // magnified: hard pixels (chunky); minified: trilinear
+  const tex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.NEAREST_LINEAR_MIPLINEAR);
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
+  const out = { tex, mean: img.mean };
+  leafCache.set(scene.uid, out);
   return out;
 }
 
@@ -400,6 +426,7 @@ function vertexColorMaterial(scene, name) {
   m.diffuseColor = Color3.White();
   m.emissiveColor = new Color3(0.72, 0.72, 0.72);
   m.specularColor = Color3.Black();
+  leafFor.set(m, foliageTexture(scene).tex); // T54: hedges lie on the foliage texture: chunks.js's seeThrough(m) adds the leaf sampler
   matCache.set(k, m);
   return m;
 }
@@ -439,8 +466,11 @@ export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
   if (e.p.length) {
     const indices = Array.from({ length: e.p.length / 3 }, (_, i) => i);
     const mat = part.bridge ? bridgeMaterial(scene) : edgingMaterial(scene);
-    const mean = woodTexture(scene).mean, colors = e.c.slice();
-    for (let i = 0; i < colors.length; i += 4) { colors[i] /= mean[0]; colors[i + 1] /= mean[1]; colors[i + 2] /= mean[2]; }
+    const wm = woodTexture(scene).mean, lm = foliageTexture(scene).mean, colors = e.c.slice();
+    for (let i = 0; i < colors.length; i += 4) { // T54: hedge vertices (uv.v > 1500) are divided by the foliage mean, the rest by the wood mean
+      const mean = e.uv[(i / 4) * 2 + 1] > 1500 ? lm : wm;
+      colors[i] /= mean[0]; colors[i + 1] /= mean[1]; colors[i + 2] /= mean[2];
+    }
     out.push(meshFrom(scene, `piece${index}e`, { positions: e.p, normals: e.n, colors, uvs: e.uv, indices }, mat, !!part.bridge));
   }
   return out;
