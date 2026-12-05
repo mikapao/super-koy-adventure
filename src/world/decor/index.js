@@ -24,13 +24,13 @@ import { scatterDecor, decorByChunk } from "./scatter.js";
 import { bakeChunk } from "./models.js";
 import { createCanopyShade } from "./shade.js";
 import { createGroundField, bakeGround, bakeWater, groundUVs } from "./ground.js";
-import { buildGroundTexture, GROUND_TILE, NEUTRAL_UV } from "../textures/ground.js";
+import { buildGroundTexture, GROUND_TILE } from "../textures/ground.js";
 import { buildWaterTexture, WATER_TILE } from "../textures/water.js";
 import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
 import { createBillboardMaterial, billboardGeometry } from "../sprites/billboards.js";
-import { shadowCaster, shadowReceiver, seeThrough, warmSample, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
+import { shadowCaster, shadowReceiver, seeThrough, warmSample, woodTexture, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
 
 // T45: faint light shafts over some glades: a tall soft additive beam (crossed quads) that
 // slowly fades in and out (period 20-34 s, peak alpha 0.22, never a sudden change). Off in Graphics Low.
@@ -78,7 +78,10 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   groundTex.wrapU = groundTex.wrapV = Texture.WRAP_ADDRESSMODE;
   groundTex.anisotropicFilteringLevel = 4;
   mat.diffuseTexture = groundTex;
-  seeThrough(mat); seeThrough(glowMat); // T47: near decor dithers away between the camera and Mikoy
+  // T53: trunks, branches and stumps are wood: the same lit mesh, with the shared wood texture as a second sampler of the light
+  // plugin (wood vertices carry uv.v + 1000, see models.js / pieces.js), so no extra draw call.
+  const wood = woodTexture(scene);
+  seeThrough(mat, wood.tex); seeThrough(glowMat); // T47: near decor dithers away between the camera and Mikoy
   const atlas = buildForestAtlas();
   const atlasTex = RawTexture.CreateRGBATexture(atlas.data, atlas.w, atlas.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   atlasTex.wrapU = atlasTex.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -175,9 +178,12 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     const decorTris = solid.p.length / 9 + glow.p.length / 9 + earth.p.length / 9;
     const painted = { p: earth.p.concat(ground.p), n: earth.n.concat(ground.n), c: earth.c.concat(ground.c) };
     const paintedUV = groundUVs(painted, gimg.mean, GROUND_TILE);
-    const neutral = new Array((solid.p.length / 3) * 2);
-    for (let i = 0; i < neutral.length; i += 2) { neutral[i] = NEUTRAL_UV[0]; neutral[i + 1] = NEUTRAL_UV[1]; }
-    const lit = { p: solid.p.concat(painted.p), n: solid.n.concat(painted.n), c: solid.c.concat(painted.c), uv: neutral.concat(paintedUV) };
+    // T53: solid carries its own uv (white floor texel, or wood uv with v + 1000): wood tints are divided by the wood mean
+    const wc = wood.mean;
+    for (let i = 0, nv = solid.uv.length / 2; i < nv; i++) {
+      if (solid.uv[i * 2 + 1] > 500) { solid.c[i * 4] /= wc[0]; solid.c[i * 4 + 1] /= wc[1]; solid.c[i * 4 + 2] /= wc[2]; }
+    }
+    const lit = { p: solid.p.concat(painted.p), n: solid.n.concat(painted.n), c: solid.c.concat(painted.c), uv: solid.uv.concat(paintedUV) };
     const boards = toBoards(`decor-${stageId}-c${index}-2`, boardsByChunk.get(index));
     const litMesh = toMesh(`decor-${stageId}-c${index}-0`, lit, mat);
     shadowReceiver(litMesh); // T44: near shadows land on the forest floor, knolls and the 3D decor

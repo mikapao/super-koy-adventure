@@ -12,20 +12,24 @@
 //   edgingGeometry(part, { walkable, shade? }) -> { p, n, c }: the elements of one ribbon part (those starting inside
 //     it) and, for a bridge part, its deck and rails. T43: baked contact AO at each element's foot, darker posts and
 //     beams under a bridge, and the optional canopy shade (decor/shade.js) in the vertex colours.
+//     T53: the geometry also carries uv (g.uv): logs, branch stubs, stumps, roots, bridge planks, beams and posts lie on the
+//     shared wood texture (textures/wood.js, grain along the length, end caps drawn as growth rings); everything else
+//     (hedges, rocks, moss, rope) points at WOOD_NEUTRAL_UV. pieces.js divides the vertex colours by the texture mean.
 import { createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
 import { mulberry32 } from "../../logic/animals.js";
-import { tri, rgb, mix, blob, frustum, geo, DECOR_COLORS } from "./models.js";
+import { tri, rgb, mix, blob, frustum, geo, wuv, capDisc, DECOR_COLORS } from "./models.js";
+import { WOOD_V, WOOD_U, WOOD_NEUTRAL_UV } from "../textures/wood.js";
 
 export const WALK_DY = 0.45;  // walkable ground this close in height counts as "the path carries on"
 export const PROBE = 0.45;    // probe this far outside an edge
 export const EDGE_OUT = 0.3;  // element centre line sits this far outside the edge (the wall is at the edge)
 
 export const EDGING_COLORS = {
-  log: "#8a6584", logDark: "#674b68", logEnd: "#e3c9a8", logRing: "#c9a487",
+  log: "#9c6d4e", logDark: "#6f4a38", logEnd: "#e3c9a8", logRing: "#c9a487",
   hedge: ["#52d993", "#45ceb0", "#6be29c"], hedgeLight: ["#7fe8ad", "#74e6cc", "#9cefb0"], hedgeDark: ["#33ad80", "#2a9f90", "#43b473"],
   berry: ["#ff7fe0", "#fff6a8", "#c48bff"],
   rock: "#aaa3bb", rockDark: "#857e98", moss: "#4cc47e",
-  plank: "#c79a74", plankDark: "#a87c5e", rope: "#efe0c4", post: "#7a5a64",
+  plank: "#c79a74", plankDark: "#a87c5e", rope: "#efe0c4", post: "#7d5640",
 };
 const C = EDGING_COLORS;
 
@@ -179,8 +183,9 @@ function endLayout(rb, end, walkable) {
 }
 
 // ---------------------------------------------------------------- shapes
-// Tube from A to B (rings perpendicular to the axis), radii r0 -> r1, colours c0 -> c1 (rgb). Optional end caps.
-function tube(g, A, B, r0, r1, sides, c0, c1, caps = null) {
+// Tube from A to B (rings perpendicular to the axis), radii r0 -> r1, colours c0 -> c1 (rgb). Optional end caps
+// ([light, dark] rgb: growth rings, T53). wood = true: shared wood texture, grain along the tube.
+function tube(g, A, B, r0, r1, sides, c0, c1, caps = null, wood = false) {
   const ax = B[0] - A[0], ay = B[1] - A[1], az = B[2] - A[2], len = Math.hypot(ax, ay, az);
   if (len < 1e-6) return;
   const d = [ax / len, ay / len, az / len];
@@ -191,15 +196,17 @@ function tube(g, A, B, r0, r1, sides, c0, c1, caps = null) {
   const ul = Math.hypot(...u); u = u.map((v) => v / ul);
   const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
   const ring = (P, r, a) => [P[0] + (u[0] * Math.cos(a) + w[0] * Math.sin(a)) * r, P[1] + (u[1] * Math.cos(a) + w[1] * Math.sin(a)) * r, P[2] + (u[2] * Math.cos(a) + w[2] * Math.sin(a)) * r];
+  const around = Math.max(1, Math.round((Math.PI * (r0 + r1)) / WOOD_V)), uo = (A[0] * 1.7 + A[2] * 2.3) % WOOD_U; // whole repeats around; grain start by place
   for (let j = 0; j < sides; j++) {
     const a0 = (Math.PI * 2 * j) / sides, a1 = (Math.PI * 2 * (j + 1)) / sides, am = (a0 + a1) / 2;
     const out = [u[0] * Math.cos(am) + w[0] * Math.sin(am), u[1] * Math.cos(am) + w[1] * Math.sin(am), u[2] * Math.cos(am) + w[2] * Math.sin(am)];
     const p0 = ring(A, r0, a0), p1 = ring(A, r0, a1), q0 = ring(B, r1, a0), q1 = ring(B, r1, a1);
-    tri(g, p0, p1, q1, [c0, c0, c1], out);
-    tri(g, p0, q1, q0, [c0, c1, c1], out);
+    const v0 = (j / sides) * around * WOOD_V, v1 = ((j + 1) / sides) * around * WOOD_V, W = (u, v) => wuv(g, uo + u, v);
+    tri(g, p0, p1, q1, [c0, c0, c1], out, wood ? [W(0, v0), W(0, v1), W(len, v1)] : null);
+    tri(g, p0, q1, q0, [c0, c1, c1], out, wood ? [W(0, v0), W(len, v1), W(len, v0)] : null);
     if (caps) {
-      tri(g, p0, p1, A, caps, [-d[0], -d[1], -d[2]]);
-      tri(g, q0, q1, B, caps, d);
+      capDisc(g, A, p0, p1, caps, [-d[0], -d[1], -d[2]]);
+      capDisc(g, B, q0, q1, caps, d);
     }
   }
 }
@@ -226,13 +233,13 @@ function hedge(g, frames, rng) {
 function log(g, f0, f1, rng) {
   const r = 0.24 + rng() * 0.1, out = EDGE_OUT + r * 0.6;
   const A = at(f0, 0.1, out, r * 0.55), B = at(f1, -0.1, out, r * 0.55);
-  tube(g, A, B, r, r * 0.92, 7, rgb(C.logDark), rgb(C.log), rgb(C.logEnd));
+  tube(g, A, B, r, r * 0.92, 7, rgb(C.logDark), rgb(C.log), [rgb(C.logEnd), rgb(C.logRing)], true);
   // a moss blanket along the top
   const dx = B[0] - A[0], dz = B[2] - A[2], len = Math.hypot(dx, dz);
   blob(g, [r * 0.85, r * 0.4, len * 0.38], [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + r * 0.72, (A[2] + B[2]) / 2], C.moss, { sides: 6, stacks: 2, yaw: Math.atan2(dx, dz) });
   if (rng() < 0.5) { // a little branch stub
     const m = [(A[0] + B[0]) / 2 + dx * 0.2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2 + dz * 0.2];
-    tube(g, m, [m[0] + f0.ox * 0.15, m[1] + r + 0.25, m[2] + f0.oz * 0.15], 0.07, 0.04, 4, rgb(C.log), rgb(C.log));
+    tube(g, m, [m[0] + f0.ox * 0.15, m[1] + r + 0.25, m[2] + f0.oz * 0.15], 0.07, 0.04, 4, rgb(C.log), rgb(C.log), null, true);
   }
 }
 
@@ -253,12 +260,12 @@ function stump(g, f0, f1, rng) {
   const len = Math.hypot(f1.x - f0.x, f1.z - f0.z);
   const mid = { ...f0, x: (f0.x + f1.x) / 2, z: (f0.z + f1.z) / 2, y: (f0.y + f1.y) / 2 };
   const r = 0.3 + rng() * 0.12, P = at(mid, 0, EDGE_OUT + r * 0.8, 0);
-  frustum(g, { r0: r * 1.15, r1: r, y0: P[1] - 0.25, y1: P[1] + 0.45 + rng() * 0.25, x0: P[0], z0: P[2], x1: P[0], z1: P[2], c0: C.logDark, c1: C.log, sides: 7, cap: true });
+  frustum(g, { r0: r * 1.15, r1: r, y0: P[1] - 0.25, y1: P[1] + 0.45 + rng() * 0.25, x0: P[0], z0: P[2], x1: P[0], z1: P[2], c0: C.logDark, c1: C.log, sides: 7, cap: true, wood: true, capRings: [rgb(C.logEnd), rgb(C.logRing)] });
   for (const dir of [-1, 1]) {
     const reach = len / 2 - 0.1;
     const A = [P[0], P[1] + 0.05, P[2]], M = at(mid, dir * reach * 0.55, EDGE_OUT + 0.05, 0.16), B = at(mid, dir * reach, EDGE_OUT + 0.25, -0.12);
-    tube(g, A, M, 0.12, 0.09, 4, rgb(C.logDark), rgb(C.log));
-    tube(g, M, B, 0.09, 0.05, 4, rgb(C.log), rgb(C.logDark));
+    tube(g, A, M, 0.12, 0.09, 4, rgb(C.logDark), rgb(C.log), null, true);
+    tube(g, M, B, 0.09, 0.05, 4, rgb(C.log), rgb(C.logDark), null, true);
   }
   blob(g, [0.3, 0.12, 0.26], at(mid, 0.5, EDGE_OUT + 0.7, -0.02), C.moss, { sides: 5, stacks: 2 });
 }
@@ -269,7 +276,7 @@ function rail(g, frames) {
     const f = frames[i];
     const P = at(f, 0, 0.12, 0);
     // T43: the post darkens down into the shade under the bridge
-    frustum(g, { r0: 0.09, r1: 0.07, y0: P[1] - 1.6, y1: P[1] + 0.85, x0: P[0], z0: P[2], x1: P[0], z1: P[2], c0: mix(rgb(C.post), [0, 0, 0], 0.4), c1: C.post, sides: 5, cap: true });
+    frustum(g, { r0: 0.09, r1: 0.07, y0: P[1] - 1.6, y1: P[1] + 0.85, x0: P[0], z0: P[2], x1: P[0], z1: P[2], c0: mix(rgb(C.post), [0, 0, 0], 0.4), c1: C.post, sides: 5, cap: true, wood: true });
     if (i > 0) {
       const Q = at(frames[i - 1], 0, 0.12, 0), M = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2 + 0.68, (P[2] + Q[2]) / 2];
       tube(g, [Q[0], Q[1] + 0.8, Q[2]], M, 0.035, 0.035, 3, rgb(C.rope), rgb(C.rope));
@@ -292,18 +299,22 @@ function deck(g, part) {
     const corner = (a, b, y) => [q.x + q.tx * a + lx * b, y, q.z + q.tz * a + lz * b];
     const t0 = [corner(-half, len, top), corner(half, len, top), corner(half, -len, top), corner(-half, -len, top)];
     const b0 = t0.map((p) => [p[0], p[1] - 0.12, p[2]]);
-    tri(g, t0[0], t0[1], t0[2], col, [0, 1, 0]); tri(g, t0[0], t0[2], t0[3], col, [0, 1, 0]);
+    // T53: the grain runs along each plank (across the bridge), every plank starts somewhere else in the texture
+    const ou = n * 7.3, ov = n * 3.1, top2 = [[len, half], [len, -half], [-len, -half], [-len, half]]; // [along the plank, across it]
+    const T = (k) => wuv(g, top2[k][0] + ou, top2[k][1] + ov);
+    tri(g, t0[0], t0[1], t0[2], col, [0, 1, 0], [T(0), T(1), T(2)]); tri(g, t0[0], t0[2], t0[3], col, [0, 1, 0], [T(0), T(2), T(3)]);
     const darker = mix(col, [0, 0, 0], 0.2);
+    const side = (p) => wuv(g, p[0] + p[2] + ou, p[1] + ov);
     for (let j = 0; j < 4; j++) {
       const a = t0[j], b = t0[(j + 1) % 4], c = b0[(j + 1) % 4], d = b0[j];
       const m = [(a[0] + b[0]) / 2 - q.x, 0, (a[2] + b[2]) / 2 - q.z];
-      tri(g, a, b, c, darker, m); tri(g, a, c, d, darker, m);
+      tri(g, a, b, c, darker, m, [side(a), side(b), side(c)]); tri(g, a, c, d, darker, m, [side(a), side(c), side(d)]);
     }
   }
   const under = mix(rgb(C.post), [0, 0, 0], 0.3); // T43: the beams sit in the shade under the planks
   for (const side of [1, -1]) { // beams
     const A = P(s0), B = P(s1), off = side * (hw - 0.4);
-    tube(g, [A.x - A.tz * off, A.y - 0.25, A.z + A.tx * off], [B.x - B.tz * off, B.y - 0.25, B.z + B.tx * off], 0.13, 0.13, 4, under, under);
+    tube(g, [A.x - A.tz * off, A.y - 0.25, A.z + A.tx * off], [B.x - B.tz * off, B.y - 0.25, B.z + B.tx * off], 0.13, 0.13, 4, under, under, null, true);
   }
 }
 
@@ -355,7 +366,7 @@ function groundContact(g, from, A, B) {
 
 // opts.shade = decor/shade.js canopy shade (T43, optional): the elements and bridge planks take the trees' shade.
 export function edgingGeometry(part, { walkable = null, shade = null } = {}) {
-  const g = geo();
+  const g = geo(WOOD_NEUTRAL_UV, 0);
   const rb = part.rb;
   if (!rb) return g;
   const s0 = part.s0 ?? 0, s1 = part.s1 ?? rb.length, lastPart = s1 >= rb.length - 1e-6;

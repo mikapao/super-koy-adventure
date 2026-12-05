@@ -17,6 +17,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent"; // side e
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { THEMES } from "./themes.js";
 import { buildTrailTexture, buildStoneTexture } from "./textures/trail.js";
+import { buildWoodTexture } from "./textures/wood.js";
 import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
 import { edgingGeometry } from "./decor/edging.js";
 
@@ -89,12 +90,18 @@ export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0,
 //  - Near shadow + dapple (receivers only, i.e. where Babylon defines SHADOWS): the colour times the sun's own shadow
 //    (aggShadow is the mean over all lights; only the sun casts, so its shadow is 1 - (1 - mean) * count), and two slow
 //    sine waves of leaf light within ~12 m of Mikoy on top faces, scaled by dapple.w (0 on Low).
+//  - Wood map (T53, only where seeThrough(m, woodTexture) asked for it, i.e. the decor material): a second sampler. Decor
+//    vertices that are wood carry uv.v + 1000 (decor/models.js WOOD_FLAG); there the wood texture replaces the diffuse
+//    (forest-floor) sample, so trunks, branches and stumps share the floor's mesh and draw call. Other vertices are unchanged.
 class SeeThroughPlugin extends MaterialPluginBase {
-  constructor(material) {
-    super(material, "SeeThrough", 210, { SEETHROUGH: false });
+  constructor(material, wood = null) {
+    super(material, "SeeThrough", 210, { SEETHROUGH: false, WOODMAP: false });
+    this._wood = wood;
     this._enable(true);
   }
-  prepareDefines(defines) { defines.SEETHROUGH = true; }
+  prepareDefines(defines) { defines.SEETHROUGH = true; defines.WOODMAP = !!this._wood; }
+  getSamplers(samplers) { if (this._wood) samplers.push("woodSampler"); }
+  isReadyForSubMesh() { return !this._wood || this._wood.isReady(); }
   getClassName() { return "SeeThroughPlugin"; }
   getUniforms() {
     return {
@@ -107,9 +114,18 @@ class SeeThroughPlugin extends MaterialPluginBase {
     ub.updateFloat4("seeA", s.cx, s.cy, s.cz, s.feetY);
     ub.updateFloat4("seeB", s.mx, s.my, s.mz, s.radius);
     ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on ? 1 : 0);
+    if (this._wood) ub.setTexture("woodSampler", this._wood);
   }
   getCustomCode(shaderType) {
     return shaderType === "fragment" ? {
+      CUSTOM_FRAGMENT_DEFINITIONS: ["#ifdef WOODMAP", "uniform sampler2D woodSampler;", "#endif"].join("\n"),
+      CUSTOM_FRAGMENT_UPDATE_ALPHA: [
+        "#ifdef WOODMAP",
+        "{float wf=step(500.,vDiffuseUV.y);",
+        "vec3 wc=texture2D(woodSampler,vDiffuseUV-vec2(0.,1000.)*wf).rgb;",
+        "baseColor.rgb=mix(baseColor.rgb,wc,wf);}",
+        "#endif",
+      ].join("\n"),
       CUSTOM_FRAGMENT_MAIN_BEGIN: [
         "#ifdef SEETHROUGH",
         "{vec3 sa=seeA.xyz;vec3 sd=seeB.xyz-sa;float sl=max(dot(sd,sd),0.0001);",
@@ -138,10 +154,25 @@ const seePlugged = new WeakSet();
 // textured, decor); chunks.js calls it for the edging / bridge materials before their first chunk mesh is drawn.
 // No window = Node tests (no shaders there). Never clone a plugged material: the plugin class is not registered with
 // Babylon, so clone() throws (T48).
-export function seeThrough(m) {
+export function seeThrough(m, wood = null) {
   if (typeof window === "undefined" || !m || seePlugged.has(m) || !(m instanceof StandardMaterial)) return;
   seePlugged.add(m);
-  new SeeThroughPlugin(m);
+  new SeeThroughPlugin(m, wood);
+}
+
+// ---- The shared wood texture (T53) ----
+// ONE texture per scene (textures/wood.js, 128 x 64, grain along u) for rolling logs, tree trunks, stumps, edging logs, the
+// raft and the bridge planks. Returns { tex, mean } (mean 0..1: meshes divide their tint by it). Never cloned or re-made.
+const woodCache = new Map();
+export function woodTexture(scene) {
+  if (woodCache.has(scene.uid)) return woodCache.get(scene.uid);
+  const img = buildWoodTexture();
+  const tex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
+  const out = { tex, mean: img.mean };
+  woodCache.set(scene.uid, out);
+  return out;
 }
 
 // createNearShadows(scene, sun, opts?) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts(), warmChecks(), generator }
@@ -356,6 +387,8 @@ export const trailMaterial = (scene, theme, tint) => texMaterial(scene, "trail" 
 export const stoneMaterial = (scene, theme, tint) => texMaterial(scene, "stone" + JSON.stringify(theme.trail || null), () => buildStoneTexture(theme.trail), tint);
 
 // Vertex-coloured, flat-shaded material for the path edging (colours and shading come from the vertices, as decor).
+// T53: they carry the shared wood texture too (logs, stumps, planks); everything else on them points at the texture's flat
+// mean block (decor/edging.js), and buildRibbonPart divides the vertex colours by the mean, so colours stay as designed.
 export function edgingMaterial(scene) {
   return vertexColorMaterial(scene, "edging");
 }
@@ -363,6 +396,7 @@ function vertexColorMaterial(scene, name) {
   const k = scene.uid + name;
   if (matCache.has(k)) return matCache.get(k);
   const m = new StandardMaterial("m-" + name, scene);
+  m.diffuseTexture = woodTexture(scene).tex;
   m.diffuseColor = Color3.White();
   m.emissiveColor = new Color3(0.72, 0.72, 0.72);
   m.specularColor = Color3.Black();
@@ -405,7 +439,9 @@ export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
   if (e.p.length) {
     const indices = Array.from({ length: e.p.length / 3 }, (_, i) => i);
     const mat = part.bridge ? bridgeMaterial(scene) : edgingMaterial(scene);
-    out.push(meshFrom(scene, `piece${index}e`, { positions: e.p, normals: e.n, colors: e.c, indices }, mat, !!part.bridge));
+    const mean = woodTexture(scene).mean, colors = e.c.slice();
+    for (let i = 0; i < colors.length; i += 4) { colors[i] /= mean[0]; colors[i + 1] /= mean[1]; colors[i + 2] /= mean[2]; }
+    out.push(meshFrom(scene, `piece${index}e`, { positions: e.p, normals: e.n, colors, uvs: e.uv, indices }, mat, !!part.bridge));
   }
   return out;
 }

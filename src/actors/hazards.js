@@ -3,30 +3,38 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
-import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { buildRaftTexture } from "../world/textures/raft.js";
-import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
-import { flatMaterial, shadowCaster } from "../world/pieces.js";
+import { WOOD_U, WOOD_V, WOOD_NEUTRAL_UV } from "../world/textures/wood.js";
+import { geo, rgb, mix, frustum, capDisc } from "../world/decor/models.js";
+import { EDGING_COLORS } from "../world/decor/edging.js";
+import { flatMaterial, shadowCaster, seeThrough, woodTexture } from "../world/pieces.js";
 import { platformAt, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } from "../logic/movers.js";
 
 // Visuals for the moving set pieces (T28). The motion rules live in logic/movers.js and collision.js; this
 // file only draws them.
 //
 // createMovingPlatforms(scene, defs, theme) -> { update(t), dispose() }
-//   A mossy log raft (T38): rounded corners, bevelled top edge, painted log texture, all inside def.w x def.d. Call update(gameTime) each frame (same time as world.update()).
+//   A log raft (T38, T53): rounded corners, bevelled top edge, the shared wood texture (grain along the raft's length), all inside def.w x def.d. Call update(gameTime) each frame (same time as world.update()).
 // createRollers(scene, defs, theme, sparkles) -> { list, update(dt, feet), touching(feet, player), damage(r), dispose() }
-//   One log per rolling lane. list = logic logs (shot targets: { x, y, z, alive, radius }).
+//   One log per rolling lane (T53: the shared wood texture, grain along the log, end caps with growth rings). list = logic logs (shot targets: { x, y, z, alive, radius }).
 
-function glowMaterial(scene, name, hex, glow) {
-  const c = Color3.FromHexString(hex);
-  const m = new StandardMaterial(name, scene);
-  m.diffuseColor = c;
-  m.emissiveColor = c.scale(glow);
-  m.specularColor = Color3.Black();
-  return m;
+// A rolling log (T53): one faceted mesh along local y (the node turns it to lie across the lane), sides on the shared wood
+// texture (grain along the log), both end caps as growth rings (neutral uv + ring vertex colours). The tint is in the
+// vertex colours (divided by the texture mean, times LOG_GAIN because the lit sum stays below 1 so the warning glow can pulse).
+const LOG_GAIN = 1.3, LOG_SIDES = 14;
+function logGeometry(radius, length, tint, mean) {
+  const g = geo(WOOD_NEUTRAL_UV, 0);
+  frustum(g, { r0: radius, r1: radius, y0: -length / 2, y1: length / 2, sides: LOG_SIDES, c0: tint, wood: true });
+  const rings = [rgb(EDGING_COLORS.logEnd), rgb(EDGING_COLORS.logRing)];
+  for (let j = 0; j < LOG_SIDES; j++) {
+    const a0 = (Math.PI * 2 * j) / LOG_SIDES, a1 = (Math.PI * 2 * (j + 1)) / LOG_SIDES;
+    for (const sgn of [-1, 1]) {
+      const y = sgn * length / 2, c = [0, y, 0];
+      capDisc(g, c, [radius * Math.sin(a0), y, radius * Math.cos(a0)], [radius * Math.sin(a1), y, radius * Math.cos(a1)], rings, [0, sgn, 0]);
+    }
+  }
+  for (let i = 0; i < g.c.length; i += 4) { g.c[i] *= LOG_GAIN / mean[0]; g.c[i + 1] *= LOG_GAIN / mean[1]; g.c[i + 2] *= LOG_GAIN / mean[2]; }
+  return g;
 }
 
 // A mossy log raft (T38): a rounded rectangle slab with a softly bevelled top edge and a painted log texture.
@@ -51,7 +59,6 @@ function roundedRect(a, b, r) { // outline points, counter-clockwise from +x sid
 // Vertex data for the raft: rings of the outline at (inset, y); planar uvs on the top and bevel, perimeter uvs on the sides.
 function raftData(w, d, h) {
   const a = w / 2, b = d / 2, r = Math.min(RAFT_RADIUS, a * 0.5, b * 0.5);
-  const T = 2; // metres per texture tile (RAFT_LEN)
   const positions = [0, 0, 0], uvs = [0, 0], indices = [];
   const rings = []; // first vertex index of each ring
   const addRing = (inset, y, planar) => {
@@ -61,7 +68,7 @@ function raftData(w, d, h) {
     pts.forEach((p, k) => {
       if (k) run += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]);
       positions.push(p[0], y, p[1]);
-      uvs.push(planar ? p[0] / T : run / T, planar ? p[1] / T : y / T);
+      uvs.push(planar ? p[1] / WOOD_U : run / WOOD_U, planar ? p[0] / WOOD_V : y / WOOD_V); // T53: grain along the raft's length (z)
     });
     return pts.length;
   };
@@ -84,13 +91,8 @@ function raftData(w, d, h) {
 }
 
 function raftMaterial(scene, tint) {
-  const img = buildRaftTexture();
-  const tex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
-  tex.wrapU = Texture.WRAP_ADDRESSMODE;
-  tex.wrapV = Texture.WRAP_ADDRESSMODE;
-  tex.anisotropicFilteringLevel = 4;
   const m = new StandardMaterial("raft-mat", scene);
-  m.diffuseTexture = tex;
+  m.diffuseTexture = woodTexture(scene).tex; // the one shared wood texture (T53): never disposed with the raft
   m.diffuseColor = tint ? Color3.FromHexString(tint) : Color3.White();
   m.emissiveColor = new Color3(0.45, 0.45, 0.45);
   m.specularColor = Color3.Black();
@@ -142,8 +144,10 @@ export function createMovingPlatforms(scene, defs, theme) {
 }
 
 export function createRollers(scene, defs, theme, sparkles) {
-  const glow = Color3.FromHexString(theme.hazard).scale(0.45);
-  const bright = Color3.FromHexString(theme.hazard).scale(0.9);
+  const wood = woodTexture(scene);
+  const glow = new Color3(0.3, 0.3, 0.3); // lit sum stays under 1, so the warning pulse shows (T53)
+  const bright = new Color3(0.7, 0.7, 0.7);
+  const logTint = mix(rgb("#9c6d4e"), rgb(theme.hazard), 0.5); // wood, leaning to the hazard colour so it still reads as danger
   const items = defs.map((def, i) => {
     const r = createRoller(def);
     // root: on the lane at the log's position, local +z pointing the way it rolls; spin: turns about the log axis.
@@ -152,21 +156,23 @@ export function createRollers(scene, defs, theme, sparkles) {
     const spin = new TransformNode(`roller-${i}-spin`, scene);
     spin.parent = root;
     spin.position.y = def.radius;
-    const mat = glowMaterial(scene, `roller-${i}-bark`, theme.hazard, 0.45);
-    const log = CreateCylinder(`roller-${i}-log`, { diameter: def.radius * 2, height: def.length, tessellation: 14 }, scene);
+    const mat = new StandardMaterial(`roller-${i}-bark`, scene); // own material: the warning glow pulses per log
+    mat.diffuseTexture = wood.tex;
+    mat.diffuseColor = new Color3(0.45, 0.45, 0.45);
+    mat.emissiveColor = glow;
+    mat.specularColor = Color3.Black();
+    seeThrough(mat);
+    const log = new Mesh(`roller-${i}-log`, scene);
+    const lg = logGeometry(def.radius, def.length, logTint, wood.mean);
+    const vd = new VertexData();
+    vd.positions = lg.p; vd.normals = lg.n; vd.colors = lg.c; vd.uvs = lg.uv;
+    vd.indices = Array.from({ length: lg.p.length / 3 }, (_, k) => k);
+    vd.applyToMesh(log);
     log.parent = spin;
     log.rotation.z = Math.PI / 2; // axis across the lane (local x)
     log.material = mat;
     const meshes = [log];
-    // Light cut faces at both ends, and a stripe along the bark so the rolling shows.
-    for (const sgn of [-1, 1]) {
-      const face = CreateCylinder(`roller-${i}-face`, { diameter: def.radius * 1.7, height: 0.04, tessellation: 14 }, scene);
-      face.parent = spin;
-      face.rotation.z = Math.PI / 2;
-      face.position.x = sgn * (def.length / 2 + 0.01);
-      face.material = flatMaterial(scene, theme.platform);
-      meshes.push(face);
-    }
+    // A stripe along the bark so the rolling shows.
     const stripe = CreateBox(`roller-${i}-stripe`, { width: def.length - 0.2, height: 0.08, depth: 0.16 }, scene);
     stripe.parent = spin;
     stripe.position.y = def.radius - 0.02;

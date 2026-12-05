@@ -12,11 +12,14 @@
 // T43: ambient occlusion is baked into the vertex colours (templates: trunk feet, under and inside canopies, plant
 // feet; knolls: rim and foot), and the optional canopy shade (decor/shade.js) darkens knoll tops and small plants.
 
+import { WOOD_U, WOOD_V, WOOD_FLAG } from "../textures/wood.js";
+import { NEUTRAL_UV as GROUND_NEUTRAL_UV } from "../textures/ground.js";
+
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
 const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 
 export const DECOR_COLORS = {
-  bark: "#8a6584", barkDark: "#674b68", barkLight: "#a7809c",
+  bark: "#9c6d4e", barkDark: "#6f4a38", barkLight: "#b98a62", // T53: warm browns, the wood texture's tints
   leaf: ["#3fcf8e", "#2fbfa0", "#5ad98a"], leafLight: ["#6fe8a8", "#5fe3c4", "#8cf0a0"], leafDark: ["#25a07c", "#1f9488", "#33a868"],
   tip: ["#ff9ef0", "#fff6a8", "#9ff8ff"],
   moss: "#4cc47e", mossRim: "#3fae78", mossSide: "#4f9f97",
@@ -25,10 +28,16 @@ export const DECOR_COLORS = {
 };
 const C = DECOR_COLORS;
 
-const geo = () => ({ p: [], n: [], c: [] });
+// T53: geo(neutralUV, woodFlag) makes a geometry that also carries uv (2 per vertex, in step with p): every triangle gets
+// the given uvs (wood) or neutralUV (not wood). woodFlag is added to the v of wood vertices (decor: the light plugin
+// reads it to pick the wood sampler, see pieces.js; edging: 0). Plain geo() has no uv, as before.
+const geo = (neutralUV = null, woodFlag = 0) => (neutralUV ? { p: [], n: [], c: [], uv: [], neutral: neutralUV, woodFlag } : { p: [], n: [], c: [] });
+// Wood uv at (u metres along the grain, v metres across it) on geometry g.
+const wuv = (g, u, v) => [u / WOOD_U, v / WOOD_V + g.woodFlag];
 
 // Triangle; `col` is one rgb or [rgbA, rgbB, rgbC]. Winding flipped so the normal points along `expect`.
-function tri(g, a, b, c, col, expect) {
+// `uvs` (T53, optional [uvA, uvB, uvC]) are the wood uvs when g carries uv; without them the triangle is not wood.
+function tri(g, a, b, c, col, expect, uvs = null) {
   const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2];
   const vx = c[0] - b[0], vy = c[1] - b[1], vz = c[2] - b[2];
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -36,9 +45,13 @@ function tri(g, a, b, c, col, expect) {
   if (len < 1e-12) return;
   nx /= len; ny /= len; nz /= len;
   let cols = Array.isArray(col[0]) ? col : [col, col, col];
-  if (expect && nx * expect[0] + ny * expect[1] + nz * expect[2] < 0) { [b, c] = [c, b]; cols = [cols[0], cols[2], cols[1]]; nx = -nx; ny = -ny; nz = -nz; }
+  if (expect && nx * expect[0] + ny * expect[1] + nz * expect[2] < 0) { [b, c] = [c, b]; cols = [cols[0], cols[2], cols[1]]; if (uvs) uvs = [uvs[0], uvs[2], uvs[1]]; nx = -nx; ny = -ny; nz = -nz; }
   const shade = 0.82 + 0.18 * ny;
-  [a, b, c].forEach((v, i) => { const k = cols[i]; g.p.push(v[0], v[1], v[2]); g.n.push(nx, ny, nz); g.c.push(k[0] * shade, k[1] * shade, k[2] * shade, 1); });
+  [a, b, c].forEach((v, i) => {
+    const k = cols[i];
+    g.p.push(v[0], v[1], v[2]); g.n.push(nx, ny, nz); g.c.push(k[0] * shade, k[1] * shade, k[2] * shade, 1);
+    if (g.uv) { const t = uvs ? uvs[i] : g.neutral; g.uv.push(t[0], t[1]); }
+  });
 }
 
 function rot(v, { pitch = 0, yaw = 0, roll = 0 }) {
@@ -50,7 +63,7 @@ function rot(v, { pitch = 0, yaw = 0, roll = 0 }) {
 }
 
 // Low-poly ellipsoid (flat faces), radii r at `at`; colours: c (upper half) / cBottom (lower half); jitter(i, j) roughens it.
-function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0, cBottom = c, jitter = null } = {}) {
+function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0, cBottom = c, jitter = null, wood = false } = {}) {
   const rows = [];
   for (let i = 0; i <= stacks; i++) {
     const ph = (Math.PI * i) / stacks, s = Math.sin(ph), y = Math.cos(ph);
@@ -66,7 +79,7 @@ function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0
   const add = (a, b, cc, i) => {
     const A = T(a), B = T(b), D = T(cc);
     const m = [(A[0] + B[0] + D[0]) / 3 - ctr[0], (A[1] + B[1] + D[1]) / 3 - ctr[1], (A[2] + B[2] + D[2]) / 3 - ctr[2]];
-    tri(g, A, B, D, rgb(i < stacks / 2 ? c : cBottom), m);
+    tri(g, A, B, D, rgb(i < stacks / 2 ? c : cBottom), m, wood ? [A, B, D].map((q) => wuv(g, q[1], q[0] + q[2])) : null);
   };
   for (let i = 0; i < stacks; i++) {
     const top = rows[i], bot = rows[i + 1];
@@ -80,17 +93,36 @@ function blob(g, r, at, c, { sides = 7, stacks = 3, pitch = 0, yaw = 0, roll = 0
 }
 
 // Truncated cone from (x0, y0, z0) radius r0 to (x1, y1, z1) radius r1; colour c0 at the bottom, c1 at the top (hex or rgb).
-function frustum(g, { r0, r1, y0, y1, x0 = 0, z0 = 0, x1 = 0, z1 = 0, sides = 7, c0, c1 = c0, cap = false, turn = 0 }) {
+// T53: wood = true lays the shared wood texture on the sides (grain along the axis, a whole number of repeats around);
+// capRings = [rgbLight, rgbDark] draws the cap as concentric growth rings instead of one flat fan.
+function frustum(g, { r0, r1, y0, y1, x0 = 0, z0 = 0, x1 = 0, z1 = 0, sides = 7, c0, c1 = c0, cap = false, turn = 0, wood = false, capRings = null }) {
   const A = typeof c0 === "string" ? rgb(c0) : c0, B = typeof c1 === "string" ? rgb(c1) : c1;
+  const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0), around = Math.max(1, Math.round((Math.PI * 2 * (r0 + r1) / 2) / WOOD_V));
   for (let j = 0; j < sides; j++) {
     const a0 = turn + (Math.PI * 2 * j) / sides, a1 = turn + (Math.PI * 2 * (j + 1)) / sides;
     const p = (r, a, x, y, z) => [x + r * Math.sin(a), y, z + r * Math.cos(a)];
     const b0 = p(r0, a0, x0, y0, z0), b1 = p(r0, a1, x0, y0, z0), t0 = p(r1, a0, x1, y1, z1), t1 = p(r1, a1, x1, y1, z1);
     const am = (a0 + a1) / 2, out = [Math.sin(am), 0, Math.cos(am)];
-    tri(g, b0, b1, t1, [A, A, B], out);
-    tri(g, b0, t1, t0, [A, B, B], out);
-    if (cap) tri(g, t0, t1, [x1, y1, z1], B, [0, 1, 0]);
+    const v0 = (j / sides) * around * WOOD_V, v1 = ((j + 1) / sides) * around * WOOD_V; // metres, whole repeats around
+    const W = (u, v) => wuv(g, u, v);
+    tri(g, b0, b1, t1, [A, A, B], out, wood ? [W(0, v0), W(0, v1), W(len, v1)] : null);
+    tri(g, b0, t1, t0, [A, B, B], out, wood ? [W(0, v0), W(len, v1), W(len, v0)] : null);
+    if (cap && capRings) capDisc(g, [x1, y1, z1], t0, t1, capRings);
+    else if (cap) tri(g, t0, t1, [x1, y1, z1], B, [0, 1, 0]);
   }
+}
+
+// One sector (rim points p0 -> p1 around centre c) of a cap drawn as concentric growth rings: three bands alternating
+// dark / light, then the heart. Not wood-textured, so the rings stay readable (T53). Normal points along `up`.
+export function capDisc(g, c, p0, p1, [light, dark], up = [0, 1, 0]) {
+  const at = (p, f) => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f, c[2] + (p[2] - c[2]) * f];
+  const F = [1, 0.74, 0.48, 0.22], cols = [dark, light, dark];
+  for (let k = 0; k < 3; k++) {
+    const a0 = at(p0, F[k]), a1 = at(p1, F[k]), b0 = at(p0, F[k + 1]), b1 = at(p1, F[k + 1]);
+    tri(g, a0, a1, b1, cols[k], up);
+    tri(g, a0, b1, b0, cols[k], up);
+  }
+  tri(g, at(p0, F[3]), at(p1, F[3]), c, light, up);
 }
 
 // A cone of `sides` faces, base radius r at height y, apex h above; underside disc in cUnder.
@@ -138,15 +170,15 @@ const contact = (low, y0, y1) => (x, y) => low + (1 - low) * smooth(y0, y1, y);
 
 // ---- Trees (unit scale: ~7-8 m tall, canopy radius ~2.8 m). Base at y 0 (the knoll top); trunk sinks 0.4 m. ----
 function tree(v) {
-  const g = geo(), glow = geo();
+  const g = geo(GROUND_NEUTRAL_UV, WOOD_FLAG), glow = geo(); // T53: the trunk is wood (uv.v + WOOD_FLAG), the rest neutral
   const leaf = C.leaf[v], light = C.leafLight[v], dark = C.leafDark[v];
   // root flare: a few low wedges around the trunk foot
   for (let k = 0; k < 4; k++) {
     const a = k * 1.6 + v;
-    blob(g, [0.22, 0.32, 0.6], [Math.sin(a) * 0.45, 0.05, Math.cos(a) * 0.45], C.barkDark, { sides: 5, stacks: 2, yaw: a, pitch: -0.5 });
+    blob(g, [0.22, 0.32, 0.6], [Math.sin(a) * 0.45, 0.05, Math.cos(a) * 0.45], C.barkDark, { sides: 5, stacks: 2, yaw: a, pitch: -0.5, wood: true });
   }
   if (v === 0) { // puff tree: straight trunk, three stacked faceted puffs, glowing crystal tips at the rims
-    frustum(g, { r0: 0.55, r1: 0.32, y0: -0.4, y1: 4.6, c0: C.barkDark, c1: C.bark, sides: 7 });
+    frustum(g, { r0: 0.55, r1: 0.32, y0: -0.4, y1: 4.6, c0: C.barkDark, c1: C.bark, sides: 7, wood: true });
     const layers = [[2.7, 1.15, 4.6], [2.15, 1.0, 5.75], [1.4, 0.9, 6.75]];
     layers.forEach(([r, h, y], i) => {
       blob(g, [r, h, r], [0, y, 0], i === 2 ? light : leaf, { sides: 8, stacks: 3, yaw: i * 0.7, cBottom: dark, jitter: (a, b) => 0.12 * (hash(i * 31 + a * 7 + b) - 0.5) });
@@ -157,7 +189,7 @@ function tree(v) {
       }
     });
   } else if (v === 1) { // spire tree: tall trunk, four stacked faceted cones, little hanging crystals under the rims
-    frustum(g, { r0: 0.5, r1: 0.22, y0: -0.4, y1: 7.6, c0: C.barkDark, c1: C.bark, sides: 6 });
+    frustum(g, { r0: 0.5, r1: 0.22, y0: -0.4, y1: 7.6, c0: C.barkDark, c1: C.bark, sides: 6, wood: true });
     const layers = [[2.5, 2.4, 2.9], [2.05, 2.1, 4.3], [1.55, 1.9, 5.6], [0.95, 1.7, 6.8]];
     layers.forEach(([r, h, y], i) => {
       cone(g, { r, y, h, c: leaf, cTip: light, cUnder: dark, sides: 7, turn: i * 0.45, droop: 0.25 });
@@ -167,8 +199,8 @@ function tree(v) {
       }
     });
   } else { // umbrella tree: leaning two-part trunk, wide flat canopy, glowing droplets hanging from the rim
-    frustum(g, { r0: 0.6, r1: 0.4, y0: -0.4, y1: 3.0, x1: 0.45, c0: C.barkDark, c1: C.bark, sides: 7 });
-    frustum(g, { r0: 0.4, r1: 0.28, y0: 3.0, y1: 5.4, x0: 0.45, x1: 0.1, c0: C.bark, c1: C.barkLight, sides: 7 });
+    frustum(g, { r0: 0.6, r1: 0.4, y0: -0.4, y1: 3.0, x1: 0.45, c0: C.barkDark, c1: C.bark, sides: 7, wood: true });
+    frustum(g, { r0: 0.4, r1: 0.28, y0: 3.0, y1: 5.4, x0: 0.45, x1: 0.1, c0: C.bark, c1: C.barkLight, sides: 7, wood: true });
     blob(g, [3.3, 0.75, 3.3], [0.1, 5.6, 0], leaf, { sides: 9, stacks: 3, cBottom: dark, jitter: (a, b) => 0.14 * (hash(a * 5 + b * 3) - 0.5) });
     blob(g, [2.3, 0.75, 2.3], [0.2, 6.3, 0.1], light, { sides: 8, stacks: 3, yaw: 0.4, cBottom: leaf });
     blob(g, [1.1, 0.5, 1.1], [0.1, 6.9, -0.1], light, { sides: 6, stacks: 2, yaw: 0.9 });
@@ -192,8 +224,8 @@ const CANOPY_BOTTOM = [3.45, 2.65, 4.85], CANOPY_TOP = [7.65, 8.5, 7.4]; // tree
 
 // A trunk that runs 26 m down into the mist (bottom coloured as the fog, so it fades away): for trees not on a knoll.
 function treeDeep(fogHex) {
-  const g = geo();
-  frustum(g, { r0: 0.95, r1: 0.6, y0: -26, y1: 0.1, c0: rgb(fogHex), c1: mix(rgb(C.barkDark), rgb(fogHex), 0.15), sides: 7 });
+  const g = geo(GROUND_NEUTRAL_UV, WOOD_FLAG);
+  frustum(g, { r0: 0.95, r1: 0.6, y0: -26, y1: 0.1, c0: rgb(fogHex), c1: mix(rgb(C.barkDark), rgb(fogHex), 0.15), sides: 7, wood: true });
   return { solid: g, glow: geo() };
 }
 
@@ -297,12 +329,16 @@ function place(dst, src, it, light = 1) {
   }
   if (light === 1) for (let i = 0; i < c.length; i++) dst.c.push(c[i]);
   else for (let i = 0; i < c.length; i++) dst.c.push((i & 3) === 3 ? c[i] : c[i] * light);
+  if (dst.uv) { // T53: wood uvs of the template (turned/scaled geometry keeps its grain), neutral for other templates
+    if (src.uv) for (let i = 0; i < src.uv.length; i++) dst.uv.push(src.uv[i]);
+    else for (let i = 0; i < p.length / 3; i++) dst.uv.push(dst.neutral[0], dst.neutral[1]);
+  }
 }
 
 // Pure. items = scatter.js items of one chunk -> { solid, glow } geometries ({ p, n, c } arrays, world space).
 // opts.shade = decor/shade.js createCanopyShade (T43): knoll tops, mushrooms and flowers sit in the trees' shade.
 export function bakeChunk(items, fogHex = "#c9ffdc", { shade = null } = {}) {
-  const solid = geo(), glow = geo(), earth = geo();
+  const solid = geo(GROUND_NEUTRAL_UV), glow = geo(), earth = geo(); // solid also carries uv (T53: wood trunks)
   for (const it of items) {
     if (it.kind === "knoll") { knoll(earth, it, fogHex, solid, shade); continue; }
     const t = decorTemplate(it.kind, it.variant, fogHex);
@@ -317,4 +353,4 @@ export function bakeChunk(items, fogHex = "#c9ffdc", { shade = null } = {}) {
 export const triangleCount = (g) => g.p.length / 9;
 
 // Shared with the forest ground (ground.js) and the sprite atlas (sprites/atlas.js), T31b, and the path edging (edging.js), T35.
-export { tri, rgb, mix, frustum, geo, blob };
+export { tri, rgb, mix, frustum, geo, blob, wuv };
