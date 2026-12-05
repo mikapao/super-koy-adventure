@@ -170,3 +170,4 @@ Next: a proposal for natural lighting and shadows on the map and Mikoy (owner ap
 5. Universal 2D foliage texture (reference `team/art/refs/foliage-ref.png`, recreated): tree canopies, bushes/hedges.
 6. A fixed path/filename for forest BGM and 7. for a looping forest ambience (birds, crickets), which the owner supplies.
 Tasks T50-T55 (after T49).
+- Round 3b (2026-12-05): gaps must be obvious -> T56 (crossing stream, broken bridge, gem arc, bright lip, angled gaps, same jump difficulty).

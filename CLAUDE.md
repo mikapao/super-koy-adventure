@@ -20,7 +20,7 @@ All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
 ## Status
 Stack: **Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app (decided 2026-12-02).
 Game v1 plan approved (`team/01_plan.md`): milestones M1 Foundation → M2 Forest → M3 Snow + Candy → M4 Polish.
-Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed). Round 3 owner feedback in progress: T49 (phone lighting) and T50 (no sprint) done; T51-T53 and T55 done; NEXT: Tester unit tests for src/audio/music.js, then T54 foliage texture. Rules from T48/T49: never clone materials; every new material gets the light plugin at creation and is warmed before play (0 shader compiles in play, check with team/reports/T49-shots/tools/drive.mjs).
+Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed). Round 3 owner feedback in progress: T49 (phone lighting) and T50 (no sprint) done; T51-T53 and T55 done; NEXT (after the 5h reset): Tester unit tests for src/audio/music.js, then T54 foliage texture, then T56 obvious gaps (owner ideas 1-4 + angled gaps). Rules from T48/T49: never clone materials; every new material gets the light plugin at creation and is warmed before play (0 shader compiles in play, check with team/reports/T49-shots/tools/drive.mjs).
 `proto/` is the earlier movement prototype, kept as reference only (don't edit).
 
 ## Commands (repo root, from T05 on)
