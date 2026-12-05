@@ -85,3 +85,5 @@
 | 2026-12-04 | T47 done; pause until 5h reset | | 5h 86%%, weekly 45%% |
 | 2026-12-04 | BUG T48 (freeze at first ledge) before Coder (Opus) | 5h ~87%% | |
 | 2026-12-04 | T48 fixed (Commander review); T49 written; STOPPED at 5h 99%% (resets 16:40 UTC) | | 5h 99%%, weekly 46%% |
+| 2026-12-05 | Resume; before T48 Tester | 5h 16%, weekly 49% | |
+| 2026-12-05 | T48 regression test done; before T49 (Opus) | | |
