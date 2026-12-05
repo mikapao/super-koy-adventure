@@ -192,3 +192,10 @@ text in a plain file and refreshes; no code change and almost no testing per edi
 - **Flow:** Start -> fade to black -> `<stage>-intro` scenes -> fade to black -> loading screen (stage + BGM) -> stage. At the goal: stage music fades -> `<stage>-outro` scenes (if any) -> the stage-clear screen. Restarting from
   a checkpoint or after stage clear never replays the scenes.
 - Task: T59 (Sonnet).
+
+## Web release via GitHub Pages (owner decision 2026-12-06)
+Owner has no GitHub Pro -> free option. Commander choice: keep the code repo private and publish only the built game
+(`dist/`) to a separate **public** repo `mikapao/super-koy-play` (Pages from its `gh-pages` branch) ->
+https://mikapao.github.io/super-koy-play/ . Published by a local script (`npm run publish:web`: build, then push dist
+to that repo with the owner's existing gh login), so no access token secret is needed. Only on the owner's request.
+- **2026-12-06 update:** owner changed their mind: do not push or publish to GitHub yet. Nothing created; plan kept for later.

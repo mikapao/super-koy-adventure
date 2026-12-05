@@ -1,0 +1,36 @@
+{
+ "label": "high",
+ "gfx": "high",
+ "loadMs": 22808,
+ "totalLinks": 40,
+ "linksUpToFirstFrame": 40,
+ "afterFirstFrame": 0,
+ "after": [],
+ "walked": 600,
+ "maxFrameGapMs": 1717,
+ "gapsOver100": 615,
+ "frames": 675,
+ "samples": [
+  {
+   "at": 0,
+   "stats": "draw calls 104; meshes 75; triangles 44768; chunks 3/144 (built 3); decor 3D 11728 / ground 3706 tris; billboards 138; shadows high 1024: 32 casters, 3 receivers"
+  },
+  {
+   "at": 121,
+   "stats": "draw calls 123; meshes 90; triangles 57565; chunks 5/144 (built 6); decor 3D 18525 / ground 4602 tris; billboards 255; shadows high 1024: 33 casters, 7 receivers"
+  },
+  {
+   "at": 350,
+   "stats": "draw calls 115; meshes 85; triangles 50130; chunks 5/144 (built 6); decor 3D 14421 / ground 4646 tris; billboards 271; shadows high 1024: 35 casters, 8 receivers"
+  }
+ ],
+ "logs": [
+  "debug: [vite] connecting...",
+  "debug: [vite] connected.",
+  "log: BJS - [01:18:00]: Babylon.js v7.54.3 - WebGL2",
+  "log: [Super Koy] t=4564ms start: loading",
+  "log: [Super Koy] shaders warmed: 3557 checks in 3929 ms",
+  "log: [Super Koy] t=22848ms start: ready",
+  "log: [Super Koy] t=23613ms start: fade in done"
+ ]
+}

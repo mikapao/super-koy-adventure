@@ -2,7 +2,8 @@
 // Static checks on the stage file (after assembleStage), fast suite:
 //   1. version 2, 5 checkpoints (5 checkpointPad sections), goal after the last segment;
 //   2. 20-30 gems in total, every gem sitting on walkable ground (world.groundHeight under the gem within 0.05 m);
-//   3. 10-15 enemies in every segment (spawn -> cp1, ..., cp5 -> goal), and all 3 enemy kinds in every segment;
+//   3. at least 24 enemies in every segment (T61), spread out, and all 3 enemy kinds in every segment;
+//   (was: 10-15 enemies in every segment (spawn -> cp1, ..., cp5 -> goal), and all 3 enemy kinds in every segment;
 //   4. all 5 animal kinds are in the stage, and placeAnimals keeps every animal def, none on the walkable path.
 // The walk and sprint bot checks (the 5th check of T32b) are in tests/stages/forest-v2-bots.mjs (T46: npm run test:stages).
 // Run: node --test tests/forest-v2.test.mjs
@@ -61,14 +62,25 @@ test("forest.json: 20-30 gems, every gem on walkable ground", () => {
   assert.equal(off.length, 0, `gems not on walkable ground: ${off.map((g) => `(${g.x.toFixed(1)}, ${g.z.toFixed(1)})`).join(" ")}`);
 });
 
-test("forest.json: 10-15 enemies in every segment, and all 3 kinds in every segment", () => {
+test("forest.json: >= 24 enemies in every segment, and all 3 kinds in every segment", () => {
   const perSeg = Array.from({ length: SEGMENTS }, () => []);
   for (const e of stage.enemies) perSeg[segmentOf(e.x, e.z)].push(e.kind);
   perSeg.forEach((kinds, i) => console.log(`# forest segment ${i + 1}: ${kinds.length} enemies (${[...new Set(kinds)].sort().join(", ")})`));
   perSeg.forEach((kinds, i) => {
-    assert.ok(kinds.length >= 10 && kinds.length <= 15, `segment ${i + 1} has ${kinds.length} enemies (10-15)`);
+    assert.ok(kinds.length >= 24, `segment ${i + 1} has ${kinds.length} enemies (>= 24)`);
     for (const k of ["mushroom", "sprout", "stump"]) assert.ok(kinds.includes(k), `segment ${i + 1} has no ${k}`);
   });
+});
+
+test("forest.json: enemies are spread out (T61): at most 3 within 15 m, none within 8 m of the start or a checkpoint", () => {
+  const E = stage.enemies;
+  for (const e of E) {
+    const n = E.filter((o) => Math.hypot(o.x - e.x, o.z - e.z) <= 15).length; // counts itself
+    assert.ok(n <= 3, `${n} enemies within 15 m of (${e.x.toFixed(1)}, ${e.z.toFixed(1)})`);
+  }
+  for (const p of [{ x: raw.start.x, z: raw.start.z }, ...stage.checkpoints]) {
+    for (const e of E) assert.ok(Math.hypot(e.x - p.x, e.z - p.z) >= 8, `enemy (${e.x.toFixed(1)}, ${e.z.toFixed(1)}) within 8 m of (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+  }
 });
 
 test("forest.json: all 5 animal kinds are present, placeAnimals keeps every animal, none on the path", () => {

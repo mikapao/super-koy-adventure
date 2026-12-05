@@ -1,10 +1,10 @@
 // Pure walker enemy rules. No Babylon, no DOM.
 // States: idle -> wobble (0.6 s telegraph) -> hop toward the player (1.5 m/s) -> idle; patrols between its
-// patrol points while the player is far away. 2 HP (1 for the pebble sprout); at 0 HP it goes to "poof" (alive = false) and is
+// patrol points while the player is far away. 4 HP for every kind (4 magic shots); at 0 HP it goes to "poof" (alive = false) and is
 // flagged `removed` once the poof has played.
 
 export const ENEMY = {
-  hp: 2,
+  hp: 4,
   radius: 0.6,
   aggroRange: 6,
   idleTime: 1.0,
@@ -16,12 +16,12 @@ export const ENEMY = {
   flashTime: 0.2,
 };
 
-// Forest looks (T29). Only the HP differs here; size and pace are visual details in actors/enemies/.
+// Forest looks (T29). All kinds take 4 hits (T61); only the look differs; size and pace are visual details in actors/enemies/.
 // An unknown or missing kind is a mushroom.
 export const ENEMY_KINDS = {
-  mushroom: { hp: 2 },
-  sprout: { hp: 1 },
-  stump: { hp: 2 },
+  mushroom: { hp: 4 },
+  sprout: { hp: 4 },
+  stump: { hp: 4 },
 };
 
 // def: { id?, kind?: "mushroom" | "sprout" | "stump", x, y?, z, patrol?: [{x, z}, ...] }

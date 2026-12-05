@@ -165,7 +165,9 @@ export function createEnemies(scene, defs, sparkles, canStand, theme = THEMES.fo
     body.scaling.set(1 / Math.sqrt(breath), breath, 1 / Math.sqrt(breath));
     body.rotation.z = e.state === "wobble" ? Math.sin(e.t * 32) * look.wobble : 0;
     if (leaf) leaf.rotation.z = Math.sin(it.age * 3) * 0.12 + (e.state === "wobble" ? Math.sin(e.t * 32) * 0.2 : 0);
-    const s = e.state === "poof" ? Math.max(0, 1 - e.poofT / ENEMY.poofTime) : 1;
+    // A hit gives a quick squash-and-pop on top of the tint flash, so each of the 4 shots is easy to see (T61).
+    const pop = e.hitFlash > 0 ? 1 + 0.22 * Math.sin((Math.PI * e.hitFlash) / ENEMY.flashTime) : 1;
+    const s = (e.state === "poof" ? Math.max(0, 1 - e.poofT / ENEMY.poofTime) : 1) * pop;
     root.scaling.setAll(s);
     const flash = e.hitFlash > 0;
     for (const m of it.meshes) m.renderOverlay = flash;

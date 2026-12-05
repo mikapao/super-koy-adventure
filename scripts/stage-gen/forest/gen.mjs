@@ -16,7 +16,7 @@ export const SEGMENTS = [
   [
     st(30), cv(70, "right", { amplitude: 14 }), S("rampUp", { length: 20, rise: 1.2 }), st(24),
     bd("right", 40, 16), cv(80, "left", { waves: 2, amplitude: 14 }),
-    st(8), S("enemyClearing", { length: 20, enemies: 4 }), st(16),
+    st(8), S("enemyClearing", { length: 20, enemies: 3 }), st(16),
     S("gemSidePath", { side: "left", gems: 3, length: 18 }), cv(60, "right", { amplitude: 12 }),
     st(6), S("gapRun", { gaps: 2, gap: 1.2, platform: 6, angle: 20, arc: 3, brook: true }), st(30),
     bd("left", 70, 14), st(10), S("bridge", { length: 14 }), st(30), S("rampDown", { length: 20, rise: 1.2 }),
@@ -90,7 +90,7 @@ export const SEGMENTS = [
   ],
 ];
 
-export function buildJson({ enemyDensity = 0.6, decor = { density: 1, seed: 4 }, animals = [] } = {}) {
+export function buildJson({ enemyDensity = 1.5, decor = { density: 1, seed: 4 }, animals = [] } = {}) {
   const sections = [];
   SEGMENTS.forEach((seg, i) => {
     if (i > 0) sections.push(S("checkpointPad"));
@@ -135,7 +135,7 @@ export function report(json) {
 }
 
 if (process.argv[1].endsWith("gen.mjs")) {
-  const dens = Number(process.argv[2] || 0.6);
+  const dens = Number(process.argv[2] || 1.5);
   const r = report(buildJson({ enemyDensity: dens }));
   console.table(r.rows.map((x) => ({ ...x, kinds: JSON.stringify(x.kinds) })));
   console.log("total rail", r.total, "enemies", r.enemies, "gems", r.gems, "min self-distance", r.minD, "at", r.at, "y", r.yMin, r.yMax, "killY", r.killY);

@@ -16,12 +16,12 @@ const FAR = { x: 20, z: 0 };     // 20 m away, outside the 6 m aggro range
 
 // ---- creation ----
 
-test("createEnemy starts idle, alive, with 2 HP and not removed", () => {
+test("createEnemy starts idle, alive, with 4 HP and not removed", () => {
   const e = createEnemy({ id: "b1", x: 1, z: 2 });
   assert.equal(e.id, "b1");
   assert.equal(e.type, "blob");
   assert.equal(e.state, "idle");
-  assert.equal(e.hp, 2);
+  assert.equal(e.hp, 4);
   assert.equal(e.hp, ENEMY.hp);
   assert.equal(e.alive, true);
   assert.equal(e.removed, false);
@@ -193,10 +193,10 @@ test("a patrolling enemy whose player arrives mid-patrol also waits 1.0 s before
 
 // ---- hit flash, hits, defeat ----
 
-test("first hit: 'hit', 1 HP left, still alive, flashes, state unchanged", () => {
+test("first hit: 'hit', 3 HP left, still alive, flashes, state unchanged", () => {
   const e = createEnemy({ x: 0, z: 0 });
   assert.equal(damageEnemy(e), "hit");
-  assert.equal(e.hp, 1);
+  assert.equal(e.hp, 3);
   assert.equal(e.alive, true);
   assert.equal(e.state, "idle");
   assert.equal(e.hitFlash, ENEMY.flashTime);
@@ -211,9 +211,9 @@ test("hit flash fades to 0 after 0.2 s", () => {
   assert.equal(e.hitFlash, 0);
 });
 
-test("second hit: 'defeated', 0 HP, alive false, state poof", () => {
+test("fourth hit: 'defeated', 0 HP, alive false, state poof", () => {
   const e = createEnemy({ x: 0, z: 0 });
-  damageEnemy(e);
+  damageEnemy(e); damageEnemy(e); damageEnemy(e);
   assert.equal(damageEnemy(e), "defeated");
   assert.equal(e.hp, 0);
   assert.equal(e.alive, false);
@@ -229,8 +229,7 @@ test("a hit that takes it to 0 directly (n = 5) clamps HP at 0 and is 'defeated'
 
 test("damage after defeat is a no-op that still reports 'defeated'", () => {
   const e = createEnemy({ x: 0, z: 0 });
-  damageEnemy(e);
-  damageEnemy(e);
+  for (let i = 0; i < 4; i++) damageEnemy(e);
   assert.equal(damageEnemy(e), "defeated");
   assert.equal(e.hp, 0);
   assert.equal(e.state, "poof");
@@ -247,8 +246,7 @@ test("a hit during the wobble does not cancel the telegraph", () => {
 
 test("poof holds for 0.5 s, does not move, then is removed", () => {
   const e = createEnemy({ x: 1, z: 1 });
-  damageEnemy(e);
-  damageEnemy(e);
+  for (let k = 0; k < ENEMY.hp; k++) damageEnemy(e); // T61: 4 shots
   updateEnemy(e, 0.25, NEAR);
   assert.equal(e.removed, false, "not removed at 0.25 s");
   assert.equal(e.state, "poof");
@@ -261,8 +259,7 @@ test("poof holds for 0.5 s, does not move, then is removed", () => {
 
 test("poof is not interrupted by the player walking up to it", () => {
   const e = createEnemy({ x: 0, z: 0 });
-  damageEnemy(e);
-  damageEnemy(e);
+  for (let k = 0; k < ENEMY.hp; k++) damageEnemy(e); // T61: 4 shots
   run(e, 2, 0.25, NEAR);
   assert.equal(e.state, "poof");
   assert.equal(e.removed, true);
@@ -289,8 +286,7 @@ test("canHurt is still true after one hit (alive, not poofing)", () => {
 
 test("canHurt is false while poofing", () => {
   const e = createEnemy({ x: 0, z: 0 });
-  damageEnemy(e);
-  damageEnemy(e);
+  for (let k = 0; k < ENEMY.hp; k++) damageEnemy(e); // T61: 4 shots
   assert.equal(canHurt(e), false);
   updateEnemy(e, 0.25, FAR);
   assert.equal(canHurt(e), false);
@@ -301,15 +297,13 @@ test("canHurt is false after defeat during a hop (state is poof)", () => {
   run(e, 4, 0.25, NEAR);
   run(e, 3, 0.2, NEAR);
   assert.equal(e.state, "hop");
-  damageEnemy(e);
-  damageEnemy(e);
+  for (let k = 0; k < ENEMY.hp; k++) damageEnemy(e); // T61: 4 shots
   assert.equal(canHurt(e), false);
 });
 
 test("canHurt is false after removal", () => {
   const e = createEnemy({ x: 0, z: 0 });
-  damageEnemy(e);
-  damageEnemy(e);
+  for (let k = 0; k < ENEMY.hp; k++) damageEnemy(e); // T61: 4 shots
   run(e, 3, 0.25, FAR);
   assert.equal(e.removed, true);
   assert.equal(canHurt(e), false);

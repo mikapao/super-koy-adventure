@@ -4,7 +4,7 @@
  "version": 2,
  "theme": "forest",
  "start": { "x": 0, "y": 0, "z": 0, "yaw": 0 },
- "enemyDensity": 0.7,
+ "enemyDensity": 1.5,
  "decor": { "density": 1, "seed": 4 },
  "sections": [
   { "type": "straight", "length": 30 },
@@ -14,7 +14,7 @@
   { "type": "bend", "dir": "right", "angle": 40, "radius": 16 },
   { "type": "curve", "length": 80, "dir": "left", "waves": 2, "amplitude": 14 },
   { "type": "straight", "length": 8 },
-  { "type": "enemyClearing", "length": 20, "enemies": 4 },
+  { "type": "enemyClearing", "length": 20, "enemies": 3 },
   { "type": "straight", "length": 16 },
   { "type": "gemSidePath", "side": "left", "gems": 3, "length": 18 },
   { "type": "curve", "length": 60, "dir": "right", "amplitude": 12 },
