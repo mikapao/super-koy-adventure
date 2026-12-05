@@ -161,3 +161,12 @@ platforms; fix the unreliable Shoot button; >= 10 enemies per checkpoint segment
 (collected / available)** - this replaces the earlier "gem count only at the stage end" decision.
 Next: a proposal for natural lighting and shadows on the map and Mikoy (owner approval before building).
 - Lighting: owner approved the phased, phone-friendly plan (team/analysis/lighting-proposal.md), tasks T42-T45 after T37-T41.
+
+## Owner feedback, round 3 (2026-12-05) - "good", plus:
+1. Remove the Sprint button; default movement uses the sprinting motion but at the original walking speed (4 m/s). No sprint at all.
+2. Rivers with a 2D water texture in the gaps under ledges/cliffs, so gaps are easy to see.
+3. Checkpoints become a crystal totem pole (reference `team/art/refs/checkpoint-totem-ref.webp`, recreated as our own design): crystal pale blue, glowing blue once active.
+4. Universal 2D wood texture (reference `team/art/refs/wood-ref.png`, recreated): rolling logs, branches/trunks, stumps, edging logs, raft, bridge.
+5. Universal 2D foliage texture (reference `team/art/refs/foliage-ref.png`, recreated): tree canopies, bushes/hedges.
+6. A fixed path/filename for forest BGM and 7. for a looping forest ambience (birds, crickets), which the owner supplies.
+Tasks T50-T55 (after T49).

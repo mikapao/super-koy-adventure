@@ -29,7 +29,7 @@ import { splitLayers, scatterTreeWall } from "./layers.js";
 import { createBackdrop } from "./backdrop.js";
 import { buildForestAtlas } from "../sprites/atlas.js";
 import { createBillboardMaterial, billboardGeometry } from "../sprites/billboards.js";
-import { shadowCaster, shadowReceiver, seeThrough, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
+import { shadowCaster, shadowReceiver, seeThrough, warmSample, HIDDEN_LAYER, LIGHT_FX } from "../pieces.js";
 
 // T45: faint light shafts over some glades: a tall soft additive beam (crossed quads) that
 // slowly fades in and out (period 20-34 s, peak alpha 0.22, never a sudden change). Off in Graphics Low.
@@ -94,6 +94,21 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
   shaftMat.backFaceCulling = false;
   shaftMat.disableDepthWrite = true;
   shaftMat.alphaMode = 1; // additive
+  // T49: a one-quad, never-drawn shaft so main.js compiles the shaft shader before play (the first glade with a shaft
+  // may be far down the trail); pieces.js warmShaders disposes it.
+  const shaftWarm = new Mesh(`decor-${stageId}-shaft-warm`, scene);
+  {
+    const s = shaftWarm;
+    const vd = new VertexData();
+    vd.positions = [0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0]; vd.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; vd.indices = [0, 1, 2, 0, 2, 3];
+    vd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    vd.applyToMesh(s);
+    s.material = shaftMat;
+    s.isPickable = false;
+    s.visibility = 0;
+    s.setEnabled(false);
+    warmSample(s);
+  }
 
   const toMesh = (name, g, material) => {
     if (!g.p.length) return null;
@@ -224,6 +239,7 @@ export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme
     lastKey = null;
     backdrop.dispose();
     scene.onBeforeRenderObservable.remove(fadeObs);
+    if (!shaftWarm.isDisposed()) shaftWarm.dispose();
     shaftMat.dispose(); shaftTex.dispose();
     groundTex.dispose(); mat.dispose(); glowMat.dispose(); boardMat.dispose(); atlasTex.dispose();
   }

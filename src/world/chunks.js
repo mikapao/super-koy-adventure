@@ -100,6 +100,21 @@ export function planChunks(pieces, railPoints, size = CHUNK_SIZE) {
   return { size, total: rail.total, chunks, rail };
 }
 
+// Pure (T49). One stage piece of each kind that chunks draw differently (box, ramp, disc, obox, ribbon part, bridge
+// ribbon part), as chunk pieces (a ribbon -> its first ribbon part). main.js builds these once before play so their
+// shaders are compiled before the first chunk that needs them streams in. Skips `seam` and `barrier` pieces.
+export function chunkSamplePieces(pieces) {
+  const kinds = new Map();
+  for (const p of pieces) {
+    if (p.barrier || p.seam) continue;
+    const kind = p.type === "ribbon" ? (p.bridge ? "bridge" : "ribbon") : p.type;
+    if (kinds.has(kind)) continue;
+    const sample = p.type === "ribbon" ? ribbonParts(p)[0] : p;
+    if (sample) kinds.set(kind, sample);
+  }
+  return [...kinds.values()];
+}
+
 // Rail distance of (x, z) on a plan (for tests and for update()).
 export function planDistance(plan, x, z) {
   return plan.rail.segs.length ? railDistance(plan.rail, x, z) : 0;
@@ -130,7 +145,7 @@ export function createChunks({ pieces, rail, stageId, buildPiece, size = CHUNK_S
       const merged = Mesh.MergeMeshes(list, true, true, undefined, false, false);
       merged.name = `stage-${stageId}-c${chunk.index}-${n++}`;
       merged.material = material;
-      seeThrough(material); // T47: dithers away when between the camera and Mikoy
+      seeThrough(material); // T47/T49: the light plugin (see-through, near shadow, dapple) before the first draw
       const track = list.some((m) => !(m.metadata && m.metadata.track === false));
       merged.metadata = { track };
       merged.isPickable = track;

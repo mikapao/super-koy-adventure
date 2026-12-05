@@ -29,3 +29,23 @@ export function createFpsWatch({ minFps = 30, seconds = 8 } = {}) {
     reset() { low = 0; },
   };
 }
+
+// T49: phone / small-GPU detection (pure: the caller passes what the browser reports).
+// env = { userAgent, maxTouchPoints, coarsePointer, maxTextureSize }. A phone or tablet (by user agent, or a touch screen
+// with a coarse pointer, e.g. iPadOS that reports as a Mac) or a GPU whose largest texture is under 8192 counts.
+export function isPhoneLike(env = {}) {
+  const ua = String(env.userAgent || "");
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  if ((env.maxTouchPoints || 0) > 1 && env.coarsePointer) return true;
+  if (env.maxTextureSize && env.maxTextureSize < 8192) return true;
+  return false;
+}
+
+// Near-shadow settings for Graphics High (pieces.js createNearShadows options). Phones: a 512 map with the cheapest
+// soft filter (one hardware-filtered lookup), Mikoy drawn into the map as one low-poly proxy, at most 10 casters.
+// Desktop: 1024 map, medium filter, Mikoy's real parts, at most 40 casters.
+export function shadowProfile(phone) {
+  return phone
+    ? { phone: true, mapSize: 512, quality: "low", maxCasters: 10, mikoyProxy: true }
+    : { phone: false, mapSize: 1024, quality: "medium", maxCasters: 40, mikoyProxy: false };
+}

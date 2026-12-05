@@ -5,6 +5,10 @@ import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
 import { createLoop } from "./core/loop.js";
@@ -30,8 +34,9 @@ import { createSfx } from "./audio/sfx.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges } from "./ui/util.js";
 import "./ui/ui.css";
-import { buildLight, createNearShadows, shadowCaster, SEE_THROUGH } from "./world/pieces.js";
-import { loadGraphics, saveGraphics, createFpsWatch } from "./settings.js";
+import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER } from "./world/pieces.js";
+import { chunkSamplePieces } from "./world/chunks.js";
+import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { PALETTES } from "./world/themes.js";
 
@@ -81,7 +86,7 @@ chunks ${c.active}/${c.chunks} (built ${c.built})` : "") +
 decor 3D ${d.triangles} / ground ${d.ground} tris
 billboards ${d.billboards}` : "") +
         (shadowRef ? (shadowRef.enabled() ? `
-shadows high: ${shadowRef.counts().casters} casters, ${shadowRef.counts().receivers} receivers` : `
+shadows high ${shadowRef.counts().mapSize}: ${shadowRef.counts().casters} casters, ${shadowRef.counts().receivers} receivers` : `
 shadows low (blob)`) : "");
     },
   };
@@ -97,7 +102,16 @@ async function boot() {
   const gfxSaved = loadGraphics(storage);
   let graphics = gfxForced || gfxSaved || "high";
   let autoLow = !gfxForced && !gfxSaved ? createFpsWatch({ minFps: 30, seconds: 8 }) : null;
-  const nearShadows = createNearShadows(scene, sun);
+  // T49: phones / small GPUs get a cheaper shadow pass (settings.js shadowProfile: 512 map, one-lookup filter, Mikoy as
+  // one low-poly proxy, at most 10 casters); desktop keeps the 1024 map.
+  const phone = isPhoneLike({
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    coarsePointer: !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches),
+    maxTextureSize: engine.getCaps().maxTextureSize,
+  });
+  const shadowOpts = shadowProfile(phone);
+  const nearShadows = createNearShadows(scene, sun, shadowOpts);
   nearShadows.setEnabled(graphics === "high");
   renderInfo.setShadows(nearShadows);
   function setGraphics(g, save) {
@@ -105,6 +119,12 @@ async function boot() {
     nearShadows.setEnabled(g === "high");
     if (save) { saveGraphics(storage, g); autoLow = null; }
   }
+  // T49: a lost WebGL context (mobile GPU reset, out of memory) drops to Low for this session (not saved); Babylon
+  // restores the context and rebuilds its shaders and textures by itself.
+  engine.onContextLostObservable.add(() => {
+    if (graphics === "high") setGraphics("low", false);
+    autoLow = null;
+  });
 
   // ---- Player (built once, reused by every stage) ----
   const P = config.player;
@@ -114,7 +134,9 @@ async function boot() {
   const mikoy = createMikoy(scene, { pose: new URLSearchParams(location.search).get("pose") });
   mikoy.root.parent = player;
   mikoy.root.position.y = -half;
-  mikoy.root.getChildMeshes().forEach(shadowCaster); // T44: Mikoy casts a near shadow
+  // T44: Mikoy casts a near shadow. T49 phones: one low-poly proxy instead of her ~28 parts (one shadow-map draw).
+  if (shadowOpts.mikoyProxy) shadowCaster(mikoyShadowProxy(scene, mikoy.root));
+  else mikoy.root.getChildMeshes().forEach(shadowCaster);
 
   // Blob shadow
   const shadow = CreateDisc("shadow", { radius: config.world.shadowRadius, tessellation: 20 }, scene);
@@ -253,6 +275,25 @@ async function boot() {
     respawn(-1);
     faceAlongRail(); // spawn facing follows the rail (m2a-test starts along +x)
     stage.update(pos.x, pos.z);
+    // T49: compile every shader this run can need (stage chunk kinds, decor, actors, gems, bolts, shadow casters; High
+    // and Low share them) while the menu is still up, so nothing compiles during play.
+    const loading = stage;
+    const samples = [];
+    try {
+      for (const p of chunkSamplePieces(stage.pieces)) {
+        const built = buildPiece(scene, p, stage.theme, -1, {});
+        for (const m of Array.isArray(built) ? built : [built]) {
+          if (!m) continue;
+          m.setEnabled(false);
+          m.isPickable = false;
+          shadowReceiver(m); // chunk meshes are receivers: same shader as theirs
+          samples.push(m);
+        }
+      }
+    } catch (e) { console.warn("[Super Koy] shader warm-up sample failed", e); }
+    const warm = await warmShaders(scene, { shadows: nearShadows, samples });
+    if (new URLSearchParams(location.search).has("stats")) console.log(`[Super Koy] shaders warmed: ${warm.checks} checks in ${warm.ms} ms${warm.pending ? ` (${warm.pending} not ready)` : ""}`);
+    if (stage !== loading) return; // the player left during the warm-up
     setState("playing");
   }
 
@@ -335,6 +376,15 @@ async function boot() {
     return result;
   }
   window.skaGame = { damagePlayer };
+  // ?stats only (T49 perf checks in headless Chrome): read Mikoy's feet / the rail and move her along it.
+  if (new URLSearchParams(location.search).has("stats")) {
+    window.skaGame.debug = {
+      pos: () => ({ ...pos }),
+      state: () => state,
+      rail: () => (stage ? stage.rail : null),
+      teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
+    };
+  }
 
   // Blob shadow under Mikoy. T44: it fades out where the near real-time shadow is on (Graphics High and the ground
   // under her receives it), and fades back in on Low or on ground that does not receive (e.g. moving platforms).
@@ -555,6 +605,28 @@ async function boot() {
   const direct = new URLSearchParams(location.search).get("stage");
   if (direct) startStage(direct);
   else toTitle();
+}
+
+// T49: Mikoy's shadow on phones: head + ears, body / skirt and legs as one low-poly mesh (~130 triangles) that follows
+// her root; drawn only into the shadow map (HIDDEN_LAYER), never by the camera.
+function mikoyShadowProxy(scene, root) {
+  const head = CreateSphere("mikoy-sh-head", { diameter: 0.38, segments: 3 }, scene);
+  head.position.y = 0.93;
+  const ears = CreateBox("mikoy-sh-ears", { width: 0.2, height: 0.24, depth: 0.05 }, scene);
+  ears.position.y = 1.18;
+  const body = CreateCylinder("mikoy-sh-body", { height: 0.46, diameterTop: 0.2, diameterBottom: 0.38, tessellation: 8 }, scene);
+  body.position.y = 0.55;
+  const legs = CreateCylinder("mikoy-sh-legs", { height: 0.34, diameter: 0.18, tessellation: 6 }, scene);
+  legs.position.y = 0.17;
+  const proxy = Mesh.MergeMeshes([head, ears, body, legs], true);
+  proxy.name = "mikoy-shadow";
+  const mat = new StandardMaterial("mikoy-shadow-mat", scene);
+  mat.specularColor = Color3.Black();
+  proxy.material = mat; // depth only (the shadow map needs a material to check)
+  proxy.parent = root;
+  proxy.layerMask = HIDDEN_LAYER;
+  proxy.isPickable = false;
+  return proxy;
 }
 
 boot().catch((e) => {

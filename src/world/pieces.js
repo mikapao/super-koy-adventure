@@ -29,6 +29,7 @@ export function flatMaterial(scene, hex) {
   m.diffuseColor = c;
   m.emissiveColor = c.scale(0.45); // soft, flat look
   m.specularColor = Color3.Black();
+  seeThrough(m); // T49: the light plugin from the start (also for checkpoints and rolling logs: see-through)
   matCache.set(key, m);
   return m;
 }
@@ -52,66 +53,59 @@ export function buildLight(scene, world) {
   return l;
 }
 
-// ---- Near real-time shadows (T44) ----
+// ---- Near real-time shadows (T44), dappled light (T45), see-through (T47): one shader plugin since T49 ----
 // One small shadow map of the sun that follows Mikoy (a square of SHADOW.size metres). Casters and receivers register
-// here when they are built (actors, decor tree casters, stage chunks, decor ground); each frame the near ones are
-// picked. Receivers' materials get a tiny plugin that multiplies the final colour by the sun's shadow: the flat look
-// is mostly emissive, so the lighting sum alone would hide the shadow. Graphics Low: the light's shadows are off.
-export const SHADOW = { mapSize: 1024, size: 16, ahead: 3, casterRange: 13, receiverRange: 12, darkness: 0.6, back: 30, depth: 60 };
+// here when they are built (actors, decor tree casters, stage chunks, decor ground); each frame the near casters are
+// picked. The flat look is mostly emissive, so the lighting sum alone would hide the shadow: the light plugin multiplies
+// the final colour by the sun's shadow on receivers.
+// T49 (no shader compiles during play): every shader variant is fixed at load and compiled before the first frame
+// (warmShaders). Nothing that picks a variant changes afterwards: receivers receive for good, the sun's shadows stay on,
+// the map's render list is never empty. Graphics Low only parks the shadow map far away (every lookup says "lit", the
+// map is not redrawn) and turns the dapple off by a uniform, so High <-> Low never compiles anything.
+export const SHADOW = { mapSize: 1024, size: 16, ahead: 3, casterRange: 13, receiverRange: 12, darkness: 0.6, back: 30, depth: 60, maxCasters: 40 };
 export const HIDDEN_LAYER = 0x10000000; // shadow-only caster meshes: in no camera's layerMask (camera default 0x0fffffff)
 const shadowCasters = new Set(), shadowReceivers = new Set();
 const track = (set, mesh) => { if (!mesh || set.has(mesh)) return; set.add(mesh); mesh.onDisposeObservable.addOnce(() => set.delete(mesh)); };
 export const shadowCaster = (mesh) => track(shadowCasters, mesh);
-export const shadowReceiver = (mesh) => track(shadowReceivers, mesh);
+export const shadowReceiver = (mesh) => {
+  if (!mesh) return;
+  seeThrough(mesh.material); // the shadow / dapple code lives in the light plugin (already there on our materials)
+  mesh.receiveShadows = true; // for good (T49): switching it per frame picked a new shader variant
+  track(shadowReceivers, mesh);
+};
 
 // T45: shared state of the light effects (dappled leaf light, decor light shafts). on = Graphics High; x, z = Mikoy.
 export const LIGHT_FX = { on: true, x: 0, z: 0 };
 const fxTime = () => performance.now() / 1000;
-
-class NearShadowPlugin extends MaterialPluginBase {
-  constructor(material) {
-    super(material, "NearShadow", 210, { NEARSHADOW: false });
-    this._enable(true);
-  }
-  prepareDefines(defines) { defines.NEARSHADOW = true; }
-  getClassName() { return "NearShadowPlugin"; }
-  getUniforms() { return { ubo: [{ name: "dapple", size: 4, type: "vec4" }], fragment: "uniform vec4 dapple;" }; }
-  bindForSubMesh(ub) { ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on ? 1 : 0); }
-  // aggShadow is the mean shadow of all lights; only the sun casts, so its own shadow is 1 - (1 - mean) * count.
-  getCustomCode(shaderType) {
-    return shaderType === "fragment" ? {
-      CUSTOM_FRAGMENT_BEFORE_FOG: [
-        "#if defined(NEARSHADOW) && defined(SHADOWS)",
-        "color.rgb*=clamp(1.0-(1.0-aggShadow)*numLights,0.0,1.0);",
-        // T45: dappled leaf light: two slow, soft sine waves drifting over the ground within ~12 m of Mikoy (top faces only).
-        "{vec2 q=vPositionW.xz;float t=dapple.z;",
-        "float v=sin(q.x*0.9+t*0.12+1.5*sin(q.y*0.6-t*0.07))*sin(q.y*1.0-t*0.1+1.5*sin(q.x*0.7+t*0.05));",
-        "float l=smoothstep(-0.1,0.55,v);",
-        "float f=(1.0-smoothstep(6.0,12.0,length(q-dapple.xy)))*smoothstep(0.5,0.9,normalW.y)*dapple.w;",
-        "color.rgb*=mix(1.0,mix(0.78,1.05,l),f);}",
-        "#endif",
-      ].join("\n"),
-    } : null;
-  }
-}
-// ---- See-through (T47) ----
-// Whatever stands between the camera and Mikoy (edging, stumps, logs, rocks, trunks, near decor) dithers away in the
-// fragment shader: a fixed screen-space pattern (no flicker) whose strength follows the distance to the camera->Mikoy
-// segment. Ground-level fragments (below feet + 0.35) stay, and so does everything beside or behind her. No raycasts.
-// main.js sets SEE_THROUGH each frame: c = camera, m = Mikoy's head, feetY.
+// T47: main.js sets SEE_THROUGH each frame: c = camera, m = Mikoy's head, feetY.
 export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0, radius: 0.9 };
-class SeeThroughPlugin extends MaterialPluginBase {
+
+// The light plugin (T49: T44 NearShadow + T45 dapple + T47 SeeThrough in one, so a material has one plugin and one set
+// of shader variants). Its Babylon name stays "SeeThrough" (T47), the name tests/t48-no-clone.test.mjs looks for.
+//  - See-through (all plugged materials, High and Low): whatever stands between the camera and Mikoy dithers away (a
+//    fixed screen-space pattern, no flicker) by its distance to the camera->Mikoy segment; fragments below feet + 0.35
+//    and everything beside or behind her stay. No raycasts.
+//  - Near shadow + dapple (receivers only, i.e. where Babylon defines SHADOWS): the colour times the sun's own shadow
+//    (aggShadow is the mean over all lights; only the sun casts, so its shadow is 1 - (1 - mean) * count), and two slow
+//    sine waves of leaf light within ~12 m of Mikoy on top faces, scaled by dapple.w (0 on Low).
+class LightFxPlugin extends MaterialPluginBase {
   constructor(material) {
-    super(material, "SeeThrough", 220, { SEETHROUGH: false });
+    super(material, "SeeThrough", 210, { SEETHROUGH: false });
     this._enable(true);
   }
   prepareDefines(defines) { defines.SEETHROUGH = true; }
-  getClassName() { return "SeeThroughPlugin"; }
-  getUniforms() { return { ubo: [{ name: "seeA", size: 4, type: "vec4" }, { name: "seeB", size: 4, type: "vec4" }], fragment: "uniform vec4 seeA;uniform vec4 seeB;" }; }
+  getClassName() { return "LightFxPlugin"; }
+  getUniforms() {
+    return {
+      ubo: [{ name: "seeA", size: 4, type: "vec4" }, { name: "seeB", size: 4, type: "vec4" }, { name: "dapple", size: 4, type: "vec4" }],
+      fragment: "uniform vec4 seeA;uniform vec4 seeB;uniform vec4 dapple;",
+    };
+  }
   bindForSubMesh(ub) {
     const s = SEE_THROUGH;
     ub.updateFloat4("seeA", s.cx, s.cy, s.cz, s.feetY);
     ub.updateFloat4("seeB", s.mx, s.my, s.mz, s.radius);
+    ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on ? 1 : 0);
   }
   getCustomCode(shaderType) {
     return shaderType === "fragment" ? {
@@ -125,32 +119,37 @@ class SeeThroughPlugin extends MaterialPluginBase {
         "if(a>fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584)))))discard;}}",
         "#endif",
       ].join("\n"),
+      CUSTOM_FRAGMENT_BEFORE_FOG: [
+        "#if defined(SEETHROUGH) && defined(SHADOWS)",
+        "color.rgb*=clamp(1.0-(1.0-aggShadow)*numLights,0.0,1.0);",
+        "if(dapple.w>0.0){vec2 q=vPositionW.xz;float t=dapple.z;",
+        "float v=sin(q.x*0.9+t*0.12+1.5*sin(q.y*0.6-t*0.07))*sin(q.y*1.0-t*0.1+1.5*sin(q.x*0.7+t*0.05));",
+        "float l=smoothstep(-0.1,0.55,v);",
+        "float f=(1.0-smoothstep(6.0,12.0,length(q-dapple.xy)))*smoothstep(0.5,0.9,normalW.y)*dapple.w;",
+        "color.rgb*=mix(1.0,mix(0.78,1.05,l),f);}",
+        "#endif",
+      ].join("\n"),
     } : null;
   }
 }
 const seePlugged = new WeakSet();
+// Puts the light plugin on a material (once). Our material factories call it when they make a material (flat,
+// textured, decor); chunks.js calls it for the edging / bridge materials before their first chunk mesh is drawn.
+// No window = Node tests (no shaders there). Never clone a plugged material: the plugin class is not registered with
+// Babylon, so clone() throws (T48).
 export function seeThrough(m) {
-  // No window = Node tests (no shaders there). Never clone a plugged material: the plugin classes are not registered
-  // with Babylon, so clone() throws (T48).
   if (typeof window === "undefined" || !m || seePlugged.has(m) || !(m instanceof StandardMaterial)) return;
   seePlugged.add(m);
-  new SeeThroughPlugin(m);
+  new LightFxPlugin(m);
 }
 
-const plugged = new WeakSet();
-function plugMaterial(m) {
-  if (!m || plugged.has(m) || !(m instanceof StandardMaterial)) return;
-  plugged.add(m);
-  new NearShadowPlugin(m);
-}
-
-// createNearShadows(scene, sun) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts() }
+// createNearShadows(scene, sun, opts?) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts(), warmChecks(), generator }
 // (x, y, z) = Mikoy's feet; (fx, fz) = camera forward on the ground (the map is shifted SHADOW.ahead metres that way,
-// where the player looks).
-export function createNearShadows(scene, sun) {
-  const gen = new ShadowGenerator(SHADOW.mapSize, sun);
+// where the player looks). opts (settings.js shadowProfile): { mapSize, quality: "low" | "medium", maxCasters }.
+export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, quality = "medium", maxCasters = SHADOW.maxCasters } = {}) {
+  const gen = new ShadowGenerator(mapSize, sun);
   gen.usePercentageCloserFiltering = true; // soft edges (falls back to Poisson sampling without WebGL2)
-  gen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  gen.filteringQuality = quality === "low" ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
   gen.darkness = SHADOW.darkness;
   gen.bias = 0.0015;
   gen.normalBias = 0.02;
@@ -161,10 +160,17 @@ export function createNearShadows(scene, sun) {
   sun.shadowFrustumSize = SHADOW.size;
   sun.shadowMinZ = 0;
   sun.shadowMaxZ = SHADOW.depth;
+  sun.shadowEnabled = true; // never switched off again (that would change every receiver's shader)
   const map = gen.getShadowMap();
-  map.renderList = [];
+  // Babylon gives a receiver its shadow code only while the map's render list is not empty, and only re-checks that
+  // when the mesh changes: a disabled, empty mesh keeps the list non-empty for good (it is never drawn).
+  const keep = new Mesh("near-shadow-keep", scene);
+  keep.isPickable = false;
+  keep.setEnabled(false);
+  map.renderList = [keep];
   let on = true, nCasters = 0, nReceivers = 0;
-  const texel = SHADOW.size / SHADOW.mapSize;
+  const texel = SHADOW.size / mapSize;
+  const near = [];
 
   // Bounding-box distance on the ground from (x, z) to a mesh (0 inside).
   const reach = (m, x, z) => {
@@ -172,6 +178,13 @@ export function createNearShadows(scene, sun) {
     const dx = Math.max(b.minimumWorld.x - x, 0, x - b.maximumWorld.x), dz = Math.max(b.minimumWorld.z - z, 0, z - b.maximumWorld.z);
     return Math.hypot(dx, dz);
   };
+
+  // Graphics Low: the sun's shadow camera sits 10 km back along the sun ray, so every receiver is beyond the map's
+  // depth range and Babylon's shadow lookup returns "lit" at once (no texture reads); the light's direction (lighting)
+  // is unchanged.
+  function park() {
+    sun.position.copyFrom(sun.direction.clone().normalize().scaleInPlace(-10000));
+  }
 
   function update(x, y, z, fx = 0, fz = 0) {
     if (!on) return;
@@ -187,30 +200,112 @@ export function createNearShadows(scene, sun) {
     const along = Vector3.Dot(c, d) - SHADOW.back;
     sun.position.copyFrom(right.scale(r).addInPlace(up.scale(u)).addInPlace(d.scale(along)));
 
-    const list = map.renderList;
-    list.length = 0;
-    for (const m of shadowCasters) if (m.isEnabled() && reach(m, cx, cz) < SHADOW.casterRange) list.push(m);
-    nCasters = list.length;
-    nReceivers = 0;
-    for (const m of shadowReceivers) {
-      const near = m.isEnabled() && reach(m, cx, cz) < SHADOW.receiverRange;
-      if (near) { plugMaterial(m.material); nReceivers++; }
-      if (m.receiveShadows !== near) m.receiveShadows = near;
+    // Casters within range, the nearest maxCasters of them (list[0] is the keep-alive mesh).
+    near.length = 0;
+    for (const m of shadowCasters) {
+      if (!m.isEnabled()) continue;
+      const dist = reach(m, cx, cz);
+      if (dist < SHADOW.casterRange) near.push({ m, dist });
     }
+    if (near.length > maxCasters) near.sort((a, b) => a.dist - b.dist);
+    const list = map.renderList;
+    list.length = 1;
+    for (let i = 0; i < near.length && i < maxCasters; i++) list.push(near[i].m);
+    nCasters = list.length - 1;
+    nReceivers = 0; // for ?stats: receivers whose box is near the map square
+    for (const m of shadowReceivers) if (m.isEnabled() && reach(m, cx, cz) < SHADOW.receiverRange) nReceivers++;
   }
 
   function setEnabled(v) {
     on = !!v;
     LIGHT_FX.on = on;
-    sun.shadowEnabled = on;
+    map.refreshRate = on ? 1 : 0; // 0 = RENDER_ONCE: on Low the map is drawn once (empty) and then never again
     if (!on) {
-      map.renderList.length = 0;
+      map.renderList.length = 1;
       nCasters = nReceivers = 0;
-      for (const m of shadowReceivers) if (m.receiveShadows) m.receiveShadows = false;
+      park();
     }
   }
 
-  return { update, setEnabled, enabled: () => on, counts: () => ({ casters: nCasters, receivers: nReceivers }), generator: gen };
+  // One check per caster kind for warmShaders: true once the caster's shadow-map (depth) shader is compiled. Babylon
+  // keeps that shader under the map's render pass id, so the check runs as if inside the map's pass.
+  function warmChecks() {
+    const checks = [], seen = new Set();
+    const engine = scene.getEngine();
+    for (const m of shadowCasters) {
+      const src = m.sourceMesh || m; // instances (gems) are drawn through their source mesh, instanced
+      const inst = src !== m;
+      const key = src.uniqueId + (inst ? "i" : "");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const sm of src.subMeshes || []) {
+        checks.push(() => {
+          const pass = engine.currentRenderPassId;
+          engine.currentRenderPassId = map.renderPassId;
+          try { return gen.isReady(sm, inst, false); } finally { engine.currentRenderPassId = pass; }
+        });
+      }
+    }
+    return checks;
+  }
+
+  return { update, setEnabled, enabled: () => on, counts: () => ({ casters: nCasters, receivers: nReceivers, mapSize }), warmChecks, generator: gen };
+}
+
+// ---- Shader warm-up (T49) ----
+// Meshes made only so warmShaders can compile their material's shader (e.g. decor light shafts that may not be built
+// yet); warmShaders disposes them when it is done.
+const warmSamples = new Set();
+export const warmSample = (mesh) => { if (mesh) warmSamples.add(mesh); };
+
+// Compiles, before play, the shader of every mesh in the scene (enabled or not, visible or not; instanced where it has
+// instances), of `samples` (extra meshes, disposed afterwards) and of every shadow caster (shadows.warmChecks), so
+// streaming chunks, actors coming into view, gems, shafts and bolts never compile during play. Babylon caches shaders
+// by their defines, so later chunk meshes of the same kinds reuse them. Resolves with { checks, ms } (or after
+// `timeout` ms at the latest; loading never hangs on it).
+export function warmShaders(scene, { shadows = null, samples = [], timeout = 20000 } = {}) {
+  const t0 = performance.now();
+  const cam = scene.activeCamera, engine = scene.getEngine();
+  const camMask = cam ? cam.layerMask : 0x0fffffff;
+  const camPass = cam && cam.renderPassId !== undefined ? cam.renderPassId : engine.currentRenderPassId;
+  const checks = [];
+  for (const mesh of scene.meshes) {
+    if (mesh.sourceMesh || mesh.isDisposed() || !mesh.subMeshes || !mesh.subMeshes.length || !mesh.getTotalIndices()) continue;
+    if (!(mesh.layerMask & camMask)) continue; // shadow-only casters: never drawn by the camera
+    const variants = mesh.instances && mesh.instances.length ? (mesh.isEnabled(false) ? [false, true] : [true]) : [false];
+    for (const sm of mesh.subMeshes) {
+      for (const inst of variants) {
+        checks.push(() => {
+          const mat = sm.getMaterial();
+          if (!mat) return true;
+          const pass = engine.currentRenderPassId;
+          engine.currentRenderPassId = camPass; // the camera's pass, where the frame will look for the shader
+          try { return mat._storeEffectOnSubMeshes ? mat.isReadyForSubMesh(mesh, sm, inst) : mat.isReady(mesh, inst); }
+          finally { engine.currentRenderPassId = pass; }
+        });
+      }
+    }
+  }
+  if (shadows) checks.push(...shadows.warmChecks());
+  const total = checks.length;
+  return new Promise((resolve) => {
+    const finish = () => {
+      for (const m of samples) m.dispose();
+      for (const m of warmSamples) m.dispose();
+      warmSamples.clear();
+      resolve({ checks: total, pending: checks.length, ms: Math.round(performance.now() - t0) });
+    };
+    const tick = () => {
+      for (let i = checks.length - 1; i >= 0; i--) {
+        let ok = true;
+        try { ok = checks[i](); } catch (e) { ok = true; console.warn("[Super Koy] shader warm-up check failed", e); }
+        if (ok) checks.splice(i, 1);
+      }
+      if (!checks.length || performance.now() - t0 > timeout) finish();
+      else setTimeout(tick, 16);
+    };
+    tick();
+  });
 }
 
 // ---- Natural path v2 look (T35): textured earth & grass trail, stone stepping stones / blocks, natural edging ----
@@ -228,6 +323,7 @@ function texMaterial(scene, key, make, tint) {
   m.diffuseColor = tint ? Color3.FromHexString(tint) : Color3.White();
   m.emissiveColor = new Color3(0.45, 0.45, 0.45); // the soft, flat look of flatMaterial (emissive is multiplied by the texture)
   m.specularColor = Color3.Black();
+  seeThrough(m); // T49: the light plugin from the start
   matCache.set(k, m);
   return m;
 }
