@@ -1,5 +1,5 @@
 # Tests + build on every push, then an Android debug APK attached to a Release "build-<run number>".
-# No web deploy for now (private repo, free plan).
+# The web game is deployed by pages.yml.
 name: Build
 
 on:

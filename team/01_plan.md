@@ -199,3 +199,7 @@ Owner has no GitHub Pro -> free option. Commander choice: keep the code repo pri
 https://mikapao.github.io/super-koy-play/ . Published by a local script (`npm run publish:web`: build, then push dist
 to that repo with the owner's existing gh login), so no access token secret is needed. Only on the owner's request.
 - **2026-12-06 update:** owner changed their mind: do not push or publish to GitHub yet. Nothing created; plan kept for later.
+- **2026-12-06 final:** owner made `mikapao/super-koy-adventure` itself public and turned Pages on, and asked to push to
+  main. So no separate repo: `.github/workflows/pages.yml` builds `dist/` on every push to main and deploys it with
+  GitHub Actions (Pages source switched from "branch main /" to "GitHub Actions", because the raw source cannot run
+  without the Vite build). Play: https://mikapao.github.io/super-koy-adventure/
