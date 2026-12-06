@@ -73,11 +73,11 @@ function emit(part, a, b, c, spec, ref, info = {}) {
 }
 
 // Rings: { pts, c } (c = the ring's centre, used to turn faces outwards).
-function ringH(N, cx, cy, cz, rx, rzF, rzB) { // horizontal ring, vertex 0 at the front (+z), symmetric about x = 0
+function ringH(N, cx, cy, cz, rx, rzF, rzB, m = null) { // horizontal ring, vertex 0 at the front (+z), symmetric about x = 0
   const pts = [];
   for (let k = 0; k < N; k++) {
-    const th = (2 * Math.PI * k) / N, s = Math.sin(th), co = Math.cos(th);
-    pts.push([cx + rx * s, cy, cz + (co >= 0 ? rzF : rzB) * co]);
+    const th = (2 * Math.PI * k) / N, s = Math.sin(th), co = Math.cos(th), f = m ? m(k, N) : 1;
+    pts.push([cx + rx * s * f, cy, cz + (co >= 0 ? rzF : rzB) * co * f]);
   }
   return { pts, c: [cx, cy, cz] };
 }
@@ -172,165 +172,193 @@ export function buildBear(opts = {}) {
   const pass = opts.pass || 5;
   ctx.pass = pass;
 
-  // ===== Pass 1: base mass =====
-  // --- body: hunched torso, a heavy barrel that leans forward with a hump of back behind the shoulders ---
+  const lerpRow = (rows, key, t) => { // rows: arrays whose [key] is the position; linear interpolation of the rest
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a0 = rows[i], b0 = rows[i + 1];
+      if (t >= a0[key] && t <= b0[key]) { const u = (t - a0[key]) / (b0[key] - a0[key] || 1); return a0.map((v, k) => v + (b0[k] - v) * u); }
+    }
+    return rows[rows.length - 1];
+  };
+  const upDir = (d) => (Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
+  // a faceted fur tuft: a small spike, coloured by its facing like the fur
+  const tuft = (part, base, dir, w, length, sides = 3) => spike(part, base, dir, upDir(norm(dir)), w, length, sides, (n, c) => furKey(n, c));
+  // a finger or toe: three rings (base, knuckle bump, tip) closed by a tip fan, with its own dark claw
+  const digit = (part, base, dir, r, length, clawLen) => {
+    const d = norm(dir), hint = upDir(d);
+    const rings = [[0, 1], [0.32, 1.2], [0.68, 0.98]].map(([t, k]) => ringA(6, add(base, mul(d, length * t)), d, r * k, r * k * 0.9, hint));
+    loftApex(part, rings, add(base, mul(d, length)), (n, c) => furKey(n, c));
+    spike(part, add(base, mul(d, length * 0.92)), add(d, [0, -0.4, 0]), upDir(d), r * 0.6, clawLen, 3, "claw");
+  };
+
+  // ===== body: hunched torso with pecs, a round belly and a trapezius hump behind the head =====
   const body = makePart("body", [0, 1.5, 0]);
+  const pec = (k, N) => (k === 2 || k === N - 2 ? 1.1 : k === 3 || k === N - 3 ? 1.05 : 1);
   const T = [
-    ringH(12, 0, 1.08, -0.02, 0.66, 0.46, 0.44),
-    ringH(12, 0, 1.36, 0.0, 0.74, 0.54, 0.48),
-    ringH(12, 0, 1.78, 0.1, 0.84, 0.7, 0.54),
-    ringH(12, 0, 2.15, 0.22, 0.98, 0.72, 0.56),
-    ringH(12, 0, 2.5, 0.2, 0.98, 0.54, 0.66),
-    ringH(12, 0, 2.78, 0.3, 0.7, 0.42, 0.56),
+    ringH(20, 0, 1.08, -0.02, 0.66, 0.46, 0.44),
+    ringH(20, 0, 1.36, 0.0, 0.74, 0.54, 0.48),
+    ringH(20, 0, 1.62, 0.06, 0.8, 0.64, 0.5),
+    ringH(20, 0, 1.9, 0.12, 0.84, 0.72, 0.54),
+    ringH(20, 0, 2.15, 0.22, 0.96, 0.74, 0.56, pec),
+    ringH(20, 0, 2.38, 0.24, 1.02, 0.7, 0.6, pec),
+    ringH(20, 0, 2.58, 0.2, 1.0, 0.56, 0.68),
+    ringH(20, 0, 2.74, 0.22, 0.86, 0.46, 0.72),
+    ringH(20, 0, 2.86, 0.3, 0.6, 0.4, 0.56),
   ];
   loft(body, T, (n, c) => furKey(n, c), "both");
+  for (const [x, y, z, dx, dy, dz] of [[0.2, 2.66, -0.48, 0.2, 0.7, -0.6], [0.5, 2.6, -0.4, 0.5, 0.6, -0.5], [0.34, 2.3, -0.38, 0.3, 0.2, -1]]) {
+    for (const sx of [-1, 1]) tuft(body, [sx * x, y, z], [sx * dx, dy, dz], 0.07, 0.2, 4); // fur tufts on the hump and back
+  }
 
-  // --- legs (built on +x, mirrored for the left): thick short hex legs and a wide flat foot ---
+  // ===== legs (built on +x, mirrored for the left): thigh, knee, calf bulge, ankle; a sole block; four toes =====
   const legR = makePart("legR", [0.4, 1.17, 0]);
   const L = [
-    ringH(8, 0.4, 1.17, -0.02, 0.4, 0.42, 0.42),
-    ringH(8, 0.43, 0.86, 0.0, 0.42, 0.44, 0.42),
-    ringH(8, 0.43, 0.5, 0.06, 0.36, 0.38, 0.36),
-    ringH(8, 0.43, 0.26, 0.0, 0.3, 0.31, 0.31),
+    ringH(12, 0.4, 1.17, -0.02, 0.4, 0.42, 0.42),
+    ringH(12, 0.43, 1.0, 0.0, 0.44, 0.46, 0.43),
+    ringH(12, 0.43, 0.82, 0.02, 0.45, 0.47, 0.43),
+    ringH(12, 0.43, 0.62, 0.06, 0.38, 0.4, 0.38),
+    ringH(12, 0.43, 0.42, 0.04, 0.36, 0.38, 0.42),
+    ringH(12, 0.43, 0.26, 0.0, 0.29, 0.3, 0.3),
   ];
   loft(legR, L, (n, c) => furKey(n, c));
   const fy = (ry) => 0.02 + 0.866 * ry; // keep every foot ring's flat bottom at y = 0.02
   const F = [
     ringA(8, [0.43, fy(0.17), -0.42], [0, 0, 1], 0.23, 0.17),
     ringA(8, [0.43, fy(0.15), -0.1], [0, 0, 1], 0.34, 0.15),
-    ringA(8, [0.43, fy(0.1), 0.22], [0, 0, 1], 0.34, 0.1),
-    ringA(8, [0.43, fy(0.07), 0.32], [0, 0, 1], 0.26, 0.07),
+    ringA(8, [0.43, fy(0.11), 0.14], [0, 0, 1], 0.35, 0.11),
+    ringA(8, [0.43, fy(0.09), 0.27], [0, 0, 1], 0.3, 0.09),
   ];
   loft(legR, F, (n, c) => furKey(n, c), "both");
+  const TOE_X = [-0.21, -0.07, 0.07, 0.21];
+  for (const dx of TOE_X) digit(legR, [0.43 + dx, 0.095, 0.26], [dx * 0.35, -0.08, 1], 0.075, 0.2, 0.17);
 
-  // --- arms (on +x): A-pose, 35 degrees out and swung forward, ending in a big hand ---
+  // ===== arms (on +x): deltoid, biceps, elbow, forearm bulge, wrist, palm, four fingers =====
   const armR = makePart("armR", [0.9, 2.4, 0.2]);
   const S = [0.9, 2.4, 0.2];
   const armDir = norm([0.5, -0.8, 0.36]);
   const armAt = (t) => add(S, mul(armDir, t));
-  const A = [[-0.15, 0.4], [0.2, 0.44], [0.68, 0.41], [1.12, 0.34], [1.38, 0.26], [1.55, 0.33], [1.7, 0.2]].map(([t, r]) => ringA(8, armAt(t), armDir, r, r * 0.92, [0, 0, 1]));
+  const AR = [[-0.15, 0.42, 0.4], [0.1, 0.5, 0.46], [0.38, 0.46, 0.43], [0.65, 0.46, 0.44], [0.95, 0.38, 0.36], [1.12, 0.38, 0.35], [1.3, 0.32, 0.28], [1.45, 0.24, 0.21], [1.58, 0.34, 0.28], [1.7, 0.34, 0.24]];
+  const A = AR.map(([t, a, b]) => ringA(12, armAt(t), armDir, a, b, [0, 0, 1]));
   loft(armR, A, (n, c) => furKey(n, c), "end");
+  const palmC = armAt(1.7), palmU = A[9].u, palmV = A[9].v;
+  for (const o of [-0.225, -0.075, 0.075, 0.225]) digit(armR, add(palmC, mul(palmU, o)), add(add(armDir, [0, -0.2, 0.1]), mul(palmU, o * 0.8)), 0.075, 0.2, 0.17);
+  // fur tufts on the shoulder top and the back of the forearm
+  for (const [t, o] of [[0.0, 0.3], [0.1, 0.0], [0.05, -0.3]]) tuft(armR, add(armAt(t), add(mul(A[1].v, 0.46), mul(A[1].u, o))), add(mul(A[1].v, 0.8), [0, 0.5, -0.2]), 0.07, 0.2);
+  for (const t of [0.95, 1.12, 1.28]) tuft(armR, add(armAt(t), mul(A[5].u, 0.34)), add(mul(A[5].u, 0.8), mul(armDir, -0.3)), 0.06, 0.18);
 
-  // --- tail: a stubby wedge peeking out behind ---
+  // ===== tail: a stubby wedge with a few tufts =====
   const tail = makePart("tail", [0, 1.1, -0.46]);
   const tdir = norm([0, 0.3, -1]);
   const tc = (t) => add([0, 1.1, -0.46], mul(tdir, t));
-  loftApex(tail, [ringA(6, tc(-0.05), tdir, 0.19, 0.17), ringA(6, tc(0.12), tdir, 0.16, 0.14)], tc(0.3), (n, c) => furKey(n, c));
+  loftApex(tail, [ringA(6, tc(-0.05), tdir, 0.19, 0.17), ringA(6, tc(0.07), tdir, 0.2, 0.18), ringA(6, tc(0.18), tdir, 0.14, 0.12)], tc(0.3), (n, c) => furKey(n, c));
+  for (const sx of [-1, 1]) tuft(tail, add(tc(0.08), [sx * 0.15, 0.04, 0]), [sx * 0.8, 0.3, -0.4], 0.05, 0.14, 4);
+  tuft(tail, add(tc(0.1), [0, 0.15, 0]), [0, 1, -0.3], 0.05, 0.14, 4);
 
-  // --- head: the furry head under the skull (nape, cheeks and chin), the ears and jaw come in pass 2 ---
+  // ===== head: fur head under the skull (nape, cheeks), skull helmet, ears, jaw, teeth =====
   const head = makePart("head", [0, 2.85, -0.1]);
   const H = [
-    ringY(8, 0, 2.95, -0.42, 0.44, 0.3, 0.3),
-    ringY(8, 0, 2.97, -0.05, 0.46, 0.27, 0.3),
-    ringY(8, 0, 2.97, 0.3, 0.44, 0.2, 0.3),
-    ringY(8, 0, 2.88, 0.65, 0.3, 0.12, 0.22),
+    ringY(12, 0, 2.95, -0.42, 0.44, 0.3, 0.3),
+    ringY(12, 0, 2.97, -0.1, 0.48, 0.27, 0.31),
+    ringY(12, 0, 2.95, 0.2, 0.47, 0.24, 0.32),
+    ringY(12, 0, 2.88, 0.45, 0.4, 0.16, 0.28),
+    ringY(12, 0, 2.82, 0.62, 0.28, 0.1, 0.22),
   ];
-  loft(head, H, (n, c) => furKey(n, c), pass >= 2 ? "start" : "both");
+  loft(head, H, (n, c) => furKey(n, c), "start");
   const jaw = makePart("jaw", [0, 2.68, 0.17]);
+  for (const sx of [-1, 1]) for (const [x, y, z] of [[0.4, 2.7, 0.15], [0.36, 2.66, 0.32], [0.3, 2.62, 0.5]]) tuft(head, [sx * x, y, z], [sx * 0.5, -1, 0.1], 0.06, 0.2, 4); // cheek tufts under the skull rim
 
-  // ===== Pass 2: skull helmet, snout, jaw, fangs, ears =====
-  const SK = [
-    ringY(12, 0, 2.97, -0.2, 0.26, 0.26, 0.2),
-    ringY(12, 0, 3.0, 0.0, 0.4, 0.38, 0.3),
-    ringY(12, 0, 3.0, 0.26, 0.54, 0.4, 0.32),
-    ringY(12, 0, 2.94, 0.5, 0.44, 0.4, 0.3),
-    ringY(12, 0, 2.84, 0.68, 0.37, 0.3, 0.26),
-    ringY(12, 0, 2.78, 0.82, 0.31, 0.24, 0.2),
-    ringY(12, 0, 2.75, 0.94, 0.19, 0.12, 0.1),
+  const SKP = [ // [cy, z, rx, ryT, ryB]: cranium, cheekbones (widest), brow ridge, eyes, bridge, muzzle, nose
+    [2.97, -0.2, 0.26, 0.26, 0.2], [3.0, -0.05, 0.38, 0.37, 0.29], [3.0, 0.12, 0.5, 0.4, 0.31], [3.0, 0.28, 0.56, 0.4, 0.32], [2.98, 0.42, 0.5, 0.42, 0.3],
+    [2.93, 0.54, 0.42, 0.38, 0.29], [2.86, 0.66, 0.37, 0.3, 0.26], [2.8, 0.78, 0.33, 0.27, 0.22], [2.77, 0.88, 0.3, 0.22, 0.18], [2.76, 0.97, 0.19, 0.12, 0.1],
   ];
-  if (pass >= 2) {
-    // bone on top and sides, dark inner mouth on the underside of the snout; the nose tip is black
-    loft(head, SK, (n, c) => (n[1] < -0.35 && c[2] > 0.5 ? "mouth" : boneKey(n, c)), "both", (n, c) => (c[2] > 0.88 ? "nose" : boneKey(n, c)));
-    // ears: rounded domes behind the skull's rear edge, tipped outward; never inside the skull
+  const SK = SKP.map(([cy, z, rx, a, b]) => ringY(20, 0, cy, z, rx, a, b));
+  const under = (z, x) => { const r = lerpRow(SKP.map((q) => [q[1], q[0], q[2], q[3], q[4]]), 0, z); return r[1] - r[4] * Math.sqrt(Math.max(0, 1 - (x / r[2]) ** 2)) + 0.05; };
+  loft(head, SK, (n, c) => (n[1] < -0.35 && c[2] > 0.5 ? "mouth" : boneKey(n, c)), "both", (n, c) => (c[2] > 0.9 ? "nose" : boneKey(n, c)));
+  { // ears: rounded domes behind the skull's rear edge with an inner cup facing forward
     const earDir = norm([0.55, 0.8, -0.15]);
-    const earBase = [0.5, 3.25, -0.3];
-    const earAt = (t) => add(earBase, mul(earDir, t));
-    const ear = [ringA(8, earAt(-0.03), earDir, 0.19, 0.19, [0, 0, 1]), ringA(8, earAt(0.05), earDir, 0.185, 0.185, [0, 0, 1]), ringA(8, earAt(0.1), earDir, 0.14, 0.14, [0, 0, 1])];
+    const earAt = (t) => add([0.5, 3.29, -0.3], mul(earDir, t));
+    const ear = [-0.03, 0.03, 0.08, 0.12].map((t, i) => ringA(10, earAt(t), earDir, [0.19, 0.19, 0.17, 0.12][i], [0.19, 0.19, 0.17, 0.12][i], [0, 0, 1]));
     const earT = makePart("ear", [0, 0, 0]);
-    loftApex(earT, ear, earAt(0.15), (n, c) => furKey(n, c));
-    // inner ear: a pale-tan face on the front of the dome
-    patch(earT, add(earAt(0.06), mul(norm([0.1, -0.1, 1]), 0.13)), norm([0.1, -0.1, 1]), [1, 0.3, 0], 0.1, 0.1, 0.0, "earInner", 0, 8);
+    loftApex(earT, ear, earAt(0.16), (n, c) => furKey(n, c));
+    const fr = norm(sub([0, 0, 1], mul(earDir, earDir[2])));
+    patch(earT, add(earAt(0.04), mul(fr, 0.19)), fr, norm(cross(fr, earDir)), 0.1, 0.1, 0.0, "earInner", 0, 10);
     head.tris.push(...earT.tris, ...mirrorTris(earT.tris));
-
-    // lower jaw: hinged at the back of the cheeks, hanging open about 28 degrees
-    const ang = (28 * Math.PI) / 180, jd = [0, -Math.sin(ang), Math.cos(ang)];
-    const jh = [0, 2.68, 0.17];
-    const J = [[0, 0.36, 0.22], [0.25, 0.36, 0.2], [0.5, 0.32, 0.17], [0.68, 0.26, 0.14]].map(([t, a, b]) => ringA(8, add(jh, mul(jd, t)), jd, a, b));
-    loft(jaw, J, (n, c) => (n[1] > 0.4 ? "mouth" : furKey(n, c)), "end", "furDark");
-    const jv = J[0].v;
-    const jtop = (t, x, h) => add(add(add(jh, mul(jd, t)), mul(jv, h)), [x, 0, 0]);
-    const jup = norm([0, 1, 0.2]);
-    for (const x of [-0.1, 0.1]) spike(jaw, jtop(0.6, x, 0.1), jup, [0, 0, 1], 0.05, 0.3, 4, "fang"); // lower fangs
-    for (const x of [-0.045, 0.045]) spike(jaw, jtop(0.64, x, 0.11), jup, [0, 0, 1], 0.03, 0.09, 4, "fang");
-
-    // upper fangs on the snout (the bases hide inside the skull)
-    for (const x of [-0.17, 0.17]) spike(head, [x, 2.78, 0.7], [0, -1, 0.1], [0, 0, 1], 0.07, 0.52, 4, "fang");
-    for (const x of [-0.05, 0.05]) spike(head, [x, 2.74, 0.84], [0, -1, 0.1], [0, 0, 1], 0.03, 0.1, 4, "fang");
   }
-  if (pass >= 4) {
-    // eye sockets: a dark hexagon on the front-top of the skull with a glowing red diamond on it
-    const f = faceOf(SK, 3, 2);
-    const toward = norm(add(f.n, [0, 0.05, 0.55])); // turned to look more forward than the facet
+  // lower jaw: hinged at the back of the cheeks, hanging open about 28 degrees; a dark inner mouth, its own teeth
+  const ang = (28 * Math.PI) / 180, jd = [0, -Math.sin(ang), Math.cos(ang)];
+  const jh = [0, 2.68, 0.17];
+  const JR = [[0, 0.36, 0.22], [0.2, 0.37, 0.21], [0.4, 0.34, 0.19], [0.58, 0.29, 0.16], [0.72, 0.22, 0.13]];
+  const J = JR.map(([t, a, b]) => ringA(10, add(jh, mul(jd, t)), jd, a, b));
+  loft(jaw, J, (n, c) => (n[1] > 0.4 ? "mouth" : furKey(n, c)), "end", "furDark");
+  const jtop = (t, x) => { const r = lerpRow(JR, 0, t); return add(add(add(jh, mul(jd, t)), mul(J[0].v, r[2] * 0.85)), [x, 0, 0]); };
+  const jup = norm([0, 1, 0.2]);
+  for (const x of [-0.1, 0.1]) spike(jaw, jtop(0.5, x), jup, [0, 0, 1], 0.05, 0.3, 4, "fang"); // lower fangs
+  for (const x of [-0.075, -0.025, 0.025, 0.075]) spike(jaw, jtop(0.62, x), jup, [0, 0, 1], 0.026, 0.09, 4, "fang"); // lower incisors
+  for (const x of [-0.1, 0.1]) spike(jaw, jtop(0.28, x), jup, [0, 0, 1], 0.03, 0.1, 4, "fang"); // lower cheek teeth
+  // upper teeth row: four big fangs' worth of canines, incisors and cheek teeth (bases hide inside the skull)
+  const dn = [0, -1, 0.1];
+  for (const x of [-0.17, 0.17]) spike(head, [x, under(0.7, x), 0.7], dn, [0, 0, 1], 0.07, 0.52, 4, "fang");
+  for (const x of [-0.045, 0.045, -0.1, 0.1]) spike(head, [x, under(0.9, x), 0.9], dn, [0, 0, 1], 0.03, 0.1, 4, "fang");
+  for (const [x, z] of [[-0.22, 0.52], [0.22, 0.52], [-0.2, 0.6], [0.2, 0.6]]) spike(head, [x, under(z, x), z], dn, [0, 0, 1], 0.035, 0.1, 4, "fang");
+  { // eye sockets: a dark hexagon on the front-top of the skull with a glowing red diamond; nostrils on the nose
+    const f = faceOf(SK, 4, 4);
     const eyeT = makePart("eye", [0, 0, 0]);
-    patch(eyeT, f.c, f.n, f.u, 0.15, 0.13, 0.012, "mouth", 0.2, 6);
-    patch(eyeT, f.c, f.n, f.u, 0.09, 0.075, 0.026, "eye", 0.2, 4);
-    void toward;
+    patch(eyeT, f.c, f.n, f.u, 0.13, 0.12, 0.014, "mouth", 0.2, 6);
+    patch(eyeT, f.c, f.n, f.u, 0.085, 0.07, 0.028, "eye", 0.2, 4);
+    const nf = faceOf(SK, 8, 1);
+    patch(eyeT, nf.c, nf.n, nf.u, 0.04, 0.03, 0.006, "pad", 0, 6);
     head.tris.push(...eyeT.tris, ...mirrorTris(eyeT.tris));
   }
 
-  // ===== Pass 3: leaf skirt and claws =====
+  // ===== leaf skirt (belt of two rows + 12 folded blades, 6 triangles each) =====
   const skirt = makePart("skirt", [0, 1.5, 0]);
-  if (pass >= 3) {
+  {
     const NL = 12;
     const ringPt = (phi, s, y) => [0.82 * s * Math.sin(phi), y, (Math.cos(phi) >= 0 ? 0.6 : 0.54) * s * Math.cos(phi)];
-    const beltTop = 1.4, beltBot = 1.3;
-    for (let k = 0; k < NL; k++) { // belt: one band of 12 quads
+    const rows = [[1.4, 1.0], [1.35, 1.05], [1.3, 1.0]];
+    for (let r = 0; r < 2; r++) for (let k = 0; k < NL; k++) { // belt: a rolled band, two rows of quads
       const p0 = (2 * Math.PI * k) / NL, p1 = (2 * Math.PI * (k + 1)) / NL;
-      const a = ringPt(p0, 1.0, beltTop), b = ringPt(p1, 1.0, beltTop), c = ringPt(p1, 1.0, beltBot), d = ringPt(p0, 1.0, beltBot);
+      const a = ringPt(p0, rows[r][1], rows[r][0]), b = ringPt(p1, rows[r][1], rows[r][0]), c = ringPt(p1, rows[r + 1][1], rows[r + 1][0]), d = ringPt(p0, rows[r + 1][1], rows[r + 1][0]);
       const ref = [0, 1.35, 0];
       if (k < NL / 2) { emit(skirt, a, b, c, "belt", ref); emit(skirt, a, c, d, "belt", ref); }
       else { emit(skirt, a, b, d, "belt", ref); emit(skirt, b, c, d, "belt", ref); }
     }
-    for (let k = 0; k < NL; k++) { // one ring of broad leaf blades: widest a third of the way down, pointed at the bottom
+    for (let k = 0; k < NL; k++) { // one ring of broad leaf blades with a centre fold and a slight outward curl at the tip
       const phi = (2 * Math.PI * k) / NL, w = (18 * Math.PI) / 180, s = 1.06 + (k % 2) * 0.06;
       const tipY = 0.6 + 0.2 * (1 - Math.abs(Math.cos(phi)) ** 2);
-      const A0 = ringPt(phi - 0.26, s, 1.31), B0 = ringPt(phi + 0.26, s, 1.31);
-      const Ml = ringPt(phi - w, s + 0.2, 1.0), Mr = ringPt(phi + w, s + 0.2, 1.0);
-      const Tp = ringPt(phi, s + 0.32, tipY);
+      const A0 = ringPt(phi - 0.26, s, 1.31), B0 = ringPt(phi + 0.26, s, 1.31), Ct = ringPt(phi, s + 0.02, 1.31);
+      const Ml = ringPt(phi - w, s + 0.2, 1.0), Mr = ringPt(phi + w, s + 0.2, 1.0), Cm = ringPt(phi, s + 0.27, 1.0);
+      const Tp = ringPt(phi, s + 0.4, tipY + 0.02);
       const ref = [0, 1.0, 0];
       const key = (n, c) => ((k % 2 === 0) === (dot(n, LDIR) > -0.2) ? "leaf" : "leafDark");
-      emit(skirt, A0, Ml, B0, key, ref); emit(skirt, Ml, Mr, B0, key, ref); emit(skirt, Ml, Tp, Mr, key, ref);
+      emit(skirt, A0, Ml, Cm, key, ref); emit(skirt, A0, Cm, Ct, key, ref); emit(skirt, Ct, Cm, B0, key, ref); emit(skirt, B0, Cm, Mr, key, ref);
+      emit(skirt, Ml, Tp, Cm, key, ref); emit(skirt, Cm, Tp, Mr, key, ref);
     }
-    // claws: four dark wedges on each foot (pointing forward and a little down) and on each hand
-    const toeX = [-0.125, -0.045, 0.045, 0.125];
-    for (const dx of toeX) spike(legR, [0.43 + dx, fy(0.07) - 0.01, 0.34], [0, -0.25, 1], [0, 1, 0], 0.045, 0.22, 3, "claw");
-    const tipC = armAt(1.7), side = norm(cross([0, 0, 1], armDir)), upv = norm(cross(armDir, side));
-    for (const o of [-0.1, -0.035, 0.035, 0.1]) spike(armR, add(tipC, mul(side, o * 1.3)), add(armDir, [0, -0.35, 0.1]), upv, 0.04, 0.26, 3, "claw");
   }
 
-  // ===== Pass 4: scars and paw pads =====
-  if (pass >= 4) {
-    const pad = (cx, cz, hx, hz) => { // a flat dark pad on the sole, just under the foot
-      const c = [cx, 0.004, cz];
-      patch(legR, c, [0, -1, 0], [1, 0, 0], hx, hz, 0, "pad", 0, 6);
-    };
-    pad(0.43, -0.22, 0.15, 0.16);
-    for (const dx of toeX4()) patch(legR, [0.43 + dx, 0.004, 0.2], [0, -1, 0], [1, 0, 0], 0.036, 0.055, 0, "pad", 0, 4);
-
-    // scars: pale slashes (mirrored, so the model stays symmetric): two on the chest, two on the back, one on each arm
-    const scarOn = (part, rings, i, j, ang, hu, hv) => {
-      const f = faceOf(rings, i, j);
-      const t = makePart("tmp", [0, 0, 0]);
-      patch(t, f.c, f.n, f.u, hu, hv, 0.02, "scar", ang, 4);
-      part.tris.push(...t.tris, ...mirrorTris(t.tris));
-    };
-    scarOn(body, T, 3, 0, 0.7, 0.24, 0.025);
-    scarOn(body, T, 2, 0, 0.55, 0.2, 0.022);
-    scarOn(body, T, 3, 5, -0.6, 0.24, 0.025);
-    scarOn(body, T, 2, 6, 0.6, 0.2, 0.022);
-    const fa = faceOf(A, 1, 0);
+  // ===== paw pads and scars =====
+  for (const dx of [0, ...TOE_X]) { // heel pad (dx = 0) and one toe pad under each toe
+    if (dx === 0) patch(legR, [0.43, 0.004, -0.2], [0, -1, 0], [1, 0, 0], 0.17, 0.16, 0, "pad", 0, 8);
+    else patch(legR, [0.43 + dx, 0.004, 0.3], [0, -1, 0], [1, 0, 0], 0.045, 0.08, 0, "pad", 0, 4);
+  }
+  patch(legR, [0.43, 0.004, 0.1], [0, -1, 0], [1, 0, 0], 0.13, 0.05, 0, "pad", 0, 4); // ball pad
+  { // palm pad on the inner face of the hand
+    const inward = norm([-1, 0.1, 0.3]);
+    patch(armR, add(palmC, add(mul(armDir, -0.04), mul(inward, 0.25))), inward, armDir, 0.12, 0.14, 0, "pad", 0, 6);
+  }
+  const scarOn = (part, rings, i, j, ang, hu, hv) => {
+    const f = faceOf(rings, i, j);
+    const t = makePart("tmp", [0, 0, 0]);
+    patch(t, f.c, f.n, f.u, hu, hv, 0.02, "scar", ang, 4);
+    part.tris.push(...t.tris, ...mirrorTris(t.tris));
+  };
+  scarOn(body, T, 4, 2, 0.7, 0.24, 0.025);
+  scarOn(body, T, 3, 2, 0.55, 0.2, 0.022);
+  scarOn(body, T, 5, 8, -0.6, 0.24, 0.025);
+  scarOn(body, T, 4, 8, 0.6, 0.2, 0.022);
+  {
+    const fa = faceOf(A, 2, 0);
     const ta = makePart("tmp", [0, 0, 0]);
-    patch(ta, fa.c, fa.n, fa.u, 0.22, 0.025, 0.02, "scar", 0.35, 4);
+    patch(ta, fa.c, fa.n, fa.u, 0.2, 0.025, 0.02, "scar", 0.35, 4);
     armR.tris.push(...ta.tris);
   }
 
@@ -348,7 +376,7 @@ export function buildBear(opts = {}) {
   legL.tris = mirrorTris(legR.tris);
 
   const order = [body, head, jaw, armL, armR, legL, legR, tail];
-  if (pass >= 3) order.push(skirt);
+  order.push(skirt);
   const parts = order.filter((p) => p.tris.length > 0).map((p) => {
     const positions = [], colors = [];
     for (const t of p.tris) {
@@ -358,8 +386,6 @@ export function buildBear(opts = {}) {
   });
   return { parts, tris: parts.reduce((s, p) => s + p.positions.length / 9, 0) };
 }
-
-function toeX4() { return [-0.125, -0.045, 0.045, 0.125]; }
 
 // The model as a flat list of faces in world space (pivot added back): handy for tests and the exporter checks.
 export function bearFaces(model) {

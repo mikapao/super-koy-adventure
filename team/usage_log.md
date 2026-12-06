@@ -118,3 +118,5 @@
 | 2026-12-06 | T62 reviewed PASS; commit | | |
 | 2026-12-06 | T63 Coder (Sonnet) started (bear +30% tris) | 15% | 73% |
 | 2026-12-06 | T63 reviewed PASS; commit | | |
+| 2026-12-06 | T64 Coder (Sonnet) started (bear ~3,000 tris) | 17% | 73% |
+| 2026-12-06 | T64 reviewed PASS; commit | | |
