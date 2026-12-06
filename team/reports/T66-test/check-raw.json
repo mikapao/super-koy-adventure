@@ -1,0 +1,133 @@
+{
+ "results": [
+  {
+   "id": "A1",
+   "name": "no Dev button on title without ?dev",
+   "ok": true,
+   "evidence": "buttons: Continue,Start,Stages,🌲Magical Forest,🔒Snow Mountain,🔒Candyland,Back,❚❚,Resume,Sound: On,Graphics: Low,Back to title,Next,Back to title"
+  },
+  {
+   "id": "A2",
+   "name": "no Dev button in pause menu without ?dev",
+   "ok": true,
+   "evidence": "buttons: Continue,Start,Stages,🌲Magical Forest,⛄Snow Mountain,🍭Candyland,Back,❚❚,Resume,Sound: On,Graphics: Low,Back to title,Next,Back to title"
+  },
+  {
+   "id": "A3",
+   "name": "no dev panel element without ?dev",
+   "ok": true,
+   "evidence": "querySelector('.dev-panel')"
+  },
+  {
+   "id": "B1",
+   "name": "checkpoint 3 touch/jump saves {stage:'forest', index:2}",
+   "ok": true,
+   "evidence": "storage: {\"unlocked\":[\"forest\"],\"checkpoint\":{\"stage\":\"forest\",\"index\":2}}"
+  },
+  {
+   "id": "B2",
+   "name": "title shows Continue line 'Magical Forest - checkpoint 3' after reload",
+   "ok": true,
+   "evidence": "line: \"Magical Forest - checkpoint 3\"; buttons: Continue,Start,Stages,🌲Magical Forest,🔒Snow Mountain,🔒Candyland,Back; wrap display: flex"
+  },
+  {
+   "id": "B3",
+   "name": "Continue is the first title button, above Start",
+   "ok": true,
+   "evidence": "buttons: Continue,Start,Stages,🌲Magical Forest,🔒Snow Mountain,🔒Candyland,Back"
+  },
+  {
+   "id": "B4",
+   "name": "still no Dev button after reload without ?dev",
+   "ok": true,
+   "evidence": "dev-btn present: false"
+  },
+  {
+   "id": "B5",
+   "name": "Continue shows no intro story",
+   "ok": true,
+   "evidence": "story screen shown during Continue: false"
+  },
+  {
+   "id": "B6",
+   "name": "Continue reaches playing state",
+   "ok": true,
+   "evidence": "state: playing"
+  },
+  {
+   "id": "B7",
+   "name": "Continue lands at the checkpoint (within 3 m of the CP3 jump spot)",
+   "ok": true,
+   "evidence": "CP3 jump pos {\"x\":242.694706,\"y\":0,\"z\":2486.129842}; Continue pos {\"x\":242.694706,\"y\":0,\"z\":2486.129842}; horizontal dist 0.00 m"
+  },
+  {
+   "id": "C1",
+   "name": "Start shows the intro story",
+   "ok": true,
+   "evidence": "story visible: true"
+  },
+  {
+   "id": "C2",
+   "name": "Start clears the saved checkpoint",
+   "ok": true,
+   "evidence": "storage after Start: {\"unlocked\":[\"forest\"]}"
+  },
+  {
+   "id": "D1",
+   "name": "?stage=forest&cp=end starts playing",
+   "ok": true,
+   "evidence": "playing: true"
+  },
+  {
+   "id": "D2",
+   "name": "?stage=forest&cp=end lands 8-16 m (flat) from the goal",
+   "ok": true,
+   "evidence": "pos {\"x\":-840.7861909132619,\"y\":0,\"z\":4806.942673338262}; goal {\"radius\":1.5,\"height\":2,\"x\":-849.271471,\"y\":0,\"z\":4815.427956,\"yaw\":-0.785398}; flat dist 12.00 m"
+  },
+  {
+   "id": "E0",
+   "name": "panel toggle Can't get hurt turns on and is saved",
+   "ok": true,
+   "evidence": "label \"Can't get hurt: On\"; stored {\"skipStory\":false,\"invincible\":true,\"fps\":false}"
+  },
+  {
+   "id": "E1",
+   "name": "control: with Can't get hurt off, a hit takes a heart",
+   "ok": true,
+   "evidence": "hearts 3 -> 2, damagePlayer returned hurt"
+  },
+  {
+   "id": "E2",
+   "name": "Can't get hurt: hits take no hearts",
+   "ok": true,
+   "evidence": "hearts 3 -> 3 after 3 hits; returns ignored,ignored,ignored"
+  },
+  {
+   "id": "E3",
+   "name": "damagePlayer is on window.skaGame.debug (acceptance wording)",
+   "ok": false,
+   "evidence": "typeof window.skaGame.debug.damagePlayer = undefined; typeof window.skaGame.damagePlayer = function"
+  }
+ ],
+ "raw": {
+  "A_titleButtons": "Continue,Start,Stages,🌲Magical Forest,🔒Snow Mountain,🔒Candyland,Back,❚❚,Resume,Sound: On,Graphics: Low,Back to title,Next,Back to title",
+  "A_pauseButtons": "Continue,Start,Stages,🌲Magical Forest,⛄Snow Mountain,🍭Candyland,Back,❚❚,Resume,Sound: On,Graphics: Low,Back to title,Next,Back to title",
+  "B_cp3Playing": true,
+  "B_cpPos": "{\"x\":242.694706,\"y\":0,\"z\":2486.129842}",
+  "B_saveAfterJump": "{\"unlocked\":[\"forest\"],\"checkpoint\":{\"stage\":\"forest\",\"index\":2}}",
+  "B_contLine": "Magical Forest - checkpoint 3",
+  "B_titleButtons": "Continue,Start,Stages,🌲Magical Forest,🔒Snow Mountain,🔒Candyland,Back",
+  "B_contVisible": "flex",
+  "B_devAfterReload": false,
+  "B_contState": "playing",
+  "B_contPos": "{\"x\":242.694706,\"y\":0,\"z\":2486.129842}",
+  "C_saveAfterStart": "{\"unlocked\":[\"forest\"]}",
+  "D_pos": "{\"x\":-840.7861909132619,\"y\":0,\"z\":4806.942673338262}",
+  "D_goal": "{\"radius\":1.5,\"height\":2,\"x\":-849.271471,\"y\":0,\"z\":4815.427956,\"yaw\":-0.785398}",
+  "E0_label": "Can't get hurt: On",
+  "E0_store": "{\"skipStory\":false,\"invincible\":true,\"fps\":false}",
+  "E_hasDamage": "function",
+  "E_debugHasDamage": "undefined"
+ },
+ "exceptions": []
+}

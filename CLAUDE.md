@@ -31,7 +31,7 @@ npm run build        # production build into dist/
 npm test             # fast suite (~1 min): node --test "tests/*.test.mjs"
 npm run test:stages  # long full-stage bot runs (~4 min): tests/stages/
 ```
-URL options: `?stats` fps overlay, `?stage=<id>` load a stage, `?pose=<state>` freeze Mikoy's pose, `?gfx=high|low` graphics (not saved).
+URL options: `?dev` test panel (T66: go to any checkpoint or end zone, skip story, cannot get hurt, reset save; `&cp=<n|end>` with `?stage=`), `?stats` fps overlay, `?stage=<id>` load a stage, `?pose=<state>` freeze Mikoy's pose, `?gfx=high|low` graphics (not saved).
 
 ## Rules
 - No top-level `await`. Babylon imports are deep (`@babylonjs/core/...`) to keep the bundle small.

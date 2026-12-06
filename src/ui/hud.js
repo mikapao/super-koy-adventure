@@ -2,7 +2,7 @@ import { el, UI_ROOT, createMenu } from "./util.js";
 
 // In-game HUD: hearts top-left (no score, no timer), big pause button top-right, and the pause menu.
 // opts: { max, onPause(), onResume(), onTitle(), isMuted(), onToggleSound(), getGraphics() -> "high" | "low", onToggleGraphics() }
-export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () => false, onToggleSound = () => {}, getGraphics = () => "high", onToggleGraphics = () => {} }) {
+export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () => false, onToggleSound = () => {}, getGraphics = () => "high", onToggleGraphics = () => {}, onDev = null }) {
   const root = UI_ROOT();
   const hud = el("div", "hud");
   const hearts = el("div", "hearts");
@@ -37,10 +37,13 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   const showGfx = () => { gfx.textContent = getGraphics() === "low" ? "Graphics: Low" : "Graphics: High"; };
   gfx.addEventListener("click", () => { onToggleGraphics(); showGfx(); });
   showGfx();
-  screen.append(resume, sound, gfx, title);
+  // T66: onDev is only given with ?dev in the URL.
+  const devBtn = onDev ? el("button", "btn", "Dev") : null;
+  if (devBtn) devBtn.addEventListener("click", () => onDev());
+  screen.append(resume, sound, gfx, ...(devBtn ? [devBtn] : []), title);
   screen.style.display = "none";
   root.append(screen);
-  const menu = createMenu(screen, () => [resume, sound, gfx, title], () => onResume());
+  const menu = createMenu(screen, () => [resume, sound, gfx, ...(devBtn ? [devBtn] : []), title], () => onResume());
 
   return {
     show() { hud.style.display = "block"; },

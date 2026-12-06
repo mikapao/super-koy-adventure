@@ -1,0 +1,150 @@
+import { el, UI_ROOT, createMenu } from "./util.js";
+import { STAGE_INFO } from "./title.js";
+
+// T66: the ?dev test panel (testers only). Loaded with a dynamic import, and only when the URL has ?dev.
+// opts: {
+//   options: { skipStory, invincible, fps }   the live dev options object (the panel changes it in place)
+//   onOptions()                               called after a toggle (main.js saves them)
+//   loadInfo(stageId) -> Promise<{ checkpoints: n }>   rejects when the stage cannot be loaded
+//   onGo(stageId, { checkpoint?, endZone? }) -> false when busy (the panel then stays open)
+//   onUnlockAll(), onReset(), getFps(), onClose()
+// }
+// Returns { open(), close(), isOpen() }.
+export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose }) {
+  const screen = el("div", "screen dev-panel");
+  screen.style.display = "none";
+  const box = el("div", "dev-box");
+  box.append(el("h2", null, "Dev tools"));
+
+  // ---- Go to ----
+  const goSection = el("div", "dev-section");
+  goSection.append(el("h3", null, "Go to"));
+  const goButtons = []; // every Go-to button, in order (for keyboard / gamepad focus)
+  const rows = STAGE_INFO.map((s) => {
+    const row = el("div", "dev-row");
+    const label = el("span", "dev-label", `${s.emoji} ${s.name}`);
+    const btns = el("span", "dev-btns");
+    row.append(label, btns);
+    goSection.append(row);
+    return { id: s.id, btns, buttons: [] };
+  });
+  function go(id, spec) {
+    if (onGo(id, spec) === false) return;
+    hide();
+  }
+  function addGo(row, text, spec) {
+    const b = el("button", "btn gold dev-go", text);
+    b.addEventListener("click", () => go(row.id, spec));
+    row.btns.append(b);
+    row.buttons.push(b);
+    return b;
+  }
+  function fillRows() {
+    for (const row of rows) {
+      row.btns.textContent = "";
+      row.buttons = [];
+      const wait = el("span", "dev-msg", "loading...");
+      row.btns.append(wait);
+      let p;
+      try { p = Promise.resolve(loadInfo(row.id)); } catch (e) { p = Promise.reject(e); }
+      p.then((info) => {
+        row.btns.textContent = "";
+        row.buttons = [];
+        addGo(row, "Start", { checkpoint: -1 });
+        for (let i = 0; i < info.checkpoints; i++) addGo(row, `CP${i + 1}`, { checkpoint: i });
+        addGo(row, "End zone", { endZone: true });
+        menu.open();
+      }).catch(() => {
+        row.btns.textContent = "";
+        row.buttons = [];
+        row.btns.append(el("span", "dev-msg", "Not built yet - cannot load this stage"));
+      });
+    }
+  }
+
+  // ---- Toggles ----
+  const toggles = el("div", "dev-section dev-toggles");
+  const toggleBtns = [];
+  function addToggle(key, text, after) {
+    const b = el("button", "btn gold dev-toggle");
+    const show = () => { b.textContent = `${text}: ${options[key] ? "On" : "Off"}`; b.classList.toggle("on", !!options[key]); };
+    b.addEventListener("click", () => { options[key] = !options[key]; show(); if (after) after(); onOptions(); });
+    show();
+    toggles.append(b);
+    toggleBtns.push({ b, show });
+    return b;
+  }
+  const skip = addToggle("skipStory", "Skip story");
+  const hurt = addToggle("invincible", "Can't get hurt");
+  const fps = addToggle("fps", "Show fps", () => applyFps());
+
+  // ---- Actions ----
+  const actions = el("div", "dev-section");
+  const unlock = el("button", "btn gold dev-action", "Unlock all stages");
+  const unlockMsg = el("span", "dev-msg", "");
+  unlock.addEventListener("click", () => { onUnlockAll(); unlockMsg.textContent = "All stages unlocked"; });
+  const reset = el("button", "btn gold dev-action", "Reset save");
+  const confirmRow = el("span", "dev-confirm");
+  confirmRow.style.display = "none";
+  const confirmText = el("span", "dev-msg", "Clear progress, checkpoint and settings?");
+  const yes = el("button", "btn gold dev-action", "Yes, reset");
+  const no = el("button", "btn gold dev-action", "Cancel");
+  confirmRow.append(confirmText, yes, no);
+  let confirming = false;
+  const setConfirm = (on) => { confirming = on; confirmRow.style.display = on ? "inline-flex" : "none"; reset.style.display = on ? "none" : ""; menu.open(); };
+  reset.addEventListener("click", () => setConfirm(true));
+  no.addEventListener("click", () => setConfirm(false));
+  yes.addEventListener("click", () => onReset());
+  const close = el("button", "btn gold dev-action dev-close", "Close");
+  close.addEventListener("click", () => closePanel());
+  const line1 = el("div", "dev-line");
+  line1.append(unlock, unlockMsg);
+  const line2 = el("div", "dev-line");
+  line2.append(reset, confirmRow);
+  actions.append(line1, line2);
+
+  box.append(goSection, toggles, actions, close);
+  screen.append(box);
+  UI_ROOT().append(screen);
+
+  // ---- fps overlay (same idea as ?stats, switchable here) ----
+  let fpsEl = null, fpsTimer = 0;
+  function applyFps() {
+    if (options.fps && !fpsEl) {
+      fpsEl = document.createElement("div");
+      fpsEl.style.cssText = "position:fixed;bottom:4px;left:4px;z-index:60;padding:4px 8px;background:rgba(0,0,0,.6);color:#fff;font:14px/1.3 monospace;border-radius:4px;pointer-events:none";
+      document.body.appendChild(fpsEl);
+      fpsTimer = setInterval(() => { fpsEl.textContent = `fps ${Math.round(getFps())}`; }, 500);
+    } else if (!options.fps && fpsEl) {
+      clearInterval(fpsTimer);
+      fpsEl.remove();
+      fpsEl = null;
+    }
+  }
+  applyFps();
+
+  const menu = createMenu(
+    screen,
+    () => [...rows.flatMap((r) => r.buttons), ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
+    () => { if (confirming) setConfirm(false); else closePanel(); },
+  );
+
+  let opened = false;
+  function open() {
+    opened = true;
+    toggleBtns.forEach((t) => t.show());
+    unlockMsg.textContent = "";
+    setConfirm(false);
+    screen.style.display = "flex";
+    fillRows();
+    menu.open();
+  }
+  function hide() {
+    opened = false;
+    screen.style.display = "none";
+    menu.close();
+  }
+  function closePanel() { hide(); onClose(); }
+
+  return { open, close: closePanel, isOpen: () => opened };
+}

@@ -127,3 +127,6 @@
 | 2026-12-06 | T65 fix round 2 commit | | |
 | 2026-12-06 | T65 owner fix round 3 (leaves) | 58% | 78% |
 | 2026-12-06 | T65 fix round 3 commit | | |
+| 2026-12-06 | T66 Coder (Sonnet) started (Continue + ?dev panel) | 65% | 79% |
+| 2026-12-06 | T66 Tester (Haiku) started | 72% | 80% |
+| 2026-12-06 | T66 tested PASS; commit | | |

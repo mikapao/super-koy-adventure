@@ -10,7 +10,7 @@ export function nextStage(stageId) {
 }
 
 export function createProgress(storage) {
-  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {} }; // gems: best gem count per stage id
+  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {}, checkpoint: null }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     const data = raw ? JSON.parse(raw) : null;
@@ -25,6 +25,7 @@ export function createProgress(storage) {
         if (Number.isInteger(n) && n > 0) p.gems[id] = n;
       }
     }
+    p.checkpoint = validCheckpoint(data && data.checkpoint);
   } catch (e) { /* unreadable save: start fresh */ }
   return p;
 }
@@ -43,11 +44,13 @@ export function completeStage(p, stageId) {
   return added;
 }
 
-// The saved shape stays { unlocked } until a gem count exists, then { unlocked, gems: { stageId: best } }.
+// The saved shape stays { unlocked } until a gem count or checkpoint exists, then
+// { unlocked, gems: { stageId: best }, checkpoint: { stage, index } }.
 function save(p) {
   try {
     const data = { unlocked: p.unlocked };
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
+    if (p.checkpoint) data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
     if (p.storage) p.storage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (e) { /* storage full or blocked: progress lasts for this session only */ }
 }
@@ -63,4 +66,39 @@ export function recordGems(p, stageId, count) {
   if (!p.gems) p.gems = {};
   if (count > bestGems(p, stageId)) { p.gems[stageId] = count; save(p); }
   return bestGems(p, stageId);
+}
+
+function validCheckpoint(c) {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+  if (!STAGE_ORDER.includes(c.stage) || !Number.isInteger(c.index) || c.index < 0) return null;
+  return { stage: c.stage, index: c.index };
+}
+
+// T66: the last checkpoint Mikoy touched ({ stage, index } or null). Only one is kept.
+export function loadCheckpoint(p) {
+  return p.checkpoint ? { stage: p.checkpoint.stage, index: p.checkpoint.index } : null;
+}
+
+// Saves the checkpoint (index is 0-based). A bad stage / index is ignored; an unchanged one does not write again.
+export function saveCheckpoint(p, stageId, index) {
+  const c = validCheckpoint({ stage: stageId, index });
+  if (!c) return false;
+  if (p.checkpoint && p.checkpoint.stage === c.stage && p.checkpoint.index === c.index) return true;
+  p.checkpoint = c;
+  save(p);
+  return true;
+}
+
+// Clears the saved checkpoint. With a stage id, only when it belongs to that stage (Start / stage pick / goal).
+export function clearCheckpoint(p, stageId) {
+  if (!p.checkpoint) return;
+  if (stageId !== undefined && p.checkpoint.stage !== stageId) return;
+  p.checkpoint = null;
+  save(p);
+}
+
+// T66 dev panel: unlocks every stage and saves it like normal progress.
+export function unlockAll(p) {
+  p.unlocked = STAGE_ORDER.slice();
+  save(p);
 }

@@ -27,7 +27,9 @@ import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll } from "./logic/progress.js";
+import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
+import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
 import { createFader } from "./ui/fade.js";
 import { createStory, loadStory } from "./ui/story.js";
@@ -199,8 +201,49 @@ async function boot() {
   let hurtTime = 0, shootTime = 0; // remaining seconds of the hurt flinch / shoot pose
   const padEdges = createPadEdges();
 
+  // ---- T66: ?dev test panel (testers only). Without ?dev: no panel code is loaded and nothing below changes. ----
+  const devMode = isDevUrl(location.search);
+  const devOpts = devMode ? loadDevOpts(storage) : defaultDevOpts(); // skipStory / invincible / fps
+  let devPanel = null;
+  if (devMode) {
+    const { createDevPanel } = await import("./ui/devpanel.js");
+    devPanel = createDevPanel({
+      options: devOpts,
+      onOptions: () => saveDevOpts(storage, devOpts),
+      loadInfo: async (id) => ({ checkpoints: (assembleStage(await fetchStage(id)).checkpoints || []).length }),
+      onGo: (id, spec) => {
+        if (busy) return false;
+        startStage(id, { skipStory: true, checkpoint: spec.checkpoint ?? -1, endZone: !!spec.endZone });
+        return true;
+      },
+      onUnlockAll: () => { unlockAll(progress); title.refresh(); },
+      onReset: () => {
+        try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
+        location.href = `${location.pathname}?dev`;
+      },
+      getFps: () => engine.getFps(),
+      onClose: () => { if (state === "paused") hud.showPause(); else if (state === "title") title.setActive(true); },
+    });
+  }
+  function openDev() {
+    if (!devPanel || busy) return;
+    if (state === "paused") hud.hidePause(); else title.setActive(false);
+    devPanel.open();
+  }
+
   // ---- Screens ----
-  const title = createTitle({ isUnlocked: (id) => isUnlocked(progress, id), onPlay: (id) => startStage(id), base: import.meta.env.BASE_URL });
+  const title = createTitle({
+    isUnlocked: (id) => isUnlocked(progress, id),
+    // Start and a stage pick play from the beginning with the intro story and forget that stage's saved checkpoint (T66).
+    onPlay: (id) => { if (busy) return; clearCheckpoint(progress, id); startStage(id); },
+    getContinue: () => loadCheckpoint(progress),
+    onContinue: () => {
+      const c = loadCheckpoint(progress);
+      if (c && !busy) startStage(c.stage, { skipStory: true, checkpoint: c.index }); // straight to the checkpoint, no intro story
+    },
+    onDev: devMode ? openDev : null,
+    base: import.meta.env.BASE_URL,
+  });
   const hud = createHud({
     max: health.max,
     onPause: () => pause(),
@@ -210,6 +253,7 @@ async function boot() {
     onToggleSound: () => sfx.toggleMuted(),
     getGraphics: () => graphics,
     onToggleGraphics: () => setGraphics(graphics === "high" ? "low" : "high", true),
+    onDev: devMode ? openDev : null,
   });
   const story = createStory({ base: import.meta.env.BASE_URL, sfx, fader });
   // T59: the scenes of a script (a missing / empty script = none). Never blocks the game: any problem is logged and skipped.
@@ -225,7 +269,7 @@ async function boot() {
     }
   }
   const clearScreen = createStageClear({
-    onNext: () => { const n = nextStage(stage.id); if (n) startStage(n); else leaveToTitle(); },
+    onNext: () => { const n = nextStage(stage.id); if (n) { if (!busy) clearCheckpoint(progress, n); startStage(n); } else leaveToTitle(); },
     onTitle: () => leaveToTitle(),
   });
 
@@ -289,15 +333,19 @@ async function boot() {
   }
 
   // fromBlack: the screen is already black (the ?stage= direct load), so skip the fade out.
-  async function startStage(id, fromBlack = false) {
+  // checkpoint: 0-based index to start at (-1 = the stage start). endZone: start ~12 m before the goal (dev only).
+  // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false } = {}) {
     if (busy) return;
     busy = true;
     if (!fromBlack) {
       logT("start: fade out");
       music.fadeOut(FADE_MS / 1000);
       await fader.fadeOut(FADE_MS); // title music fades with the screen
-      logT("start: story");
-      await playStory(`${id}-intro`); // T59: intro scenes (if the script has any); ends on black
+      if (!skipStory && !devOpts.skipStory) {
+        logT("start: story");
+        await playStory(`${id}-intro`); // T59: intro scenes (if the script has any); ends on black
+      }
     }
     fader.showLoading(true);
     logT("start: loading");
@@ -337,10 +385,19 @@ async function boot() {
     hud.show();
     gameTime = 0;
     stage.world.update(0); // moving platforms back to their start
-    checkpoint = -1;
+    const nCp = stage.checkpoints.length;
+    if (!(startCp >= 0 && startCp < nCp)) startCp = -1; // a saved index the stage no longer has: the stage start
+    checkpoint = startCp;
+    for (let i = 0; i <= startCp; i++) stage.checkpoints[i].setLit(true); // Continue / jump: the checkpoint is lit
     yaw = 0;
     player.rotation.y = 0;
-    respawn(-1);
+    if (endZone) {
+      const e = endZonePoint(stage.rail, stage.goal, 12);
+      resetSafeGround(safeGround);
+      respawnAt({ x: e.x, y: e.y + 0.6, z: e.z });
+      if (startCp < 0 && nCp) checkpoint = nCp - 1; // falling there comes back at the last checkpoint, not the stage start
+    } else if (startCp >= 0) respawn(startCp);
+    else respawn(-1);
     faceAlongRail(); // spawn facing follows the rail (m2a-test starts along +x)
     stage.update(pos.x, pos.z);
     // T49: compile every shader this run can need (stage chunk kinds, decor, actors, gems, bolts, shadow casters; High
@@ -457,6 +514,7 @@ async function boot() {
   // Called by enemies (T08). Returns "hurt" | "ignored" | "depleted".
   function damagePlayer() {
     if (state !== "playing" || !stage) return "ignored";
+    if (devOpts.invincible) return "ignored"; // T66 dev: Can't get hurt
     const result = hit(health, gameTime);
     if (result === "hurt") hurtTime = 0.4;
     if (result === "hurt" || result === "depleted") sfx.hurt();
@@ -624,7 +682,8 @@ async function boot() {
     if (out.vy <= 0 && stage.world.groundedAt(pos)) noteGrounded(safeGround, pos, stage.world.distanceToEdge(pos), stage.world.onMover(pos), gameTime);
 
     // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
-    if (player.position.y < stage.killY) applyHealthResult(fall(health, gameTime));
+    // (T66 dev Can't get hurt: the fall still respawns at the safe ground, but no heart is lost.)
+    if (player.position.y < stage.killY) applyHealthResult(devOpts.invincible ? "respawn" : fall(health, gameTime));
 
     // Checkpoints: light and store
     const feetY = player.position.y - half;
@@ -632,6 +691,7 @@ async function boot() {
       if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) {
         if (checkpoint !== i) sfx.checkpoint();
         checkpoint = i; c.setLit(true);
+        saveCheckpoint(progress, stage.id, i); // T66: Continue (no write when unchanged)
       }
     });
 
@@ -639,6 +699,7 @@ async function boot() {
     const g = stage.goal;
     if (Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
       completeStage(progress, stage.id);
+      clearCheckpoint(progress, stage.id); // T66: stage cleared, nothing to continue
       const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
       recordGems(progress, stage.id, found);
       music.fadeOut(1.2);
@@ -652,6 +713,7 @@ async function boot() {
     const reveal = () => { sfx.clear(); clearScreen.show({ hasNext: !!nextStage(id), gemsFound: found, gemsTotal: total }); };
     busy = true;
     let script = null;
+    if (devOpts.skipStory) { reveal(); busy = false; return; } // T66 dev: Skip story
     try { script = await loadStory(`${id}-outro`, import.meta.env.BASE_URL); } catch (e) { script = null; }
     if (!script || (!script.steps.length && !script.errors.length)) { reveal(); busy = false; return; }
     await fader.fadeOut(FADE_MS);
@@ -708,7 +770,10 @@ async function boot() {
   const query = new URLSearchParams(location.search);
   const direct = query.get("stage");
   const storyOnly = query.get("story"); // T59 dev option: play one script alone, then the title (&line=N starts at a line)
-  if (direct) startStage(direct, true); // straight into the stage: no intro scenes
+  if (direct) { // straight into the stage: no intro scenes. T66: &cp=<n> (1-based) or &cp=end starts at a checkpoint / the end zone
+    const cp = parseCpParam(query.get("cp"));
+    startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end" });
+  }
   else if (storyOnly) {
     busy = true;
     playStory(storyOnly, Number(query.get("line")) || 0).then(async () => {
