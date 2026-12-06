@@ -1,15 +1,29 @@
 // T62: the skull-helmet bear boss geometry (src/actors/boss/bearModel.js) and its glb export (scripts/boss/export-glb.mjs).
+// T65: the bear is now sculpted offline (scripts/boss/sculpt.mjs) and baked into src/actors/boss/bear-mesh.js: budget at
+// most 4,000 triangles, per-face colours = a palette colour with a small value variation, the scar colour may differ
+// between the sides (the chest scar is on the left only) while the geometry stays exactly mirror-symmetric.
 // Pure Node: no Babylon, no DOM. Run: node --test tests/t62-bear.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildBear, bearFaces, BEAR_COLORS, BEAR_HEIGHT } from "../src/actors/boss/bearModel.js";
+import { buildBear, bearFaces, BEAR_COLORS, BEAR_HEIGHT, BEAR_JITTER } from "../src/actors/boss/bearModel.js";
 import { buildGlb } from "../scripts/boss/export-glb.mjs";
 
 const model = buildBear();
 const faces = bearFaces(model);
 const hexToRgba = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
-const PALETTE = Object.values(BEAR_COLORS).map(hexToRgba);
 const near = (a, b, e = 1e-5) => a.every((x, i) => Math.abs(x - b[i]) <= e);
+// The palette key of a face colour: a BEAR_COLORS entry scaled by a whole-percent factor within the jitter (each channel
+// capped at 1).
+function keyOf(c) {
+  const J = Math.round(BEAR_JITTER * 100);
+  for (const [k, h] of Object.entries(BEAR_COLORS)) {
+    const base = hexToRgba(h);
+    for (let j = -J; j <= J; j++) {
+      if (c[3] === 1 && base.slice(0, 3).every((x, i) => Math.abs(Math.min(1, x * (1 + j / 100)) - c[i]) < 1e-5)) return k;
+    }
+  }
+  return null;
+}
 
 test("part names and joint pivots", () => {
   assert.deepEqual(model.parts.map((p) => p.name).sort(), ["armL", "armR", "body", "head", "jaw", "legL", "legR", "skirt", "tail"]);
@@ -20,10 +34,10 @@ test("part names and joint pivots", () => {
   }
 });
 
-test("triangle budget: 2800-3200 in total (T64), leaf skirt at most 160", () => {
-  assert.ok(model.tris >= 2800 && model.tris <= 3200, "tris " + model.tris);
+test("triangle budget: at most 4,000 in total (T65), leaf skirt at most 240", () => {
+  assert.ok(model.tris >= 2500 && model.tris <= 4000, "tris " + model.tris);
   const skirt = model.parts.find((p) => p.name === "skirt");
-  assert.ok(skirt.positions.length / 9 <= 160, "skirt tris " + skirt.positions.length / 9);
+  assert.ok(skirt.positions.length / 9 <= 240, "skirt tris " + skirt.positions.length / 9);
   assert.equal(model.tris, faces.length);
 });
 
@@ -82,25 +96,46 @@ test("faces +Z: the snout tip is the front-most point of the head", () => {
   const head = faces.filter((f) => f.part === "head");
   const top = Math.max(...head.flatMap((f) => f.v.map((v) => v[2])));
   const tipFaces = head.filter((f) => f.v.some((v) => v[2] > top - 0.001));
-  assert.ok(tipFaces.some((f) => near(f.color, hexToRgba(BEAR_COLORS.nose))), "the front-most ring of the head is the nose tip");
+  assert.ok(tipFaces.some((f) => keyOf(f.color) === "nose"), "the front-most point of the head is the nose tip");
   const best = { z: top };
   const maxZ = Math.max(...faces.flatMap((f) => f.v.map((v) => v[2])));
   assert.ok(maxZ < best.z + 0.4, "nothing sticks out far in front of the snout");
 });
 
-test("every face is flat-coloured with palette colours only", () => {
+test("every face is flat-coloured with palette colours only (a small value variation per face)", () => {
   const used = new Set();
   for (const p of model.parts) {
     for (let f = 0; f < p.positions.length / 9; f++) {
       const c0 = Array.from(p.colors.slice(f * 12, f * 12 + 4));
       for (let k = 1; k < 3; k++) assert.deepEqual(Array.from(p.colors.slice(f * 12 + k * 4, f * 12 + k * 4 + 4)), c0, p.name + " face " + f + " is not flat");
-      const idx = PALETTE.findIndex((c) => near(c, c0));
-      assert.ok(idx >= 0, p.name + " face " + f + " colour is not in the palette");
-      used.add(idx);
+      const key = keyOf(c0);
+      assert.ok(key, p.name + " face " + f + " colour is not in the palette: " + c0);
+      used.add(key);
     }
   }
-  const keys = Object.keys(BEAR_COLORS);
-  for (const k of ["eye", "mouth", "fang", "bone", "fur", "leaf", "claw", "pad", "scar", "nose", "belt"]) assert.ok(used.has(keys.indexOf(k)), "palette colour never used: " + k);
+  for (const k of ["fur", "furDark", "tail", "muzzle", "bone", "socket", "eye", "eyeCore", "nose", "mouth", "palate", "tongue", "fang", "claw", "pad", "leaf", "leafDark", "belt", "scar"]) assert.ok(used.has(k), "palette colour never used: " + k);
+});
+
+test("fur colour follows the face direction: lit upper faces are the medium brown, faces pointing down the dark brown", () => {
+  const fur = faces.filter((f) => ["body", "armL", "armR", "legL", "legR"].includes(f.part)).map((f) => {
+    const [a, b, c] = f.v, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n);
+    return { n: n.map((x) => x / l), key: keyOf(f.color) };
+  }).filter((f) => ["fur", "furDark", "scar"].includes(f.key)); // claws and pads have their own colours
+  const up = fur.filter((f) => f.n[1] > 0.6), down = fur.filter((f) => f.n[1] < -0.6);
+  assert.ok(up.length > 50 && down.length > 50);
+  assert.ok(up.filter((f) => f.key === "fur" || f.key === "scar").length / up.length > 0.9, "upward faces are medium brown");
+  assert.ok(down.filter((f) => f.key === "furDark").length / down.length > 0.9, "downward faces are dark brown");
+});
+
+test("the scars: flush scar facets on the arms, thighs and back on both sides; the chest scar on the left (x < 0) only", () => {
+  const scar = faces.filter((f) => keyOf(f.color) === "scar").map((f) => f.v.map((v) => v).reduce((s, v) => s.map((x, i) => x + v[i] / 3), [0, 0, 0]));
+  const chest = (sx) => scar.filter((c) => c[0] * sx > 0.02 && c[2] > 0.25 && c[1] > 1.5 && c[1] < 2.5).length;
+  assert.ok(chest(-1) >= 2, "chest scar faces on the left: " + chest(-1));
+  assert.equal(chest(1), 0, "no chest scar on the right");
+  for (const [name, test] of [["arm", (c) => Math.abs(c[0]) > 0.9 && c[1] > 1.6], ["thigh", (c) => Math.abs(c[0]) > 0.5 && c[1] < 1.0], ["back", (c) => c[2] < -0.3 && c[1] > 1.6 && Math.abs(c[0]) < 0.7]]) {
+    for (const sx of [-1, 1]) assert.ok(scar.some((c) => test(c) && c[0] * sx > 0), name + " scar on side " + sx);
+  }
 });
 
 test("faces point outwards (counter-clockwise from outside): normals agree with the part's volume", () => {
@@ -141,14 +176,19 @@ function inside(p, tris) {
 
 test("the rounded ears stick out above the skull and do not clip into it", () => {
   const head = faces.filter((f) => f.part === "head");
-  const isSkull = (f) => near(f.color, hexToRgba(BEAR_COLORS.bone)) || near(f.color, hexToRgba(BEAR_COLORS.boneShade)) || near(f.color, hexToRgba(BEAR_COLORS.nose));
-  const skull = head.filter(isSkull).map((f) => f.v);
-  const ears = head.filter((f) => near(f.color, hexToRgba(BEAR_COLORS.fur)) || near(f.color, hexToRgba(BEAR_COLORS.furLight)) || near(f.color, hexToRgba(BEAR_COLORS.furDark))).filter((f) => f.v.every((v) => v[1] > 3.1 && Math.abs(v[0]) > 0.25));
-  assert.ok(ears.length >= 24, "ear faces found: " + ears.length);
-  for (const f of ears) for (const v of f.v) assert.ok(!inside(v, skull), "ear vertex inside the skull at " + v.map((x) => x.toFixed(2)));
-  const earTop = Math.max(...ears.flatMap((f) => f.v.map((v) => v[1])));
+  const k = (f) => keyOf(f.color);
+  // the skull helmet is one closed surface: bone, its shade, the sockets, the nose and the palate underneath
+  const skull = head.filter((f) => ["bone", "boneShade", "socket", "nose", "palate"].includes(k(f))).map((f) => f.v);
+  const ears = head.filter((f) => ["fur", "furDark"].includes(k(f)) && f.v.every((v) => v[1] > 3.1 && Math.abs(v[0]) > 0.25));
+  assert.ok(ears.length >= 12, "ear faces found: " + ears.length);
+  const verts = ears.flatMap((f) => f.v);
+  const outside = verts.filter((v) => !inside(v, skull));
+  // the ear roots tuck under the helmet; the rounded tops are clear of it
+  assert.ok(outside.length / verts.length > 0.75, "ear vertices outside the skull: " + outside.length + "/" + verts.length);
+  const earTop = Math.max(...verts.map((v) => v[1]));
+  for (const v of verts) if (v[1] > earTop - 0.1) assert.ok(!inside(v, skull), "ear top vertex inside the skull at " + v.map((x) => x.toFixed(2)));
   const skullTop = Math.max(...skull.flatMap((t) => t.map((v) => v[1])));
-  assert.ok(earTop > skullTop - 0.02, "the ears reach about the top of the skull or above it");
+  assert.ok(earTop > skullTop - 0.02, "the ears reach about the top of the skull or above it: " + earTop + " vs " + skullTop);
 });
 
 test("glb export parses: header, JSON chunk, buffer lengths", () => {

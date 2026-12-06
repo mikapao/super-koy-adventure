@@ -120,3 +120,6 @@
 | 2026-12-06 | T63 reviewed PASS; commit | | |
 | 2026-12-06 | T64 Coder (Sonnet) started (bear ~3,000 tris) | 17% | 73% |
 | 2026-12-06 | T64 reviewed PASS; commit | | |
+| 2026-12-06 | T65 Coder (Opus) started (bear sculpted rebuild) | 21% | 73% |
+| 2026-12-06 | T65 review 1: head fix round (Opus) | 44% | 76% |
+| 2026-12-06 | T65 checkpoint commit | | |
