@@ -11,17 +11,37 @@
 [music forest-a]
 
 [scene forest_scene01]
-mikha: (placeholder) Hello, forest!
+narrator: Pada suatu hari, Mikha, Mama & Papanya sedang pergi berpiknik di hutan Ajaib.
+narrator: Setelah mereka menghabiskan cemilan lezat buatan Mama, Mikha ingin bermain di sekitar hutan.
+mikha: Mama, Papa, bolehkah aku main mencari bunga?
+dea: Iya, boleh sayang, tapi Mikha harus berhati-hati ya!
 
 [scene forest_scene02]
-dea: (placeholder) Be careful, Mikha.
-andi: (placeholder) We believe in you!
+andi: Jangan terlalu jauh ya nak mainnya, dan jangan terlalu lama.
+mikha: Oke Papa!
+narrator: Mikha mencari berbagai macam bunga, bermain dengan hewan jinak di sekeliling hutan, mencari jamur dan bermain petak umpet.
+narrator: Tiba-tiba....
+andi: Aaaa! Mikha!
+dea: Mikha! Tolongg!
+mikha: Hah, sepertinya aku mendengar teriakan Mama & Papa!
+narrator: Mikha pun segera berlari kembali ke tempat piknik.
 
 [scene forest_scene03]
-akamin: (placeholder) Hehehe, the forest is mine!
+mikha: Hah! Siapa kamu! Apa yang kamu lakukan!?
+akamin: Hahahaha! Aku adalah Akamin sang penyihir jahat!
+mikha: Lepaskan orangtuaku! 
+akamin: Hahahaha! Tidak akan kulepaskan! Mereka akan kujadikan makanan monster di istanaku!
 
 [scene forest_scene04]
-mikha: (placeholder) Let's go!
+narrator: Akamin sang penyihir jahat kemudian terbang ke atas awan, jauh dari tangkapan Mikha.
+mikha: Mamaaa!
+mikha: Papaaa!
+andi: Mikha! Selamatkan Mama & Papa!
+akamin: Hahahaha! Kalau kamu mau menyelamatkan orangtuamu, kamu harus mengalahkanku di istanaku!
 
 [scene forest_scene05]
-mikha: (placeholder) Here I come!
+narrator: Melihat papa dan mamanya diculik, Mikha tetap berdiri tegar dan kuat.
+narrator: Mikha bertekad menyelamatkan kedua orangtuanya dari cengkraman si penyihir jahat.
+mikha: Mama, Papa.. Tunggu aku! Aku akan selamatkan Mama dan Papa.
+mikha: Karena aku adalah...
+mikha: SUPER KOY!
