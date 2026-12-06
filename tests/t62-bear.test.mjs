@@ -1,0 +1,186 @@
+// T62: the skull-helmet bear boss geometry (src/actors/boss/bearModel.js) and its glb export (scripts/boss/export-glb.mjs).
+// Pure Node: no Babylon, no DOM. Run: node --test tests/t62-bear.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildBear, bearFaces, BEAR_COLORS, BEAR_HEIGHT } from "../src/actors/boss/bearModel.js";
+import { buildGlb } from "../scripts/boss/export-glb.mjs";
+
+const model = buildBear();
+const faces = bearFaces(model);
+const hexToRgba = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
+const PALETTE = Object.values(BEAR_COLORS).map(hexToRgba);
+const near = (a, b, e = 1e-5) => a.every((x, i) => Math.abs(x - b[i]) <= e);
+
+test("part names and joint pivots", () => {
+  assert.deepEqual(model.parts.map((p) => p.name).sort(), ["armL", "armR", "body", "head", "jaw", "legL", "legR", "skirt", "tail"]);
+  for (const p of model.parts) {
+    assert.equal(p.pivot.length, 3);
+    assert.equal(p.positions.length % 9, 0);
+    assert.equal(p.colors.length, (p.positions.length / 3) * 4, p.name + " colors: RGBA per vertex");
+  }
+});
+
+test("triangle budget: 700-1100 in total, leaf skirt under 80", () => {
+  assert.ok(model.tris >= 700 && model.tris <= 1100, "tris " + model.tris);
+  const skirt = model.parts.find((p) => p.name === "skirt");
+  assert.ok(skirt.positions.length / 9 < 80, "skirt tris " + skirt.positions.length / 9);
+  assert.equal(model.tris, faces.length);
+});
+
+test("all positions and colours are finite", () => {
+  for (const p of model.parts) {
+    for (const v of p.positions) assert.ok(Number.isFinite(v), p.name);
+    for (const v of p.colors) assert.ok(Number.isFinite(v), p.name);
+    for (const v of p.pivot) assert.ok(Number.isFinite(v), p.name);
+  }
+});
+
+test("left-right mirror symmetry (every vertex has a mirror within 1 mm; L/R parts mirror each other)", () => {
+  const all = [];
+  for (const f of faces) for (const v of f.v) all.push(v);
+  const key = (x, y, z) => `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)}`; // 2 mm cells
+  const cells = new Map();
+  for (const v of all) { const k = key(v[0], v[1], v[2]); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(v); }
+  const hasNear = (x, y, z) => {
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const c = cells.get(`${Math.round(x * 500) + dx},${Math.round(y * 500) + dy},${Math.round(z * 500) + dz}`);
+      if (c && c.some((v) => Math.hypot(v[0] - x, v[1] - y, v[2] - z) <= 0.001)) return true;
+    }
+    return false;
+  };
+  let bad = 0;
+  for (const v of all) if (!hasNear(-v[0], v[1], v[2])) bad++;
+  assert.equal(bad, 0, bad + " vertices without a mirror");
+  for (const [l, r] of [["armL", "armR"], ["legL", "legR"]]) {
+    const L = model.parts.find((p) => p.name === l), R = model.parts.find((p) => p.name === r);
+    assert.ok(Math.abs(L.pivot[0] + R.pivot[0]) < 1e-6 && L.pivot[1] === R.pivot[1] && L.pivot[2] === R.pivot[2], l + " pivot mirrors " + r);
+    assert.equal(L.positions.length, R.positions.length);
+    const mirrored = (p) => { const out = []; for (let i = 0; i < p.positions.length; i += 3) out.push([Math.round(Math.abs(p.positions[i]) * 1000), Math.round(p.positions[i + 1] * 1000), Math.round(p.positions[i + 2] * 1000)].join()); return out.sort(); };
+    assert.deepEqual(mirrored(L), mirrored(R), l + " is the mirror of " + r);
+  }
+  for (const name of ["body", "head", "jaw", "tail", "skirt"]) assert.equal(model.parts.find((p) => p.name === name).pivot[0], 0, name + " pivot on the centre plane");
+});
+
+test("pivot at the feet: lowest point y = 0, feet centred on x = z = 0", () => {
+  let minY = Infinity;
+  for (const f of faces) for (const v of f.v) minY = Math.min(minY, v[1]);
+  assert.ok(Math.abs(minY) < 0.01, "lowest y " + minY);
+  const feet = faces.flatMap((f) => f.v).filter((v) => v[1] < 0.1);
+  const bb = [0, 1, 2].map((a) => [Math.min(...feet.map((v) => v[a])), Math.max(...feet.map((v) => v[a]))]);
+  assert.ok(Math.abs((bb[0][0] + bb[0][1]) / 2) < 0.01, "feet centre x");
+  assert.ok(Math.abs((bb[2][0] + bb[2][1]) / 2) < 0.15, "feet centre z " + (bb[2][0] + bb[2][1]) / 2);
+});
+
+test("height about 3x Mikoy (3.3 to 3.8 m) with the ears included", () => {
+  let maxY = -Infinity;
+  for (const f of faces) for (const v of f.v) maxY = Math.max(maxY, v[1]);
+  assert.ok(maxY >= 3.3 && maxY <= 3.8, "height " + maxY);
+  assert.ok(Math.abs(maxY - BEAR_HEIGHT) < 0.25, "BEAR_HEIGHT " + BEAR_HEIGHT + " is near the real height " + maxY);
+});
+
+test("faces +Z: the snout tip is the front-most point of the head", () => {
+  const head = faces.filter((f) => f.part === "head");
+  const top = Math.max(...head.flatMap((f) => f.v.map((v) => v[2])));
+  const tipFaces = head.filter((f) => f.v.some((v) => v[2] > top - 0.001));
+  assert.ok(tipFaces.some((f) => near(f.color, hexToRgba(BEAR_COLORS.nose))), "the front-most ring of the head is the nose tip");
+  const best = { z: top };
+  const maxZ = Math.max(...faces.flatMap((f) => f.v.map((v) => v[2])));
+  assert.ok(maxZ < best.z + 0.4, "nothing sticks out far in front of the snout");
+});
+
+test("every face is flat-coloured with palette colours only", () => {
+  const used = new Set();
+  for (const p of model.parts) {
+    for (let f = 0; f < p.positions.length / 9; f++) {
+      const c0 = Array.from(p.colors.slice(f * 12, f * 12 + 4));
+      for (let k = 1; k < 3; k++) assert.deepEqual(Array.from(p.colors.slice(f * 12 + k * 4, f * 12 + k * 4 + 4)), c0, p.name + " face " + f + " is not flat");
+      const idx = PALETTE.findIndex((c) => near(c, c0));
+      assert.ok(idx >= 0, p.name + " face " + f + " colour is not in the palette");
+      used.add(idx);
+    }
+  }
+  const keys = Object.keys(BEAR_COLORS);
+  for (const k of ["eye", "mouth", "fang", "bone", "fur", "leaf", "claw", "pad", "scar", "nose", "belt"]) assert.ok(used.has(keys.indexOf(k)), "palette colour never used: " + k);
+});
+
+test("faces point outwards (counter-clockwise from outside): normals agree with the part's volume", () => {
+  // for the big convex-ish parts the outward normal must point away from the part's centroid on average
+  for (const name of ["body", "legR", "armR", "head"]) {
+    const fs = faces.filter((f) => f.part === name);
+    let c = [0, 0, 0]; for (const f of fs) for (const v of f.v) c = c.map((x, i) => x + v[i] / (fs.length * 3));
+    let good = 0;
+    for (const f of fs) {
+      const [a, b, d] = f.v, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      const m = [(a[0] + b[0] + d[0]) / 3 - c[0], (a[1] + b[1] + d[1]) / 3 - c[1], (a[2] + b[2] + d[2]) / 3 - c[2]];
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0) good++;
+    }
+    assert.ok(good / fs.length > 0.8, name + ": " + good + "/" + fs.length + " faces point outward");
+  }
+});
+
+// Ray test: is point p inside the closed triangle soup (odd number of crossings along +x)?
+function inside(p, tris) {
+  let hits = 0;
+  for (const [a, b, c] of tris) {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const d = [1, 0.0001, 0.0002];
+    const h = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]];
+    const det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+    if (Math.abs(det) < 1e-12) continue;
+    const s = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
+    if (u < 0 || u > 1) continue;
+    const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
+    const v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det;
+    if (v < 0 || u + v > 1) continue;
+    if ((e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det > 0) hits++;
+  }
+  return hits % 2 === 1;
+}
+
+test("the rounded ears stick out above the skull and do not clip into it", () => {
+  const head = faces.filter((f) => f.part === "head");
+  const isSkull = (f) => near(f.color, hexToRgba(BEAR_COLORS.bone)) || near(f.color, hexToRgba(BEAR_COLORS.boneShade)) || near(f.color, hexToRgba(BEAR_COLORS.nose));
+  const skull = head.filter(isSkull).map((f) => f.v);
+  const ears = head.filter((f) => near(f.color, hexToRgba(BEAR_COLORS.fur)) || near(f.color, hexToRgba(BEAR_COLORS.furLight)) || near(f.color, hexToRgba(BEAR_COLORS.furDark))).filter((f) => f.v.every((v) => v[1] > 3.1 && Math.abs(v[0]) > 0.25));
+  assert.ok(ears.length >= 24, "ear faces found: " + ears.length);
+  for (const f of ears) for (const v of f.v) assert.ok(!inside(v, skull), "ear vertex inside the skull at " + v.map((x) => x.toFixed(2)));
+  const earTop = Math.max(...ears.flatMap((f) => f.v.map((v) => v[1])));
+  const skullTop = Math.max(...skull.flatMap((t) => t.map((v) => v[1])));
+  assert.ok(earTop > skullTop - 0.02, "the ears reach about the top of the skull or above it");
+});
+
+test("glb export parses: header, JSON chunk, buffer lengths", () => {
+  const glb = buildGlb(model);
+  assert.equal(glb.readUInt32LE(0), 0x46546c67, "magic glTF");
+  assert.equal(glb.readUInt32LE(4), 2);
+  assert.equal(glb.readUInt32LE(8), glb.length, "total length");
+  const jsonLen = glb.readUInt32LE(12);
+  assert.equal(glb.readUInt32LE(16), 0x4e4f534a, "JSON chunk");
+  assert.equal(jsonLen % 4, 0);
+  const json = JSON.parse(glb.subarray(20, 20 + jsonLen).toString("utf8"));
+  const binAt = 20 + jsonLen;
+  const binLen = glb.readUInt32LE(binAt);
+  assert.equal(glb.readUInt32LE(binAt + 4), 0x004e4942, "BIN chunk");
+  assert.equal(binAt + 8 + binLen, glb.length);
+  assert.equal(binLen % 4, 0);
+  assert.ok(json.buffers[0].byteLength <= binLen && binLen - json.buffers[0].byteLength < 4);
+  assert.equal(json.asset.version, "2.0");
+  assert.ok(json.extensionsUsed.includes("KHR_materials_unlit"));
+  assert.ok("KHR_materials_unlit" in json.materials[0].extensions);
+  assert.deepEqual(json.materials[0].pbrMetallicRoughness.baseColorFactor, [1, 1, 1, 1]);
+  const compSize = { 5126: 4 }, typeN = { VEC3: 3, VEC4: 4 };
+  for (const bv of json.bufferViews) assert.ok(bv.byteOffset % 4 === 0 && bv.byteOffset + bv.byteLength <= json.buffers[0].byteLength);
+  for (const a of json.accessors) {
+    const bv = json.bufferViews[a.bufferView];
+    assert.equal(a.count * typeN[a.type] * compSize[a.componentType], bv.byteLength, "accessor size");
+  }
+  assert.equal(json.nodes.length, 1 + model.parts.length);
+  assert.deepEqual(json.nodes.slice(1).map((n) => n.name), model.parts.map((p) => p.name));
+  assert.deepEqual(json.nodes[0].children, model.parts.map((_, i) => i + 1));
+  json.nodes.slice(1).forEach((n, i) => assert.deepEqual(n.translation.map((x) => Math.round(x * 1000)), model.parts[i].pivot.map((x) => Math.round(x * 1000)), "node at its pivot"));
+  const total = json.meshes.reduce((s, m) => s + json.accessors[m.primitives[0].attributes.POSITION].count / 3, 0);
+  assert.equal(total, model.tris);
+  for (const m of json.meshes) { const at = m.primitives[0].attributes; assert.ok("POSITION" in at && "NORMAL" in at && "COLOR_0" in at); }
+});

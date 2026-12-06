@@ -1,5 +1,5 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Ray } from "@babylonjs/core/Culling/ray";
@@ -97,6 +97,7 @@ shadows low (blob)`) : "");
 })();
 
 async function boot() {
+  if (new URLSearchParams(location.search).get("model") === "bear") return bearViewer(); // T62 dev viewer: no game, no stage
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -739,6 +740,42 @@ function mikoyShadowProxy(scene, root) {
   proxy.layerMask = HIDDEN_LAYER;
   proxy.isPickable = false;
   return proxy;
+}
+
+// T62 dev option ?model=bear[&view=front|back|right|left|q45|q315|top|bottom]: the boss bear and Mikoy side by side on a plain
+// light grey ground-less background, orthographic camera. The pair sits on a turntable that is rotated per view, so the
+// camera and the lights stay the same for every view (like the 8-view reference sheet team/art/boss-bear-sheet.jpg).
+// Loaded with a dynamic import: the bear is not in the normal game bundle path.
+async function bearViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front";
+  const { createBear } = await import("./actors/boss/bear.js");
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  scene.clearColor = new Color4(0.86, 0.86, 0.86, 1);
+  buildLight(scene, config.world);
+  const bear = createBear(scene, { pass: Number(q.get("pass")) || 5 });
+  const mikoy = createMikoy(scene, { pose: "idle" });
+  mikoy.update(1 / 60, 0);
+  // Each figure turns in place on its own spot (so they stay side by side on screen in every view).
+  const spot = (root, x) => { const n = new TransformNode("spot", scene); n.position.set(x, 1.75, 0); root.parent = n; root.position.set(0, -1.75, 0); return n; };
+  const bearSpot = spot(bear.root, -0.78), mikoySpot = spot(mikoy.root, 2.22);
+  const PI = Math.PI;
+  const rot = { front: [0, 0], back: [0, PI], right: [0, -PI / 2], left: [0, PI / 2], q45: [0, PI / 4], q315: [0, -PI / 4], top: [PI / 2, 0], bottom: [-PI / 2, 0] }[view] || [0, 0];
+  bearSpot.rotation.x = rot[0];
+  bearSpot.rotation.y = rot[1];
+  mikoySpot.rotation.y = rot[1]; // Mikoy only turns with the yaw views (she stays upright for top / bottom)
+  const cam = new UniversalCamera("cam", new Vector3(0, 1.75, 20), scene);
+  cam.setTarget(new Vector3(0, 1.75, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.minZ = 0.1;
+  cam.maxZ = 60;
+  const halfH = 2.55;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  window.skaBear = { tris: bear.tris, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
 }
 
 boot().catch((e) => {
