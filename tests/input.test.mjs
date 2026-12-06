@@ -20,14 +20,27 @@ globalThis.window = {
 };
 const fullscreenCalls = [];
 const orientationLocks = [];
+// Fullscreen mock (T67): requestFullscreen resolves, or rejects while fsRefuse is true. fullscreenElement is the
+// current full-screen element (null = windowed). userActivation.isActive models Chrome's user activation.
+const fsState = { refuse: false, activation: false };
 globalThis.document = {
-  documentElement: { requestFullscreen() { fullscreenCalls.push(1); return Promise.resolve(); } },
+  fullscreenElement: null,
+  documentElement: {
+    requestFullscreen() {
+      fullscreenCalls.push(1);
+      return fsState.refuse ? Promise.reject(new Error("refused")) : Promise.resolve();
+    },
+  },
   getElementById(id) { return (els[id] ??= fakeEl(id)); },
   addEventListener() {},
 };
 globalThis.screen = { orientation: { lock(o) { orientationLocks.push(o); return Promise.resolve(); } } };
 Object.defineProperty(globalThis, "navigator", {
-  value: { maxTouchPoints: 5, getGamepads: () => pads },
+  value: {
+    maxTouchPoints: 5,
+    getGamepads: () => pads,
+    get userActivation() { return { isActive: fsState.activation }; },
+  },
   configurable: true,
   writable: true,
 });
@@ -172,15 +185,80 @@ test("touch: shoot button sets shoot while held", () => {
   assert.equal(readInput().shoot, false);
 });
 
-// The first touch in this file (earlier tests) already asked for fullscreen. A later touch must not ask again.
-test("fullscreen: requested once on the first touch, with a landscape lock after it succeeds", async () => {
+// ---- Fullscreen (T67) ----
+// Full screen is requested from a touch pointerup (an activation event), never from a touch pointerdown.
+// Each test resets the fullscreen mock first and leaves it reset, so the other tests are not affected.
+const settle = () => new Promise((r) => setImmediate(r));
+function fsReset() {
+  fullscreenCalls.length = 0;
+  orientationLocks.length = 0;
+  fsState.refuse = false;
+  fsState.activation = false;
+  document.fullscreenElement = null;
+}
+const mouse = (pointerId, clientX, clientY) => ({ ...ptr(pointerId, clientX, clientY), pointerType: "mouse" });
+
+test("fullscreen (a): a touch pointerdown does not request full screen, even with user activation", async () => {
+  fsReset();
+  fsState.activation = true;
   fire("pointerdown", ptr(1, 900, 500));
+  await settle();
+  assert.equal(fullscreenCalls.length, 0, `requestFullscreen calls: ${fullscreenCalls.length}`);
+  fsReset();
+});
+
+test("fullscreen (b): a touch pointerup with user activation requests full screen", async () => {
+  fsReset();
+  fsState.activation = true;
   fire("pointerup", ptr(1, 900, 500));
-  fire("pointerdown", ptr(1, 900, 500));
-  fire("pointerup", ptr(1, 900, 500));
-  await new Promise((r) => setImmediate(r));
+  await settle();
   assert.equal(fullscreenCalls.length, 1, `requestFullscreen calls: ${fullscreenCalls.length}`);
+  fsReset();
+});
+
+test("fullscreen (c): no request while document.fullscreenElement is set", async () => {
+  fsReset();
+  fsState.activation = true;
+  document.fullscreenElement = { nodeName: "HTML" };
+  fire("pointerup", ptr(1, 900, 500));
+  fire("pointerup", ptr(2, 900, 500));
+  await settle();
+  assert.equal(fullscreenCalls.length, 0, `requestFullscreen calls: ${fullscreenCalls.length}`);
+  fsReset();
+});
+
+test("fullscreen (d): after a rejected request, the next touch pointerup retries", async () => {
+  fsReset();
+  fsState.activation = true;
+  fsState.refuse = true;
+  fire("pointerup", ptr(1, 900, 500));
+  await settle();
+  assert.equal(fullscreenCalls.length, 1, `first attempt calls: ${fullscreenCalls.length}`);
+  fsState.refuse = false;
+  fire("pointerup", ptr(1, 900, 500));
+  await settle();
+  assert.equal(fullscreenCalls.length, 2, `calls after retry: ${fullscreenCalls.length}`);
   assert.ok(orientationLocks.includes("landscape"), `locks: ${JSON.stringify(orientationLocks)}`);
+  fsReset();
+});
+
+test("fullscreen (e): after a successful request a landscape lock is attempted", async () => {
+  fsReset();
+  fsState.activation = true;
+  fire("pointerup", ptr(1, 900, 500));
+  await settle();
+  assert.equal(fullscreenCalls.length, 1, `requestFullscreen calls: ${fullscreenCalls.length}`);
+  assert.deepEqual(orientationLocks, ["landscape"], `locks: ${JSON.stringify(orientationLocks)}`);
+  fsReset();
+});
+
+test("fullscreen (f): a mouse pointerup does not request full screen", async () => {
+  fsReset();
+  fsState.activation = true;
+  fire("pointerup", mouse(1, 900, 500));
+  await settle();
+  assert.equal(fullscreenCalls.length, 0, `requestFullscreen calls: ${fullscreenCalls.length}`);
+  fsReset();
 });
 
 // ---- Keyboard (desktop testing) ----

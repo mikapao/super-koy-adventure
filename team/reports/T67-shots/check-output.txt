@@ -1,0 +1,19 @@
+{
+ "splashText": "Click or press any key",
+ "ctxBeforeTap": "none",
+ "faderOpaque": "1",
+ "titleVisibleBefore": "none",
+ "splashGone": true,
+ "ctxAfterTap": "running",
+ "gainsMid": "[0.4]",
+ "gainsLate": "[0.4]",
+ "faderAfter": "0",
+ "devSplash": true,
+ "keyCtx": "running",
+ "titleGain": "[0.4,0.35,0.5]",
+ "titleGainAfterStart": "[0.4,0,0,0]",
+ "playing": true,
+ "gainsInStage": "[0.4,0,0,0,0.35,0.5]",
+ "stageSplash": false
+}
+logs: none

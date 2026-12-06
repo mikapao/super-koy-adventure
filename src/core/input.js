@@ -1,5 +1,6 @@
 // Input: keyboard (desktop), touch (floating joystick + buttons) and gamepad.
 // Every source feeds the same shape: { x, y, jumpPressed, jumpHeld, sprint, shoot }.
+import { requestFullscreenLandscape } from "../ui/util.js";
 const keys = new Set();
 let kbJumpQueued = false;
 // A shoot press (key down, touch down, pad button edge) is latched here until main.js takes it, so a tap
@@ -66,24 +67,15 @@ function buttonAt(target) {
   return null;
 }
 
-let fullscreenTried = false;
-function tryFullscreen() {
-  if (fullscreenTried) return;
-  fullscreenTried = true;
-  const el = document.documentElement;
-  try {
-    const p = el.requestFullscreen ? el.requestFullscreen() : null;
-    if (p && p.then) {
-      p.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); }).catch(() => {});
-    }
-  } catch (e) { /* fullscreen not allowed, ignore */ }
-}
+// T67: full screen is requested from a touch pointerup (an activation event; pointerdown is not one for touch). The
+// shared helper does nothing while already full screen, so every finger lift retries after a failure or after the
+// player left full screen. The lifted touch already did its game job on pointerdown, so nothing is pressed twice.
+window.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") requestFullscreenLandscape("pointerup"); });
 
 window.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") return;
   padActive = false;
   showTouchUi(true);
-  tryFullscreen();
   const name = buttonAt(e.target);
   if (name) {
     touch.buttons.set(e.pointerId, name);

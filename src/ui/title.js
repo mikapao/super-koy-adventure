@@ -1,4 +1,4 @@
-import { el, UI_ROOT, createMenu, requestFullscreenLandscape } from "./util.js";
+import { el, UI_ROOT, createMenu } from "./util.js";
 
 export const STAGE_INFO = [
   { id: "forest", name: "Magical Forest", emoji: "🌲" },
@@ -63,7 +63,6 @@ export function createTitle({ isUnlocked, onPlay, base = "/", getContinue = () =
     screen.append(devBtn);
   }
   screen.style.display = "none";
-  screen.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") requestFullscreenLandscape(); });
   UI_ROOT().append(screen);
 
   let panelOpen = false;

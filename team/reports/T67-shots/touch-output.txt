@@ -1,0 +1,9 @@
+{
+ "splashText": "Tap to play",
+ "fsNow": false
+}
+logs: [Super Koy] t=4725ms fullscreen: request from pointerup
+[Super Koy] t=4725ms boot: tap (pointerup), audio suspended
+[Super Koy] t=4744ms fullscreen: refused (TypeError)
+[Super Koy] t=5083ms boot: title ready, fade in
+[Super Koy] t=5832ms boot: title visible

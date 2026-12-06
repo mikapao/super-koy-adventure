@@ -9,19 +9,35 @@ export function el(tag, className, text) {
   return e;
 }
 
-// Fullscreen + landscape lock, tried once, on the first touch (browsers need a user gesture).
-let fullscreenTried = false;
-export function requestFullscreenLandscape() {
-  if (fullscreenTried) return;
-  fullscreenTried = true;
+// Fullscreen + landscape lock (T67). The one helper for the whole game.
+// Call it from an activation event only: pointerup, touchend, click or keydown (a touch pointerdown is NOT an
+// activation in Chrome, so the request would be rejected). It can be called on every tap: it does nothing while the
+// page is already full screen or a request is running, and tries again later if an earlier request failed or the
+// player left full screen. Where there is no full-screen API (iPhone Safari) it quietly does nothing.
+let fsPending = false;
+const logFs = typeof location !== "undefined" && new URLSearchParams(location.search).has("stats")
+  ? (m) => console.log(`[Super Koy] t=${Math.round(performance.now())}ms fullscreen: ${m}`)
+  : () => {};
+export function requestFullscreenLandscape(source = "") {
   try {
     const root = document.documentElement;
-    const p = root.requestFullscreen ? root.requestFullscreen() : null;
+    if (!root || !root.requestFullscreen) return false; // no API here
+    if (document.fullscreenElement || fsPending) return false;
+    // Browsers that report activation: skip a call that could only be rejected (e.g. from a touch pointerdown).
+    const ua = typeof navigator !== "undefined" ? navigator.userActivation : null;
+    if (ua && !ua.isActive) return false;
+    fsPending = true;
+    logFs(`request from ${source || "event"}`);
+    const p = root.requestFullscreen();
     if (p && p.then) {
-      p.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); })
-        .catch(() => {});
-    }
-  } catch (e) { /* not allowed here: ignore */ }
+      p.then(() => {
+        fsPending = false;
+        logFs("entered");
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
+      }).catch((e) => { fsPending = false; logFs(`refused (${e && e.name})`); });
+    } else fsPending = false;
+    return true;
+  } catch (e) { fsPending = false; return false; /* not allowed here: ignore */ }
 }
 
 export const UI_ROOT = () => document.getElementById("ui");

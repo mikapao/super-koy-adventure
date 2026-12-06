@@ -130,3 +130,5 @@
 | 2026-12-06 | T66 Coder (Sonnet) started (Continue + ?dev panel) | 65% | 79% |
 | 2026-12-06 | T66 Tester (Haiku) started | 72% | 80% |
 | 2026-12-06 | T66 tested PASS; commit | | |
+| 2026-12-07 | T67 Coder (Sonnet) started (tap-to-play, music, fullscreen) | 73% | 80% |
+| 2026-12-07 | T67 tested PASS; commit + push main | 77% | 81% |

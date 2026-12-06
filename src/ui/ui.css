@@ -58,6 +58,15 @@
 .fader .loading-star { font-size: 44px; display: inline-block; animation: loading-spin 2.2s linear infinite; }
 @keyframes loading-spin { to { transform: rotate(360deg); } }
 
+/* T67: "Tap to play" over the black fader at boot. */
+.splash { position: fixed; inset: 0; z-index: 51; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-family: system-ui, sans-serif; color: #ffe27a; cursor: pointer; transition: opacity .3s ease-out; }
+.splash.out { opacity: 0; pointer-events: none; }
+.splash-star { font-size: 64px; line-height: 1; animation: splash-pulse 2.4s ease-in-out infinite; text-shadow: 0 0 18px rgba(255, 226, 122, .7); }
+.splash-text { font-size: 30px; letter-spacing: 1px; animation: splash-fade 2.4s ease-in-out infinite; }
+@keyframes splash-pulse { 0%, 100% { transform: scale(.85); opacity: .75; } 50% { transform: scale(1.15); opacity: 1; } }
+@keyframes splash-fade { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+@media (max-height: 520px) { .splash { gap: 10px; } .splash-star { font-size: 44px; } .splash-text { font-size: 24px; } }
+
 /* T59: story scenes. Same gold / purple look as the title buttons. */
 #ui .screen.story { display: none; background: #000; overflow: hidden; z-index: 20; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 #ui .story-pics { position: absolute; inset: 0; z-index: 0; isolation: isolate; overflow: hidden; background: #000; }

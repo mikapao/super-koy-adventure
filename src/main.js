@@ -37,7 +37,8 @@ import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
 import { createMusic } from "./audio/music.js";
 import { createStageClear } from "./ui/stageClear.js";
-import { createPadEdges } from "./ui/util.js";
+import { createPadEdges, requestFullscreenLandscape } from "./ui/util.js";
+import { createSplash } from "./ui/splash.js";
 import "./ui/ui.css";
 import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER } from "./world/pieces.js";
 import { chunkSamplePieces } from "./world/chunks.js";
@@ -311,7 +312,16 @@ async function boot() {
   const nextFrames = (n) => new Promise((resolve) => { const f = () => (--n <= 0 ? resolve() : requestAnimationFrame(f)); requestAnimationFrame(f); });
   let busy = false; // a fade / load is running: taps on the menus are ignored meanwhile
 
+  // T67: the page opens black with "Tap to play". The first tap / click / key / pad A unlocks the audio and (touch only)
+  // asks for full screen inside the gesture; then the title fades in with its music.
   async function bootTitle() {
+    await createSplash({
+      onGesture: (e) => {
+        sfx.unlock();
+        if (e && e.pointerType && e.pointerType !== "mouse") requestFullscreenLandscape(e.type);
+        logT(`boot: tap (${e && e.type}), audio ${sfx.getContext() ? sfx.getContext().state : "none"}`);
+      },
+    }).wait();
     toTitle();
     await title.ready();
     logT("boot: title ready, fade in");
