@@ -21,7 +21,7 @@ export const BEAR_COLORS = {
   bone: "#eee5cd", boneShade: "#cbbf9f",
   eye: "#ff2a1c", mouth: "#3a1517", nose: "#1c1a1b", fang: "#fffaee",
   leaf: "#628f35", leafDark: "#405f26", belt: "#6b5230",
-  claw: "#2a2a2f", pad: "#413d40", scar: "#dcaf80",
+  claw: "#2a2a2f", earInner: "#c58a63", pad: "#413d40", scar: "#dcaf80",
 };
 export const BEAR_HEIGHT = 3.4; // nominal: the top of the head including the ears (about 3x Mikoy; test: 3.3 to 3.8 m)
 
@@ -176,30 +176,30 @@ export function buildBear(opts = {}) {
   // --- body: hunched torso, a heavy barrel that leans forward with a hump of back behind the shoulders ---
   const body = makePart("body", [0, 1.5, 0]);
   const T = [
-    ringH(8, 0, 1.08, -0.02, 0.66, 0.46, 0.44),
-    ringH(8, 0, 1.36, 0.0, 0.74, 0.54, 0.48),
-    ringH(8, 0, 1.78, 0.1, 0.84, 0.7, 0.54),
-    ringH(8, 0, 2.15, 0.22, 0.98, 0.72, 0.56),
-    ringH(8, 0, 2.5, 0.2, 0.98, 0.54, 0.66),
-    ringH(8, 0, 2.78, 0.3, 0.7, 0.42, 0.56),
+    ringH(12, 0, 1.08, -0.02, 0.66, 0.46, 0.44),
+    ringH(12, 0, 1.36, 0.0, 0.74, 0.54, 0.48),
+    ringH(12, 0, 1.78, 0.1, 0.84, 0.7, 0.54),
+    ringH(12, 0, 2.15, 0.22, 0.98, 0.72, 0.56),
+    ringH(12, 0, 2.5, 0.2, 0.98, 0.54, 0.66),
+    ringH(12, 0, 2.78, 0.3, 0.7, 0.42, 0.56),
   ];
   loft(body, T, (n, c) => furKey(n, c), "both");
 
   // --- legs (built on +x, mirrored for the left): thick short hex legs and a wide flat foot ---
   const legR = makePart("legR", [0.4, 1.17, 0]);
   const L = [
-    ringH(6, 0.4, 1.17, -0.02, 0.4, 0.42, 0.42),
-    ringH(6, 0.43, 0.86, 0.0, 0.42, 0.44, 0.42),
-    ringH(6, 0.43, 0.5, 0.06, 0.36, 0.38, 0.36),
-    ringH(6, 0.43, 0.26, 0.0, 0.3, 0.31, 0.31),
+    ringH(8, 0.4, 1.17, -0.02, 0.4, 0.42, 0.42),
+    ringH(8, 0.43, 0.86, 0.0, 0.42, 0.44, 0.42),
+    ringH(8, 0.43, 0.5, 0.06, 0.36, 0.38, 0.36),
+    ringH(8, 0.43, 0.26, 0.0, 0.3, 0.31, 0.31),
   ];
   loft(legR, L, (n, c) => furKey(n, c));
   const fy = (ry) => 0.02 + 0.866 * ry; // keep every foot ring's flat bottom at y = 0.02
   const F = [
-    ringA(6, [0.43, fy(0.17), -0.42], [0, 0, 1], 0.23, 0.17),
-    ringA(6, [0.43, fy(0.15), -0.1], [0, 0, 1], 0.34, 0.15),
-    ringA(6, [0.43, fy(0.1), 0.22], [0, 0, 1], 0.34, 0.1),
-    ringA(6, [0.43, fy(0.07), 0.32], [0, 0, 1], 0.26, 0.07),
+    ringA(8, [0.43, fy(0.17), -0.42], [0, 0, 1], 0.23, 0.17),
+    ringA(8, [0.43, fy(0.15), -0.1], [0, 0, 1], 0.34, 0.15),
+    ringA(8, [0.43, fy(0.1), 0.22], [0, 0, 1], 0.34, 0.1),
+    ringA(8, [0.43, fy(0.07), 0.32], [0, 0, 1], 0.26, 0.07),
   ];
   loft(legR, F, (n, c) => furKey(n, c), "both");
 
@@ -208,7 +208,7 @@ export function buildBear(opts = {}) {
   const S = [0.9, 2.4, 0.2];
   const armDir = norm([0.5, -0.8, 0.36]);
   const armAt = (t) => add(S, mul(armDir, t));
-  const A = [[-0.15, 0.4], [0.2, 0.44], [0.68, 0.41], [1.12, 0.34], [1.38, 0.26], [1.55, 0.33], [1.7, 0.2]].map(([t, r]) => ringA(6, armAt(t), armDir, r, r * 0.92, [0, 0, 1]));
+  const A = [[-0.15, 0.4], [0.2, 0.44], [0.68, 0.41], [1.12, 0.34], [1.38, 0.26], [1.55, 0.33], [1.7, 0.2]].map(([t, r]) => ringA(8, armAt(t), armDir, r, r * 0.92, [0, 0, 1]));
   loft(armR, A, (n, c) => furKey(n, c), "end");
 
   // --- tail: a stubby wedge peeking out behind ---
@@ -230,13 +230,13 @@ export function buildBear(opts = {}) {
 
   // ===== Pass 2: skull helmet, snout, jaw, fangs, ears =====
   const SK = [
-    ringY(8, 0, 2.97, -0.2, 0.26, 0.26, 0.2),
-    ringY(8, 0, 3.0, 0.0, 0.4, 0.38, 0.3),
-    ringY(8, 0, 3.0, 0.26, 0.54, 0.4, 0.32),
-    ringY(8, 0, 2.94, 0.5, 0.44, 0.4, 0.3),
-    ringY(8, 0, 2.84, 0.68, 0.37, 0.3, 0.26),
-    ringY(8, 0, 2.78, 0.82, 0.31, 0.24, 0.2),
-    ringY(8, 0, 2.75, 0.94, 0.19, 0.12, 0.1),
+    ringY(12, 0, 2.97, -0.2, 0.26, 0.26, 0.2),
+    ringY(12, 0, 3.0, 0.0, 0.4, 0.38, 0.3),
+    ringY(12, 0, 3.0, 0.26, 0.54, 0.4, 0.32),
+    ringY(12, 0, 2.94, 0.5, 0.44, 0.4, 0.3),
+    ringY(12, 0, 2.84, 0.68, 0.37, 0.3, 0.26),
+    ringY(12, 0, 2.78, 0.82, 0.31, 0.24, 0.2),
+    ringY(12, 0, 2.75, 0.94, 0.19, 0.12, 0.1),
   ];
   if (pass >= 2) {
     // bone on top and sides, dark inner mouth on the underside of the snout; the nose tip is black
@@ -245,15 +245,17 @@ export function buildBear(opts = {}) {
     const earDir = norm([0.55, 0.8, -0.15]);
     const earBase = [0.5, 3.25, -0.3];
     const earAt = (t) => add(earBase, mul(earDir, t));
-    const ear = [ringA(6, earAt(-0.03), earDir, 0.19, 0.19, [0, 0, 1]), ringA(6, earAt(0.09), earDir, 0.17, 0.17, [0, 0, 1])];
+    const ear = [ringA(8, earAt(-0.03), earDir, 0.19, 0.19, [0, 0, 1]), ringA(8, earAt(0.05), earDir, 0.185, 0.185, [0, 0, 1]), ringA(8, earAt(0.1), earDir, 0.14, 0.14, [0, 0, 1])];
     const earT = makePart("ear", [0, 0, 0]);
-    loftApex(earT, ear, earAt(0.17), (n, c) => furKey(n, c));
+    loftApex(earT, ear, earAt(0.15), (n, c) => furKey(n, c));
+    // inner ear: a pale-tan face on the front of the dome
+    patch(earT, add(earAt(0.06), mul(norm([0.1, -0.1, 1]), 0.13)), norm([0.1, -0.1, 1]), [1, 0.3, 0], 0.1, 0.1, 0.0, "earInner", 0, 8);
     head.tris.push(...earT.tris, ...mirrorTris(earT.tris));
 
     // lower jaw: hinged at the back of the cheeks, hanging open about 28 degrees
     const ang = (28 * Math.PI) / 180, jd = [0, -Math.sin(ang), Math.cos(ang)];
     const jh = [0, 2.68, 0.17];
-    const J = [[0, 0.36, 0.22], [0.25, 0.36, 0.2], [0.5, 0.32, 0.17], [0.68, 0.26, 0.14]].map(([t, a, b]) => ringA(6, add(jh, mul(jd, t)), jd, a, b));
+    const J = [[0, 0.36, 0.22], [0.25, 0.36, 0.2], [0.5, 0.32, 0.17], [0.68, 0.26, 0.14]].map(([t, a, b]) => ringA(8, add(jh, mul(jd, t)), jd, a, b));
     loft(jaw, J, (n, c) => (n[1] > 0.4 ? "mouth" : furKey(n, c)), "end", "furDark");
     const jv = J[0].v;
     const jtop = (t, x, h) => add(add(add(jh, mul(jd, t)), mul(jv, h)), [x, 0, 0]);
@@ -267,7 +269,7 @@ export function buildBear(opts = {}) {
   }
   if (pass >= 4) {
     // eye sockets: a dark hexagon on the front-top of the skull with a glowing red diamond on it
-    const f = faceOf(SK, 3, 1);
+    const f = faceOf(SK, 3, 2);
     const toward = norm(add(f.n, [0, 0.05, 0.55])); // turned to look more forward than the facet
     const eyeT = makePart("eye", [0, 0, 0]);
     patch(eyeT, f.c, f.n, f.u, 0.15, 0.13, 0.012, "mouth", 0.2, 6);
@@ -324,8 +326,8 @@ export function buildBear(opts = {}) {
     };
     scarOn(body, T, 3, 0, 0.7, 0.24, 0.025);
     scarOn(body, T, 2, 0, 0.55, 0.2, 0.022);
-    scarOn(body, T, 3, 3, -0.6, 0.24, 0.025);
-    scarOn(body, T, 2, 4, 0.6, 0.2, 0.022);
+    scarOn(body, T, 3, 5, -0.6, 0.24, 0.025);
+    scarOn(body, T, 2, 6, 0.6, 0.2, 0.022);
     const fa = faceOf(A, 1, 0);
     const ta = makePart("tmp", [0, 0, 0]);
     patch(ta, fa.c, fa.n, fa.u, 0.22, 0.025, 0.02, "scar", 0.35, 4);

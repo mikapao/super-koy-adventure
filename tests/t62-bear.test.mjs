@@ -20,8 +20,8 @@ test("part names and joint pivots", () => {
   }
 });
 
-test("triangle budget: 700-1100 in total, leaf skirt under 80", () => {
-  assert.ok(model.tris >= 700 && model.tris <= 1100, "tris " + model.tris);
+test("triangle budget: 1100-1200 in total (T63), leaf skirt under 80", () => {
+  assert.ok(model.tris >= 1100 && model.tris <= 1200, "tris " + model.tris);
   const skirt = model.parts.find((p) => p.name === "skirt");
   assert.ok(skirt.positions.length / 9 < 80, "skirt tris " + skirt.positions.length / 9);
   assert.equal(model.tris, faces.length);
