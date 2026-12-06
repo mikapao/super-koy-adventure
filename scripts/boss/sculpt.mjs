@@ -45,18 +45,18 @@ const ARM = { sh: [0.86, 2.3, -0.06], el: [1.17, 1.84, -0.14], wr: [1.5, 1.32, 0
 const LEG = { hip: [0.46, 1.08, -0.2], knee: [0.49, 0.56, 0.05], ankle: [0.48, 0.2, -0.1], foot: [0.48, 0.1, 0.02] };
 const bodyPrims = [
   P("torso", squashed(roundCone([0, 1.18, -0.11], [0, 2.12, -0.04], 0.62, 0.74), [0, 1.6, -0.08], [1, 1, 0.74]), 0.1),
-  P("belly", ellipsoid([0, 1.62, 0.16], [0.55, 0.46, 0.44]), 0.2),
+  P("belly", ellipsoid([0, 1.62, 0.16], [0.55, 0.46, 0.44]), 0.12),
   P("pelvis", ellipsoid([0, 1.12, -0.18], [0.64, 0.34, 0.52]), 0.25),
   P("back", ellipsoid([0, 2.0, -0.24], [0.6, 0.6, 0.38]), 0.25),
-  P("pec", ellipsoid([0.3, 2.12, 0.2], [0.34, 0.2, 0.3]), 0.12),
+  P("pec", ellipsoid([0.3, 2.12, 0.2], [0.34, 0.2, 0.3]), 0.06),
   P("trap", ellipsoid([0.4, 2.52, -0.1], [0.4, 0.27, 0.34]), 0.2),
   P("hump", ellipsoid([0, 2.55, -0.15], [0.38, 0.32, 0.32]), 0.2),
   P("neck", roundCone([0, 2.3, 0.1], H([0, 2.6, 0.36]), 0.42, 0.4), 0.15),
-  P("head", hd(ellipsoid([0, 2.74, 0.44], [0.42, 0.32, 0.42])), 0.1),
-  P("cheek", hd(ellipsoid([0.3, 2.62, 0.6], [0.18, 0.2, 0.28])), 0.1),
-  P("throat", hd(roundCone([0, 2.3, 0.15], [0, 2.48, 0.58], 0.42, 0.28)), 0.12),
-  P("earStem", hd(roundCone([0.2, 3.05, 0.25], [0.36, 3.27, 0.15], 0.06, 0.07)), 0.04),
-  P("ear", hd(ellipsoid([0.37, 3.28, 0.15], [0.13, 0.13, 0.09], frame([0, 1, 0], norm([0.35, 0, 1])))), 0.04),
+  P("head", hd(ellipsoid([0, 2.8, 0.3], [0.42, 0.3, 0.36])), 0.1),
+  P("cheek", hd(ellipsoid([0.3, 2.7, 0.42], [0.17, 0.19, 0.22])), 0.1),
+  P("throat", hd(roundCone([0, 2.3, 0.15], [0, 2.45, 0.42], 0.4, 0.26)), 0.12),
+  P("earStem", hd(roundCone([0.2, 3.05, 0.25], [0.375, 3.3, 0.14], 0.06, 0.07)), 0.04),
+  P("ear", hd(ellipsoid([0.385, 3.32, 0.14], [0.13, 0.13, 0.09], frame([0, 1, 0], norm([0.35, 0, 1])))), 0.04),
   P("deltoid", ellipsoid([0.75, 2.3, -0.08], [0.26, 0.27, 0.29]), 0.12),
   P("upperArm", roundCone(ARM.sh, ARM.el, 0.22, 0.2), 0.1),
   P("forearm", roundCone(ARM.el, ARM.wr, 0.24, 0.17), 0.1),
@@ -66,7 +66,7 @@ const bodyPrims = [
   P("thighBulge", ellipsoid([0.47, 0.86, -0.12], [0.29, 0.32, 0.38]), 0.1),
   P("shin", roundCone(LEG.knee, LEG.ankle, 0.25, 0.22), 0.1),
   P("foot", ellipsoid(LEG.foot, [0.25, 0.16, 0.42]), 0.08),
-  P("tail", ellipsoid([0, 1.17, -0.8], [0.13, 0.19, 0.11]), 0.06),
+  P("tail", ellipsoid([0, 1.14, -0.68], [0.13, 0.19, 0.09]), 0.06),
 ];
 const SOLE_Y = 0.012;
 const body = makeShape(bodyPrims, [], [(x, y) => SOLE_Y - y]);
@@ -84,14 +84,15 @@ const SOCKET = { c: [0.2, 3.06, 0.8], r: [0.13, 0.08, 0.1], F: (() => {
   const Z = norm([0.5, 0.12, 1]), X0 = norm([1, 0.38, -0.3]), X = norm(sub(X0, mul(Z, dot(X0, Z))));
   return [X, cross(Z, X), Z];
 })() };
-const NOSE = [0, 2.99, 1.29];
+const NOSE = [0, 2.94, 1.07];
 const SKULL_BOTTOM = (z) => 2.8 - 0.18 * Math.max(0, z - 0.8); // the flat underside dips toward the snout tip (upper lip)
 const skullLocal = makeShape([
-  P("bone", ellipsoid([0, 3.1, 0.35], [0.45, 0.29, 0.46]), 0.1),
+  P("bone", ellipsoid([0, 3.1, 0.33], [0.45, 0.325, 0.44]), 0.1), // domed crown
   P("bone", roundCone([0.05, 3.17, 0.8], [0.36, 3.21, 0.6], 0.075, 0.07), 0.05), // brow ridge
   P("bone", roundCone([0.3, 2.94, 0.86], [0.45, 2.96, 0.42], 0.07, 0.09), 0.06), // cheekbone
   P("bone", ellipsoid([0.4, 2.9, 0.5], [0.1, 0.12, 0.22]), 0.06), // cheek plate
-  P("bone", roundCone([0, 3.02, 0.72], [0, 2.95, 1.23], 0.24, 0.14), 0.1), // snout: a long roaring muzzle
+  P("bone", roundCone([0, 2.99, 0.7], [0, 2.9, 1.0], 0.24, 0.135), 0.1), // snout: the bridge slopes down to the nose
+  P("bone", ellipsoid([0.1, 2.83, 0.86], [0.11, 0.08, 0.18]), 0.06), // upper jaw rim (maxilla): the canines root in it
 ], [
   { d: ellipsoid(SOCKET.c, SOCKET.r, SOCKET.F), k: 0.015, label: "socket" },
   { d: ellipsoid(NOSE, [0.1, 0.07, 0.09]), k: 0.015, label: "nasal" },
@@ -100,13 +101,13 @@ const placed = (shape) => ({ ...shape, field: hd(shape.field), label: (x, y, z, 
 const skull = placed(skullLocal);
 
 // ---- lower jaw: open about 30 degrees, a mouth scoop carved into its top, the tongue lying in it ----
-const JAW = { hinge: [0, 2.62, 0.42], tip: [0, 2.2, 1.02] }; // open about 35 degrees
+const JAW = { hinge: [0, 2.72, 0.32], tip: [0, 2.38, 0.88] }; // hinged under the ear, angled down about 30 degrees
 const jawLocal = makeShape([
-  P("jaw", roundCone(JAW.hinge, JAW.tip, 0.27, 0.155), 0.1),
+  P("jaw", roundCone(JAW.hinge, JAW.tip, 0.25, 0.135), 0.1),
 ], [
-  { d: roundCone([0, 2.77, 0.44], [0, 2.38, 1.01], 0.19, 0.075), k: 0.03, label: "mouth" },
+  { d: roundCone([0, 2.86, 0.36], [0, 2.53, 0.88], 0.18, 0.065), k: 0.03, label: "mouth" },
 ], [], [
-  P("tongue", ellipsoid([0, 2.44, 0.78], [0.13, 0.05, 0.23], frame([0, 1, 0.65], [0, -0.65, 1])), 0.03),
+  P("tongue", ellipsoid([0, 2.58, 0.68], [0.13, 0.05, 0.23], frame([0, 1, 0.65], [0, -0.65, 1])), 0.03),
 ]);
 const jaw = placed(jawLocal);
 
@@ -159,7 +160,7 @@ const piece = (part, key) => (a, b, c, out) => { // `out`: outward direction (or
 };
 
 log("sculpting (cell " + CELL + " m)");
-const BODY_HALF = Number(process.env.BODY_HALF || 1150);
+const BODY_HALF = Number(process.env.BODY_HALF || 950);
 const bodyFaces = sculpt(body, { min: [0, -0.02, -1.1], max: [1.85, 3.95, 1.6] }, CELL, BODY_HALF, { name: "body", lambda: 0.02 });
 const skullFaces = sculpt(skull, { min: H([0, 2.6, -0.15]), max: H([0.6, 3.45, 1.5]) }, CELL * 0.75, Number(process.env.SKULL_HALF || 160), { name: "skull", lambda: 0.02 });
 const jawFaces = sculpt(jaw, { min: H([0, 1.95, 0.1]), max: H([0.45, 2.95, 1.35]) }, CELL * 0.75, Number(process.env.JAW_HALF || 110), { name: "jaw", lambda: 0.02 });
@@ -189,7 +190,7 @@ for (const f of bodyFaces) {
   let key = furKey(lab, n, c);
   // the back of the mouth, between the jaw and the skull
   const cl = Hi(c);
-  if ((lab === "head" || lab === "cheek" || lab === "throat") && Math.abs(cl[0]) < 0.17 && cl[1] > 2.5 && cl[1] < 2.8 && cl[2] > 0.6 && n[2] > 0.2) key = "mouth";
+  if ((lab === "head" || lab === "cheek" || lab === "throat") && Math.abs(cl[0]) < 0.17 && cl[1] > 2.5 && cl[1] < 2.85 && cl[2] > 0.42 && n[2] > 0.2) key = "mouth";
   half.push({ v: f.v, part: PART_OF[lab], key, lab });
 }
 for (const f of skullFaces) {
@@ -197,7 +198,7 @@ for (const f of skullFaces) {
   const lab = skull.label(...c, 0.012), cl = Hi(c);
   let key = n[1] > -0.25 ? "bone" : "boneShade";
   if (lab === "socket") key = "socket";
-  else if (lab === "nasal" || cl[2] > 1.34) key = "nose"; // the nasal opening and the black nose tip
+  else if (lab === "nasal" || cl[2] > 1.12) key = "nose"; // the nasal opening and the black nose tip
   else if (n[1] < -0.6 && cl[2] > 0.55 && Math.abs(cl[0]) < 0.22) key = "palate"; // the roof of the mouth seen through the open jaw
   half.push({ v: f.v, part: "head", key });
 }
@@ -246,10 +247,14 @@ function fang(part, base, dir, w, L, sides = 4, bend = [0, 0, 0]) {
   }
 }
 XF = H;
-fang("head", [0.14, SKULL_BOTTOM(1.12) + 0.05, 1.12], [0, -1, 0.08], 0.05, 0.28, 4, [0, 0, -0.03]); // upper canines
-for (const [x, z] of [[0.03, 1.25], [0.07, 1.23], [0.105, 1.19]]) fang("head", [x, SKULL_BOTTOM(z) + 0.035, z], [0, -1, 0], 0.022, 0.075, 3);
-fang("jaw", [0.11, 2.33, 0.9], [0, 1, 0.4], 0.04, 0.2, 4, [0, 0, -0.02]); // lower canines
-for (const [x, z] of [[0.035, 0.99], [0.075, 0.96]]) fang("jaw", [x, 2.29, z], [0, 1, 0.5], 0.02, 0.065, 3);
+// Every tooth is rooted: its base is found by a ray onto the jaw it grows from and sunk 4 cm into it (owner fix round 2),
+// so no gap shows from any side; upper teeth belong to the head (skull), lower teeth to the jaw part.
+const upperRoot = (x, z, sink = 0.04) => { const h = hit(skullLocal.field, [x, 2.4, z], [0, 1, 0]); if (!h) throw new Error("no upper jaw at " + x + "," + z); return add(h, [0, sink, 0]); };
+const lowerRoot = (x, z, sink = 0.04) => { const h = hit(jawLocal.field, [x, 2.9, z], [0, -1, 0]); if (!h) throw new Error("no lower jaw at " + x + "," + z); return sub(h, [0, sink, 0]); };
+fang("head", upperRoot(0.12, 0.92), [0, -1, 0.08], 0.05, 0.31, 4, [0, 0, -0.03]); // upper canines
+for (const [x, z] of [[0.03, 1.02], [0.065, 1.0], [0.095, 0.97]]) fang("head", upperRoot(x, z, 0.03), [0, -1, 0], 0.022, 0.105, 3);
+fang("jaw", lowerRoot(0.1, 0.78, 0.07), [0, 1, 0.35], 0.04, 0.27, 4, [0, 0, -0.02]); // lower canines
+for (const [x, z] of [[0.035, 0.86], [0.07, 0.84]]) fang("jaw", lowerRoot(x, z, 0.03), [0, 1, 0.45], 0.02, 0.095, 3);
 XF = null;
 
 // ---- claws: curved charcoal wedges ----
@@ -338,9 +343,9 @@ const BELT_Y = 1.38;
     for (let s = 0; s < 2; s++) { e(A[s], B[s], B[s + 1], { inside: mid }); e(A[s], B[s + 1], A[s + 1], { inside: mid }); }
   }
 }
-{ // 12 broad leaves hanging from the belt: a wide top under the belt, widest a quarter down, a pointed tip, a raised
-  // midrib. The front (k = 0) and back (k = 6) leaves sit on the seam, so only their +x half is built here.
-  const NL = 12, WT = (18 * Math.PI) / 180, WS = (20 * Math.PI) / 180;
+{ // 10 broad leaves hanging from the belt: a wide top under the belt, widest a quarter down, a pointed tip, a raised
+  // midrib. The front (k = 0) and back (k = 5) leaves sit on the seam, so only their +x half is built here.
+  const NL = 10, WT = (20 * Math.PI) / 180, WS = (23 * Math.PI) / 180; // 10 leaves: none sits square on the hip
   const maxR = (phi, y0, y1) => { let r = 0; for (let y = y0; y >= y1 - 1e-9; y -= 0.04) r = Math.max(r, radiusAt(phi, y)); return r; };
   for (let k = 0; k <= NL / 2; k++) {
     const phi = (2 * Math.PI * k) / NL;
@@ -350,7 +355,7 @@ const BELT_Y = 1.38;
     const rTop = radiusAt(phi, topY) + off, rSide = maxR(phi, topY, sideY) + off + 0.005, rTip = Math.max(radiusAt(phi, tipY) ?? 0, rSide - off - 0.2) + off + 0.03; // drapes in under the hips
     const Tc = ringPt(phi, rTop + 0.01, topY), B = ringPt(phi, rTip, tipY);
     const M = ringPt(phi, (rSide + rTop) / 2 + 0.04, sideY + 0.03); // the raised midrib
-    const ws = k === 3 ? WS * 0.8 : WS; // the hip leaf is a little narrower so it hangs close to the thigh in profile
+    const ws = WS;
     const sideAt = (s) => [ringPt(phi + s * WT, rTop, topY), ringPt(phi + s * ws, rSide, sideY)]; // [top corner, side point]
     const inside = ringPt(phi, 0, (topY + tipY) / 2);
     const key = k % 2 ? "leafDark" : "leaf"; // the side leaves (odd, on top) are the darker green

@@ -191,6 +191,65 @@ test("the rounded ears stick out above the skull and do not clip into it", () =>
   assert.ok(earTop > skullTop - 0.02, "the ears reach about the top of the skull or above it: " + earTop + " vs " + skullTop);
 });
 
+// distance from point p to triangle abc
+function distTri(p, [a, b, c]) {
+  const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot(ab, ap), d2 = dot(ac, ap);
+  let q;
+  if (d1 <= 0 && d2 <= 0) q = a;
+  else {
+    const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
+    const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
+    const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    if (d3 >= 0 && d4 <= d3) q = b;
+    else if (d6 >= 0 && d5 <= d6) q = c;
+    else if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); q = [a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v]; }
+    else if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); q = [a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w]; }
+    else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); q = [b[0] + (c[0] - b[0]) * w, b[1] + (c[1] - b[1]) * w, b[2] + (c[2] - b[2]) * w]; }
+    else { const den = 1 / (va + vb + vc), v = vb * den, w = vc * den; q = [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w]; }
+  }
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+test("T65 owner: every fang is rooted in its own jaw (no floating teeth) and moves with it", () => {
+  // split the fang-coloured faces into separate teeth (faces sharing a vertex belong to the same tooth)
+  const fangFaces = faces.filter((f) => keyOf(f.color) === "fang");
+  const key = (v) => v.map((x) => Math.round(x * 1e4)).join();
+  const parent = fangFaces.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const owner = new Map();
+  fangFaces.forEach((f, i) => f.v.forEach((v) => { const k = key(v); if (owner.has(k)) parent[find(i)] = find(owner.get(k)); else owner.set(k, i); }));
+  const teeth = new Map();
+  fangFaces.forEach((f, i) => { const r = find(i); if (!teeth.has(r)) teeth.set(r, []); teeth.get(r).push(f); });
+  assert.ok(teeth.size >= 14, "teeth found: " + teeth.size); // 2 + 6 upper, 2 + 4 lower
+  // the closed surfaces the teeth grow from: the skull helmet (head) and the lower jaw sculpt (jaw)
+  const k = (f) => keyOf(f.color);
+  const skull = faces.filter((f) => f.part === "head" && ["bone", "boneShade", "socket", "nose", "palate"].includes(k(f))).map((f) => f.v);
+  const jawSolid = faces.filter((f) => f.part === "jaw" && k(f) !== "fang").map((f) => f.v);
+  let upper = 0, lower = 0;
+  for (const tooth of teeth.values()) {
+    const part = tooth[0].part;
+    assert.ok(tooth.every((f) => f.part === part), "a tooth is split over parts");
+    assert.ok(part === "head" || part === "jaw", "tooth on part " + part);
+    const solid = part === "head" ? skull : jawSolid;
+    if (part === "head") upper++; else lower++;
+    // the root: the vertices farthest from the tip (the tip is the vertex farthest from the tooth's centroid)
+    const verts = [...new Map(tooth.flatMap((f) => f.v).map((v) => [key(v), v])).values()];
+    const cen = verts.reduce((s, v) => s.map((x, i) => x + v[i] / verts.length), [0, 0, 0]);
+    const tip = verts.reduce((b, v) => (Math.hypot(...v.map((x, i) => x - cen[i])) > Math.hypot(...b.map((x, i) => x - cen[i])) ? v : b));
+    const dTip = (v) => Math.hypot(...v.map((x, i) => x - tip[i]));
+    const far = Math.max(...verts.map(dTip));
+    const root = verts.filter((v) => dTip(v) > far * 0.8);
+    assert.ok(root.length >= 3, "root ring found");
+    for (const v of root) {
+      const ok = inside(v, solid) || Math.min(...solid.map((t) => distTri(v, t))) <= 0.01;
+      assert.ok(ok, part + " tooth root vertex " + v.map((x) => x.toFixed(3)) + " is not in its jaw");
+    }
+  }
+  assert.ok(upper >= 8 && lower >= 6, "upper " + upper + ", lower " + lower);
+});
+
 test("glb export parses: header, JSON chunk, buffer lengths", () => {
   const glb = buildGlb(model);
   assert.equal(glb.readUInt32LE(0), 0x46546c67, "magic glTF");

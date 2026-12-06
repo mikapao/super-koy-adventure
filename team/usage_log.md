@@ -123,3 +123,5 @@
 | 2026-12-06 | T65 Coder (Opus) started (bear sculpted rebuild) | 21% | 73% |
 | 2026-12-06 | T65 review 1: head fix round (Opus) | 44% | 76% |
 | 2026-12-06 | T65 checkpoint commit | | |
+| 2026-12-06 | T65 owner fix round 2 (Opus) | 51% | 77% |
+| 2026-12-06 | T65 fix round 2 commit | | |

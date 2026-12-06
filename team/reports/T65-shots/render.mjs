@@ -4,7 +4,8 @@
 // The viewer also shows Mikoy for scale; she stands well to the side, so each view is cropped to the bear.
 // Needs the dev server: npm run dev -- --port 5180 --strictPort
 //   node team/reports/T65-shots/render.mjs <outDir>      e.g. team/reports/T65-shots/pass1
-// Writes <view>.png (bear crop, 2x) for the 8 views and compare.png.
+// Writes <view>.png (bear crop, 2x) for the 8 views and compare.png, plus closeup.png: the head at 3x device pixels
+// from the front, in profile (right) and at 3/4 (q45), each panel 2.0 m wide x 1.6 m tall around the head.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -82,6 +83,29 @@ try {
     g.strokeStyle = "#999"; g.beginPath(); g.moveTo(0, PH * 2 + 0.5); g.lineTo(PW * 4, PH * 2 + 0.5); g.stroke();
     return { sheet: cv.toDataURL("image/png").split(",")[1], crops };
   })()`);
+  // close-up of the head: re-capture three views at 3x device pixels
+  const CU = ["front", "right", "q45"], CX = { front: 0, right: 0.3, q45: -0.2 }, DPR = 3;
+  await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: DPR, mobile: false });
+  const cshots = {};
+  for (const view of CU) {
+    await send("Page.navigate", { url: `${base}/?model=bear&view=${view}` });
+    for (let i = 0; i < 200; i++) { await sleep(150); try { if (await ev("!!(window.skaBear && window.skaBear.ready)")) break; } catch (e) { /* loading */ } }
+    await sleep(2000);
+    cshots[view] = (await send("Page.captureScreenshot", { format: "png" })).result.data;
+  }
+  const cu = await ev(`(async () => {
+    const shots = ${JSON.stringify(cshots)}, CU = ${JSON.stringify(CU)}, CX = ${JSON.stringify(CX)};
+    const PXM = ${PXM} * ${DPR}, BX = ${BEAR_X} * ${DPR}, FY = ${FEET_Y} * ${DPR}, PWm = 2.0, PHm = 1.6, OUT = 600;
+    const cv = document.createElement("canvas"); cv.width = OUT * 3; cv.height = OUT * PHm / PWm;
+    const g = cv.getContext("2d"); g.fillStyle = "#ececea"; g.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 3; i++) {
+      const img = new Image(); img.src = "data:image/png;base64," + shots[CU[i]]; await img.decode();
+      const sx = BX + (CX[CU[i]] - PWm / 2) * PXM, sy = FY - 3.7 * PXM;
+      g.drawImage(img, sx, sy, PWm * PXM, PHm * PXM, i * OUT, 0, OUT, OUT * PHm / PWm);
+    }
+    return cv.toDataURL("image/png").split(",")[1];
+  })()`);
+  writeFileSync(join(outDir, "closeup.png"), Buffer.from(cu, "base64"));
   writeFileSync(join(outDir, "compare.png"), Buffer.from(out.sheet, "base64"));
   for (const [v, d] of Object.entries(out.crops)) writeFileSync(join(outDir, v + ".png"), Buffer.from(d, "base64"));
   console.log(`wrote compare.png + 8 views to ${outDir} (bear ${tris} tris)`);
