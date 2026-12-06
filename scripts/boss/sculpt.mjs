@@ -368,6 +368,75 @@ const BELT_Y = 1.38;
     }
   }
 }
+{ // owner fix round 3: the leaves and the belt never pass through the hips or legs. The flat leaf triangles span the
+  // curved thighs and the crotch, so their vertices are pushed out sideways (along the body's outward direction, kept level) until every
+  // sample on every skirt triangle lies outside the baked body surface (the decimated fur mesh, both halves) with a
+  // small gap. Vertices are shared arrays, so a whole leaf moves together; seam vertices stay on x = 0.
+  const GAP = 0.008;
+  const furHalf = half.filter((f) => ["body", "armR", "legR", "tail"].includes(f.part) && ["fur", "furDark", "tail"].includes(f.key)).map((f) => f.v);
+  const solid = [...furHalf, ...furHalf.map((v) => v.map((p) => [-p[0], p[1], p[2]]))];
+  const lo = 0.25, hi = 1.55; // only the body near the skirt matters
+  const near = solid.filter((t) => t.some((p) => p[1] > lo && p[1] < hi));
+  const insideMesh = (p) => { // odd number of crossings along +x
+    let n = 0;
+    for (const [a, b, c] of near) {
+      const e1 = sub(b, a), e2 = sub(c, a), d = [1, 0.0001, 0.0002], h = cross(d, e2), det = dot(e1, h);
+      if (Math.abs(det) < 1e-12) continue;
+      const s = sub(p, a), u = dot(s, h) / det;
+      if (u < 0 || u > 1) continue;
+      const q = cross(s, e1), v = dot(d, q) / det;
+      if (v < 0 || u + v > 1) continue;
+      if (dot(e2, q) / det > 0) n++;
+    }
+    return n % 2 === 1;
+  };
+  const distTri = (p, [a, b, c]) => { // distance from p to triangle abc
+    const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0) return len(ap);
+    const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3) return len(bp);
+    const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6) return len(cp);
+    const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) return len(sub(ap, mul(ab, d1 / (d1 - d3))));
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) return len(sub(ap, mul(ac, d2 / (d2 - d6))));
+    if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return len(sub(bp, mul(sub(c, b), (d4 - d3) / (d4 - d3 + d5 - d6))));
+    const den = 1 / (va + vb + vc);
+    return len(sub(ap, add(mul(ab, vb * den), mul(ac, vc * den))));
+  };
+  const skirtFaces = half.filter((f) => f.part === "skirt");
+  const BARY = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5],
+    [2 / 3, 1 / 6, 1 / 6], [1 / 6, 2 / 3, 1 / 6], [1 / 6, 1 / 6, 2 / 3]];
+  let it = 0, bad = 0;
+  for (; it < 40; it++) {
+    const push = new Map(); // vertex array -> outward push vector (largest needed)
+    bad = 0;
+    for (const f of skirtFaces) {
+      for (const w of BARY) {
+        const p = add(add(mul(f.v[0], w[0]), mul(f.v[1], w[1])), mul(f.v[2], w[2]));
+        let d = Infinity;
+        for (const t of near) { const x = distTri(p, t); if (x < d) d = x; }
+        const inn = insideMesh(p);
+        if (!inn && d >= GAP) continue;
+        bad++;
+        const need = (inn ? d + GAP : GAP - d) + 0.002;
+        const g0 = gradient(body.field, p), g = norm([g0[0], 0, g0[2]]); // pushed sideways only: the leaves keep hanging
+        for (let i = 0; i < 3; i++) {
+          if (w[i] === 0) continue;
+          const v = f.v[i], amt = need * Math.min(1, w[i] * 1.5);
+          const cur = push.get(v);
+          if (!cur || cur.amt < amt) push.set(v, { amt, g });
+        }
+      }
+    }
+    if (!bad) break;
+    for (const [v, { amt, g }] of push) {
+      v[0] += g[0] * amt; v[1] += g[1] * amt; v[2] += g[2] * amt;
+      if (Math.abs(v[0] - g[0] * amt) < 1e-12) v[0] = 0; // a seam vertex stays on the seam
+    }
+  }
+  log(`  skirt clearance: ${it} passes, ${bad} samples still inside the body`);
+}
 
 // ---- fur tufts: chunky wedges lying along the shoulder ridge, pointing back and down like fur ----
 for (const [o, out, flow] of [

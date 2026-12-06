@@ -250,6 +250,26 @@ test("T65 owner: every fang is rooted in its own jaw (no floating teeth) and mov
   assert.ok(upper >= 8 && lower >= 6, "upper " + upper + ", lower " + lower);
 });
 
+test("T65 owner round 3: the leaf skirt and belt never pass through the hips or legs (<= 1 cm)", () => {
+  const k = (f) => keyOf(f.color);
+  // the body surface: one closed fur surface over torso, arms, legs and tail (claws, pads and teeth left out)
+  const solid = faces.filter((f) => ["body", "armL", "armR", "legL", "legR", "tail"].includes(f.part) && ["fur", "furDark", "tail", "scar"].includes(k(f))).map((f) => f.v);
+  const skirt = faces.filter((f) => f.part === "skirt");
+  assert.ok(skirt.filter((f) => ["leaf", "leafDark"].includes(k(f))).length >= 60, "leaf faces found");
+  const pts = [];
+  for (const f of skirt) {
+    pts.push(...f.v);
+    pts.push(f.v.reduce((s, v) => s.map((x, i) => x + v[i] / 3), [0, 0, 0])); // the centroid
+  }
+  const bad = [];
+  for (const p of pts) {
+    if (!inside(p, solid)) continue;
+    const d = Math.min(...solid.map((t) => distTri(p, t)));
+    if (d > 0.01) bad.push(p.map((x) => x.toFixed(3)).join(",") + " (" + (d * 100).toFixed(1) + " cm deep)");
+  }
+  assert.equal(bad.length, 0, bad.length + " skirt points inside the body, e.g. " + bad.slice(0, 5).join("; "));
+});
+
 test("glb export parses: header, JSON chunk, buffer lengths", () => {
   const glb = buildGlb(model);
   assert.equal(glb.readUInt32LE(0), 0x46546c67, "magic glTF");
