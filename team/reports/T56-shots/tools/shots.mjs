@@ -18,8 +18,8 @@ const tOf = (x, z) => { let best = Infinity, bt = 0; for (const s of segs) { con
 const at = (t) => { for (const s of segs) if (t <= s.t + s.len) { const u = (t - s.t) / s.len; return { x: s.a.x + (s.b.x - s.a.x) * u, y: s.a.y + (s.b.y - s.a.y) * u, z: s.a.z + (s.b.z - s.a.z) * u }; } return rail[rail.length - 1]; };
 
 const port = 9400 + Math.floor(Math.random() * 400);
-const profile = join(process.env.TEMP || ".", "t56-chrome-" + port);
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const profile = join(process.env.TEMP || process.env.TMPDIR || "/tmp", "t56-chrome-" + port);
+const chrome = spawn((process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome")), [
   "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
   "--use-angle=swiftshader", "--window-size=960,540", "--no-first-run", "--mute-audio", "--disable-background-timer-throttling",
   "--disable-renderer-backgrounding", "about:blank",

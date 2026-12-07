@@ -12,8 +12,8 @@ const check = (name, ok, info = "") => { results.push({ name, ok: !!ok, info });
 
 async function session(w, h, fn) {
   const port = 9800 + Math.floor(Math.random() * 300);
-  const profile = join(process.env.TEMP || ".", "t59-chrome-" + port);
-  const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+  const profile = join(process.env.TEMP || process.env.TMPDIR || "/tmp", "t59-chrome-" + port);
+  const chrome = spawn((process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome")), [
     "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
     "--use-angle=swiftshader", `--window-size=${w},${h}`, "--no-first-run", "--mute-audio", "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding", "about:blank"], { stdio: "ignore" });

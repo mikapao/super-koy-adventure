@@ -8,8 +8,8 @@ import { join } from "node:path";
 const outDir = process.argv[2] || ".";
 mkdirSync(outDir, { recursive: true });
 const port = 9800 + Math.floor(Math.random() * 150);
-const profile = join(process.env.TEMP || ".", "t66test-chrome-" + port);
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe",
+const profile = join(process.env.TEMP || process.env.TMPDIR || "/tmp", "t66test-chrome-" + port);
+const chrome = spawn((process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome")),
   ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
    "--use-angle=swiftshader", "--window-size=1280,720", "--no-first-run", "--mute-audio",
    "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });

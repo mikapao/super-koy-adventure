@@ -17,10 +17,10 @@ const PXM = H / 5.1, BEAR_X = W / 2 + 0.78 * PXM, FEET_Y = H / 2 + 1.75 * PXM;
 const REF_PXM = 86.2, PW = 336, PH = 378, REF_FEET = [350, 342]; // reference: px per metre, panel size, feet y per row
 const ROW1 = ["front", "back", "right", "left"], ROW2 = ["q45", "q315", "top", "bottom"];
 const port = 9800 + Math.floor(Math.random() * 300);
-const profile = join(process.env.TEMP || ".", "t65-chrome-" + port);
+const profile = join(process.env.TEMP || process.env.TMPDIR || "/tmp", "t65-chrome-" + port);
 mkdirSync(outDir, { recursive: true });
 
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome")), [
   "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
   "--use-angle=swiftshader", `--window-size=${W},${H}`, "--no-first-run", "--mute-audio", "about:blank",
 ], { stdio: "ignore" });

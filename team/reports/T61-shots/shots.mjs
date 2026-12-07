@@ -11,10 +11,10 @@ const extra = process.argv[5] || "";
 const meters = Number(process.env.METERS || 600);
 const shotsAt = (process.env.SHOTS || "0,120,350").split(",").map(Number);
 const port = 9400 + Math.floor(Math.random() * 400);
-const profile = join(process.env.TEMP || ".", "t49-chrome-" + port);
+const profile = join(process.env.TEMP || process.env.TMPDIR || "/tmp", "t49-chrome-" + port);
 mkdirSync(outDir, { recursive: true });
 
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome")), [
   "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
   "--use-angle=swiftshader", "--window-size=960,540", "--no-first-run", "--mute-audio", "--disable-background-timer-throttling",
   "--disable-renderer-backgrounding", "about:blank",

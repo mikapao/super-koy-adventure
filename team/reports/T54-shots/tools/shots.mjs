@@ -5,9 +5,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const [outDir, gfx, ...targets] = process.argv.slice(2);
 const port = 9400 + Math.floor(Math.random() * 400);
-const profile = join(process.env.TEMP || ".", "t53-chrome-" + port);
+const profile = join(process.env.TEMP || process.env.TMPDIR || "/tmp", "t53-chrome-" + port);
 mkdirSync(outDir, { recursive: true });
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome")), [
   "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
   "--use-angle=swiftshader", "--window-size=960,540", "--no-first-run", "--mute-audio", "--disable-background-timer-throttling",
   "--disable-renderer-backgrounding", "about:blank"], { stdio: "ignore" });

@@ -1,26 +1,27 @@
 ﻿# CLAUDE.md — Super Koy Adventure
 
-Handover notes for Claude Code. Read this first.
+Handover notes for Claude Code. Read this first, then **`team/HANDOVER.md`** (full handover briefing of 2026-12-07:
+objective, status, pending work, team lessons, Ubuntu setup).
 
 ## What this is
 A Crash Bandicoot-style 3D platformer for a 7-year-old: hero **Mikoy** (original chibi magical girl),
 3 stages (magical forest, magic snow mountain, candyland), walk/sprint/jump/magic shot, gentle
-difficulty. Android phone/tablet (APK) and iPhone (Home-Screen web app). Private repo:
-github.com/mikapao/super-koy-adventure. Full brief: `team/00_brief.md`.
+difficulty. Android phone/tablet (APK) and iPhone (Home-Screen web app). Public repo (since 2026-12-06):
+github.com/mikapao/super-koy-adventure. Live web build: https://mikapao.github.io/super-koy-adventure/ Full brief: `team/00_brief.md`.
 
-The owner is on **Windows**, edits in VS Code, and is comfortable with simple terminal commands
+The owner worked on **Windows** until 2026-12-07 and now runs sessions on an **Ubuntu server**, edits in VS Code, and is comfortable with simple terminal commands
 but appreciates plain-language explanations. Do not anchor decisions on the owner's other project
 (World of Mikha); judge this game on its own needs.
 
 ## Team
 Agent team rules are in `.claude/rules/team-charter.md`; roles in `.claude/agents/`
 (analyst, coder, tester). The main session is the Commander. Memory lives in `team/`.
-All paths in this project are under `E:\Dev\project-hq\super-koy-adventure`.
+All paths in this project are relative to the repository root.
 
 ## Status
 Stack: **Babylon.js + Vite + Capacitor** (APK) + Home-Screen web app (decided 2026-12-02).
 Game v1 plan approved (`team/01_plan.md`): milestones M1 Foundation → M2 Forest → M3 Snow + Candy → M4 Polish.
-Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (nothing pushed). Round 3 owner feedback done (T49-T56, incl. T54 foliage texture and T56 obvious angled gaps with streams, posts, pale lips and 3-gem arcs; forest now 70 gems). Stage development paused by the owner for the title screen: T57 key-art title (public/keyarts/title-screen-1920.jpg, gold Start/Stages buttons, black fades + loading screen that waits for stage + BGM) done. NEXT: owner play test (round 3 + title). Gem arcs: owner kept 3 per gap (70 gems). T58 done: title music, smaller pause buttons, gold gems 0.7x. T59 done: story scenes (scripts public/story/<stage>-intro|outro.txt + cast.txt, music `[music name]` -> public/audio/story/<name>.mp3, preview `?story=<id>&line=N`, picture copies via scripts/story-art.ps1); owner writes the dialog. T60 narrator lines. T61: 178 forest enemies (>=24 per segment), 4 shots each, gold star shot.  T62: boss asset, low-poly skull-helmet bear (src/actors/boss/, public/models/boss-bear.glb, 3,100 tris sculpted rebuild T65, 3.56 m, dev viewer `?model=bear`), not in a stage yet. Web release LIVE (2026-12-06): repo is public, every push to main builds and deploys https://mikapao.github.io/super-koy-adventure/ (.github/workflows/pages.yml); main = milestone/m2b-forest at release. Rules from T48/T49: never clone materials; every new material gets the light plugin at creation and is warmed before play (0 shader compiles in play, check with team/reports/T49-shots/tools/drive.mjs).
+Current: **M2b Magical Forest** on branch `milestone/m2b-forest` (= `main` on GitHub at the 2026-12-07 handover). Round 3 owner feedback done (T49-T56, incl. T54 foliage texture and T56 obvious angled gaps with streams, posts, pale lips and 3-gem arcs; forest now 70 gems). Stage development paused by the owner for the title screen: T57 key-art title (public/keyarts/title-screen-1920.jpg, gold Start/Stages buttons, black fades + loading screen that waits for stage + BGM) done. NEXT: see `team/HANDOVER.md` section 3 (owner phone check of T66/T67, then the boss scene). Gem arcs: owner kept 3 per gap (70 gems). T58 done: title music, smaller pause buttons, gold gems 0.7x. T59 done: story scenes (scripts public/story/<stage>-intro|outro.txt + cast.txt, music `[music name]` -> public/audio/story/<name>.mp3, preview `?story=<id>&line=N`, picture copies via scripts/story-art.ps1); owner writes the dialog. T60 narrator lines. T61: 178 forest enemies (>=24 per segment), 4 shots each, gold star shot.  T62: boss asset, low-poly skull-helmet bear (src/actors/boss/, public/models/boss-bear.glb, 3,100 tris sculpted rebuild T65, 3.56 m, dev viewer `?model=bear`), not in a stage yet. T66: Continue from the last checkpoint + `?dev` test panel. T67: tap-to-play boot screen. Web release LIVE (2026-12-06): repo is public, every push to main builds and deploys https://mikapao.github.io/super-koy-adventure/ (.github/workflows/pages.yml); main = milestone/m2b-forest at release. Rules from T48/T49: never clone materials; every new material gets the light plugin at creation and is warmed before play (0 shader compiles in play, check with team/reports/T49-shots/tools/drive.mjs).
 `proto/` is the earlier movement prototype, kept as reference only (don't edit).
 
 ## Commands (repo root, from T05 on)
