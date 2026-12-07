@@ -134,3 +134,6 @@
 | 2026-12-07 | T67 tested PASS; commit + push main | 77% | 81% |
 | 2026-12-07 | Handover for Ubuntu server: team/HANDOVER.md, portable Chrome path in tools; push main | | |
 | 2026-12-07 | Ubuntu session start: Commander resumed from HANDOVER.md | 8% | 82% |
+| 2026-12-07 | T68 Analyst (Sonnet) started (boss code map) | 10% | 82% |
+| 2026-12-07 | T68 reviewed (map OK) | | |
+| 2026-12-07 | T69 Coder (Sonnet) started (boss rules logic) | 14% | 83% |
