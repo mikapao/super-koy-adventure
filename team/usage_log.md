@@ -139,3 +139,4 @@
 | 2026-12-07 | T69 Coder (Sonnet) started (boss rules logic) | 14% | 83% |
 | 2026-12-07 | T69 Tester (Haiku) started | 14% | 83% |
 | 2026-12-07 | T69 tested PASS; commit | 15% | 83% |
+| 2026-12-07 | T70 Coder (Sonnet) started (arena + wiring) | 17% | 83% |
