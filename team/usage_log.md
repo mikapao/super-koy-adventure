@@ -133,3 +133,4 @@
 | 2026-12-07 | T67 Coder (Sonnet) started (tap-to-play, music, fullscreen) | 73% | 80% |
 | 2026-12-07 | T67 tested PASS; commit + push main | 77% | 81% |
 | 2026-12-07 | Handover for Ubuntu server: team/HANDOVER.md, portable Chrome path in tools; push main | | |
+| 2026-12-07 | Ubuntu session start: Commander resumed from HANDOVER.md | 8% | 82% |

@@ -203,3 +203,12 @@ to that repo with the owner's existing gh login), so no access token secret is n
   main. So no separate repo: `.github/workflows/pages.yml` builds `dist/` on every push to main and deploys it with
   GitHub Actions (Pages source switched from "branch main /" to "GitHub Actions", because the raw source cannot run
   without the Vite build). Play: https://mikapao.github.io/super-koy-adventure/
+
+## Forest boss: skull-helmet bear (owner decision 2026-12-07)
+- **Phone check of T66/T67:** owner reports all worked (tap to play, full screen, title music, Continue).
+- **Flow:** reaching the forest end zone -> short story scene -> gentle boss fight -> closing story scene.
+- **Fight (owner's words, summarised):** the bear stands behind a **sharp wooden fence** and **throws rocks** at Mikoy.
+  Each rock's landing spot is shown first as a **pulsing red zone**; the player moves out of it. In this phase the bear
+  cannot be hit. Mikoy breaks the fence with magic shots (**about 20-30 shots**). When the fence breaks, the bear is
+  **vulnerable for 20 shots**. Then back to the throwing phase (fence back up); the cycle happens **3 times in total**.
+- Open points (asked 2026-12-07): see the next entry once answered.
