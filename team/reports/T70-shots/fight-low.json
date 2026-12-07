@@ -1,0 +1,198 @@
+{
+ "gfx": "low",
+ "hurt": false,
+ "events": [
+  {
+   "s": "7.0",
+   "what": "loaded",
+   "phase": "idle",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@,"
+  },
+  {
+   "s": "8.9",
+   "what": "crossed the line",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,121px"
+  },
+  {
+   "s": "12.8",
+   "what": "rock in the air",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,121px"
+  },
+  {
+   "s": "12.9",
+   "what": "phase",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,121px"
+  },
+  {
+   "s": "19.7",
+   "what": "fence half",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 12,
+   "bearHp": 20,
+   "rocks": [
+    "flying:0.65"
+   ],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,121px"
+  },
+  {
+   "s": "22.9",
+   "what": "phase",
+   "phase": "open",
+   "round": 1,
+   "fenceHp": 0,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,63px"
+  },
+  {
+   "s": "31.3",
+   "what": "phase",
+   "phase": "rebuild",
+   "round": 1,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "33.5",
+   "what": "phase",
+   "phase": "fence",
+   "round": 2,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,121px"
+  },
+  {
+   "s": "41.8",
+   "what": "phase",
+   "phase": "open",
+   "round": 2,
+   "fenceHp": 0,
+   "bearHp": 20,
+   "rocks": [
+    "flying:0.32"
+   ],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,63px"
+  },
+  {
+   "s": "49.4",
+   "what": "phase",
+   "phase": "rebuild",
+   "round": 2,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "51.2",
+   "what": "phase",
+   "phase": "fence",
+   "round": 3,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,121px"
+  },
+  {
+   "s": "60.2",
+   "what": "phase",
+   "phase": "open",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 20,
+   "rocks": [
+    "flying:1.57"
+   ],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,63px"
+  },
+  {
+   "s": "68.4",
+   "what": "phase",
+   "phase": "defeated",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "70.5",
+   "what": "end of fight",
+   "phase": "defeated",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "72.0",
+   "what": "at the goal",
+   "state": "clear"
+  }
+ ],
+ "shaderCompilesAfterFirstFrame": 0,
+ "after": [],
+ "maxFrameGapMs": 967,
+ "gapsOver100": 348,
+ "logs": [
+  "debug: [vite] connecting...",
+  "debug: [vite] connected.",
+  "log: BJS - [21:22:53]: Babylon.js v7.54.3 - WebGL2",
+  "log: [Super Koy] t=654ms start: loading",
+  "log: [Super Koy] shaders warmed: 3724 checks in 1079 ms",
+  "log: [Super Koy] t=5161ms start: ready",
+  "log: [Super Koy] t=5892ms start: fade in done"
+ ]
+}

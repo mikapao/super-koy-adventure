@@ -159,7 +159,7 @@ export function createArena(scene, layout, opts) {
     barAnchor(b) {
       const bar = bossBar(b);
       if (!bar) return null;
-      if (bar.label === "fence") return { x: layout.boss.fence.x, y: g + STAKE_H + 0.9, z: layout.boss.fence.z };
+      if (bar.label === "fence") return { x: layout.boss.fence.x, y: g + STAKE_H + 0.3, z: layout.boss.fence.z };
       return { x: layout.boss.bear.x, y: g + 4.3, z: layout.boss.bear.z };
     },
     /** Draw the state of the fight. Call once per rendered frame while playing. */

@@ -142,3 +142,4 @@
 | 2026-12-07 | T70 Coder (Sonnet) started (arena + wiring) | 17% | 83% |
 | 2026-12-07 | T70 Tester (Haiku) started | ~20% | 83% |
 | 2026-12-07 | T70 tested (rules PASS, browser not checked: no Chrome); commit | ~21% | 83% |
+| 2026-12-07 | T70 browser check PASS (Chrome unpacked to ~/.local/opt); commit + push main | ~26% | 83% |
