@@ -211,4 +211,9 @@ to that repo with the owner's existing gh login), so no access token secret is n
   Each rock's landing spot is shown first as a **pulsing red zone**; the player moves out of it. In this phase the bear
   cannot be hit. Mikoy breaks the fence with magic shots (**about 20-30 shots**). When the fence breaks, the bear is
   **vulnerable for 20 shots**. Then back to the throwing phase (fence back up); the cycle happens **3 times in total**.
-- Open points (asked 2026-12-07): see the next entry once answered.
+- **Owner answers 2026-12-07:** a rock hit costs **1 heart** (like any hit). Losing all hearts in the fight **restarts
+  the fight from round 1** at the arena entrance (no story replay). After round 3 the **skull helmet falls off and the
+  bear becomes a friend** (closing story scene). Progress is shown with a **small bar** over the fence (then over the
+  bear) **plus cracks and hit flashes**.
+- Commander defaults (owner may change): rocks come a little faster each round; the fence grows back between rounds;
+  the bear is a dynamic import (keeps the player bundle small).
