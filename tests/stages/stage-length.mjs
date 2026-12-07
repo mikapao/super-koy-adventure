@@ -14,7 +14,8 @@
 // Checks, per stage file:
 //   1. The bot reaches the goal with no falls.
 //   2. Every checkpoint segment (spawn -> cp1, cp1 -> cp2, ..., cpN -> goal) takes at least MIN_SEGMENT_S seconds.
-//      Each segment time is printed.
+//      Each segment time is printed. T70: in a stage with an "arena" entry the last segment (arena checkpoint -> goal,
+//      about 39 m) is exempt; the other segments keep the rule.
 //
 // Parameter: STAGE_FILES, a comma-separated list of stage JSON paths relative to the project root.
 // T46: this file is the logic. The runs are in tests/stages/stage-length-m2a.test.mjs and
@@ -163,7 +164,7 @@ function speedRun(file) {
     const time = marks[i] === null || marks[i - 1] === null ? null : marks[i] - marks[i - 1];
     segments.push({ name: `${names[i - 1]}->${names[i]}`, time });
   }
-  return { file, outcome, falls, jumps, simT, note, segments, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length };
+  return { file, outcome, falls, jumps, simT, note, segments, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length, arena: !!stage.arena };
 }
 
 const cache = new Map();
@@ -190,7 +191,10 @@ for (const file of FILES) {
     for (const seg of run.segments) {
       console.log(`# ${label} segment ${seg.name}: ${seg.time === null ? "not reached" : seg.time.toFixed(1) + " s"}`);
     }
-    const short = run.segments.filter((s) => s.time === null || s.time < MIN_SEGMENT_S);
+    // T70: the boss arena (the last segment, arena checkpoint -> goal) is exempt, and only in a stage that has an arena.
+    const arenaSeg = run.arena ? `cp${run.cpCount}->goal` : null;
+    const checked = run.segments.filter((s) => s.name !== arenaSeg);
+    const short = checked.filter((s) => s.time === null || s.time < MIN_SEGMENT_S);
     assert.equal(short.length, 0, short.map((s) => (s.time === null ? `${s.name} not reached` : `${s.name} ${s.time.toFixed(1)} s`)).join("; ") + ` (minimum ${MIN_SEGMENT_S} s)`);
   });
 }

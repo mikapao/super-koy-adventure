@@ -22,7 +22,9 @@ const HIT_Y = 1.0; // feet must be within this of the ground for a rock to hit
 
 /**
  * Create a fight in the "idle" phase.
- * @param {{bear:{x:number,z:number}, fence:{x:number,z:number}, groundY:number, arena:{x:number,z:number,r:number}}} def
+ * @param {{bear:{x:number,z:number}, fence:{x:number,z:number}, groundY:number, arena:{x:number,z:number,r:number},
+ *   line?:{x:number,z:number,dx:number,dz:number}}} def `line` (optional, T70): a point at the fence and the unit direction
+ *   from Mikoy's side towards the bear; see keepBack.
  * @param {() => number} [rng] returns [0,1)
  */
 export function createBoss(def, rng = Math.random) {
@@ -71,6 +73,19 @@ export function restartBoss(b) {
   if (b.phase === "idle" || b.phase === "defeated") return;
   b.rocks.length = 0;
   beginRound(b, 1);
+}
+
+/** Back to "idle" (T70, after losing all hearts): round 1, full hp, no rocks; the fight starts again at startBoss. Defeated stays. */
+export function resetBoss(b) {
+  if (b.phase === "defeated") return;
+  b.rocks.length = 0;
+  b.phase = "idle";
+  b.round = 1;
+  b.time = 0;
+  b.fenceHp = BOSS.fenceHp;
+  b.bearHp = BOSS.bearHp;
+  b.throwTimer = BOSS.startDelay;
+  syncTargets(b);
 }
 
 function makeRock(b, feet) {
@@ -187,6 +202,27 @@ export function rockPos(rock, groundY, out = { x: 0, y: 0, z: 0 }) {
   out.z = rock.from.z + (rock.to.z - rock.from.z) * s;
   out.y = rock.from.y + (groundY - rock.from.y) * s + 4 * h * s * (1 - s);
   return out;
+}
+
+const KEEP_BACK = 0.8; // Mikoy may not come closer than this to the fence line (m)
+
+/**
+ * Keeps Mikoy on her side of the fence until the bear is defeated (T70). Mutates `pos` (x, z only) and returns true when
+ * it pushed her back. Does nothing without `def.line` or when the fight is "defeated". `radius` is accepted for the
+ * caller's convenience; the limit is the line KEEP_BACK metres in front of the fence.
+ * @param {object} b boss state
+ * @param {{x:number,z:number}} pos Mikoy's feet
+ * @param {number} [radius]
+ */
+export function keepBack(b, pos, radius = 0) { // eslint-disable-line no-unused-vars
+  const L = b.def.line;
+  if (!L || b.phase === "defeated") return false;
+  const d = (pos.x - L.x) * L.dx + (pos.z - L.z) * L.dz; // metres past the fence (negative = Mikoy's side)
+  if (d <= -KEEP_BACK) return false;
+  const k = d + KEEP_BACK;
+  pos.x -= L.dx * k;
+  pos.z -= L.dz * k;
+  return true;
 }
 
 /** Health bar info, or null when no bar is shown. */

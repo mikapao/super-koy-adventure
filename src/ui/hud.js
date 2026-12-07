@@ -18,7 +18,12 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   gemBox.append(gemIcon, gemText);
   gemBox.style.display = "none";
   let lastFound = -1, lastTotal = -1;
-  hud.append(hearts, gemBox, pauseBtn);
+  // T70: boss progress bar (gold frame, shrinking fill), placed over the fence / the bear by main.js. No numbers, no text.
+  const bossBar = el("div", "bossbar");
+  const bossFill = el("div", "bossfill");
+  bossBar.append(bossFill);
+  bossBar.style.display = "none";
+  hud.append(hearts, gemBox, bossBar, pauseBtn);
   hud.style.display = "none";
   root.append(hud);
 
@@ -62,6 +67,14 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
         gemBox.classList.add("pop");
       }
     },
+    // T70: fill fraction 0..1 and the screen position (CSS px) of the bar's centre. hideBossBar() when there is none.
+    setBossBar(frac, x, y) {
+      bossBar.style.display = "block";
+      bossBar.style.left = `${Math.round(x)}px`;
+      bossBar.style.top = `${Math.round(y)}px`;
+      bossFill.style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
+    },
+    hideBossBar() { bossBar.style.display = "none"; },
     showPause() { showSound(); showGfx(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },
   };

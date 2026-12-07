@@ -140,3 +140,5 @@
 | 2026-12-07 | T69 Tester (Haiku) started | 14% | 83% |
 | 2026-12-07 | T69 tested PASS; commit | 15% | 83% |
 | 2026-12-07 | T70 Coder (Sonnet) started (arena + wiring) | 17% | 83% |
+| 2026-12-07 | T70 Tester (Haiku) started | ~20% | 83% |
+| 2026-12-07 | T70 tested (rules PASS, browser not checked: no Chrome); commit | ~21% | 83% |

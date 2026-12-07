@@ -1,4 +1,4 @@
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3, Matrix } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
@@ -18,6 +18,7 @@ import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
+import { createBoss, startBoss, resetBoss, updateBoss, damageBoss, keepBack, bossBar } from "./logic/boss.js";
 import { createShooter, shootTick, pickTarget, AIM } from "./logic/shot.js";
 import { createLockMarker } from "./actors/lockMarker.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
@@ -182,6 +183,9 @@ async function boot() {
   let enemies = null; // walker enemies of the loaded stage (mushroom / sprout / stump)
   let animals = null; // decorative forest animals (bunny, fawn, owl, butterflies, fireflies)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
+  // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
+  let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false;
+  const barPoint = new Vector3();
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
   const sfx = createSfx((() => { try { return window.localStorage; } catch (e) { return null; } })());
@@ -286,6 +290,10 @@ async function boot() {
     if (animals) { animals.dispose(); animals = null; }
     if (platforms) { platforms.dispose(); platforms = null; }
     if (rollers) { rollers.dispose(); rollers = null; }
+    if (arena) { arena.dispose(); arena = null; }
+    if (bearActor) { bearActor.dispose(); bearActor = null; }
+    boss = null; bossTrigger = null; bossStarting = false;
+    hud.hideBossBar();
     bolts.clear();
     sparkles.clear();
     lockMarker.hide();
@@ -388,6 +396,20 @@ async function boot() {
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); });
+    // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
+    // warm-up below, so nothing compiles during the fight.
+    if (data.arena && stage.checkpoints.length) {
+      const [{ createBear }, { arenaLayout, createArena }] = await Promise.all([import("./actors/boss/bear.js"), import("./actors/boss/arena.js")]);
+      if (!stage) { busy = false; return; }
+      const cp = stage.checkpoints[stage.checkpoints.length - 1]; // the arena's entrance checkpoint (last in the file)
+      const layout = arenaLayout(cp, closestOnRail(stage.rail, cp).tangent, data.arena);
+      bearActor = createBear(scene);
+      arena = createArena(scene, layout, { bear: bearActor, sparkles });
+      boss = createBoss(layout.boss);
+      bossTrigger = layout.trigger;
+      bossStoryDone = skipStory; // Continue and the dev jumps go straight to the fight
+      bossStarting = false;
+    }
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);
@@ -402,7 +424,7 @@ async function boot() {
     yaw = 0;
     player.rotation.y = 0;
     if (endZone) {
-      const e = endZonePoint(stage.rail, stage.goal, 12);
+      const e = boss ? stage.checkpoints[nCp - 1] : endZonePoint(stage.rail, stage.goal, 12); // T70: with an arena, at its entrance
       resetSafeGround(safeGround);
       respawnAt({ x: e.x, y: e.y + 0.6, z: e.z });
       if (startCp < 0 && nCp) checkpoint = nCp - 1; // falling there comes back at the last checkpoint, not the stage start
@@ -508,6 +530,7 @@ async function boot() {
 
   function applyHealthResult(result) {
     if (result === "depleted") refill(health);
+    if (result === "depleted" && boss && (boss.phase === "fence" || boss.phase === "open" || boss.phase === "rebuild")) resetBoss(boss); // T70: the fight waits until she crosses the trigger line again
     if (result === "depleted" || result === "respawn") {
       const sp = result === "respawn" ? safePoint(safeGround) : null;
       if (sp) {
@@ -537,6 +560,7 @@ async function boot() {
     window.skaGame.debug = {
       pos: () => ({ ...pos }),
       state: () => state,
+      boss: () => boss,
       rail: () => (stage ? stage.rail : null),
       goal: () => (stage ? stage.goal : null),
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
@@ -605,7 +629,8 @@ async function boot() {
   function updateCombat(dt) {
     const feet = { x: pos.x, y: pos.y, z: pos.z };
     // Shot targets: enemies and rolling logs.
-    const targets = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
+    const base = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
+    const targets = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
     const lockTarget = pickTarget(feet, yaw, targets(), AIM); // the enemy the next shot would hit
     lockMarker.update(lockTarget, dt);
     if (shootTick(shooter, gameTime, shootHeld, takeShootPress())) {
@@ -620,11 +645,26 @@ async function boot() {
     enemies.update(dt, feet);
     rollers.update(dt, feet);
     bolts.update(dt, targets(), (e) => {
+      if (e.boss) { // T70
+        const br = damageBoss(boss, e);
+        if (br === "hit") sfx.hit();
+        else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
+        return br;
+      }
       const r = e.roller ? rollers.damage(e) : enemies.damage(e, 1);
       if (r === "defeated") sfx.poof(); else sfx.hit();
       return r;
     });
     sparkles.update(dt);
+    if (boss) {
+      for (const ev of updateBoss(boss, dt, feet, P.radius)) { // T70: rocks
+        if (ev.type !== "land") continue;
+        sparkles.burst(ev.rock.to.x, boss.def.groundY + 0.3, ev.rock.to.z, 8);
+        sfx.land();
+        if (ev.hitPlayer) { damagePlayer(); if (state !== "playing") return; }
+      }
+      arena.update(boss, dt);
+    }
     // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
     if (rollers.touching(feet, P)) {
       damagePlayer();
@@ -672,6 +712,13 @@ async function boot() {
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded);
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     player.position.set(pos.x, pos.y + half, pos.z);
+    if (boss) { // T70: Mikoy stays on her side of the fence until the bear is defeated; the trigger line starts the fight
+      if (keepBack(boss, pos, P.radius)) player.position.set(pos.x, pos.y + half, pos.z);
+      if (boss.phase === "idle" && !bossStarting && (pos.x - bossTrigger.x) * bossTrigger.dx + (pos.z - bossTrigger.z) * bossTrigger.dz >= 0) {
+        beginBossFight();
+        return;
+      }
+    }
 
     // Jump and land sounds (a land is a touchdown after more than ~0.25 s in the air).
     if (ctrl.jumping && !wasJumping) sfx.jump();
@@ -707,7 +754,7 @@ async function boot() {
 
     // Goal -> stage clear
     const g = stage.goal;
-    if (Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
+    if ((!boss || boss.phase === "defeated") && Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
       completeStage(progress, stage.id);
       clearCheckpoint(progress, stage.id); // T66: stage cleared, nothing to continue
       const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
@@ -716,6 +763,46 @@ async function boot() {
       setState("clear");
       showClear(stage.id, found, total);
     }
+  }
+
+  // T70: Mikoy crossed the trigger line. The world stands still (state "paused", no menu) while the optional
+  // forest-boss story plays; the fight starts when the screen is back. The story plays once per stage load.
+  async function beginBossFight() {
+    bossStarting = true;
+    setState("paused");
+    const wantStory = !bossStoryDone && !devOpts.skipStory;
+    bossStoryDone = true;
+    let script = null;
+    if (wantStory) { try { script = await loadStory("forest-boss", import.meta.env.BASE_URL); } catch (e) { script = null; } }
+    const hasStory = !!script && (script.steps.length > 0 || script.errors.length > 0);
+    if (hasStory) {
+      busy = true;
+      music.fadeOut();
+      await fader.fadeOut(FADE_MS);
+      try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
+      music.resume();
+    }
+    if (!stage || !boss) { if (hasStory) busy = false; return; } // left the stage meanwhile
+    takeShootPress();
+    setState("playing");
+    if (hasStory) {
+      await nextFrames(2);
+      await fader.fadeIn(FADE_MS);
+      busy = false;
+    }
+    startBoss(boss);
+    bossStarting = false;
+  }
+
+  const bossBarFrac = () => { const b = bossBar(boss); return b ? b.frac : 0; };
+  // T70: the screen position (CSS px) of a world point, or null when it is behind the camera or off screen.
+  function toScreen(p) {
+    barPoint.set(p.x, p.y, p.z);
+    const w = engine.getRenderWidth(), h = engine.getRenderHeight();
+    const s = Vector3.Project(barPoint, Matrix.IdentityReadOnly, scene.getTransformMatrix(), cam.viewport.toGlobal(w, h));
+    if (s.z <= 0 || s.z >= 1 || s.x < 0 || s.x > w || s.y < 0 || s.y > h) return null;
+    const k = canvas.clientWidth / w;
+    return { x: s.x * k, y: s.y * k };
   }
 
   // T59: the outro scenes (if any) play before the stage-clear screen: fade to black -> scenes -> clear screen -> fade in.
@@ -766,6 +853,11 @@ async function boot() {
       }
     }
     animateMikoy(dt);
+    if (arena) { // T70: hide the arena while Mikoy is far away; the progress bar hangs over the fence, then the bear
+      arena.setVisible(Math.hypot(boss.def.fence.x - pos.x, boss.def.fence.z - pos.z) < 150);
+      const a = arena.barAnchor(boss), sp = a && toScreen(a);
+      if (sp) hud.setBossBar(bossBarFrac(), sp.x, sp.y); else hud.hideBossBar();
+    }
   });
 
   engine.runRenderLoop(() => {

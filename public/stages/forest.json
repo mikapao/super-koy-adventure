@@ -208,8 +208,14 @@
   { "type": "bend", "dir": "left", "angle": 40, "radius": 18 },
   { "type": "sideNook", "side": "left", "length": 14, "gems": 1 },
   { "type": "curve", "length": 90, "dir": "right", "waves": 2, "amplitude": 12, "width": 8 },
-  { "type": "straight", "length": 40 }
+  { "type": "straight", "length": 40 },
+  { "type": "straight", "length": 36, "width": 18, "noPatrols": true }
  ],
+ "goalPad": { "length": 8 },
+ "checkpoints": [
+  { "x": -847.150152, "y": 0, "z": 4813.306636 }
+ ],
+ "arena": { "checkpointS": 2, "triggerS": 6, "fenceS": 24, "bearS": 29, "rockS": 14, "rockR": 8, "width": 18 },
  "animals": [
   { "kind": "bunny", "x": 9.46, "z": 44.42, "y": -0.96, "yaw": -1.51 },
   { "kind": "owl", "x": -12.26, "z": 137.55, "y": 0.22, "yaw": 1.78 },
