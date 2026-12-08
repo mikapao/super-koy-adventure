@@ -50,7 +50,10 @@ function save(p) {
   try {
     const data = { unlocked: p.unlocked };
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
-    if (p.checkpoint) data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
+    if (p.checkpoint) {
+      data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
+      if (p.checkpoint.gems) { data.checkpoint.gems = p.checkpoint.gems; data.checkpoint.gemTotal = p.checkpoint.gemTotal; }
+    }
     if (p.storage) p.storage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (e) { /* storage full or blocked: progress lasts for this session only */ }
 }
@@ -71,19 +74,35 @@ export function recordGems(p, stageId, count) {
 function validCheckpoint(c) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
   if (!STAGE_ORDER.includes(c.stage) || !Number.isInteger(c.index) || c.index < 0) return null;
-  return { stage: c.stage, index: c.index };
+  const out = { stage: c.stage, index: c.index };
+  const gems = validGems(c.gems, c.gemTotal);
+  if (gems) { out.gems = gems; out.gemTotal = c.gemTotal; }
+  return out;
+}
+
+// T80: sorted unique integer gem indices within [0, total), or null (no gems) for anything else.
+function validGems(gems, total) {
+  if (!Array.isArray(gems) || !gems.length || !Number.isInteger(total) || total <= 0 || gems.length > total) return null;
+  for (const g of gems) if (!Number.isInteger(g) || g < 0 || g >= total) return null;
+  const out = Array.from(new Set(gems)).sort((a, b) => a - b);
+  return out.length === gems.length ? out : null;
 }
 
 // T66: the last checkpoint Mikoy touched ({ stage, index } or null). Only one is kept.
 export function loadCheckpoint(p) {
-  return p.checkpoint ? { stage: p.checkpoint.stage, index: p.checkpoint.index } : null;
+  if (!p.checkpoint) return null;
+  const c = { stage: p.checkpoint.stage, index: p.checkpoint.index };
+  if (p.checkpoint.gems) { c.gems = p.checkpoint.gems.slice(); c.gemTotal = p.checkpoint.gemTotal; } // T80
+  return c;
 }
 
-// Saves the checkpoint (index is 0-based). A bad stage / index is ignored; an unchanged one does not write again.
-export function saveCheckpoint(p, stageId, index) {
-  const c = validCheckpoint({ stage: stageId, index });
+// Saves the checkpoint (index is 0-based) with the collected gem indices and the stage's gem total (T80). A bad stage /
+// index is ignored; an unchanged one does not write again (the same checkpoint writes again only with more gems).
+export function saveCheckpoint(p, stageId, index, gems = [], gemTotal = 0) {
+  const c = validCheckpoint({ stage: stageId, index, gems, gemTotal });
   if (!c) return false;
-  if (p.checkpoint && p.checkpoint.stage === c.stage && p.checkpoint.index === c.index) return true;
+  if (p.checkpoint && p.checkpoint.stage === c.stage && p.checkpoint.index === c.index
+    && (c.gems ? c.gems.length : 0) <= (p.checkpoint.gems ? p.checkpoint.gems.length : 0)) return true;
   p.checkpoint = c;
   save(p);
   return true;

@@ -252,7 +252,7 @@ async function boot() {
     // Start and a stage pick play from the beginning with the intro story and forget that stage's saved checkpoint (T66).
     onPlay: (id) => { if (busy) return; clearCheckpoint(progress, id); startStage(id); },
     // T79: Stages panel checkpoint jump: no intro story, saved for Continue, gems before the checkpoint already collected.
-    onPlayAt: (id, cp) => { if (busy) return; saveCheckpoint(progress, id, cp); startStage(id, { skipStory: true, checkpoint: cp, preCollect: true }); },
+    onPlayAt: (id, cp) => { if (busy) return; startStage(id, { skipStory: true, checkpoint: cp, preCollect: true }); },
     getCheckpointCount: async (id) => {
       if (!cpCounts[id]) cpCounts[id] = (assembleStage(await fetchStage(id)).checkpoints || []).length;
       return cpCounts[id];
@@ -260,7 +260,7 @@ async function boot() {
     getContinue: () => loadCheckpoint(progress),
     onContinue: () => {
       const c = loadCheckpoint(progress);
-      if (c && !busy) startStage(c.stage, { skipStory: true, checkpoint: c.index }); // straight to the checkpoint, no intro story
+      if (c && !busy) startStage(c.stage, { skipStory: true, checkpoint: c.index, savedGems: c.gems, savedGemTotal: c.gemTotal }); // T80: gems restored; straight to the checkpoint, no intro story
     },
     onDev: devMode ? openDev : null,
     base: import.meta.env.BASE_URL,
@@ -371,7 +371,8 @@ async function boot() {
   // fromBlack: the screen is already black (the ?stage= direct load), so skip the fade out.
   // checkpoint: 0-based index to start at (-1 = the stage start). endZone: start ~12 m before the goal (dev only).
   // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false } = {}) {
+  let gemsGot = new Set(); // T80: indices of the gems collected this run
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0 } = {}) {
     if (busy) return;
     busy = true;
     if (!fromBlack) {
@@ -413,8 +414,12 @@ async function boot() {
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
-    const preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
-    gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); }, preGems);
+    let preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
+    // T80: Continue restores the gems saved with the checkpoint (ignored when the stage's gem count changed).
+    if (savedGems && startCp >= 0 && stage.checkpoints[startCp] && savedGemTotal === stage.gemDefs.length) preGems = savedGems;
+    gemsGot = new Set(preGems);
+    if (preCollect && startCp >= 0 && stage.checkpoints[startCp]) saveCheckpoint(progress, id, startCp, preGems, stage.gemDefs.length); // T79 jump: saved for Continue
+    gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { const gi = stage.gemDefs.indexOf(g); if (gi >= 0) gemsGot.add(gi); sparkles.burst(g.x, y, g.z, 10); sfx.gem(); }, preGems);
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
     if (data.arena && stage.checkpoints.length) {
@@ -588,6 +593,7 @@ async function boot() {
       audio: () => ({ boss: bossMusic.info(), stage: music.info() }), // T78
       arenaOn: () => ({ bear: !!(bearActor && bearActor.root.isEnabled()), stakes: scene.meshes.filter((m) => m.name === "stake" && m.isEnabled()).length, rocks: scene.meshes.filter((m) => m.name.startsWith("arena-rock-") && m.isEnabled()).length, discs: scene.meshes.filter((m) => m.name.startsWith("arena-zone-") && m.isEnabled()).length }),
       rail: () => (stage ? stage.rail : null),
+      gems: () => (stage && gems ? { found: gems.found(), total: gems.total(), got: [...gemsGot].sort((a, b) => a - b), defs: stage.gemDefs, checkpoints: stage.checkpoints.map((c) => ({ x: c.x, y: c.y, z: c.z })) } : null), // T80
       goal: () => (stage ? stage.goal : null),
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
     };
@@ -778,7 +784,7 @@ async function boot() {
       if (Math.hypot(player.position.x - c.x, player.position.z - c.z) < c.radius && Math.abs(feetY - c.y) < 2) {
         if (checkpoint !== i) sfx.checkpoint();
         checkpoint = i; c.setLit(true);
-        saveCheckpoint(progress, stage.id, i); // T66: Continue (no write when unchanged)
+        saveCheckpoint(progress, stage.id, i, [...gemsGot].sort((a, b) => a - b), stage.gemDefs.length); // T66/T80: Continue (no write when unchanged)
       }
     });
 
