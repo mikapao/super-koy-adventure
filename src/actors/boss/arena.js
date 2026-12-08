@@ -15,6 +15,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import "@babylonjs/core/Rendering/outlineRenderer"; // mesh.renderOverlay (the soft hit tint)
 import { BOSS, bossBar, rockPos, zonePulse } from "../../logic/boss.js";
 import { seeThrough } from "../../world/pieces.js";
+import { createVineMaterial, createVines } from "./vines.js";
 import { bearPose, emptyPose, blendPose, sitAmount, turnToward, yawTo, PARENT, HAND_R, LAUNCH_TIME } from "./bearPose.js";
 
 const STAKE_H = 1.6;
@@ -218,6 +219,10 @@ export function createArena(scene, layout, opts) {
     });
   }
 
+  const vineMat = createVineMaterial(scene); mats.push(vineMat);
+  // T74: thorny vines between the stakes (one mesh per gap and strand, one material, made before the warm-up)
+  const vines = createVines(scene, fenceNode, stakes.map((s) => ({ x: s.node.position.x, z: s.node.position.z })), vineMat);
+
   // ---- Rocks and red landing discs (pooled, one pair per rock in the air) ----
   const slots = [];
   for (let i = 0; i < POOL; i++) {
@@ -317,6 +322,7 @@ export function createArena(scene, layout, opts) {
         if (phase === "rebuild") s.g = target; else s.g += (target - s.g) * k;
         s.rx += (rx - s.rx) * k;
         s.rz += (rz - s.rz) * k;
+        s.fallen = dmg >= s.breakAt;
         const on = s.g > 0.02;
         if (s.mesh.isEnabled() !== on) s.mesh.setEnabled(on);
         if (!on) continue;
@@ -326,6 +332,16 @@ export function createArena(scene, layout, opts) {
         if (fenceFlash > 0) { s.mesh.overlayColor.set(1, 1, 1); s.mesh.overlayAlpha = 0.6; s.mesh.renderOverlay = true; }
         else if (dark) { s.mesh.overlayColor.set(0.18, 0.1, 0.05); s.mesh.overlayAlpha = 0.45; s.mesh.renderOverlay = true; }
         else s.mesh.renderOverlay = false;
+      }
+
+      // T74: vines follow their two stakes (gone when either has fallen or burst, grow with them)
+      for (const v of vines) {
+        const a = stakes[v.a], b = stakes[v.b], gv = Math.min(a.g, b.g);
+        const on = gv > 0.02 && !a.fallen && !b.fallen;
+        if (v.mesh.isEnabled() !== on) v.mesh.setEnabled(on);
+        if (!on) continue;
+        v.mesh.scaling.y = gv;
+        v.mesh.renderOverlay = fenceFlash > 0;
       }
 
       // Bear
@@ -396,6 +412,7 @@ export function createArena(scene, layout, opts) {
     },
     dispose() {
       for (const s of stakes) s.mesh.dispose();
+      for (const v of vines) v.mesh.dispose();
       stakeSrc.dispose();
       for (const s of slots) { s.rock.dispose(); s.disc.dispose(); }
       if (stars) stars.dispose();

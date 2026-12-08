@@ -149,3 +149,4 @@
 | 2026-12-08 | T73 Coder (Opus) started (bear throw/face/sit dizzy) | 9% | 86% |
 | 2026-12-08 | T73 reviewed PASS; commit | ~15% | 87% |
 | 2026-12-08 | T74 Coder (Sonnet) started (thorny vines) | ~16% | 87% |
+| 2026-12-08 | T74 reviewed PASS (2 rounds); commit | ~19% | 87% |
