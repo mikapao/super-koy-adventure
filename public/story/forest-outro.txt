@@ -6,4 +6,17 @@
 #   [wait 2]                 pause 2 seconds      [shake]  small screen shake
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
-# (empty for now: no scenes are shown here until you add lines)
+
+# ---- Pictures from the owner (2026-12-08). Add the dialog lines under each [scene]; the [wait] lines can then go. ----
+# 1: Mikha's star magic defeats the bear
+[scene forest_outro01]
+[shake]
+[wait 3]
+
+# 2: the skull helmet falls off and the bear turns into a baby bear
+[scene forest_outro02]
+[wait 3]
+
+# 3: the baby bear gives Mikha the magic crystal
+[scene forest_outro03]
+[wait 3]

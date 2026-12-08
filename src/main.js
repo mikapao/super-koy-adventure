@@ -827,6 +827,7 @@ async function boot() {
     const hasScript = !!script && (script.steps.length > 0 || script.errors.length > 0);
     if (!hasScript && !fromBoss) { reveal(); busy = false; return; }
     await fader.fadeOut(FADE_MS);
+    if (fromBoss && arena) arena.hideBear(); // T75: the end scenes turn the bear into a baby bear; no big bear behind the clear screen
     if (hasScript) { try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); } }
     reveal();
     await nextFrames(2);

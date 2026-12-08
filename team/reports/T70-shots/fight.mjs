@@ -98,6 +98,7 @@ try {
     // T71: the defeat ends the stage by itself (fade -> end scenes -> clear screen), no walk to the goal.
     let st = "";
     for (let i = 0; i < 100; i++) { st = await ev("window.skaGame.debug.state()"); if (st === "clear") break; await sleep(100); }
+    if (process.env.STORY) { for (let i = 1; i <= 7; i++) { await sleep(2000); await shot("outro-" + i); } } // T75: end scenes
     await sleep(2500);
     await shot("7-clear");
     note("after defeat", { state: st });

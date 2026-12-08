@@ -280,6 +280,8 @@ export function createArena(scene, layout, opts) {
     root,
     /** Hide / show everything (the main loop hides the arena while Mikoy is far away). */
     setVisible(on) { root.setEnabled(on); },
+    /** T75: after the defeat the story turns the bear into a baby bear: hide the big bear behind the black (stays hidden). */
+    hideBear() { showBear(false); },
     /** T71: the fight starts: bear and fence appear with sparkles and a short (0.3 s) scale-up. Stays shown afterwards. */
     show() {
       if (shown) return;
