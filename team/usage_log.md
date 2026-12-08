@@ -156,3 +156,4 @@
 | 2026-12-08 | T76 reviewed PASS; commit | 43% | 90% |
 | 2026-12-08 | T77 Coder (Sonnet) started (trees behind the gate) | 44% | 90% |
 | 2026-12-08 | T77 reviewed PASS; commit | ~46% | 90% |
+| 2026-12-08 | T78 Coder (Sonnet) started (boss music + sfx) | ~50% | 91% |
