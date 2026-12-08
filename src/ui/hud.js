@@ -23,7 +23,11 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   const bossFill = el("div", "bossfill");
   bossBar.append(bossFill);
   bossBar.style.display = "none";
-  hud.append(hearts, gemBox, bossBar, pauseBtn);
+  // T76: the hint over the stone gate while Mikoy stands in front of it: a round gold badge with the arch icon (+ "E" on desktop).
+  const gateHint = el("div", "gatehint");
+  gateHint.innerHTML = '<svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 2px 2px rgba(120,80,10,.5))"><path d="M14 58 L14 30 Q14 10 32 10 Q50 10 50 30 L50 58 Z" fill="#fff6dc" stroke="#b9801c" stroke-width="3" stroke-linejoin="round"/><path d="M24 58 L24 33 Q24 22 32 22 Q40 22 40 33 L40 58 Z" fill="#c98f2a"/><path d="M54 6 L56.5 12 L62.5 12.8 L58 17 L59.2 23 L54 20 L48.8 23 L50 17 L45.5 12.8 L51.5 12 Z" fill="#ffc933" stroke="#ffc933" stroke-width="2" stroke-linejoin="round"/></svg>' + (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 ? "" : '<span class="key">E</span>');
+  gateHint.style.display = "none";
+  hud.append(hearts, gemBox, bossBar, gateHint, pauseBtn);
   hud.style.display = "none";
   root.append(hud);
 
@@ -75,6 +79,13 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
       bossFill.style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
     },
     hideBossBar() { bossBar.style.display = "none"; },
+    // T76: the screen position (CSS px) of the hint's centre; hideGateHint() when Mikoy is not in front of the gate.
+    setGateHint(x, y) {
+      gateHint.style.display = "flex";
+      gateHint.style.left = `${Math.round(x)}px`;
+      gateHint.style.top = `${Math.round(y)}px`;
+    },
+    hideGateHint() { gateHint.style.display = "none"; },
     showPause() { showSound(); showGfx(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },
   };

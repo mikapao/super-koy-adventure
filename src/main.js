@@ -12,12 +12,13 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
 import { createLoop } from "./core/loop.js";
-import { readInput, takeShootPress } from "./core/input.js";
+import { readInput, takeShootPress, takeInteractPress, setInteractButton } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
+import { nearGate, gateOpening } from "./logic/gate.js";
 import { createBoss, startBoss, resetBoss, updateBoss, damageBoss, keepBack, bossBar } from "./logic/boss.js";
 import { createShooter, shootTick, pickTarget, AIM } from "./logic/shot.js";
 import { createLockMarker } from "./actors/lockMarker.js";
@@ -102,6 +103,7 @@ shadows low (blob)`) : "");
 
 async function boot() {
   if (new URLSearchParams(location.search).get("model") === "bear") return bearViewer(); // T62 dev viewer: no game, no stage
+  if (new URLSearchParams(location.search).get("model") === "gate") return gateViewer(); // T76 dev viewer
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -184,7 +186,8 @@ async function boot() {
   let animals = null; // decorative forest animals (bunny, fawn, owl, butterflies, fireflies)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
-  let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the stage ends (0 = not ending)
+  let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
+  let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
@@ -292,8 +295,9 @@ async function boot() {
     if (rollers) { rollers.dispose(); rollers = null; }
     if (arena) { arena.dispose(); arena = null; }
     if (bearActor) { bearActor.dispose(); bearActor = null; }
-    boss = null; bossTrigger = null; bossStarting = false; bossEnd = 0;
+    boss = null; bossTrigger = null; bossStarting = false; bossEnd = 0; bossDone = false; gateTimer = 0;
     hud.hideBossBar();
+    gateUi(false);
     bolts.clear();
     sparkles.clear();
     lockMarker.hide();
@@ -410,9 +414,7 @@ async function boot() {
       bossStoryDone = skipStory; // Continue and the dev jumps go straight to the fight
       bossStarting = false;
       bossEnd = 0;
-      // T71: the goal portal is not needed with a boss: hide it (the goal data stays, the trigger is off in physicsStep)
-      const gn = scene.getTransformNodeByName("goal");
-      if (gn) gn.setEnabled(false);
+      bossDone = false;
     }
     player.setEnabled(true);
     refill(health);
@@ -566,6 +568,8 @@ async function boot() {
       pos: () => ({ ...pos }),
       state: () => state,
       boss: () => boss,
+      bossDone: () => bossDone, // T76
+      arenaOn: () => ({ bear: !!(bearActor && bearActor.root.isEnabled()), stakes: scene.meshes.filter((m) => m.name === "stake" && m.isEnabled()).length, rocks: scene.meshes.filter((m) => m.name.startsWith("arena-rock-") && m.isEnabled()).length, discs: scene.meshes.filter((m) => m.name.startsWith("arena-zone-") && m.isEnabled()).length }),
       rail: () => (stage ? stage.rail : null),
       goal: () => (stage ? stage.goal : null),
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
@@ -670,7 +674,7 @@ async function boot() {
         if (ev.hitPlayer) { damagePlayer(); if (state !== "playing") return; }
       }
       arena.update(boss, dt, feet); // T73: the bear turns to Mikoy while throwing
-      if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; finishStage(true); return; } } // T71
+      if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; endBossFight(); return; } } // T71 (T76: the end scenes, then back to play; the gate ends the stage)
     }
     // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
     if (rollers.touching(feet, P)) {
@@ -759,11 +763,31 @@ async function boot() {
       }
     });
 
-    // Goal -> stage clear (T71: with a boss the portal is hidden and the stage ends from the fight, see finishStage)
-    const g = stage.goal;
-    if (!boss && Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) finishStage(false);
   }
 
+  // T76: the stone gate. In front of it (grounded, playing; with a boss only after the end scenes) the touch button pops in and a
+  // hint floats over the arch; E / Enter / pad Y / the button open it: sparkles, then the stage completes (finishStage).
+  function gateUi(on, sp = null) {
+    if (on && sp) hud.setGateHint(sp.x, sp.y); else if (gateUiOn) hud.hideGateHint();
+    if (on !== gateUiOn) setInteractButton(on);
+    gateUiOn = on;
+  }
+  function updateGate(dt) {
+    const usable = state === "playing" && stage && gateTimer <= 0 && (!boss || bossDone) && bossEnd <= 0 && !busy;
+    const near = usable && stage.world.groundedAt(pos) && nearGate(pos, stage.goal);
+    if (!near) { takeInteractPress(); gateUi(false); return; }
+    gateUi(true, toScreen(gateOpening(stage.goal, 3.1))); // the hint floats in the arch opening
+    if (takeInteractPress()) {
+      const o = gateOpening(stage.goal, 1.7);
+      sparkles.burst(o.x, o.y, o.z, 18);
+      sparkles.burst(o.x, o.y + 1.2, o.z, 10);
+      sfx.checkpoint();
+      gateTimer = 0.8;
+      gateUi(false);
+    }
+  }
+
+  // fromBoss (T76: a stage whose boss end scenes already played): no outro here, the screen only fades to black and back.
   function finishStage(fromBoss) {
     completeStage(progress, stage.id);
     clearCheckpoint(progress, stage.id); // T66: stage cleared, nothing to continue
@@ -815,19 +839,44 @@ async function boot() {
     return { x: s.x * k, y: s.y * k };
   }
 
+  // T76: the bear is beaten and has bounced for 1.2 s: fade to black -> the forest-outro scenes (if any; Skip story skips them) ->
+  // the arena is cleared for good (bear, fence, rocks, red discs, bar) -> the stage music resumes -> fade in -> back to play.
+  // Mikoy walks to the gate, which now works (bossDone); the gate then goes straight to the clear screen.
+  async function endBossFight() {
+    setState("paused");
+    busy = true;
+    hud.hideBossBar();
+    let script = null;
+    if (!devOpts.skipStory) { try { script = await loadStory("forest-outro", import.meta.env.BASE_URL); } catch (e) { script = null; } }
+    const hasScript = !!script && (script.steps.length > 0 || script.errors.length > 0);
+    music.fadeOut();
+    await fader.fadeOut(FADE_MS);
+    if (!stage || !boss) { busy = false; return; } // left the stage meanwhile
+    arena.finish(); // behind the black: no big bear (the scenes turn it into a baby bear), no fence, no rocks
+    if (hasScript) { try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); } }
+    if (!stage || !boss) { busy = false; return; }
+    music.resume(); // the stage music plays on while she walks to the gate
+    takeShootPress();
+    takeInteractPress();
+    bossDone = true;
+    setState("playing");
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+  }
+
   // T59: the outro scenes (if any) play before the stage-clear screen: fade to black -> scenes -> clear screen -> fade in.
-  // T71: fromBoss: always fade to black first (also with no outro / Skip story), then scenes, clear screen, fade in.
+  // T71/T76: fromBoss: the scenes were already played after the fight: fade to black, clear screen, fade in.
   async function showClear(id, found, total, fromBoss = false) {
     const reveal = () => { sfx.clear(); clearScreen.show({ hasNext: !!nextStage(id), gemsFound: found, gemsTotal: total }); };
     busy = true;
     let script = null;
-    if (!devOpts.skipStory) { // T66 dev: Skip story
+    if (!devOpts.skipStory && !fromBoss) { // T66 dev: Skip story
       try { script = await loadStory(`${id}-outro`, import.meta.env.BASE_URL); } catch (e) { script = null; }
     }
     const hasScript = !!script && (script.steps.length > 0 || script.errors.length > 0);
     if (!hasScript && !fromBoss) { reveal(); busy = false; return; }
     await fader.fadeOut(FADE_MS);
-    if (fromBoss && arena) arena.hideBear(); // T75: the end scenes turn the bear into a baby bear; no big bear behind the clear screen
     if (hasScript) { try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); } }
     reveal();
     await nextFrames(2);
@@ -842,7 +891,7 @@ async function boot() {
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
     if (state === "playing" && pressed.includes(9)) pause();
-    if (state !== "playing" || !stage) return; // paused / menus: the world stands still
+    if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
@@ -850,6 +899,8 @@ async function boot() {
     if (animals) animals.update(dt, pos.x, pos.z);
     updateCombat(dt);
     if (state !== "playing") return;
+    if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
+    else updateGate(dt);
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
     updateShadow(dt);
@@ -958,6 +1009,41 @@ async function bearViewer() {
   fit();
   window.addEventListener("resize", fit);
   window.skaBear = { tris: bear.tris, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T76 dev option ?model=gate[&view=front|back|right|left|q45|q315|top|bottom]: the stone gate alone on a plain light background,
+// orthographic camera, same 8 views as the reference sheet team/art/gate-sheet.jpg (front = the side Mikoy walks up to).
+async function gateViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { buildGoal } = await import("./world/pieces.js");
+  scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
+  buildLight(scene, config.world);
+  const gate = buildGoal(scene, { x: 0, y: 0, z: 0, yaw: 0 });
+  const PI = Math.PI;
+  // yaw (turn of the gate), tilt (the camera looks down by this much)
+  const v = { front: [PI, 0.04], back: [0, 0.04], right: [PI / 2, 0.04], left: [-PI / 2, 0.04], q45: [PI + 0.6, 0.62], q315: [PI - 0.6, 0.62], top: [PI, PI / 2], bottom: [PI, -PI / 2] }[view] || [PI, 0.04];
+  const tilt = new TransformNode("gate-tilt", scene);
+  tilt.position.set(0, 2.1, 0);
+  tilt.rotation.x = v[1];
+  const spin = new TransformNode("gate-spin", scene);
+  spin.parent = tilt;
+  spin.position.set(0, -2.1, -0.3);
+  spin.rotation.y = v[0];
+  gate.root.parent = spin;
+  const cam = new UniversalCamera("cam", new Vector3(0, 2.1, 30), scene);
+  cam.setTarget(new Vector3(0, 2.1, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.minZ = 0.1;
+  cam.maxZ = 80;
+  const halfH = 2.75;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  window.skaGate = { tris: gate.tris, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }

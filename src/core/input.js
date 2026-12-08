@@ -7,10 +7,14 @@ let kbJumpQueued = false;
 // shorter than one frame (or one that lands during the cooldown) is never lost.
 let shootPressLatched = false;
 export function takeShootPress() { const p = shootPressLatched; shootPressLatched = false; return p; }
+// T76: the gate's interaction button (touch), E / Enter (keyboard) and gamepad Y / triangle (button 3), latched the same way.
+let interactLatched = false;
+export function takeInteractPress() { const p = interactLatched; interactLatched = false; return p; }
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Space" && !keys.has("Space")) kbJumpQueued = true;
   if (e.code === "KeyJ" && !keys.has("KeyJ")) shootPressLatched = true;
+  if ((e.code === "KeyE" || e.code === "Enter") && !keys.has(e.code)) interactLatched = true;
   keys.add(e.code);
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
 });
@@ -26,7 +30,9 @@ const DEAD_ZONE = 0.1;
 const ui = document.getElementById("touch");
 const stickBase = document.getElementById("stick-base");
 const stickKnob = document.getElementById("stick-knob");
-const btns = { jump: document.getElementById("btn-jump"), shoot: document.getElementById("btn-shoot") };
+const btns = { jump: document.getElementById("btn-jump"), shoot: document.getElementById("btn-shoot"), interact: document.getElementById("btn-interact") };
+// T76: shown (pops in) while Mikoy stands in front of the gate. Touch buttons only; the DOM hint over the gate is in ui/hud.js.
+export function setInteractButton(on) { btns.interact.classList.toggle("show", !!on); }
 
 const touch = {
   stickId: null, ox: 0, oy: 0, x: 0, y: 0,
@@ -82,6 +88,7 @@ window.addEventListener("pointerdown", (e) => {
     btns[name].classList.add("on");
     if (name === "jump") touch.jumpQueued = true;
     if (name === "shoot") { touch.shootFlash = 0.15; shootPressLatched = true; }
+    if (name === "interact") interactLatched = true;
     return;
   }
   if (touch.stickId === null && e.clientX < window.innerWidth / 2) {
@@ -117,7 +124,7 @@ for (const type of ["touchmove", "gesturestart", "contextmenu", "selectstart", "
 const touchHeld = (name) => [...touch.buttons.values()].includes(name);
 
 // ---- Gamepad ----
-const pad = { jumpWas: false, shootWas: false };
+const pad = { jumpWas: false, shootWas: false, interactWas: false };
 const PAD_DEAD = 0.15;
 
 function readPad() {
@@ -131,11 +138,14 @@ function readPad() {
     const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed);
     const jump = b(0);
     const shoot = b(1);
-    const any = x !== 0 || y !== 0 || jump || shoot;
+    const interact = b(3);
+    const any = x !== 0 || y !== 0 || jump || shoot || interact;
     const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, shoot, any };
     pad.jumpWas = jump;
     if (shoot && !pad.shootWas) shootPressLatched = true;
     pad.shootWas = shoot;
+    if (interact && !pad.interactWas) interactLatched = true;
+    pad.interactWas = interact;
     return out;
   }
   return null;

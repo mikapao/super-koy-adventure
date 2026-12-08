@@ -54,6 +54,7 @@ try {
   await connect();
   await send("Runtime.enable");
   await send("Page.enable");
+  if (process.env.TOUCH) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }); // T76: shows the touch buttons (the gate button)
   await send("Page.addScriptToEvaluateOnNewDocument", { source: instrument + `;try{localStorage.setItem("superKoyAdventure.dev", JSON.stringify({skipStory:${!process.env.STORY}, invincible:${!hurt}, fps:false}))}catch(e){}` });
   await send("Page.navigate", { url: `http://localhost:5180/?stage=forest&stats&dev&gfx=${gfx}&cp=end` });
   for (let i = 0; i < 900; i++) { await sleep(100); try { if (await ev(`!!(window.__playFrame && window.skaGame && window.skaGame.debug && ${B})`)) break; } catch (e) { } }
@@ -95,13 +96,32 @@ try {
     await sleep(600);
     await shot("6-defeated");
     note("end of fight", await info());
-    // T71: the defeat ends the stage by itself (fade -> end scenes -> clear screen), no walk to the goal.
+    // T76: the defeat -> 1.2 s bounce -> fade -> end scenes (STORY) -> back to play (state "playing", no big bear, no fence) ->
+    // walk to the gate (teleport to its front), the button shows, press E -> the clear screen.
     let st = "";
+    for (let i = 0; i < 400; i++) { // wait for the end of the end scenes (bossDone); with STORY take a picture every 2 s
+      if (await ev("window.skaGame.debug.bossDone()")) break;
+      if (process.env.STORY && i % 20 === 5) await shot("outro-" + i);
+      await sleep(100);
+    }
+    st = await ev("window.skaGame.debug.state()");
+    await sleep(1500);
+    await shot("7-back-to-play");
+    note("back to play", { state: st, ...(await info()), arena: await ev("window.skaGame.debug.arenaOn()") });
+    const front = await ev(`(()=>{const g=window.skaGame.debug.goal(); const f={x:Math.sin(g.yaw||0), z:Math.cos(g.yaw||0)}; const d=0.65-1.2; return {x:g.x+f.x*d, y:g.y+0.8, z:g.z+f.z*d};})()`);
+    await ev(`window.skaGame.debug.teleport(${front.x}, ${front.y}, ${front.z})`);
+    await sleep(1500);
+    const btn = () => ev(`(()=>{const b=document.getElementById('btn-interact'); const h=document.querySelector('.gatehint'); return {button: b.className, hint: h ? getComputedStyle(h).display + '@' + h.style.left + ',' + h.style.top : 'none', hintText: h ? h.textContent : ''};})()`);
+    note("near the gate", await btn());
+    await shot("8-near-gate");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", code: "KeyE", key: "e", windowsVirtualKeyCode: 69 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyE", key: "e", windowsVirtualKeyCode: 69 });
+    await sleep(400);
+    await shot("9-gate-sparkles");
     for (let i = 0; i < 100; i++) { st = await ev("window.skaGame.debug.state()"); if (st === "clear") break; await sleep(100); }
-    if (process.env.STORY) { for (let i = 1; i <= 7; i++) { await sleep(2000); await shot("outro-" + i); } } // T75: end scenes
     await sleep(2500);
-    await shot("7-clear");
-    note("after defeat", { state: st });
+    await shot("10-clear");
+    note("after the gate", { state: st });
   }
   const all = await ev(`window.__links`);
   const gaps = await ev(`window.__gaps`);

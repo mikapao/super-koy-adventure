@@ -1,0 +1,223 @@
+{
+ "gfx": "high",
+ "hurt": false,
+ "events": [
+  {
+   "s": "7.3",
+   "what": "loaded",
+   "phase": "idle",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@,"
+  },
+  {
+   "s": "9.2",
+   "what": "crossed the line",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,184px"
+  },
+  {
+   "s": "12.9",
+   "what": "rock in the air",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,184px"
+  },
+  {
+   "s": "13.0",
+   "what": "phase",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,184px"
+  },
+  {
+   "s": "19.5",
+   "what": "fence half",
+   "phase": "fence",
+   "round": 1,
+   "fenceHp": 12,
+   "bearHp": 20,
+   "rocks": [
+    "flying:0.67"
+   ],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,184px"
+  },
+  {
+   "s": "22.9",
+   "what": "phase",
+   "phase": "open",
+   "round": 1,
+   "fenceHp": 0,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,63px"
+  },
+  {
+   "s": "31.1",
+   "what": "phase",
+   "phase": "rebuild",
+   "round": 1,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "33.4",
+   "what": "phase",
+   "phase": "fence",
+   "round": 2,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,184px"
+  },
+  {
+   "s": "41.8",
+   "what": "phase",
+   "phase": "open",
+   "round": 2,
+   "fenceHp": 0,
+   "bearHp": 20,
+   "rocks": [
+    "flying:0.35"
+   ],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,63px"
+  },
+  {
+   "s": "49.4",
+   "what": "phase",
+   "phase": "rebuild",
+   "round": 2,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "51.4",
+   "what": "phase",
+   "phase": "fence",
+   "round": 3,
+   "fenceHp": 25,
+   "bearHp": 20,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,184px"
+  },
+  {
+   "s": "59.6",
+   "what": "phase",
+   "phase": "open",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 20,
+   "rocks": [
+    "flying:0.99"
+   ],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "block@480px,63px"
+  },
+  {
+   "s": "68.4",
+   "what": "phase",
+   "phase": "defeated",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "70.1",
+   "what": "end of fight",
+   "phase": "defeated",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "state": "playing",
+   "hearts": 3,
+   "bar": "none@480px,63px"
+  },
+  {
+   "s": "72.6",
+   "what": "back to play",
+   "state": "playing",
+   "phase": "defeated",
+   "round": 3,
+   "fenceHp": 0,
+   "bearHp": 0,
+   "rocks": [],
+   "hearts": 3,
+   "bar": "none@480px,63px",
+   "arena": {
+    "bear": false,
+    "stakes": 0,
+    "rocks": 0,
+    "discs": 0
+   }
+  },
+  {
+   "s": "74.1",
+   "what": "near the gate",
+   "button": "tbtn show",
+   "hint": "flex@480px,95px",
+   "hintText": ""
+  },
+  {
+   "s": "79.9",
+   "what": "after the gate",
+   "state": "clear"
+  }
+ ],
+ "shaderCompilesAfterFirstFrame": 0,
+ "after": [],
+ "maxFrameGapMs": 917,
+ "gapsOver100": 396,
+ "logs": [
+  "debug: [vite] connecting...",
+  "debug: [vite] connected.",
+  "log: BJS - [11:22:12]: Babylon.js v7.54.3 - WebGL2",
+  "log: [Super Koy] t=780ms start: loading",
+  "log: [Super Koy] shaders warmed: 3846 checks in 1027 ms",
+  "log: [Super Koy] t=5443ms start: ready",
+  "log: [Super Koy] t=6173ms start: fade in done"
+ ]
+}

@@ -266,7 +266,7 @@ export function createArena(scene, layout, opts) {
 
   let t = 0, prevPhase = "idle", prevFenceHp = BOSS.fenceHp, prevBearHp = BOSS.bearHp;
   let fenceFlash = 0, bearFlash = 0, happyTimer = 0;
-  let shown = false, popT = 1; // T71: bear and fence appear when the fight starts (popT: 0..1 scale-up)
+  let shown = false, finished = false, popT = 1; // T71: bear and fence appear when the fight starts (popT: 0..1 scale-up)
   const tmp = { x: 0, y: 0, z: 0 };
 
   function burstFence() {
@@ -282,6 +282,15 @@ export function createArena(scene, layout, opts) {
     setVisible(on) { root.setEnabled(on); },
     /** T75: after the defeat the story turns the bear into a baby bear: hide the big bear behind the black (stays hidden). */
     hideBear() { showBear(false); },
+    /** T76: the fight is over and the end scenes are done: bear, fence, vines, rocks, red discs and dizzy stars are all gone for good. */
+    finish() {
+      finished = true;
+      showBear(false);
+      for (const s of stakes) s.mesh.setEnabled(false);
+      for (const v of vines) v.mesh.setEnabled(false);
+      for (const s of slots) { s.id = 0; s.rock.setEnabled(false); s.disc.setEnabled(false); }
+      if (stars) for (const m of stars.meshes) m.setEnabled(false);
+    },
     /** T71: the fight starts: bear and fence appear with sparkles and a short (0.3 s) scale-up. Stays shown afterwards. */
     show() {
       if (shown) return;
@@ -301,7 +310,7 @@ export function createArena(scene, layout, opts) {
     /** Draw the state of the fight. Call once per rendered frame while playing. feet (T73): Mikoy's feet, the bear turns to them. */
     update(b, dt, feet) {
       t += dt;
-      if (!shown) return; // T71: nothing to draw before the fight
+      if (!shown || finished) return; // T71: nothing to draw before the fight (T76: nor after the end scenes)
       popT = Math.min(1, popT + dt / 0.3);
       const phase = b.phase;
       if (b.fenceHp < prevFenceHp) fenceFlash = FLASH;

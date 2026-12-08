@@ -3,6 +3,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
 import { createWorld } from "./collision.js";
+import { gatePieces } from "../logic/gate.js";
 import { resolveTheme } from "./themes.js";
 import { assembleStage } from "./assemble.js";
 import { createChunks } from "./chunks.js";
@@ -65,7 +66,7 @@ export function buildStage(scene, stageJson, playerSpec) {
 
   const checkpoints = stage.checkpoints.map((c) => buildCheckpoint(scene, c, theme));
   checkpoints.forEach((c) => nodes.push(...c.meshes));
-  const goalVisual = buildGoal(scene, stage.goal, theme);
+  const goalVisual = buildGoal(scene, stage.goal);
   nodes.push(...goalVisual.meshes, goalVisual.root);
 
   return {
@@ -76,7 +77,7 @@ export function buildStage(scene, stageJson, playerSpec) {
     killY: stage.killY,
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
     pieces: stage.pieces,
-    world: createWorld({ player: playerSpec, pieces: stage.pieces, movers: stage.movers || [] }),
+    world: createWorld({ player: playerSpec, pieces: stage.pieces.concat(gatePieces(stage.goal)), movers: stage.movers || [] }), // T76: the gate's slabs and pillars are solid
     checkpoints,
     goal: { radius: 1.5, height: 2, ...stage.goal },
     enemyDefs: stage.enemies || [],

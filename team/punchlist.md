@@ -9,3 +9,7 @@ Open items parked by the owner, to pick up later. Newest first.
   the shoulder, hip, neck and jaw seams too (skinning may be needed).
 - [ ] Likeness leftovers vs `team/art/boss-bear-sheet.jpg`: upper fangs longer than the reference, the lower jaw a
   brown block with small lower canines in profile, the skull mask wider from the front, and the leaves short.
+
+## Stone gate (T76)
+- [ ] Gate slabs a little thinner than `team/art/gate-sheet.jpg`; leaf fans spikier than the sheet's soft leaves.
+- [ ] Continue after the bear is beaten but before using the gate starts the boss fight again (save "boss beaten"?).

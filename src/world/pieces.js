@@ -4,8 +4,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
-import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -767,29 +765,155 @@ export function buildCheckpoint(scene, c, theme = THEMES.forest) {
   return cp;
 }
 
-// Goal portal: a glowing ring (with a faint inner disc) standing on the goal point, facing along
-// `goal.yaw` (radians around y; 0 = ring plane faces +z). Visual only; the touch check is in main.js.
-export function buildGoal(scene, goal, theme = THEMES.forest) {
-  const glow = new StandardMaterial("goal-glow", scene);
-  glow.diffuseColor = Color3.Black();
-  glow.emissiveColor = Color3.FromHexString(theme.portal);
-  glow.specularColor = Color3.Black();
-  const veil = new StandardMaterial("goal-veil", scene);
-  veil.diffuseColor = Color3.Black();
-  veil.emissiveColor = Color3.FromHexString(theme.portal);
-  veil.specularColor = Color3.Black();
-  veil.alpha = 0.3;
-  veil.backFaceCulling = false;
+// ---- T76: the ancient stone gate (replaces the T-goal portal ring) ----
+// Pure geometry (flat-shaded, vertex-coloured, chunky bevelled stones): plain arrays { positions, normals, colors, indices }.
+// Local frame: x right, y up from the goal's ground, z forward (along the path, away from Mikoy); see logic/gate.js.
+const HEX_FACES = [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]]; // corner i = (i&1, i>>1&1, i>>2&1)
+
+function gateRng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function gateMesh() { return { positions: [], normals: [], colors: [], indices: [] }; }
+// One flat triangle (own vertices, own normal) facing away from `centre`.
+function gateTri(m, a, b, c, centre, col) {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const l = Math.hypot(n[0], n[1], n[2]);
+  if (l < 1e-9) return;
+  n = [n[0] / l, n[1] / l, n[2] / l];
+  if (centre) {
+    const gx = (a[0] + b[0] + c[0]) / 3 - centre[0], gy = (a[1] + b[1] + c[1]) / 3 - centre[1], gz = (a[2] + b[2] + c[2]) / 3 - centre[2];
+    if (n[0] * gx + n[1] * gy + n[2] * gz < 0) { const t = b; b = c; c = t; n = [-n[0], -n[1], -n[2]]; }
+  }
+  const k = m.positions.length / 3;
+  for (const q of [a, b, c]) { m.positions.push(q[0], q[1], q[2]); m.normals.push(n[0], n[1], n[2]); m.colors.push(col[0], col[1], col[2], 1); }
+  m.indices.push(k, k + 1, k + 2);
+}
+// A bevelled stone from 8 corners (corner i = (i&1, i>>1&1, i>>2&1)): faces shrunk by `bev` metres, edges and corners chamfered.
+function gateStone(m, c, bev, col, rng) {
+  const mid = [0, 1, 2].map((k) => c.reduce((s, q) => s + q[k], 0) / 8);
+  const inset = (fi, vi) => {
+    const f = HEX_FACES[fi], cen = [0, 1, 2].map((k) => f.reduce((s, q) => s + c[q][k], 0) / 4);
+    const v = c[vi], d = [cen[0] - v[0], cen[1] - v[1], cen[2] - v[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
+    const t = Math.min(bev, 0.42 * l) / l;
+    return [v[0] + d[0] * t, v[1] + d[1] * t, v[2] + d[2] * t];
+  };
+  const shade = (f) => { const k = 0.94 + 0.1 * rng(); return [col[0] * k * f, col[1] * k * f, col[2] * k * f]; };
+  const ins = HEX_FACES.map((f, fi) => f.map((vi) => inset(fi, vi)));
+  HEX_FACES.forEach((f, fi) => { const cc = shade(1); gateTri(m, ins[fi][0], ins[fi][1], ins[fi][2], mid, cc); gateTri(m, ins[fi][0], ins[fi][2], ins[fi][3], mid, cc); });
+  const edges = new Map();
+  HEX_FACES.forEach((f, fi) => f.forEach((a, k) => { const b = f[(k + 1) % 4], key = Math.min(a, b) + "-" + Math.max(a, b); (edges.get(key) || edges.set(key, []).get(key)).push([fi, a, b]); }));
+  for (const [, [A, B]] of edges) {
+    if (!B) continue;
+    const ia = (fi, v) => ins[fi][HEX_FACES[fi].indexOf(v)];
+    const cc = shade(1.06);
+    gateTri(m, ia(A[0], A[1]), ia(A[0], A[2]), ia(B[0], A[2]), mid, cc);
+    gateTri(m, ia(A[0], A[1]), ia(B[0], A[2]), ia(B[0], A[1]), mid, cc);
+  }
+  for (let v = 0; v < 8; v++) {
+    const fs = HEX_FACES.map((f, fi) => (f.includes(v) ? fi : -1)).filter((x) => x >= 0);
+    gateTri(m, ...fs.map((fi) => ins[fi][HEX_FACES[fi].indexOf(v)]), mid, shade(1.08));
+  }
+}
+// A box (centre cx, cy, cz; size w, h, d; turned about y) with jittered corners.
+function gateBox(m, cx, cy, cz, w, h, d, o, rng) {
+  const { jit = 0.05, bev = 0.07, yaw = 0, tilt = 0, col } = o;
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), tc = Math.cos(tilt), ts = Math.sin(tilt);
+  const corners = [];
+  for (let i = 0; i < 8; i++) {
+    let x = ((i & 1) - 0.5) * w + (rng() - 0.5) * 2 * jit * Math.min(w, 1), y = (((i >> 1) & 1) - 0.5) * h + (rng() - 0.5) * 2 * jit * Math.min(h, 1), z = (((i >> 2) & 1) - 0.5) * d + (rng() - 0.5) * 2 * jit * Math.min(d, 1);
+    const y2 = y * tc - z * ts, z2 = y * ts + z * tc; // tilt about x
+    corners.push([cx + x * cs + z2 * sn, cy + y2, cz - x * sn + z2 * cs]);
+  }
+  gateStone(m, corners, bev, col, rng);
+}
+function gateLeaf(m, b, dir, len, wid, col, rng) {
+  const cx = Math.cos(dir.yaw), sz = Math.sin(dir.yaw), ce = Math.cos(dir.up), se = Math.sin(dir.up);
+  const d = [cx * ce, se, sz * ce], perp = [-sz, 0, cx];
+  const at = (t, side, lift) => [b[0] + d[0] * len * t + perp[0] * side, b[1] + d[1] * len * t + lift, b[2] + d[2] * len * t + perp[2] * side];
+  const M = at(0.5, 0, 0.05), L = at(0.5, wid / 2, -0.02), R = at(0.5, -wid / 2, -0.02), T = at(1, 0, -0.07 - 0.05 * rng()), B = at(0.04, 0, 0);
+  const c2 = [col[0] * 0.85, col[1] * 0.85, col[2] * 0.85];
+  for (const [p, q, r] of [[B, L, M], [B, M, R], [M, L, T], [M, T, R]]) { gateTri(m, p, q, r, null, col); gateTri(m, p, r, q, null, c2); }
+}
+function gatePlant(m, x, y, z, scale, rng) {
+  const n = 6 + Math.floor(rng() * 3);
+  for (let i = 0; i < n; i++) {
+    const g = 0.78 + 0.22 * rng();
+    gateLeaf(m, [x, y, z], { yaw: (i / n) * Math.PI * 2 + rng() * 0.5, up: 0.5 + rng() * 0.6 }, (0.5 + 0.25 * rng()) * scale, 0.5 * scale, [0.24 * g, 0.64 * g, 0.36 * g], rng);
+  }
+}
+
+/** The gate's geometry in its local frame: { positions, normals, colors, indices }. Under ~3,000 triangles. */
+export function gateGeometry() {
+  const rng = gateRng(76), m = gateMesh();
+  const sand = [0.8, 0.68, 0.53], tan = [0.88, 0.72, 0.5], pale = [0.8, 0.77, 0.72];
+  const tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  // base: two slabs, a little irregular
+  gateBox(m, 0, 0.175, -0.3, 5.0, 0.35, 3.4, { jit: 0.09, bev: 0.09, col: sand, yaw: 0.01 }, rng);
+  gateBox(m, 0, 0.525, 0.1, 3.8, 0.35, 2.4, { jit: 0.08, bev: 0.08, col: tint(sand, 1.03), yaw: -0.012 }, rng);
+  // paler paving tiles on the upper top (two rows in front of the pillars) and loose tiles around the base
+  [[-1.35, -0.8], [-0.5, -0.85], [0.4, -0.75], [1.25, -0.82], [-1.0, -0.2], [-0.15, -0.28], [0.8, -0.2], [1.5, -0.25]].forEach(([x, z], i) => {
+    gateBox(m, x, 0.715, z, 0.7 + 0.1 * rng(), 0.05, 0.45 + 0.06 * rng(), { jit: 0.015, bev: 0.03, col: tint(pale, 0.97 + 0.06 * (i % 3)), yaw: (rng() - 0.5) * 0.3 }, rng);
+  });
+  [[-2.6, 0.02, -2.25, 0.5], [-1.9, 0.02, -2.5, -0.35], [0.9, 0.02, -2.55, 0.2], [2.35, 0.02, -1.9, -0.6], [2.75, 0.02, 0.6, 0.4], [-2.75, 0.02, -1.3, 0.8]].forEach(([x, y, z, yw]) => {
+    gateBox(m, x, y + 0.03, z, 0.6, 0.06, 0.42, { jit: 0.015, bev: 0.03, col: tint(pale, 0.95 + 0.08 * rng()), yaw: yw, tilt: (rng() - 0.5) * 0.12 }, rng);
+  });
+  // pillars: three stacked chunky blocks each (some lighter, a little offset)
+  const P = [{ h: 0.7, w: 0.58, d: 0.88, ox: 0.03, c: sand }, { h: 0.66, w: 0.5, d: 0.8, ox: -0.03, c: tan }, { h: 0.74, w: 0.6, d: 0.9, ox: 0.02, c: sand }];
+  const P2 = [{ h: 0.68, w: 0.54, d: 0.84, ox: -0.02, c: tan }, { h: 0.72, w: 0.6, d: 0.9, ox: 0.04, c: sand }, { h: 0.7, w: 0.5, d: 0.82, ox: -0.03, c: sand }];
+  [[-1, P], [1, P2]].forEach(([side, blocks]) => {
+    let y = 0.7;
+    blocks.forEach((b, i) => {
+      gateBox(m, side * 1.275 + b.ox * side, y + b.h / 2, 0.65 + (rng() - 0.5) * 0.06, b.w, b.h, b.d, { jit: 0.04, bev: 0.08, col: b.c, yaw: (rng() - 0.5) * 0.08 }, rng);
+      y += b.h;
+    });
+  });
+  // arch: seven wedges around the opening (centre at the pillar tops), keystone at the top
+  const cy = 0.7 + 0.7 + 0.66 + 0.74, N = 7, cz = 0.65;
+  for (let i = 0; i < N; i++) {
+    const key = i === 3;
+    const a0 = (i / N) * Math.PI + 0.012, a1 = ((i + 1) / N) * Math.PI - 0.012;
+    const r0 = 1.0 + (rng() - 0.5) * 0.06, r1 = key ? 1.62 : 1.48 + rng() * 0.14, hd = key ? 0.47 : 0.4 + rng() * 0.06;
+    const col = i === 1 || i === 4 ? tan : sand;
+    const c = [];
+    for (let k = 0; k < 8; k++) {
+      const a = k & 1 ? a1 : a0, r = (k >> 1) & 1 ? r1 : r0, z = (k >> 2) & 1 ? hd : -hd;
+      const j = () => (rng() - 0.5) * 0.1;
+      c.push([-Math.cos(a) * r + j(), cy + Math.sin(a) * r + j(), cz + z + j()]);
+    }
+    gateStone(m, c, 0.06, col, rng);
+  }
+  // leaf fans at the pillar feet and the base corners
+  gatePlant(m, -1.7, 0.7, 0.2, 1.3, rng);
+  gatePlant(m, 1.6, 0.7, 1.05, 1.25, rng);
+  gatePlant(m, 2.1, 0.35, -1.1, 1.5, rng);
+  gatePlant(m, -2.1, 0.35, 0.95, 1.3, rng);
+  return m;
+}
+
+// The gate: one vertex-coloured mesh (one material, made here, before warmShaders) on a root node at the goal point, turned
+// by `goal.yaw` (radians around y; the arch's opening faces back along the path). The touch / button logic is in main.js,
+// the collision (slabs and pillars) in logic/gate.js -> world/stage.js.
+export function buildGoal(scene, goal) {
+  const mat = new StandardMaterial("goal-gate", scene);
+  mat.diffuseColor = Color3.White();
+  mat.emissiveColor = new Color3(0.36, 0.34, 0.32);
+  mat.specularColor = Color3.Black();
+  seeThrough(mat); // the light plugin at creation (never cloned)
   const root = new TransformNode("goal", scene);
-  root.position.set(goal.x, goal.y + 1.3, goal.z);
+  root.position.set(goal.x, goal.y, goal.z);
   root.rotation.y = goal.yaw || 0;
-  const ring = CreateTorus("goal-ring", { diameter: 2.4, thickness: 0.28, tessellation: 28 }, scene);
-  ring.parent = root;
-  ring.rotation.x = Math.PI / 2;
-  ring.material = glow;
-  const disc = CreateDisc("goal-disc", { radius: 1.1, tessellation: 28 }, scene);
-  disc.parent = root;
-  disc.material = veil;
-  ring.isPickable = disc.isPickable = false;
-  return { root, meshes: [ring, disc], materials: [glow, veil] };
+  const g = gateGeometry();
+  const mesh = new Mesh("goal-gate", scene);
+  const vd = new VertexData();
+  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  vd.applyToMesh(mesh);
+  mesh.material = mat;
+  mesh.parent = root;
+  mesh.isPickable = false;
+  mesh.receiveShadows = true;
+  shadowReceiver(mesh);
+  shadowCaster(mesh);
+  return { root, meshes: [mesh], materials: [mat], tris: g.indices.length / 3 };
 }
