@@ -404,11 +404,11 @@ test("T70 createArena: the fence is at the layout's fence point (centre of the s
 
 // ---- 5. story template ----
 
-test("T70 forest-boss.txt is a template: no dialog, no picture, no music (nothing plays)", () => {
+test("T75 forest-boss.txt shows the owner's three boss pictures (forest_boss01-03) and parses cleanly", () => {
   const text = readFileSync(new URL("../public/story/forest-boss.txt", import.meta.url), "utf8");
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("#"));
-  assert.equal(lines.length, 0, `non-comment lines: ${lines.join(" | ")}`);
   const parsed = parseScript(text);
   assert.equal(parsed.errors ? parsed.errors.length : 0, 0, "parses with no errors");
-  assert.equal((parsed.steps || []).length, 0, "no steps");
+  const scenes = (parsed.steps || []).filter((s) => s.type === "scene").map((s) => s.name);
+  assert.deepEqual(scenes, ["forest_boss01", "forest_boss02", "forest_boss03"]);
+  for (const n of scenes) assert.ok(readFileSync(new URL(`../public/keyarts/${n}-1920.jpg`, import.meta.url)).length > 10000, `${n}-1920.jpg exists`);
 });
