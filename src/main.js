@@ -184,7 +184,7 @@ async function boot() {
   let animals = null; // decorative forest animals (bunny, fawn, owl, butterflies, fireflies)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
-  let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false;
+  let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the stage ends (0 = not ending)
   const barPoint = new Vector3();
   let progress;
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
@@ -292,7 +292,7 @@ async function boot() {
     if (rollers) { rollers.dispose(); rollers = null; }
     if (arena) { arena.dispose(); arena = null; }
     if (bearActor) { bearActor.dispose(); bearActor = null; }
-    boss = null; bossTrigger = null; bossStarting = false;
+    boss = null; bossTrigger = null; bossStarting = false; bossEnd = 0;
     hud.hideBossBar();
     bolts.clear();
     sparkles.clear();
@@ -409,6 +409,10 @@ async function boot() {
       bossTrigger = layout.trigger;
       bossStoryDone = skipStory; // Continue and the dev jumps go straight to the fight
       bossStarting = false;
+      bossEnd = 0;
+      // T71: the goal portal is not needed with a boss: hide it (the goal data stays, the trigger is off in physicsStep)
+      const gn = scene.getTransformNodeByName("goal");
+      if (gn) gn.setEnabled(false);
     }
     player.setEnabled(true);
     refill(health);
@@ -547,6 +551,7 @@ async function boot() {
   // Called by enemies (T08). Returns "hurt" | "ignored" | "depleted".
   function damagePlayer() {
     if (state !== "playing" || !stage) return "ignored";
+    if (bossEnd > 0) return "ignored"; // T71: the bear is celebrating
     if (devOpts.invincible) return "ignored"; // T66 dev: Can't get hurt
     const result = hit(health, gameTime);
     if (result === "hurt") hurtTime = 0.4;
@@ -649,6 +654,7 @@ async function boot() {
         const br = damageBoss(boss, e);
         if (br === "hit") sfx.hit();
         else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
+        if (br === "defeated" && bossEnd <= 0) bossEnd = 1.2; // T71
         return br;
       }
       const r = e.roller ? rollers.damage(e) : enemies.damage(e, 1);
@@ -664,6 +670,7 @@ async function boot() {
         if (ev.hitPlayer) { damagePlayer(); if (state !== "playing") return; }
       }
       arena.update(boss, dt);
+      if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; finishStage(true); return; } } // T71
     }
     // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
     if (rollers.touching(feet, P)) {
@@ -752,17 +759,19 @@ async function boot() {
       }
     });
 
-    // Goal -> stage clear
+    // Goal -> stage clear (T71: with a boss the portal is hidden and the stage ends from the fight, see finishStage)
     const g = stage.goal;
-    if ((!boss || boss.phase === "defeated") && Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) {
-      completeStage(progress, stage.id);
-      clearCheckpoint(progress, stage.id); // T66: stage cleared, nothing to continue
-      const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
-      recordGems(progress, stage.id, found);
-      music.fadeOut(1.2);
-      setState("clear");
-      showClear(stage.id, found, total);
-    }
+    if (!boss && Math.hypot(player.position.x - g.x, player.position.z - g.z) < g.radius && Math.abs(feetY - g.y) < g.height) finishStage(false);
+  }
+
+  function finishStage(fromBoss) {
+    completeStage(progress, stage.id);
+    clearCheckpoint(progress, stage.id); // T66: stage cleared, nothing to continue
+    const found = gems ? gems.found() : 0, total = gems ? gems.total() : 0;
+    recordGems(progress, stage.id, found);
+    music.fadeOut(1.2);
+    setState("clear");
+    showClear(stage.id, found, total, fromBoss);
   }
 
   // T70: Mikoy crossed the trigger line. The world stands still (state "paused", no menu) while the optional
@@ -785,6 +794,7 @@ async function boot() {
     if (!stage || !boss) { if (hasStory) busy = false; return; } // left the stage meanwhile
     takeShootPress();
     setState("playing");
+    arena.show(); // T71: the bear and the fence appear (behind the black while the screen fades back in)
     if (hasStory) {
       await nextFrames(2);
       await fader.fadeIn(FADE_MS);
@@ -806,15 +816,18 @@ async function boot() {
   }
 
   // T59: the outro scenes (if any) play before the stage-clear screen: fade to black -> scenes -> clear screen -> fade in.
-  async function showClear(id, found, total) {
+  // T71: fromBoss: always fade to black first (also with no outro / Skip story), then scenes, clear screen, fade in.
+  async function showClear(id, found, total, fromBoss = false) {
     const reveal = () => { sfx.clear(); clearScreen.show({ hasNext: !!nextStage(id), gemsFound: found, gemsTotal: total }); };
     busy = true;
     let script = null;
-    if (devOpts.skipStory) { reveal(); busy = false; return; } // T66 dev: Skip story
-    try { script = await loadStory(`${id}-outro`, import.meta.env.BASE_URL); } catch (e) { script = null; }
-    if (!script || (!script.steps.length && !script.errors.length)) { reveal(); busy = false; return; }
+    if (!devOpts.skipStory) { // T66 dev: Skip story
+      try { script = await loadStory(`${id}-outro`, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    }
+    const hasScript = !!script && (script.steps.length > 0 || script.errors.length > 0);
+    if (!hasScript && !fromBoss) { reveal(); busy = false; return; }
     await fader.fadeOut(FADE_MS);
-    try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
+    if (hasScript) { try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); } }
     reveal();
     await nextFrames(2);
     await fader.fadeIn(FADE_MS);

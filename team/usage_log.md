@@ -144,3 +144,4 @@
 | 2026-12-07 | T70 tested (rules PASS, browser not checked: no Chrome); commit | ~21% | 83% |
 | 2026-12-07 | T70 browser check PASS (Chrome unpacked to ~/.local/opt); commit + push main | ~26% | 83% |
 | 2026-12-08 | T71 Coder (Sonnet) started (hidden boss + defeat ending) | 3% | 85% |
+| 2026-12-08 | T71 browser check PASS; commit | ~6% | 85% |

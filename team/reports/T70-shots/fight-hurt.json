@@ -3,7 +3,7 @@
  "hurt": true,
  "events": [
   {
-   "s": "7.3",
+   "s": "7.4",
    "what": "loaded",
    "phase": "idle",
    "round": 1,
@@ -15,7 +15,7 @@
    "bar": "none@,"
   },
   {
-   "s": "9.5",
+   "s": "9.3",
    "what": "crossed the line",
    "phase": "fence",
    "round": 1,
@@ -27,21 +27,19 @@
    "bar": "block@480px,121px"
   },
   {
-   "s": "13.1",
+   "s": "13.3",
    "what": "rock in the air",
    "phase": "fence",
    "round": 1,
    "fenceHp": 25,
    "bearHp": 20,
-   "rocks": [
-    "flying:1.59"
-   ],
+   "rocks": [],
    "state": "playing",
-   "hearts": 3,
+   "hearts": 2,
    "bar": "block@480px,121px"
   },
   {
-   "s": "19.7",
+   "s": "19.6",
    "what": "reset to idle (out of hearts)",
    "phase": "idle",
    "round": 1,
@@ -53,7 +51,7 @@
    "bar": "none@480px,121px"
   },
   {
-   "s": "21.9",
+   "s": "21.6",
    "what": "after reset",
    "phase": "idle",
    "round": 1,
@@ -67,15 +65,15 @@
  ],
  "shaderCompilesAfterFirstFrame": 0,
  "after": [],
- "maxFrameGapMs": 1117,
+ "maxFrameGapMs": 850,
  "gapsOver100": 77,
  "logs": [
   "debug: [vite] connecting...",
   "debug: [vite] connected.",
-  "log: BJS - [21:24:15]: Babylon.js v7.54.3 - WebGL2",
-  "log: [Super Koy] t=651ms start: loading",
-  "log: [Super Koy] shaders warmed: 3724 checks in 839 ms",
-  "log: [Super Koy] t=5430ms start: ready",
-  "log: [Super Koy] t=6160ms start: fade in done"
+  "log: BJS - [07:13:32]: Babylon.js v7.54.3 - WebGL2",
+  "log: [Super Koy] t=705ms start: loading",
+  "log: [Super Koy] shaders warmed: 3724 checks in 1018 ms",
+  "log: [Super Koy] t=5625ms start: ready",
+  "log: [Super Koy] t=6356ms start: fade in done"
  ]
 }

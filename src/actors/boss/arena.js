@@ -139,15 +139,18 @@ export function createArena(scene, layout, opts) {
   bear.root.position.set(layout.boss.bear.x, g, layout.boss.bear.z);
   bear.root.rotation.y = Math.atan2(-layout.fwd.x, -layout.fwd.z);
   for (const m of bear.meshes) { m.overlayColor = new Color3(1, 1, 1); m.overlayAlpha = 0.55; }
+  const showBear = (on) => { if (bear.root.setEnabled) bear.root.setEnabled(on); }; // (test fakes have no setEnabled)
+  showBear(false); // T71: hidden (but built and warmed) until the fight starts
 
   let t = 0, prevPhase = "idle", prevFenceHp = BOSS.fenceHp, prevBearHp = BOSS.bearHp;
   let fenceFlash = 0, bearFlash = 0, happyTimer = 0;
+  let shown = false, popT = 1; // T71: bear and fence appear when the fight starts (popT: 0..1 scale-up)
   const tmp = { x: 0, y: 0, z: 0 };
 
   function burstFence() {
     for (let i = 0; i < stakes.length; i += 2) {
-      const p = stakes[i].node.getAbsolutePosition();
-      sparkles.burst(p.x, p.y + 0.9, p.z, 4);
+      const lx = stakes[i].node.position.x; // fence-local x, turned into the world by the layout
+      sparkles.burst(layout.boss.fence.x + layout.right.x * lx, g + 0.9, layout.boss.fence.z + layout.right.z * lx, 4);
     }
   }
 
@@ -155,6 +158,15 @@ export function createArena(scene, layout, opts) {
     root,
     /** Hide / show everything (the main loop hides the arena while Mikoy is far away). */
     setVisible(on) { root.setEnabled(on); },
+    /** T71: the fight starts: bear and fence appear with sparkles and a short (0.3 s) scale-up. Stays shown afterwards. */
+    show() {
+      if (shown) return;
+      shown = true; popT = 0;
+      showBear(true);
+      for (const s of stakes) s.g = 0.3;
+      burstFence();
+      sparkles.burst(layout.boss.bear.x, g + 2.2, layout.boss.bear.z, 16);
+    },
     /** World point to hang the progress bar on (above the fence or above the bear), or null when there is no bar. */
     barAnchor(b) {
       const bar = bossBar(b);
@@ -165,6 +177,8 @@ export function createArena(scene, layout, opts) {
     /** Draw the state of the fight. Call once per rendered frame while playing. */
     update(b, dt) {
       t += dt;
+      if (!shown) return; // T71: nothing to draw before the fight
+      popT = Math.min(1, popT + dt / 0.3);
       const phase = b.phase;
       if (b.fenceHp < prevFenceHp) fenceFlash = FLASH;
       if (b.bearHp < prevBearHp) bearFlash = FLASH;
@@ -223,11 +237,13 @@ export function createArena(scene, layout, opts) {
       if (phase === "open") { rz = 0.08 * Math.sin(t * 4.2); rx = 0.05 * Math.sin(t * 3.1 + 1); } // dizzy: "now hit the bear"
       else if (phase === "defeated") {
         happyTimer += dt;
-        y = Math.abs(Math.sin(happyTimer * 6)) * 0.5; // a happy bounce (placeholder until T71)
+        y = Math.abs(Math.sin(happyTimer * 6)) * 0.5; // a happy bounce (about 1.2 s, main.js then ends the stage)
         if (Math.floor(happyTimer * 3) !== Math.floor((happyTimer - dt) * 3)) {
           sparkles.burst(layout.boss.bear.x, g + 3.4, layout.boss.bear.z, 6);
         }
       }
+      const pop = 0.3 + 0.7 * (1 - (1 - popT) * (1 - popT));
+      if (bear.root.scaling) bear.root.scaling.set(pop, pop, pop);
       bear.root.rotation.z = rz;
       bear.root.rotation.x = rx;
       bear.root.position.y = g + y;

@@ -86,13 +86,15 @@ try {
       await sleep(100);
     }
     await key("keyUp");
-    await sleep(1200);
+    await sleep(600);
     await shot("6-defeated");
     note("end of fight", await info());
-    // Walk to the goal: the stage must clear now.
-    await ev(`(()=>{const d=window.skaGame.debug, g=d.goal(); d.teleport(g.x, g.y+0.6, g.z);})()`);
-    await sleep(1500);
-    note("at the goal", { state: await ev("window.skaGame.debug.state()") });
+    // T71: the defeat ends the stage by itself (fade -> end scenes -> clear screen), no walk to the goal.
+    let st = "";
+    for (let i = 0; i < 100; i++) { st = await ev("window.skaGame.debug.state()"); if (st === "clear") break; await sleep(100); }
+    await sleep(2500);
+    await shot("7-clear");
+    note("after defeat", { state: st });
   }
   const all = await ev(`window.__links`);
   const gaps = await ev(`window.__gaps`);
