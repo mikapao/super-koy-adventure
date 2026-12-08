@@ -7,13 +7,32 @@
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
 
-# ---- Pictures from the owner (2026-12-08). Add the dialog lines under each [scene]; the [wait] lines can then go. ----
+# ---- Owner's pictures and dialog (2026-12-08). ----
 [scene forest_boss01]
+narrator: Setelah berjam-jam menelusuri Hutan Ajaib, Mikha menemukan bangunan aneh di tengah tengah hutan.
+narrator: Bangunan itu terbuat dari batu-batu yang tampak sangat tua dan bentuknya seperti pintu.
+mikha: Hmm.. bangunan apakah ini? Kenapa tidak ada pintunya?
+narrator: Tiba-tiba terdengar suara auman yang begitu keras
+[shake]
+narrator: RAWWWWRRRRRR!
+[shake]
+mikha: Su.. suara apa itu?
 [wait 3]
 
 [scene forest_boss02]
+narrator: Dari balik pepohonan, muncul seekor beruang besar. Beruang itu tampak ganas dan buas.
+narrator: Kepalanya tertutup oleh helm berbentuk tengkorak. Matanya merah menyala.
 [shake]
-[wait 3]
+monster_bear: SIAPA YANG BERANI MASUK KE DALAM HUTAN AJAIBKU..
+mikha: Siapa kamu??
+[wait 2]
 
 [scene forest_boss03]
+monster_bear: Aku adalah beruang penjaga hutan ini. Kamu pasti kesini untuk mencuri harta karun dan merusak hutan ini!
+mikha: Tidak! Kamu salah! Aku kesini untuk mencari papa & mamaku yang diculik oleh Akamin si Penyihir Jahat!
+[shake]
+monster_bear: Hahaha! Gadis kecil sepertimu berani melawan tuanku Akamin? Kamu tidak akan bisa!
+monster_bear: Kamu akan kujadikan makanan untuk semua beruang di hutan ini!
+mikha: Grrr! Ternyata kamu adalah anak buah dari penyihir jahat! Aku akan melawanmu dan mengalahkanmu!
+monster_bear: RAWRR!
 [wait 3]

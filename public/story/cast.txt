@@ -11,3 +11,4 @@ mikha  = Mikha  | Super Koy       | #ffd54a
 andi   = Andi   | Papa            | #7ec8ff
 dea    = Dea    | Mama            | #ff9ec8
 akamin = Akamin | Penyihir Jahat  | #c58cff
+monster_bear = Monster Bear | Penjaga Hutan | #ff7a4d
