@@ -6,4 +6,14 @@
 #   [wait 2]                 pause 2 seconds      [shake]  small screen shake
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
-# (empty for now: nothing plays when Mikoy reaches the bear until you add lines)
+
+# ---- Pictures from the owner (2026-12-08). Add the dialog lines under each [scene]; the [wait] lines can then go. ----
+[scene forest_boss01]
+[wait 3]
+
+[scene forest_boss02]
+[shake]
+[wait 3]
+
+[scene forest_boss03]
+[wait 3]

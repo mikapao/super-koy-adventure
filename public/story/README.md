@@ -3,7 +3,7 @@
 Each stage can show pictures with dialog before it starts (`forest-intro.txt`) and after the goal
 (`forest-outro.txt`). Files: `forest-intro`, `forest-outro`, `snow-intro`, `snow-outro`, `candy-intro`,
 `candy-outro`, `ending`. A file that is missing or has no lines shows nothing.
-`forest-boss` (T70) plays once when Mikoy reaches the bear at the end of the forest, before the fight (empty for now).
+`forest-boss` (T70) plays once when Mikoy reaches the bear at the end of the forest, before the fight (pictures forest_boss01-03; dialog to come).
 
 ## Writing a script
     [music forest-a]            music: public/audio/story/forest-a.mp3 (loops, keeps going over scenes)

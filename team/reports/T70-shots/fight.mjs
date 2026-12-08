@@ -54,7 +54,7 @@ try {
   await connect();
   await send("Runtime.enable");
   await send("Page.enable");
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: instrument + `;try{localStorage.setItem("superKoyAdventure.dev", JSON.stringify({skipStory:true, invincible:${!hurt}, fps:false}))}catch(e){}` });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: instrument + `;try{localStorage.setItem("superKoyAdventure.dev", JSON.stringify({skipStory:${!process.env.STORY}, invincible:${!hurt}, fps:false}))}catch(e){}` });
   await send("Page.navigate", { url: `http://localhost:5180/?stage=forest&stats&dev&gfx=${gfx}&cp=end` });
   for (let i = 0; i < 900; i++) { await sleep(100); try { if (await ev(`!!(window.__playFrame && window.skaGame && window.skaGame.debug && ${B})`)) break; } catch (e) { } }
   const playFrame = await ev("window.__playFrame");
@@ -64,6 +64,12 @@ try {
   // Walk 12 m towards the fence (over the trigger line at +4 m).
   await ev(`(()=>{const d=window.skaGame.debug, p=d.pos(), f=${B}.def.fence, dx=f.x-p.x, dz=f.z-p.z, L=Math.hypot(dx,dz); d.teleport(p.x+dx/L*12, p.y+0.6, p.z+dz/L*12);})()`);
   await sleep(800);
+  if (process.env.STORY) { // T75: the forest-boss story plays first: screenshots during it, then wait for the fight
+    for (let i = 0; i < 60; i++) { await sleep(500); if (i === 0) await shot("story-0"); if (i % 5 === 3) await shot("story-" + i); const s = await info(); if (s.phase === "fence") { note("fight started after the story", { s: i / 2 }); break; } }
+    await sleep(1500);
+    await shot("story-after");
+    process.env.STORY_ONLY && (await (async () => { throw new Error("story only: stop"); })());
+  }
   note("crossed the line", await info());
   // Wait for a rock in the air for the fence screenshot.
   for (let i = 0; i < 80; i++) { const s = await info(); if (s.rocks.some((r) => r.startsWith("flying:") && Number(r.split(":")[1]) > 0.5)) break; await sleep(100); }
