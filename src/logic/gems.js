@@ -2,15 +2,38 @@
 // top). Gems are identified by their index in the list. Collected gems stay collected for the whole run
 // (respawns do not bring them back); a new run (startStage) makes a new state.
 
+import { closestOnRail } from "./rail.js";
+
 export const GEM = {
   lift: 0.8,    // metres above the floor top
   radius: 0.7,  // horizontal pickup distance (m), about Mikoy's body plus the crystal
   height: 1.8,  // vertical reach: gem centre within [feet - 0.4, feet + height]
 };
 
-export function createGemState(defs) {
+// preCollected (T79): indices that start already collected (a Stages-panel checkpoint jump).
+export function createGemState(defs, preCollected = []) {
   const list = Array.isArray(defs) ? defs : [];
-  return { defs: list, collected: new Array(list.length).fill(false), found: 0 };
+  const state = { defs: list, collected: new Array(list.length).fill(false), found: 0 };
+  for (const i of preCollected) {
+    if (i >= 0 && i < list.length && !state.collected[i]) { state.collected[i] = true; state.found++; }
+  }
+  return state;
+}
+
+// T79: indices of the gems that lie before rail distance `t` (rail distance of the gem's closest rail point < t).
+export function gemsBeforeDistance(defs, rail, t) {
+  const out = [];
+  if (!Array.isArray(defs) || !Array.isArray(rail) || rail.length < 2) return out;
+  for (let i = 0; i < defs.length; i++) {
+    if (closestOnRail(rail, { x: defs[i].x, y: 0, z: defs[i].z }).t < t) out.push(i);
+  }
+  return out;
+}
+
+// T79: gems before the checkpoint `cp` ({ x, z }) along the rail.
+export function gemsBeforeCheckpoint(defs, rail, cp) {
+  if (!cp || !Array.isArray(rail) || rail.length < 2) return [];
+  return gemsBeforeDistance(defs, rail, closestOnRail(rail, { x: cp.x, y: 0, z: cp.z }).t);
 }
 
 export function gemTotal(state) { return state.defs.length; }

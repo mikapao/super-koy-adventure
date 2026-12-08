@@ -9,8 +9,8 @@ import { shadowCaster, seeThrough } from "../world/pieces.js";
 // Faceted crystal gems drawn from stage.gemDefs. One source mesh, one instance per gem; only gems within the
 // chunk streaming range of Mikoy are enabled. Collected gems are hidden for the rest of the run.
 // Returns { update(dt, feet) -> number of gems collected this frame, found(), total(), dispose() }.
-export function createGems(scene, defs, theme, onCollect) {
-  const state = createGemState(defs);
+export function createGems(scene, defs, theme, onCollect, preCollected = []) { // T79: preCollected = indices already found
+  const state = createGemState(defs, preCollected);
   const mat = new StandardMaterial("gem-mat", scene);
   // T58: glossy gold (the stage theme colour only tints the pickup sparkles now): warm gold base, a little emissive so
   // it reads in shade, and a tight bright specular for the sheen on each facet.

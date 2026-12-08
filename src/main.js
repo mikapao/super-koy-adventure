@@ -25,6 +25,7 @@ import { createLockMarker } from "./actors/lockMarker.js";
 import { canHurt, ENEMY } from "./logic/enemy.js";
 import { createBoltPool, createSparklePool } from "./actors/bolt.js";
 import { createGems } from "./actors/gems.js";
+import { gemsBeforeCheckpoint } from "./logic/gems.js";
 import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
@@ -245,10 +246,17 @@ async function boot() {
   }
 
   // ---- Screens ----
+  const cpCounts = {}; // T79: checkpoint count per stage id (read from the stage file once)
   const title = createTitle({
     isUnlocked: (id) => isUnlocked(progress, id),
     // Start and a stage pick play from the beginning with the intro story and forget that stage's saved checkpoint (T66).
     onPlay: (id) => { if (busy) return; clearCheckpoint(progress, id); startStage(id); },
+    // T79: Stages panel checkpoint jump: no intro story, saved for Continue, gems before the checkpoint already collected.
+    onPlayAt: (id, cp) => { if (busy) return; saveCheckpoint(progress, id, cp); startStage(id, { skipStory: true, checkpoint: cp, preCollect: true }); },
+    getCheckpointCount: async (id) => {
+      if (!cpCounts[id]) cpCounts[id] = (assembleStage(await fetchStage(id)).checkpoints || []).length;
+      return cpCounts[id];
+    },
     getContinue: () => loadCheckpoint(progress),
     onContinue: () => {
       const c = loadCheckpoint(progress);
@@ -363,7 +371,7 @@ async function boot() {
   // fromBlack: the screen is already black (the ?stage= direct load), so skip the fade out.
   // checkpoint: 0-based index to start at (-1 = the stage start). endZone: start ~12 m before the goal (dev only).
   // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false } = {}) {
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false } = {}) {
     if (busy) return;
     busy = true;
     if (!fromBlack) {
@@ -405,7 +413,8 @@ async function boot() {
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
-    gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); });
+    const preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
+    gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { sparkles.burst(g.x, y, g.z, 10); sfx.gem(); }, preGems);
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
     if (data.arena && stage.checkpoints.length) {
@@ -417,7 +426,7 @@ async function boot() {
       arena = createArena(scene, layout, { bear: bearActor, sparkles });
       boss = createBoss(layout.boss);
       bossTrigger = layout.trigger;
-      bossStoryDone = skipStory; // Continue and the dev jumps go straight to the fight
+      bossStoryDone = false; // T79: the boss story plays at the first fight of every stage load, however the stage was started
       bossStarting = false;
       bossEnd = 0;
       bossDone = false;
@@ -425,7 +434,7 @@ async function boot() {
     player.setEnabled(true);
     refill(health);
     hud.setHearts(health.hearts);
-    hud.setGems(gems.found(), gems.total()); // new run: back to 0 / M
+    hud.setGems(gems.found(), gems.total()); // new run: back to 0 / M (T79: or the pre-collected number)
     hud.show();
     gameTime = 0;
     stage.world.update(0); // moving platforms back to their start

@@ -9,9 +9,11 @@ export const STAGE_INFO = [
 // Title screen (T57): full-screen key art with a gold Start button and a Stages button in the bottom-right corner.
 // Stages opens a small gold panel with the 3 stages (locked ones greyed) and Back.
 // opts: { isUnlocked(id), onPlay(stageId), base, getContinue(), onContinue(), onDev() }. Start plays the furthest unlocked stage.
+// T79: under each unlocked stage a row of buttons: Start (from the beginning) and 1..n (checkpoints; n from
+// getCheckpointCount(id) -> Promise<number>); a checkpoint button calls onPlayAt(stageId, index0).
 // T66: getContinue() returns the saved checkpoint { stage, index } or null; when there is one a big gold Continue button
 // (with a small place line) shows above Start. onDev (only given on ?dev) adds a small gold Dev button top-right.
-export function createTitle({ isUnlocked, onPlay, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null }) {
+export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null }) {
   const screen = el("div", "screen title");
   const art = el("img", "keyart");
   art.alt = "";
@@ -43,14 +45,42 @@ export function createTitle({ isUnlocked, onPlay, base = "/", getContinue = () =
   const panel = el("div", "stage-panel");
   panel.style.display = "none";
   const stageButtons = [];
+  const rows = {}; // stage id -> { row, buttons: [] }
   for (const s of STAGE_INFO) {
+    const group = el("div", "stage-group");
     const b = el("button", "btn gold stage");
     b.dataset.stage = s.id;
     b.append(el("span", "emoji", s.emoji), el("span", null, s.name));
     b.addEventListener("click", () => onPlay(s.id));
     stageButtons.push(b);
-    panel.append(b);
+    const row = el("div", "cp-row");
+    rows[s.id] = { row, buttons: [], filled: false };
+    group.append(b, row);
+    panel.append(group);
   }
+  // Builds a stage's Start + checkpoint buttons once (async: the count comes from the stage data).
+  async function fillRow(id) {
+    const r = rows[id];
+    if (r.filled) return;
+    r.filled = true;
+    let n = 0;
+    try { n = await getCheckpointCount(id); } catch (e) { n = 0; }
+    const startB = el("button", "btn gold cp start", "Start");
+    startB.dataset.stage = id;
+    startB.addEventListener("click", () => onPlay(id));
+    r.buttons.push(startB);
+    for (let i = 0; i < n; i++) {
+      const c = el("button", "btn gold cp", String(i + 1));
+      c.dataset.stage = id;
+      c.dataset.cp = String(i);
+      c.addEventListener("click", () => onPlayAt(id, i));
+      r.buttons.push(c);
+    }
+    r.row.append(...r.buttons);
+    if (panelOpen) menu.open();
+  }
+  // Focus order row by row: the stage button, then its Start + checkpoints, for each unlocked stage.
+  const panelButtons = () => STAGE_INFO.flatMap((s, i) => [stageButtons[i], ...(isUnlocked(s.id) ? rows[s.id].buttons : [])]);
   const back = el("button", "btn gold back", "Back");
   panel.append(back);
 
@@ -68,7 +98,7 @@ export function createTitle({ isUnlocked, onPlay, base = "/", getContinue = () =
   let panelOpen = false;
   const menu = createMenu(
     screen,
-    () => (panelOpen ? [...stageButtons, back] : [...(hasContinue ? [cont] : []), start, stagesBtn, ...(devBtn ? [devBtn] : [])]),
+    () => (panelOpen ? [...panelButtons(), back] : [...(hasContinue ? [cont] : []), start, stagesBtn, ...(devBtn ? [devBtn] : [])]),
     () => { if (panelOpen) setPanel(false); },
   );
   function setPanel(open) {
@@ -76,6 +106,7 @@ export function createTitle({ isUnlocked, onPlay, base = "/", getContinue = () =
     panel.style.display = open ? "grid" : "none";
     main.style.display = open ? "none" : "flex";
     menu.open(); // focus the first button of the visible group
+    if (open) for (const s of STAGE_INFO) if (isUnlocked(s.id)) fillRow(s.id);
   }
   stagesBtn.addEventListener("click", () => setPanel(true));
   back.addEventListener("click", () => setPanel(false));
@@ -87,6 +118,7 @@ export function createTitle({ isUnlocked, onPlay, base = "/", getContinue = () =
       b.classList.toggle("locked", !open);
       const info = STAGE_INFO.find((s) => s.id === b.dataset.stage);
       b.firstChild.textContent = open ? info.emoji : "🔒";
+      rows[b.dataset.stage].row.style.display = open ? "flex" : "none";
     });
     const c = getContinue();
     const place = c && STAGE_INFO.find((s) => s.id === c.stage);

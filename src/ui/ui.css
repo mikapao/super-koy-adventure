@@ -42,7 +42,7 @@
 #ui .screen.title { display: block; background: #12061f; overflow: hidden; }
 #ui .title .keyart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 25%; user-select: none; pointer-events: none; }
 #ui .title .title-main { position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); flex-direction: column; align-items: stretch; gap: 16px; }
-#ui .title .stage-panel { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); max-width: calc(100vw - 40px); grid-template-columns: repeat(2, auto); gap: 12px; padding: 16px; border-radius: 34px; border: 5px solid #9a5b0a; background: rgba(48, 0, 90, 0.82); box-shadow: 0 0 0 3px #ffe27a, 0 10px 24px rgba(20, 0, 40, .6); }
+#ui .title .stage-panel { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); max-width: calc(100vw - 40px); grid-template-columns: auto; gap: 12px; padding: 16px; border-radius: 34px; border: 5px solid #9a5b0a; background: rgba(48, 0, 90, 0.82); box-shadow: 0 0 0 3px #ffe27a, 0 10px 24px rgba(20, 0, 40, .6); }
 #ui .title .note { position: absolute; right: max(28px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); padding: 8px 20px; border-radius: 24px; background: rgba(48, 0, 90, .8); color: #ffe27a; }
 #ui .btn.gold { background: linear-gradient(#fff0a0, #f5b82e 55%, #d98c12); border: 4px solid #9a5b0a; color: #4a1a7a; font-weight: 800; letter-spacing: .5px; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); box-shadow: 0 5px 0 #4a1a7a, 0 9px 16px rgba(30, 0, 60, .55); }
 #ui .btn.gold.big { min-width: 260px; font-size: 40px; }
@@ -51,11 +51,20 @@
 #ui .btn.gold.stage { background: linear-gradient(#fff0a0, #f5b82e 55%, #d98c12); font-size: 24px; padding: 0 24px; }
 #ui .btn.gold.stage:disabled, #ui .btn.gold.stage.locked { background: linear-gradient(#d8d2c0, #a8a08a); }
 #ui .btn.gold.back { grid-column: auto; }
+/* T79: a stage button with its Start + checkpoint row beside it */
+#ui .title .stage-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#ui .title .stage-group .stage { min-width: 250px; }
+#ui .title .cp-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#ui .btn.gold.cp { min-width: 60px; min-height: 60px; padding: 0 14px; font-size: 26px; }
+#ui .btn.gold.cp.start { padding: 0 20px; }
 @media (max-height: 520px) {
   #ui .title .title-main { gap: 10px; right: max(20px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
   #ui .btn.gold.big { min-width: 200px; font-size: 32px; }
   #ui .title .btn.gold { padding: 0 24px; }
-  #ui .title .stage-panel { padding: 10px; gap: 10px; }
+  #ui .title .stage-panel { padding: 10px; gap: 8px; }
+  #ui .title .stage-group { gap: 8px; }
+  #ui .title .stage-group .stage { min-width: 200px; font-size: 20px; padding: 0 14px; }
+  #ui .btn.gold.cp { min-width: 56px; min-height: 56px; font-size: 24px; }
 }
 .fader { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .fader .loading { display: none; align-items: center; gap: 16px; font-family: system-ui, sans-serif; font-size: 30px; color: #ffe27a; letter-spacing: 1px; }
