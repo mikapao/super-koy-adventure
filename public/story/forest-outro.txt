@@ -7,16 +7,39 @@
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
 
-# ---- Pictures from the owner (2026-12-08). Add the dialog lines under each [scene]; the [wait] lines can then go. ----
+# ---- Owner's pictures and dialog (2026-12-08). ----
 # 1: Mikha's star magic defeats the bear
 [scene forest_outro01]
+narrator: Setelah pertarungan yang sengit, Super Koy akhirnya berhasil mengalahkan Monster Bear, sang penjaga hutan.
+mikha: JURUUSSSS BINTANG AJAIB! HIAHHH!
 [shake]
+monster_bear: RAGHHHH!
+[shake]
+mikha: Kamu sudah kalah hai beruang jahat!
+narrator: Tiba-tiba, terjadi sesuatu yang aneh.
 [wait 3]
 
 # 2: the skull helmet falls off and the bear turns into a baby bear
 [scene forest_outro02]
+narrator: Muncul kilauan cahaya dan tiba-tiba, si monster beruang berubah menjadi beruang kecil yang lucu.
+mikha: Hah? Apa yang terjadi? Siapa kamu?
+monster_bear: Gadis kecil, terimakasih! Kamu telah menyembuhkanku dari kutukan sihir Akamin!
+mikha: Kenapa kamu tampak berbeda?
+monster_bear: Aku memang penjaga hutan, tapi beberapa hari yang lalu, si penyihir jahat datang ke hutan ini.
+monster_bear: Dia mengutuk aku dengan tengkorak itu dan mengubahku menjadi monster yang ganas dan jahat.
+mikha: Kasihan sekali kamu! Jahat sekali penyihir itu! Apakah kamu bisa membantuku untuk menemukan dia?
+monster_bear: Istana Akamin berada di negeri yang sangat jauh! Kamu tidak akan bisa berjalan kesana!
+mikha: Terus aku harus bagaimana?
 [wait 3]
 
 # 3: the baby bear gives Mikha the magic crystal
 [scene forest_outro03]
+narrator: Si beruang kecil tiba-tiba memunculkan sebuah permata biru yang berkilauan.
+monster_bear: Tenang, sebagai tanda terima kasih, aku akan beri kamu permata ajaib yang bisa membuka pintu ajaib ke negeri Es.
+monster_bear: Disana kamu bisa melanjutkan perjalananmu.
+mikha: Apa yang ada di negeri Es?
+monster_bear: Disana kamu harus menemukan Acicot, raja serigala kutub.
+monster_bear: Dia akan memberitahumu bagaimana untuk melanjutkan perjalanan dari negeri Es ke negeri berikutnya!
+mikha: Baiklah, terimakasih beruang kecil!
+monster_bear: Berhati-hatilah di perjalananmu, terimakasih sudah menyelamatkan aku!
 [wait 3]
