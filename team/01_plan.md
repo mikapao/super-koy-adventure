@@ -221,3 +221,7 @@ to that repo with the owner's existing gh login), so no access token secret is n
   fades in to a **key art picture** (owner supplies it). **Before the fight the bear and the fence are hidden**; they
   appear after the boss story scene (key art), when the fight starts. Commander choice: the key art plays as the start of
   `forest-outro` (the end-of-stage scenes), so defeat -> fade -> outro scenes -> stage clear; the portal walk is dropped.
+- **Owner 2026-12-08 (gate):** the goal portal becomes an ancient stone gate monument (`team/art/gate-sheet.jpg`), no
+  purple ring; an interaction button appears in front of it and opens the Next / Back to title menu. Forest: after the
+  bear's end scenes the game returns to play and Mikoy walks to the gate; the gate stands at the far end of the clearing,
+  visible all the time. Task T76.
