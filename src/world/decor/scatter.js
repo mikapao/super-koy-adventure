@@ -20,6 +20,7 @@ export const PATH_HALF = 3;       // half width of a standard path (m)
 export const KNOLL_GAP = 1.5;     // free gap between the path edge and a knoll (m)
 export const KNOLL_DROP = 1.0;    // knoll tops sit this far below the path (m), so they never read as path
 export const TREE_GAP = 2.2;      // minimum distance between two trunks, times their scale (m)
+export const END_ALONG = 20, END_BACK = 26, END_SIDE = 30; // T77: end-cap forest: m along the last stretch, behind the end, sideways
 export const CANOPY = [2.7, 2.5, 3.4]; // canopy radius of tree variants 0-2 at scale 1 (m)
 
 const strHash = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -216,7 +217,42 @@ export function scatterDecor({ rail = [], pieces = [], seed = 1, density = 1, st
       t += (f > 0.42 ? 3 + rng() * 8 : 8 + rng() * 14) / density;
     }
   }
-  return { items, total: R.total };
+  // T77: close the path end. A dense, several-rows-deep forest behind the end of the rail (the gate side) and along the last
+  // END_ALONG m of both sides: groves (knoll + trees + mushrooms) placed by rejection sampling, never on or near the path
+  // (same clearOf test as above), so the view past the gate is forest. Returned as `cap` (separate from `items`, which splitLayers
+  // splits by distance): decor/index.js keeps them full 3D out to END_BACK m. Generated after the loops, so `items` is unchanged.
+  const mainCount = items.length;
+  {
+    const pe = R.at(R.total), tx = pe.nz, tz = -pe.nx;
+    const placed = [];
+    const want = Math.round(30 * Math.min(2, density)), maxTries = want * 20;
+    for (let n = 0, tries = 0; n < want && tries < maxTries; tries++) {
+      // two thirds of the groves straight behind the end (the view past the gate), the rest also along the last stretch
+      const behind = rng() < 0.67;
+      const a = behind ? 6 + rng() * (END_BACK - 6) : -END_ALONG + rng() * (END_ALONG + END_BACK);
+      const l = (rng() * 2 - 1) * (behind ? 22 : END_SIDE);
+      const x = pe.x + tx * a + pe.nx * l, z = pe.z + tz * a + pe.nz * l;
+      const r = 2.6 + rng() * 2;
+      if (a > 0 && a < 7 + r) continue; // keep the first rows a little way back from the pad end
+      if (!clearOf(x, z, KNOLL_GAP + r)) continue;
+      if (placed.some((q) => Math.hypot(q.x - x, q.z - z) < (q.r + r) * 0.9)) continue;
+      const k = { kind: "knoll", x, y: pe.y - KNOLL_DROP + rng() * 0.15, z, r, yaw: rng() * 6.283, seed: Math.floor(rng() * 1e6), t: R.total, variant: 0, scale: 1 };
+      items.push(k); placed.push(k); n++;
+      const trees = 2 + Math.floor(rng() * 3);
+      for (let i = 0, ts = 0; i < trees && ts < trees * 5; ts++) {
+        const ang = rng() * Math.PI * 2, d = Math.sqrt(rng()) * r * 0.6;
+        const tree = addTree(x + Math.cos(ang) * d, z + Math.sin(ang) * d, k.y, R.total, { scale: 0.85 + rng() * 0.7 });
+        if (!tree) continue;
+        i++;
+        if (rng() < 0.6) {
+          const am = rng() * Math.PI * 2, dm = 0.65 * tree.scale + 0.3;
+          addSmall("mushrooms", tree.x + Math.cos(am) * dm, tree.z + Math.sin(am) * dm, k.y, R.total, 0.7 + rng() * 0.6);
+        }
+      }
+    }
+  }
+  const cap = items.splice(mainCount); // kept apart: decor/index.js adds them to the 3D list whatever their distance
+  return { items, total: R.total, cap };
 }
 
 export function decorByChunk(items, size) {

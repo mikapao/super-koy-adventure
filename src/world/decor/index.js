@@ -67,8 +67,11 @@ function keepOutOfStreams(items, field) {
 
 export function createDecor(scene, { rail = [], pieces = [], stageId = "", theme = {}, density = 1, seed = 1, killY = -8, brooks = [] } = {}) {
   const field = createGroundField({ rail, pieces, killY, brooks });
-  const items = keepOutOfStreams(scatterDecor({ rail, pieces, seed, density, stageId }).items, field);
-  const { near, far } = splitLayers(items, { rail, pieces, field });
+  const scattered = scatterDecor({ rail, pieces, seed, density, stageId });
+  const items = keepOutOfStreams(scattered.items, field);
+  const split = splitLayers(items, { rail, pieces, field });
+  const far = split.far;
+  const near = split.near.concat(keepOutOfStreams(scattered.cap || [], field)); // T77: end-cap forest, always full 3D
   let wall = scatterTreeWall({ rail, pieces, seed, density, stageId, field });
   if (field.streams.length) wall = wall.filter((it) => !field.inStream(it.x, it.z, 1.2 * it.scale));
   // T43: soft canopy shade under every 3D tree (whole stage, so chunks meet without seams); also handed to the
