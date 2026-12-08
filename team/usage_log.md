@@ -161,3 +161,4 @@
 | 2026-12-08 | Push main (T68-T78 live on Pages) | ~11% | 92% |
 | 2026-12-08 | T79 Coder (Sonnet) started (boss story on Continue, checkpoint jumps) | ~12% | 92% |
 | 2026-12-08 | T79 reviewed PASS; commit | ~14% | 93% |
+| 2026-12-08 | T80 Coder (Sonnet) started (Continue remembers gems) | ~15% | 93% |
