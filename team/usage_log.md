@@ -154,3 +154,4 @@
 | 2026-12-08 | T75 outro pictures + hide bear at the end; commit | ~30% | 88% |
 | 2026-12-08 | T76 Coder (Sonnet) started (stone gate + interact) | 35% | 89% |
 | 2026-12-08 | T76 reviewed PASS; commit | 43% | 90% |
+| 2026-12-08 | T77 Coder (Sonnet) started (trees behind the gate) | 44% | 90% |
