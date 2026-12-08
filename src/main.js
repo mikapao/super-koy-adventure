@@ -669,7 +669,7 @@ async function boot() {
         sfx.land();
         if (ev.hitPlayer) { damagePlayer(); if (state !== "playing") return; }
       }
-      arena.update(boss, dt);
+      arena.update(boss, dt, feet); // T73: the bear turns to Mikoy while throwing
       if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; finishStage(true); return; } } // T71
     }
     // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
@@ -934,6 +934,7 @@ async function bearViewer() {
   scene.clearColor = new Color4(0.86, 0.86, 0.86, 1);
   buildLight(scene, config.world);
   const bear = createBear(scene, { pass: Number(q.get("pass")) || 5 });
+  const bearPoseName = q.get("bearpose"); // T73: guard | windup | launch | sit (frozen pose, rock / dizzy stars)
   const mikoy = createMikoy(scene, { pose: "idle" });
   mikoy.update(1 / 60, 0);
   // Each figure turns in place on its own spot (so they stay side by side on screen in every view).
@@ -944,18 +945,52 @@ async function bearViewer() {
   bearSpot.rotation.x = rot[0];
   bearSpot.rotation.y = rot[1];
   mikoySpot.rotation.y = rot[1]; // Mikoy only turns with the yaw views (she stays upright for top / bottom)
-  const cam = new UniversalCamera("cam", new Vector3(0, 1.75, 20), scene);
-  cam.setTarget(new Vector3(0, 1.75, 0));
+  if (bearPoseName) await poseBearForViewer(bear, bearPoseName, -1.75);
+  const camY = bearPoseName ? 2.0 : 1.75; // T73: a little higher for the poses (the windup rock is over the head)
+  const cam = new UniversalCamera("cam", new Vector3(0, camY, 20), scene);
+  cam.setTarget(new Vector3(0, camY, 0));
   cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
   cam.minZ = 0.1;
   cam.maxZ = 60;
-  const halfH = 2.55;
+  const halfH = bearPoseName ? 2.8 : 2.55;
   const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
   fit();
   window.addEventListener("resize", fit);
   window.skaBear = { tris: bear.tris, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
+}
+
+// T73 dev viewer: freeze the bear in a pose (?model=bear&bearpose=guard|windup|launch|sit). The windup holds a rock
+// between the paws, the sit shows the dizzy stars. baseY: the root's standing height in the viewer.
+async function poseBearForViewer(bear, name, baseY) {
+  const { rigBear, applyBearPose, createDizzyStars } = await import("./actors/boss/arena.js");
+  const { bearPose } = await import("./actors/boss/bearPose.js");
+  const { CreateIcoSphere } = await import("@babylonjs/core/Meshes/Builders/icoSphereBuilder");
+  const rig = rigBear(bear);
+  const input = { guard: { phase: "fence", t: 0 }, windup: { phase: "fence", throwT: 1, t: 0 }, launch: { phase: "fence", launchT: 0.35, t: 0 },
+    sit: { phase: "open", time: 5, t: 0.4 } }[name] || { phase: "fence", t: 0 };
+  applyBearPose(bear, bearPose(input), baseY);
+  const at = (node) => { const chain = []; for (let n = node; n; n = n.parent) chain.unshift(n); chain.forEach((n) => n.computeWorldMatrix(true)); return node.getAbsolutePosition().clone(); };
+  if (name === "windup") {
+    const mat = new StandardMaterial("viewer-rock", scene);
+    mat.diffuseColor = new Color3(0.5, 0.5, 0.55);
+    mat.emissiveColor = new Color3(0.32, 0.32, 0.35);
+    mat.specularColor = Color3.Black();
+    const rock = CreateIcoSphere("viewer-rock", { radius: 0.55, subdivisions: 1, flat: true }, scene);
+    rock.scaling.set(1, 0.85, 0.95);
+    rock.material = mat;
+    const mid = at(rig.handR).add(at(rig.handL)).scale(0.5);
+    mid.y += 0.12;
+    rock.parent = bear.root.parent; // the turntable: the rock turns with the views
+    rock.position.copyFrom(Vector3.TransformCoordinates(mid, Matrix.Invert(bear.root.parent.getWorldMatrix())));
+  }
+  if (name === "sit") {
+    const stars = createDizzyStars(scene, null);
+    const tick = () => { stars.update(1 / 60, true, at(rig.crown)); };
+    tick();
+    scene.onBeforeRenderObservable.add(tick);
+  }
 }
 
 boot().catch((e) => {

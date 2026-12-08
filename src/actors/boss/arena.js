@@ -1,5 +1,7 @@
 // T70: the boss arena visuals: the sharp wooden fence, two pooled rocks, two red landing discs, and the bear's fight
 // reactions (hit flash, dizzy wobble, happy bounce). Draws the state of src/logic/boss.js; makes no rules of its own.
+// T73: the bear's motion (bearPose.js: guard, two-hand overhead throw, sitting dizzy in the open phase), turning to face
+// Mikoy in the fence phase, the rock held between its paws in the windup, and 3 gold dizzy stars over its head.
 // Everything is made once at stage build (before the shader warm-up): one wood material, one rock material, one
 // material per red disc, never cloned; the lit ones get the light plugin at creation (seeThrough).
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -9,9 +11,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreateIcoSphere } from "@babylonjs/core/Meshes/Builders/icoSphereBuilder";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import "@babylonjs/core/Rendering/outlineRenderer"; // mesh.renderOverlay (the soft hit tint)
 import { BOSS, bossBar, rockPos, zonePulse } from "../../logic/boss.js";
 import { seeThrough } from "../../world/pieces.js";
+import { bearPose, emptyPose, blendPose, sitAmount, turnToward, yawTo, PARENT, HAND_R, LAUNCH_TIME } from "./bearPose.js";
 
 const STAKE_H = 1.6;
 const STAKE_GAP = 0.62; // spacing along the fence (m)
@@ -42,6 +46,112 @@ export function arenaLayout(cp, tangent, spec) {
       arena: { x: rock.x, z: rock.z, r: spec.rockR },
       line: { x: fence.x, z: fence.z, dx: fwd.x, dz: fwd.z },
     },
+  };
+}
+
+// ---- T73: the bear's rig and pose (also used by the ?model=bear&bearpose= dev viewer in main.js) ----
+
+/**
+ * Re-parents the bear's parts into a small skeleton (bearPose.js PARENT: head, arms, tail on the body, jaw on the head)
+ * and adds anchor nodes at the paws and over the head. Safe to call twice; does nothing for test fakes without parts.
+ * @returns {{handL:object, handR:object, crown:object}|null}
+ */
+export function rigBear(bear) {
+  if (!bear.parts || !bear.parts.body) return null;
+  if (bear.rig) return bear.rig;
+  const P = bear.parts, scene = P.body.getScene();
+  const rest = {};
+  for (const n of Object.keys(PARENT)) rest[n] = P[n].position.clone(); // joint positions in the root's frame
+  for (const [n, par] of Object.entries(PARENT)) {
+    if (!par) continue;
+    P[n].parent = P[par];
+    P[n].position.copyFrom(rest[n].subtract(rest[par]));
+  }
+  const anchor = (name, parent, x, y, z) => { const a = new TransformNode(name, scene); a.parent = parent; a.position.set(x, y, z); return a; };
+  bear.rig = {
+    handR: anchor("bear-hand-r", P.armR, HAND_R[0], HAND_R[1], HAND_R[2]),
+    handL: anchor("bear-hand-l", P.armL, -HAND_R[0], HAND_R[1], HAND_R[2]),
+    crown: anchor("bear-crown", P.head, 0, 1.0, 0.05), // just over the head top (and ears)
+  };
+  return bear.rig;
+}
+
+/** Puts a bearPose() on the rigged bear. baseY: the root's height when standing. */
+export function applyBearPose(bear, pose, baseY) {
+  if (!bear.parts || !bear.parts.body) return;
+  for (const n of Object.keys(PARENT)) { const r = bear.parts[n].rotation; r.x = pose[n].x; r.y = pose[n].y; r.z = pose[n].z; }
+  bear.root.position.y = baseY - pose.rootDrop;
+  bear.root.rotation.x = pose.rootTilt;
+  bear.root.rotation.z = 0;
+}
+
+// World position of a node now (computes its parents first: their cached matrices may be a frame old).
+function worldOf(node, out) {
+  const chain = [];
+  for (let n = node; n; n = n.parent) chain.unshift(n);
+  for (const n of chain) n.computeWorldMatrix(true);
+  const p = node.getAbsolutePosition();
+  out.x = p.x; out.y = p.y; out.z = p.z;
+  return out;
+}
+
+// A flat, slightly puffed 5-point star (like the shot stars in bolt.js) in the xy plane.
+function starMesh(scene, name, mat) {
+  const R = 1, r = 0.45, th = 0.25, pos = [], idx = [];
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, rad = i % 2 === 0 ? R : r; pos.push(Math.cos(a) * rad, Math.sin(a) * rad, 0); }
+  pos.push(0, 0, th, 0, 0, -th);
+  for (let i = 0; i < 10; i++) { const j = (i + 1) % 10; idx.push(10, i, j, 11, j, i); }
+  const nor = [];
+  VertexData.ComputeNormals(pos, idx, nor);
+  const vd = new VertexData();
+  vd.positions = pos; vd.indices = idx; vd.normals = nor;
+  const m = new Mesh(name, scene);
+  vd.applyToMesh(m);
+  m.material = mat;
+  m.isPickable = false;
+  return m;
+}
+
+/**
+ * T73: 3 small gold stars circling over the bear's head while it sits dizzy. One emissive material made here, once
+ * (create this before the shader warm-up; the stars start disabled).
+ * @returns {{meshes:object[], material:object, update:(dt:number, on:boolean, crown:{x:number,y:number,z:number})=>void, dispose:()=>void}}
+ */
+export function createDizzyStars(scene, sparkles) {
+  const mat = new StandardMaterial("bear-dizzy-star", scene); // emissive only (like the shot stars), never cloned
+  mat.diffuseColor = Color3.Black();
+  mat.specularColor = Color3.Black();
+  mat.emissiveColor = Color3.FromHexString("#ffd21f");
+  mat.disableLighting = true;
+  mat.backFaceCulling = false;
+  const SIZE = 0.2, RADIUS = 0.5, LIFT = 0.4, TURN = 1.6; // outer radius, ring radius, height over the crown, s per turn
+  const meshes = [0, 1, 2].map((i) => {
+    const m = starMesh(scene, "bear-dizzy-star-" + i, mat);
+    m.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    m.setEnabled(false);
+    return m;
+  });
+  let t = 0, grow = 0, shown = false;
+  return {
+    meshes, material: mat,
+    update(dt, on, c) {
+      t += dt;
+      if (on && !shown) { shown = true; grow = 0; }
+      if (!on && shown) { // pop out with a tiny sparkle
+        shown = false;
+        for (const m of meshes) { if (sparkles) sparkles.burst(m.position.x, m.position.y, m.position.z, 3); m.setEnabled(false); }
+      }
+      if (!shown) return;
+      grow = Math.min(1, grow + dt / 0.25);
+      for (let i = 0; i < 3; i++) {
+        const m = meshes[i], a = (t / TURN) * Math.PI * 2 + (i * Math.PI * 2) / 3;
+        m.position.set(c.x + Math.cos(a) * RADIUS, c.y + LIFT + 0.06 * Math.sin(t * 5 + i * 2), c.z + Math.sin(a) * RADIUS);
+        m.scaling.setAll(SIZE * grow * (1 + 0.12 * Math.sin(t * 7 + i)));
+        m.rotation.z = 0.4 * Math.sin(t * 3 + i);
+        if (!m.isEnabled()) m.setEnabled(true);
+      }
+    },
+    dispose() { for (const m of meshes) m.dispose(); mat.dispose(); },
   };
 }
 
@@ -131,13 +241,20 @@ export function createArena(scene, layout, opts) {
     disc.parent = root;
     disc.isPickable = false;
     disc.setEnabled(false);
-    slots.push({ id: 0, rock, disc, dm, spin: i * 1.7 });
+    slots.push({ id: 0, rock, disc, dm, spin: i * 1.7, wasWindup: false, ox: 0, oy: 0, oz: 0 }); // o*: T73 hand -> arc blend
   }
 
   // ---- Bear: placed at the end, facing Mikoy (its model faces +z, so turn it to face against the arena direction) ----
   bear.root.parent = root;
   bear.root.position.set(layout.boss.bear.x, g, layout.boss.bear.z);
-  bear.root.rotation.y = Math.atan2(-layout.fwd.x, -layout.fwd.z);
+  const restYaw = Math.atan2(-layout.fwd.x, -layout.fwd.z);
+  bear.root.rotation.y = restYaw;
+  const rig = rigBear(bear); // T73 (null for test fakes)
+  const stars = rig ? createDizzyStars(scene, sparkles) : null;
+  if (stars) for (const m of stars.meshes) m.parent = root;
+  const pose = emptyPose(), want = emptyPose();
+  let poseInit = false, yaw = restYaw;
+  const held = { x: 0, y: 0, z: 0 }, hl = { x: 0, y: 0, z: 0 }, crown = { x: 0, y: 0, z: 0 };
   for (const m of bear.meshes) { m.overlayColor = new Color3(1, 1, 1); m.overlayAlpha = 0.55; }
   const showBear = (on) => { if (bear.root.setEnabled) bear.root.setEnabled(on); }; // (test fakes have no setEnabled)
   showBear(false); // T71: hidden (but built and warmed) until the fight starts
@@ -171,11 +288,11 @@ export function createArena(scene, layout, opts) {
     barAnchor(b) {
       const bar = bossBar(b);
       if (!bar) return null;
-      if (bar.label === "fence") return { x: layout.boss.fence.x, y: g + STAKE_H + 0.3, z: layout.boss.fence.z };
+      if (bar.label === "fence") return { x: layout.boss.fence.x - layout.fwd.x * 0.8, y: g - 0.15, z: layout.boss.fence.z - layout.fwd.z * 0.8 }; // T73: at the foot of the fence, so the bear's throw stays visible
       return { x: layout.boss.bear.x, y: g + 4.3, z: layout.boss.bear.z };
     },
-    /** Draw the state of the fight. Call once per rendered frame while playing. */
-    update(b, dt) {
+    /** Draw the state of the fight. Call once per rendered frame while playing. feet (T73): Mikoy's feet, the bear turns to them. */
+    update(b, dt, feet) {
       t += dt;
       if (!shown) return; // T71: nothing to draw before the fight
       popT = Math.min(1, popT + dt / 0.3);
@@ -211,6 +328,43 @@ export function createArena(scene, layout, opts) {
         else s.mesh.renderOverlay = false;
       }
 
+      // Bear
+      let y = 0;
+      if (phase === "defeated") {
+        happyTimer += dt;
+        y = Math.abs(Math.sin(happyTimer * 6)) * 0.5; // a happy bounce (about 1.2 s, main.js then ends the stage)
+        if (Math.floor(happyTimer * 3) !== Math.floor((happyTimer - dt) * 3)) {
+          sparkles.burst(layout.boss.bear.x, g + 3.4, layout.boss.bear.z, 6);
+        }
+      }
+      const pop = 0.3 + 0.7 * (1 - (1 - popT) * (1 - popT));
+      if (bear.root.scaling) bear.root.scaling.set(pop, pop, pop);
+      // T73: face Mikoy while throwing (fence phase / a rock in the windup); keep the yaw while open / rebuilding /
+      // defeated; back to the rest facing in idle.
+      let windT = null, launchT = null;
+      for (const rock of b.rocks) {
+        if (rock.state === "windup") windT = Math.max(windT ?? 0, Math.min(1, rock.t / BOSS.windup));
+        else if (rock.t < LAUNCH_TIME) launchT = Math.min(launchT ?? 1, rock.t / LAUNCH_TIME);
+      }
+      const bx = layout.boss.bear.x, bz = layout.boss.bear.z;
+      if ((phase === "fence" || windT !== null) && phase !== "open" && feet) yaw = turnToward(yaw, restYaw, yawTo(bx, bz, feet.x, feet.z), dt);
+      else if (phase === "idle") yaw = turnToward(yaw, restYaw, null, dt);
+      bear.root.rotation.y = yaw;
+      if (rig) {
+        bearPose({ phase, time: phase === "defeated" ? happyTimer : b.time, throwT: windT, launchT, t }, want);
+        if (!poseInit) { poseInit = true; blendPose(pose, want, want, 0); }
+        else blendPose(pose, pose, want, 1 - Math.exp(-30 * dt)); // a light filter: no snaps (e.g. reset to idle)
+        applyBearPose(bear, pose, g + y);
+        if (b.rocks.some((r) => r.state === "windup")) {
+          worldOf(rig.handR, held); worldOf(rig.handL, hl);
+          held.x = (held.x + hl.x) / 2; held.y = (held.y + hl.y) / 2 + 0.12; held.z = (held.z + hl.z) / 2;
+        }
+        worldOf(rig.crown, crown);
+        stars.update(dt, phase === "open" && sitAmount(phase, b.time) > 0.6, crown);
+      } else {
+        bear.root.position.y = g + y;
+      }
+      for (const m of bear.meshes) m.renderOverlay = bearFlash > 0;
       // Rocks and zones
       const used = new Set();
       for (const rock of b.rocks) {
@@ -218,8 +372,15 @@ export function createArena(scene, layout, opts) {
         if (!s) { s = slots.find((q) => q.id === 0 || !b.rocks.some((r) => r.id === q.id)); if (!s) continue; s.id = rock.id; }
         used.add(s);
         rockPos(rock, g, tmp);
-        s.rock.position.set(tmp.x, tmp.y, tmp.z);
-        s.spin += dt * (rock.state === "flying" ? 7 : 2);
+        if (rock.state === "windup" && rig) { // T73: held between the paws
+          s.rock.position.set(held.x, held.y, held.z);
+          s.wasWindup = true;
+        } else {
+          if (s.wasWindup) { s.wasWindup = false; s.ox = s.rock.position.x - tmp.x; s.oy = s.rock.position.y - tmp.y; s.oz = s.rock.position.z - tmp.z; }
+          const f = rock.state === "flying" ? Math.max(0, 1 - rock.t / 0.25) : 0; // the small jump at launch fades out
+          s.rock.position.set(tmp.x + s.ox * f, tmp.y + s.oy * f, tmp.z + s.oz * f);
+        }
+        s.spin += dt * (rock.state === "flying" ? 7 : 0.8);
         s.rock.rotation.set(s.spin * 0.8, s.spin, s.spin * 0.6);
         s.rock.setEnabled(true);
         const p = zonePulse(rock);
@@ -230,29 +391,14 @@ export function createArena(scene, layout, opts) {
         s.disc.scaling.set(sc, sc, sc);
         s.disc.setEnabled(true);
       }
-      for (const s of slots) if (!used.has(s)) { s.id = 0; s.rock.setEnabled(false); s.disc.setEnabled(false); }
+      for (const s of slots) if (!used.has(s)) { s.id = 0; s.wasWindup = false; s.ox = s.oy = s.oz = 0; s.rock.setEnabled(false); s.disc.setEnabled(false); }
 
-      // Bear
-      let rz = 0, rx = 0, y = 0;
-      if (phase === "open") { rz = 0.08 * Math.sin(t * 4.2); rx = 0.05 * Math.sin(t * 3.1 + 1); } // dizzy: "now hit the bear"
-      else if (phase === "defeated") {
-        happyTimer += dt;
-        y = Math.abs(Math.sin(happyTimer * 6)) * 0.5; // a happy bounce (about 1.2 s, main.js then ends the stage)
-        if (Math.floor(happyTimer * 3) !== Math.floor((happyTimer - dt) * 3)) {
-          sparkles.burst(layout.boss.bear.x, g + 3.4, layout.boss.bear.z, 6);
-        }
-      }
-      const pop = 0.3 + 0.7 * (1 - (1 - popT) * (1 - popT));
-      if (bear.root.scaling) bear.root.scaling.set(pop, pop, pop);
-      bear.root.rotation.z = rz;
-      bear.root.rotation.x = rx;
-      bear.root.position.y = g + y;
-      for (const m of bear.meshes) m.renderOverlay = bearFlash > 0;
     },
     dispose() {
       for (const s of stakes) s.mesh.dispose();
       stakeSrc.dispose();
       for (const s of slots) { s.rock.dispose(); s.disc.dispose(); }
+      if (stars) stars.dispose();
       for (const m of mats) m.dispose();
       bear.root.parent = null; // the bear is disposed by its owner
       root.dispose();
