@@ -20,6 +20,7 @@ mikha: Su.. suara apa itu?
 [wait 3]
 
 [scene forest_boss02]
+[music forest-boss]
 narrator: Dari balik pepohonan, muncul seekor beruang besar. Beruang itu tampak ganas dan buas.
 narrator: Kepalanya tertutup oleh helm berbentuk tengkorak. Matanya merah menyala.
 [shake]

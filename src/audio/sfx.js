@@ -36,6 +36,27 @@ export const SOUNDS = {
   button: [N(0, 84, 0.06, 0.3, "triangle")],
 };
 
+// T78: the boss sounds need noise, so they are parameter tables (not note lists). Times in seconds, pitches in Hz.
+export const BOSS_SOUNDS = {
+  // A short stone crunch: low-passed noise burst + a low thump + a few tiny crackle clicks.
+  rockCrush: {
+    dur: 0.34,
+    noise: { dur: 0.3, lpFrom: 1400, lpTo: 600, gain: 0.5 },
+    thump: { from: 90, to: 55, dur: 0.2, gain: 0.6 },
+    clicks: [{ at: 0.03, hz: 1800 }, { at: 0.08, hz: 1200 }, { at: 0.13, hz: 900 }],
+  },
+  // A big cartoon growl: low sawtooth with a slow pitch rise-then-fall and a 7 Hz wobble, soft, with a little noise.
+  roar: {
+    dur: 1.0,
+    type: "sawtooth",
+    pitch: [{ at: 0, hz: 70 }, { at: 0.35, hz: 110 }, { at: 1.0, hz: 72 }],
+    vibratoHz: 7, vibratoDepth: 6,
+    filterHz: 420, filterQ: 1.2,
+    attack: 0.12, gain: 0.5,
+    noise: { gain: 0.12, hz: 500 },
+  },
+};
+
 // Mute state kept in a Storage-like object ({ getItem, setItem }); null storage = not remembered.
 export function loadMuted(storage) {
   try { return !!storage && storage.getItem(MUTE_KEY) === "1"; } catch (e) { return false; }
@@ -94,6 +115,92 @@ export function createSfx(storage = null) {
     }
   }
 
+  let noiseBuf = null;
+  function noise(seconds) {
+    if (!noiseBuf) {
+      noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.2), ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    return src;
+  }
+  // Starts a one-shot oscillator through its own envelope into `dest`.
+  function blip(type, hzFrom, hzTo, t0, dur, peak, dest) {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(hzFrom, t0);
+    if (hzTo !== hzFrom) osc.frequency.exponentialRampToValueAtTime(hzTo, t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+  let roarUntil = 0; // ctx time the current roar ends: no stacking
+  function playBoss(name) {
+    const def = BOSS_SOUNDS[name];
+    if (!def || !ctx || muted || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    if (name === "roar" && now < roarUntil) return;
+    if (lastAt[name] !== undefined && now - lastAt[name] < 0.04) return;
+    lastAt[name] = now;
+    if (name === "roar") {
+      roarUntil = now + def.dur;
+      const end = now + def.dur;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0, now);
+      out.gain.linearRampToValueAtTime(def.gain, now + def.attack);
+      out.gain.linearRampToValueAtTime(def.gain * 0.8, now + def.dur * 0.6);
+      out.gain.linearRampToValueAtTime(0, end);
+      const filt = ctx.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.value = def.filterHz;
+      filt.Q.value = def.filterQ;
+      filt.connect(out);
+      out.connect(master);
+      const osc = ctx.createOscillator();
+      osc.type = def.type;
+      osc.frequency.setValueAtTime(def.pitch[0].hz, now);
+      for (const p of def.pitch.slice(1)) osc.frequency.linearRampToValueAtTime(p.hz, now + p.at);
+      const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+      lfo.frequency.value = def.vibratoHz;
+      lfoGain.gain.value = def.vibratoDepth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(filt);
+      const n = noise(def.dur), ng = ctx.createGain();
+      ng.gain.value = def.noise.gain;
+      const nf = ctx.createBiquadFilter();
+      nf.type = "lowpass";
+      nf.frequency.value = def.noise.hz;
+      n.connect(nf);
+      nf.connect(ng);
+      ng.connect(out);
+      for (const o of [osc, lfo, n]) { o.start(now); o.stop(end + 0.05); }
+      return;
+    }
+    // rockCrush
+    const nz = def.noise, nsrc = noise(nz.dur), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
+    nf.type = "lowpass";
+    nf.frequency.setValueAtTime(nz.lpFrom, now);
+    nf.frequency.exponentialRampToValueAtTime(nz.lpTo, now + nz.dur);
+    ng.gain.setValueAtTime(0, now);
+    ng.gain.linearRampToValueAtTime(nz.gain, now + 0.008);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + nz.dur);
+    nsrc.connect(nf);
+    nf.connect(ng);
+    ng.connect(master);
+    nsrc.start(now);
+    nsrc.stop(now + nz.dur + 0.02);
+    blip("sine", def.thump.from, def.thump.to, now, def.thump.dur, def.thump.gain, master);
+    for (const c of def.clicks) blip("square", c.hz, c.hz * 0.6, now + c.at, 0.018, 0.08, master);
+  }
+
   const api = {
     unlock,
     play,
@@ -104,5 +211,6 @@ export function createSfx(storage = null) {
     toggleMuted() { api.setMuted(!muted); return muted; },
   };
   for (const name of Object.keys(SOUNDS)) api[name] = () => play(name);
+  for (const name of Object.keys(BOSS_SOUNDS)) api[name] = () => playBoss(name); // T78: rockCrush(), roar()
   return api;
 }

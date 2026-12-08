@@ -38,6 +38,7 @@ import { createStory, loadStory } from "./ui/story.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
 import { createMusic } from "./audio/music.js";
+import { createBossMusic } from "./audio/bossMusic.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges, requestFullscreenLandscape } from "./ui/util.js";
 import { createSplash } from "./ui/splash.js";
@@ -193,6 +194,10 @@ async function boot() {
   try { progress = createProgress(window.localStorage); } catch (e) { progress = createProgress(null); }
   const sfx = createSfx((() => { try { return window.localStorage; } catch (e) { return null; } })());
   const music = createMusic(sfx, import.meta.env.BASE_URL);
+  // T78: the boss track is shared with the story ([music forest-boss]) and keeps playing through the fight; the stage music stays off meanwhile.
+  const statLog = new URLSearchParams(location.search).has("stats") ? (t) => console.log(t) : null; // ?stats: console log for the headless checks
+  const bossMusic = createBossMusic(sfx, import.meta.env.BASE_URL, statLog);
+  let bossMusicOn = false;
   // Browsers only allow sound after a tap / key press.
   for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, () => sfx.unlock(), { capture: true });
   // Soft tick on every menu button.
@@ -263,7 +268,7 @@ async function boot() {
     onToggleGraphics: () => setGraphics(graphics === "high" ? "low" : "high", true),
     onDev: devMode ? openDev : null,
   });
-  const story = createStory({ base: import.meta.env.BASE_URL, sfx, fader });
+  const story = createStory({ base: import.meta.env.BASE_URL, sfx, fader, shared: { "forest-boss": bossMusic } });
   // T59: the scenes of a script (a missing / empty script = none). Never blocks the game: any problem is logged and skipped.
   async function playStory(id, startLine) {
     try {
@@ -288,6 +293,7 @@ async function boot() {
 
   function unloadStage() {
     music.stop();
+    bossMusic.fadeOut(0.3); bossMusicOn = false;
     if (enemies) { enemies.dispose(); enemies = null; }
     if (gems) { gems.dispose(); gems = null; }
     if (animals) { animals.dispose(); animals = null; }
@@ -495,6 +501,7 @@ async function boot() {
     if (state !== "playing") return;
     setState("paused");
     music.fadeOut();
+    bossMusic.pause();
     hud.showPause();
   }
   function resume() {
@@ -502,7 +509,7 @@ async function boot() {
     hud.hidePause();
     takeShootPress(); // drop a Shoot tap made while paused (T39 review)
     setState("playing");
-    music.resume();
+    if (bossMusicOn) bossMusic.resume(); else music.resume();
   }
 
   // Esc toggles pause while playing (the pause menu handles Esc itself while it is open).
@@ -569,6 +576,7 @@ async function boot() {
       state: () => state,
       boss: () => boss,
       bossDone: () => bossDone, // T76
+      audio: () => ({ boss: bossMusic.info(), stage: music.info() }), // T78
       arenaOn: () => ({ bear: !!(bearActor && bearActor.root.isEnabled()), stakes: scene.meshes.filter((m) => m.name === "stake" && m.isEnabled()).length, rocks: scene.meshes.filter((m) => m.name.startsWith("arena-rock-") && m.isEnabled()).length, discs: scene.meshes.filter((m) => m.name.startsWith("arena-zone-") && m.isEnabled()).length }),
       rail: () => (stage ? stage.rail : null),
       goal: () => (stage ? stage.goal : null),
@@ -656,6 +664,7 @@ async function boot() {
     bolts.update(dt, targets(), (e) => {
       if (e.boss) { // T70
         const br = damageBoss(boss, e);
+        if (br === "broken") { sfx.roar(); if (statLog) statLog("[sfx] roar (fence broken)"); } // T78: the fence breaks, the bear sits dizzy
         if (br === "hit") sfx.hit();
         else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
         if (br === "defeated" && bossEnd <= 0) bossEnd = 1.2; // T71
@@ -668,9 +677,10 @@ async function boot() {
     sparkles.update(dt);
     if (boss) {
       for (const ev of updateBoss(boss, dt, feet, P.radius)) { // T70: rocks
+        if (ev.type === "throw") { sfx.roar(); if (statLog) statLog("[sfx] roar (throw)"); continue; } // T78: the bear roars at the start of every throw
         if (ev.type !== "land") continue;
         sparkles.burst(ev.rock.to.x, boss.def.groundY + 0.3, ev.rock.to.z, 8);
-        sfx.land();
+        sfx.rockCrush(); if (statLog) statLog("[sfx] rockCrush"); // T78
         if (ev.hitPlayer) { damagePlayer(); if (state !== "playing") return; }
       }
       arena.update(boss, dt, feet); // T73: the bear turns to Mikoy while throwing
@@ -808,14 +818,15 @@ async function boot() {
     let script = null;
     if (wantStory) { try { script = await loadStory("forest-boss", import.meta.env.BASE_URL); } catch (e) { script = null; } }
     const hasStory = !!script && (script.steps.length > 0 || script.errors.length > 0);
+    bossMusicOn = true; // T78: from here the boss track replaces the stage music (the story may have started it already)
+    music.fadeOut();
     if (hasStory) {
       busy = true;
-      music.fadeOut();
       await fader.fadeOut(FADE_MS);
       try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
-      music.resume();
     }
     if (!stage || !boss) { if (hasStory) busy = false; return; } // left the stage meanwhile
+    bossMusic.start(); // no-op when the story already started it (one continuous playback)
     takeShootPress();
     setState("playing");
     arena.show(); // T71: the bear and the fence appear (behind the black while the screen fades back in)
@@ -849,7 +860,8 @@ async function boot() {
     let script = null;
     if (!devOpts.skipStory) { try { script = await loadStory("forest-outro", import.meta.env.BASE_URL); } catch (e) { script = null; } }
     const hasScript = !!script && (script.steps.length > 0 || script.errors.length > 0);
-    music.fadeOut();
+    bossMusic.fadeOut(FADE_MS / 1000); // T78: the boss track ends with the fade to black
+    bossMusicOn = false;
     await fader.fadeOut(FADE_MS);
     if (!stage || !boss) { busy = false; return; } // left the stage meanwhile
     arena.finish(); // behind the black: no big bear (the scenes turn it into a baby bear), no fence, no rocks

@@ -116,6 +116,8 @@ export function createMusic(sfx, base = "/") {
       want = false;
       for (const tr of tracks) { fadeTo(tr, 0, dur); halt(tr, dur + 0.05); }
     },
+    // T78 debug: the current gain of each track (the stage music must be 0 during the boss fight)
+    info: () => ({ want, tracks: tracks.map((tr) => ({ playing: !!tr.src, gain: tr.gain.gain.value })) }),
     resume() { if (tracks.length) fadeIn(); else want = !!stageId; },
     // Leave the stage: fade out and forget the decoded buffers.
     stop(immediate = false) {

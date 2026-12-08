@@ -45,7 +45,7 @@ async function shot(name) {
 }
 const key = (type) => send("Input.dispatchKeyEvent", { type, code: "KeyJ", key: "j", windowsVirtualKeyCode: 74 });
 const B = `window.skaGame.debug.boss()`;
-const info = () => ev(`(()=>{const b=${B}; if(!b) return null; return {phase:b.phase, round:b.round, fenceHp:b.fenceHp, bearHp:b.bearHp, rocks:b.rocks.map(r=>r.state+':'+r.t.toFixed(2)), state:window.skaGame.debug.state(), hearts:document.querySelectorAll('.hearts .heart:not(.empty)').length, bar:(()=>{const e=document.querySelector('.bossbar'); return e? getComputedStyle(e).display+'@'+e.style.left+','+e.style.top : 'none';})()};})()`);
+const info = () => ev(`(()=>{const b=${B}; if(!b) return null; return {phase:b.phase, round:b.round, fenceHp:b.fenceHp, bearHp:b.bearHp, rocks:b.rocks.map(r=>r.state+':'+r.t.toFixed(2)), state:window.skaGame.debug.state(), hearts:document.querySelectorAll('.hearts .heart:not(.empty)').length, audio:JSON.stringify(window.skaGame.debug.audio?window.skaGame.debug.audio():null), bar:(()=>{const e=document.querySelector('.bossbar'); return e? getComputedStyle(e).display+'@'+e.style.left+','+e.style.top : 'none';})()};})()`);
 
 const out = { gfx, hurt, events: [] };
 const t0 = Date.now();

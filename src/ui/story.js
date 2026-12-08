@@ -40,8 +40,8 @@ export async function loadStory(id, base = "/") {
 
 // Story music: public/audio/story/<name>.mp3, looping, continuous across scenes until another name / off. Own gain
 // into the sfx master (so Sound Off mutes it). A missing file is silence.
-function createStoryMusic(sfx, base) {
-  let current = null; // { name, gain, src }
+function createStoryMusic(sfx, base, shared = {}) {
+  let current = null; // { name, gain, src } or { name, shared: player } (T78: a shared track outlives the story)
   let token = 0;
   const cache = new Map();
 
@@ -59,6 +59,7 @@ function createStoryMusic(sfx, base) {
   function fadeOutCurrent(sec) {
     const c = current, ctx = sfx.getContext();
     current = null;
+    if (c && c.shared) { c.shared.fadeOut(sec); return; }
     if (!c || !ctx) return;
     const g = c.gain.gain, now = ctx.currentTime;
     g.cancelScheduledValues(now);
@@ -73,6 +74,12 @@ function createStoryMusic(sfx, base) {
     async set(name) {
       if (name && current && current.name === name) return;
       const my = ++token;
+      if (name && shared[name]) { // T78: e.g. forest-boss, played by the shared boss player (keeps going after the story)
+        if (current && !current.shared) fadeOutCurrent(0.8);
+        current = { name, shared: shared[name] };
+        shared[name].start();
+        return;
+      }
       fadeOutCurrent(name ? 0.8 : 1);
       if (!name) return;
       let ctx = sfx.getContext();
@@ -95,14 +102,15 @@ function createStoryMusic(sfx, base) {
       gain.gain.linearRampToValueAtTime(MUSIC_VOLUME, ctx.currentTime + 1.5);
       current = { name, gain, src };
     },
-    stop(sec = 1) { token++; fadeOutCurrent(sec); },
+    // At the end of the story: a shared track is left playing (the caller owns it from here on).
+    stop(sec = 1) { token++; if (current && current.shared) current = null; else fadeOutCurrent(sec); },
   };
 }
 
-// opts: { base, sfx, fader }. play(script, { startLine }) shows the scenes (script from loadStory) and resolves when
+// opts: { base, sfx, fader, shared } (shared: { trackName: player with start()/fadeOut(sec) } for tracks that outlive the story, T78). play(script, { startLine }) shows the scenes (script from loadStory) and resolves when
 // done; the screen is black again at that point (the fader is faded out). The caller fades to black before play().
-export function createStory({ base = "/", sfx, fader }) {
-  const music = createStoryMusic(sfx, base);
+export function createStory({ base = "/", sfx, fader, shared = {} }) {
+  const music = createStoryMusic(sfx, base, shared);
   const root = el("div", "screen story");
   root.style.display = "none";
   const pics = el("div", "story-pics");
