@@ -217,3 +217,7 @@ to that repo with the owner's existing gh login), so no access token secret is n
   bear) **plus cracks and hit flashes**.
 - Commander defaults (owner may change): rocks come a little faster each round; the fence grows back between rounds;
   the bear is a dynamic import (keeps the player bundle small).
+- **Owner 2026-12-08:** no animated helmet-falls-off ending: once the bear's HP hits zero the screen fades to black and
+  fades in to a **key art picture** (owner supplies it). **Before the fight the bear and the fence are hidden**; they
+  appear after the boss story scene (key art), when the fight starts. Commander choice: the key art plays as the start of
+  `forest-outro` (the end-of-stage scenes), so defeat -> fade -> outro scenes -> stage clear; the portal walk is dropped.
