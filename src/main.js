@@ -49,7 +49,7 @@ import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShader
 import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
-import { PALETTES } from "./world/themes.js";
+import { PALETTES, resolveTheme } from "./world/themes.js";
 
 // Menus and HUD use the neonHearts palette through CSS variables (see ui.css).
 {
@@ -107,6 +107,7 @@ shadows low (blob)`) : "");
 async function boot() {
   if (new URLSearchParams(location.search).get("model") === "bear") return bearViewer(); // T62 dev viewer: no game, no stage
   if (new URLSearchParams(location.search).get("model") === "gate") return gateViewer(); // T76 dev viewer
+  if (new URLSearchParams(location.search).get("model") === "house") return houseViewer(); // T83 dev viewer
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -1092,6 +1093,44 @@ async function gateViewer() {
   fit();
   window.addEventListener("resize", fit);
   window.skaGate = { tris: gate.tris, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T83 dev option ?model=house[&variant=a..e][&view=front|back|left|right|iso1|iso2|top|bottom|sheet]: the log cabin alone on a plain
+// light background, orthographic, same 8 views as team/art/house-sheet.jpg (front = the door side). view=sheet: all five variants in a row.
+async function houseViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front";
+  const variant = q.get("variant") || "a";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { createVillageMaterials, buildHouses } = await import("./world/village/houses.js");
+  scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
+  buildLight(scene, config.world);
+  applyTheme(resolveTheme("snow"), scene); // the village's snow lights
+  const mats = createVillageMaterials(scene);
+  const PI = Math.PI;
+  // [turn of the house about y, camera tilt, pivot height, half view height]
+  const v = { front: [0, 0.04, 3.7], back: [PI, 0.04, 3.7], left: [-PI / 2, 0.04, 3.7], right: [PI / 2, 0.04, 3.7], iso1: [-0.6, 0.5, 3.0], iso2: [0.6, 0.5, 3.0], top: [0, PI / 2, 3.0], bottom: [PI, -PI / 2, 3.0], sheet: [0, 0.62, 3.0] }[view] || [0, 0.04, 3.7];
+  const tilt = new TransformNode("house-tilt", scene);
+  tilt.position.set(0, v[2], 0);
+  tilt.rotation.x = v[1];
+  const spin = new TransformNode("house-spin", scene);
+  spin.parent = tilt;
+  spin.position.set(0, -v[2], 0);
+  spin.rotation.y = view === "sheet" ? 0 : v[0];
+  const placements = view === "sheet" ? "abcde".split("").map((id, i) => ({ variant: id, x: (2 - i) * 8, z: 0, yaw: -0.6 })) : [{ variant, x: 0, z: 0, yaw: 0 }];
+  const out = buildHouses(scene, mats, placements, { parent: spin, freeze: false });
+  const cam = new UniversalCamera("cam", new Vector3(0, v[2], 30), scene);
+  cam.setTarget(new Vector3(0, v[2], 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.minZ = 0.1;
+  cam.maxZ = 80;
+  const halfH = view === "sheet" ? 9.5 : v[2] > 3.5 ? 4.85 : 5.8;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  window.skaHouse = { tris: out.tris, houses: out.houses, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }

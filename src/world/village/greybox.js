@@ -8,6 +8,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { seeThrough, shadowReceiver } from "../pieces.js";
+import { createVillageMaterials, buildHouses } from "./houses.js"; // T83: the log cabins (3 shared village materials)
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
@@ -57,7 +58,7 @@ function addDisc(g, r, y, col, sides = 64) {
 }
 
 const COLORS = {
-  hall: "#9fb4d8", houses: { a: "#e8a0b4", b: "#f2d28a", c: "#9ad6c8", d: "#b9a6e8", e: "#f0b48c" }, houseFallback: "#d6b8a0",
+  hall: "#9fb4d8",
   step: "#cfd6e6", well: "#a9a4c8", hearth: "#6a5e78", deck: "#b0805a", rail: "#7d5638", wall: "#8a6a4a", palisade: "#9a7452",
   bank: "#e4edf8", gate: "#9a96b8", gateDoor: "#6c4b3a", snowTop: "#ffffff", ground: "#f4fbff", plain: "#dfeaf5", ice: "#9fe3f0", iceDeep: "#74c4dc",
 };
@@ -91,10 +92,8 @@ export function buildGreybox(scene, area) {
   const bAngle = area.areaBounds.angle, R = area.areaBounds.radius;
   const u = { x: Math.sin(bAngle), z: Math.cos(bAngle) }, v = { x: Math.cos(bAngle), z: -Math.sin(bAngle) };
   const at = (lat, t) => ({ x: u.x * t + v.x * lat, z: u.z * t + v.z * lat });
-  const houseCols = COLORS.houses;
 
   // -- everything that has collision, from the pieces --
-  const byId = new Map(area.buildings.map((b) => [b.x.toFixed(3) + "," + b.z.toFixed(3), b]));
   for (const p of area.pieces) {
     if (p.type === "disc") {
       if (p.tag === "well") addCylinder(build, { x: p.x, y: p.y, z: p.z, r: p.r, h: p.h }, hex(COLORS.well), top);
@@ -103,7 +102,7 @@ export function buildGreybox(scene, area) {
     const spec = { x: p.x, y: p.y, z: p.z, w: p.w, h: p.h, d: p.d, yaw: p.yaw };
     switch (p.tag) {
       case "hall": addBox(build, spec, hex(COLORS.hall), top); break;
-      case "house": { const b = byId.get(p.x.toFixed(3) + "," + p.z.toFixed(3)); addBox(build, spec, hex((b && houseCols[b.id]) || COLORS.houseFallback), top); break; }
+      case "house": break; // T83: drawn as the log cabins below (collision stays this obox)
       case "step": addBox(build, spec, hex(COLORS.step), shade(hex(COLORS.step), 1.12)); break;
       case "hearth": addBox(build, spec, hex(COLORS.hearth), hex("#ff9a4a")); break;
       case "deck": case "landing": addBox(build, spec, hex(COLORS.deck), shade(hex(COLORS.deck), 1.1)); break;
@@ -137,6 +136,11 @@ export function buildGreybox(scene, area) {
 
   const mats = [material(scene, "village-build", 0.42), material(scene, "village-ground", 0.4), material(scene, "village-ice", 0.5)];
   const meshes = [meshOf(scene, "village-build", build, mats[0]), meshOf(scene, "village-ground", ground, mats[1], false), meshOf(scene, "village-ice", ice, mats[2])];
+  // T83: the five log cabins (variants a-e = the house ids), merged into one mesh per shared material; made once, before warmShaders
+  const vm = createVillageMaterials(scene);
+  const houses = buildHouses(scene, vm, area.buildings.filter((b) => b.kind === "house").map((b) => ({ variant: b.id, x: b.x, z: b.z, yaw: b.yaw, w: b.w, d: b.d })));
+  mats.push(vm.opaque, vm.snow, vm.emissive);
+  meshes.push(...houses.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
     meshes, materials: mats, tris,

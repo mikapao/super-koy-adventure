@@ -13,3 +13,8 @@ Open items parked by the owner, to pick up later. Newest first.
 ## Stone gate (T76)
 - [ ] Gate slabs a little thinner than `team/art/gate-sheet.jpg`; leaf fans spikier than the sheet's soft leaves.
 - [ ] Continue after the bear is beaten but before using the gate starts the boss fight again (save "boss beaten"?).
+
+## Log cabin (T83)
+- [ ] Snow cap flatter/plainer than `team/art/house-sheet.jpg` (sheet: lumpy faceted snow); logs read as flat stripes;
+  corner log ends look like bright orange dots in game; bottom view lacks the outer beams; chimney slightly big;
+  porch awning variant not built.

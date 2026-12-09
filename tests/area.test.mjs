@@ -39,12 +39,12 @@ test("assembleArea: stage shape (no goal, killY -5, spawn on the bridge landing 
 test("buildings: hall and five houses at the specified places, sizes and facing", () => {
   near(hallB.x, 0); near(hallB.z, 5); near(hallB.w, 11); near(hallB.d, 8); near(hallB.h, 7.5);
   near(Math.cos(hallB.yaw), -1); // front faces south
-  const want = { a: [45, 20], b: [115, 21], c: [245, 21], d: [315, 20], e: [78, 22] };
-  for (const [id, [angle, dist]] of Object.entries(want)) {
+  const want = { a: [45, 20, 5.6, 4.8], b: [115, 21, 6.2, 5.0], c: [245, 21, 5.0, 4.4], d: [315, 20, 5.8, 5.4], e: [78, 22, 5.4, 4.6] }; // T83: footprints of the five cabin variants
+  for (const [id, [angle, dist, hw, hd]] of Object.entries(want)) {
     const h = houses.find((q) => q.id === id);
     const a = (angle * Math.PI) / 180;
     near(h.x, dist * Math.sin(a), 1e-9); near(h.z, dist * Math.cos(a), 1e-9);
-    near(h.w, 5.5); near(h.d, 4.5); near(h.h, 3.6);
+    near(h.w, hw); near(h.d, hd); near(h.h, 3.6);
     // the front (local +z) points at the plaza centre
     const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw);
     near(fx * h.x + fz * h.z, -dist, 1e-9);
