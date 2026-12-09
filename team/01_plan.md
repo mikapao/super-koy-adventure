@@ -233,3 +233,39 @@ Snow Mountain stage." To do after the usage reset: write the plan (options, reco
 point to cover: the camera and movement follow the stage rail today (`cameraTarget(stage.rail, ...)` in main.js), so a
 free-roam round village needs a non-rail camera mode; also NPC talk interaction (reuse the T76 interact button), how the
 village fits the stage order (forest -> village -> snow), and saving story progress.
+
+### Village stack (Commander proposal 2026-12-09, for review by another agent before the full plan)
+No new libraries; the village reuses the game's existing stack and patterns.
+- **Engine / build:** Babylon.js (deep `@babylonjs/core/...` imports, no top-level await) + Vite (web build -> GitHub
+  Pages) + Capacitor (Android APK). Same as `CLAUDE.md` "Status".
+- **Models:** procedural low-poly geometry in code, vertex colours, as done for the stone gate (`src/world/pieces.js`
+  `gateGeometry`, T76), the boss fence/vines (`src/actors/boss/arena.js`, `vines.js`) and the sculpted bear
+  (`scripts/boss/`). No model files to buy/download. Owner reference sheets (like `team/art/gate-sheet.jpg`) are matched
+  with a `compare.png` (reference on top, 8 renders below) reviewed against the reference.
+  Pieces: 4-5 houses, central town hall, bridge, circular boundary (fence/wall/snow bank), snowy ground, decor (pines,
+  lamps, snow piles). Render rules T48/T49: never `.clone()` a material, light plugin `seeThrough` at creation, warm
+  every material before play (0 shader compiles in play, checked with `team/reports/T49-shots/tools/drive.mjs`).
+- **Layout data:** a stage file `public/stages/village.json` (positions of houses, hall, bridge, boundary radius, NPC
+  spots, spawn). Open question: the assembler (`src/world/assemble.js`) builds rail-based ribbons; a round free area
+  probably needs a new "area" stage type (flat disc ground + boundary collision) rather than sections.
+- **Movement / camera (main new work):** today the camera follows the stage rail (`cameraTarget(stage.rail, ...)` in
+  `src/main.js`, `src/logic/rail.js`). The village needs a **free-roam camera mode** (follows Mikoy at any heading, soft
+  turn, no rail) chosen by the stage type; pure camera maths in `src/logic/` with Node tests. Controls stay the same
+  (stick/keys/pad).
+- **Collision:** existing `src/world/collision.js` boxes/oboxes/discs for houses, hall, bridge rails and the ring
+  boundary (a ring of oboxes or a disc-inside test); one entry gap at the bridge.
+- **NPCs:** simple low-poly villagers (code-built like Mikoy's style), idle animation; talk via the T76 **interact
+  button** (touch button / E / pad Y) when near. NPC actor code in `src/actors/npcs/`, pure "who is near / which line"
+  logic in `src/logic/npc.js`.
+- **Dialog:** plain-text scripts in `public/story/` using the existing story format and cast (`src/logic/story.js`
+  parser, `src/ui/story.js` dialog box): fixed lines for normal NPCs, and for the 1-2 key NPCs a small **scenario**
+  layer (story step -> which script plays) so talking to them advances the story. Owner writes all dialog text.
+- **Progress:** story step and "Snow Mountain unlocked" saved in the existing progress save (`src/logic/progress.js`,
+  localStorage, validated on load like the T80 checkpoint gems). Stage order becomes forest -> village (hub) -> snow ->
+  candy (`STAGE_ORDER`; the village is not a stage to "clear", it unlocks Snow Mountain from a key NPC).
+- **Tests / checks:** Node tests for the pure parts (camera, NPC proximity, scenario steps, save), headless Chrome
+  checks (`CHROME=$HOME/.local/opt/chrome/opt/google/chrome/chrome TMPDIR=/tmp/ska`) for screenshots and shader compiles.
+- **Review questions for the reviewing agent:** (1) new "area" stage type vs. faking a ring path with the assembler;
+  (2) free camera inside the existing camera code vs. a separate camera module; (3) scenario dialog as extra commands in
+  the story format (e.g. `[if step 2]`, `[set step 3]`) vs. a separate small JSON per key NPC; (4) performance budget on
+  phones for 5-6 buildings + decor in one view.
