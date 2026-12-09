@@ -59,7 +59,7 @@ function addDisc(g, r, y, col, sides = 64) {
 const COLORS = {
   hall: "#9fb4d8", houses: { a: "#e8a0b4", b: "#f2d28a", c: "#9ad6c8", d: "#b9a6e8", e: "#f0b48c" }, houseFallback: "#d6b8a0",
   step: "#cfd6e6", well: "#a9a4c8", hearth: "#6a5e78", deck: "#b0805a", rail: "#7d5638", wall: "#8a6a4a", palisade: "#9a7452",
-  gate: "#9a96b8", gateDoor: "#6c4b3a", snowTop: "#ffffff", ground: "#f4fbff", plain: "#dfeaf5", ice: "#9fe3f0", iceDeep: "#74c4dc",
+  bank: "#e4edf8", gate: "#9a96b8", gateDoor: "#6c4b3a", snowTop: "#ffffff", ground: "#f4fbff", plain: "#dfeaf5", ice: "#9fe3f0", iceDeep: "#74c4dc",
 };
 
 function material(scene, name, emissive) {
@@ -71,14 +71,14 @@ function material(scene, name, emissive) {
   return m;
 }
 
-function meshOf(scene, name, g, mat) {
+function meshOf(scene, name, g, mat, receive = true) {
   const mesh = new Mesh(name, scene);
   const vd = new VertexData();
   vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
   vd.applyToMesh(mesh);
   mesh.material = mat;
   mesh.metadata = { track: true }; // Mikoy's blob shadow ray hits it (the fixed camera does not use rays)
-  shadowReceiver(mesh);
+  if (receive) shadowReceiver(mesh); // T82: the snow ground is not a receiver (the shadow map made grey blotches on it; Mikoy keeps her blob shadow)
   mesh.computeWorldMatrix(true);
   mesh.freezeWorldMatrix();
   return mesh;
@@ -108,7 +108,7 @@ export function buildGreybox(scene, area) {
       case "hearth": addBox(build, spec, hex(COLORS.hearth), hex("#ff9a4a")); break;
       case "deck": case "landing": addBox(build, spec, hex(COLORS.deck), shade(hex(COLORS.deck), 1.1)); break;
       case "bridge-rail": addBox(build, spec, hex(COLORS.rail), top); break;
-      case "landing-wall": addBox(build, spec, hex(COLORS.wall), top); break;
+      case "landing-wall": addBox(build, spec, hex(COLORS.bank), top); break; // T82: pale snow bank
       case "gate-door": addBox(build, spec, hex(COLORS.gateDoor)); break;
       default: addBox(build, spec, hex(COLORS.gate), top); // gate pillars and lintel
     }
@@ -136,7 +136,7 @@ export function buildGreybox(scene, area) {
   addBox(ice, { x: rc.x, y: -0.5, z: rc.z, w: big * 2, h: 0.3, d: tFar - tNear + 0.2, yaw: bAngle }, hex(COLORS.iceDeep), hex(COLORS.ice));
 
   const mats = [material(scene, "village-build", 0.42), material(scene, "village-ground", 0.4), material(scene, "village-ice", 0.5)];
-  const meshes = [meshOf(scene, "village-build", build, mats[0]), meshOf(scene, "village-ground", ground, mats[1]), meshOf(scene, "village-ice", ice, mats[2])];
+  const meshes = [meshOf(scene, "village-build", build, mats[0]), meshOf(scene, "village-ground", ground, mats[1], false), meshOf(scene, "village-ice", ice, mats[2])];
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
     meshes, materials: mats, tris,

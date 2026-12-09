@@ -21,6 +21,14 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
 
+// T82: camera turning (area stages only; main.js ignores it elsewhere). Drags add degrees here until the next readInput().
+const TURN_DEG_PER_PX = 0.4, KEY_TURN_DEG_S = 120, PAD_TURN_DEG_S = 150, PAD_TURN_DEAD = 0.2;
+let dragTurnDeg = 0;
+let camTurnAcc = 0; // key / stick / drag degrees since main.js last took them
+export function takeCamTurn() { const t = camTurnAcc; camTurnAcc = 0; return t; }
+let lastReadMs = 0;
+const camDrag = { id: null, x: 0 }; // the finger or mouse button that is turning the camera
+
 const down = (...c) => c.some((k) => keys.has(k));
 
 // ---- Touch ----
@@ -79,7 +87,10 @@ function buttonAt(target) {
 window.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") requestFullscreenLandscape("pointerup"); });
 
 window.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse") return;
+  if (e.pointerType === "mouse") {
+    if ((e.button === 0 || e.button === 2) && camDrag.id === null && !buttonAt(e.target)) { camDrag.id = e.pointerId; camDrag.x = e.clientX; }
+    return;
+  }
   padActive = false;
   showTouchUi(true);
   const name = buttonAt(e.target);
@@ -98,15 +109,19 @@ window.addEventListener("pointerdown", (e) => {
     stickBase.style.left = `${e.clientX - STICK_RADIUS}px`;
     stickBase.style.top = `${e.clientY - STICK_RADIUS}px`;
     setStick(e.clientX, e.clientY);
+  } else if (e.clientX >= window.innerWidth / 2 && camDrag.id === null) { // T82: the right half turns the camera
+    camDrag.id = e.pointerId; camDrag.x = e.clientX;
   }
 });
 
 window.addEventListener("pointermove", (e) => {
   if (e.pointerId === touch.stickId) setStick(e.clientX, e.clientY);
+  if (e.pointerId === camDrag.id) { dragTurnDeg += (e.clientX - camDrag.x) * TURN_DEG_PER_PX; camDrag.x = e.clientX; }
 });
 
 function release(e) {
   if (e.pointerId === touch.stickId) endStick();
+  if (e.pointerId === camDrag.id) camDrag.id = null;
   const name = touch.buttons.get(e.pointerId);
   if (name) {
     touch.buttons.delete(e.pointerId);
@@ -139,8 +154,9 @@ function readPad() {
     const jump = b(0);
     const shoot = b(1);
     const interact = b(3);
-    const any = x !== 0 || y !== 0 || jump || shoot || interact;
-    const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, shoot, any };
+    const turn = Math.abs(g.axes[2] || 0) < PAD_TURN_DEAD ? 0 : g.axes[2];
+    const any = turn !== 0 || x !== 0 || y !== 0 || jump || shoot || interact;
+    const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, shoot, any, turn };
     pad.jumpWas = jump;
     if (shoot && !pad.shootWas) shootPressLatched = true;
     pad.shootWas = shoot;
@@ -162,6 +178,13 @@ export function readInput() {
   if (g) { x += g.x; y += g.y; }
   const m = Math.hypot(x, y);
   if (m > 1) { x /= m; y /= m; }
+
+  // T82: camera turn in degrees (right = positive): Q / R, right stick X, plus the drags; main.js reads it with takeCamTurn().
+  const nowMs = performance.now();
+  const dtRead = lastReadMs ? Math.min(0.1, (nowMs - lastReadMs) / 1000) : 0;
+  lastReadMs = nowMs;
+  camTurnAcc += ((down("KeyR") ? 1 : 0) - (down("KeyQ") ? 1 : 0)) * KEY_TURN_DEG_S * dtRead + (g ? g.turn * PAD_TURN_DEG_S * dtRead : 0) + dragTurnDeg;
+  dragTurnDeg = 0;
 
   const jumpPressed = kbJumpQueued || touch.jumpQueued || !!(g && g.jumpPressed);
   kbJumpQueued = false;

@@ -12,11 +12,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
 import { createLoop } from "./core/loop.js";
-import { readInput, takeShootPress, takeInteractPress, setInteractButton } from "./core/input.js";
+import { readInput, takeShootPress, takeInteractPress, takeCamTurn, setInteractButton } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, AREA_CAMERA } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA } from "./logic/camera.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening } from "./logic/gate.js";
@@ -175,6 +175,8 @@ async function boot() {
   cam.maxZ = 200;
   let camLook = new Vector3();
   let snapCamera = true;
+  let areaYaw = { yaw: 0, target: 0 }; // T82: the area camera's horizontal turn (degrees)
+  let camTurnIn = 0;
   let areaFocus = null; // T81: the fixed area camera's focus point (logic/camera.js)
 
   // ---- State ----
@@ -408,6 +410,7 @@ async function boot() {
     clearScreen.hide();
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
+    areaYaw = { yaw: 0, target: 0 }; camTurnIn = 0; // T82: a stage starts looking north
     renderInfo.setStage(stage);
     cam.fov = (((stage.kind === "area" && stage.camera && stage.camera.fov) || (stage.kind === "area" ? AREA_CAMERA.fov : config.camera.fov)) * Math.PI) / 180; // T81: area stages have their own field of view
     applyTheme(stage.theme, scene);
@@ -630,7 +633,10 @@ async function boot() {
   function updateCamera(dt) {
     const pp = player.position;
     if (stage.kind === "area") { // T81: the fixed 3/4 camera (never turns; the see-through shader clears buildings in the way)
-      const t = areaCameraTarget({ x: pp.x, y: pp.y - half, z: pp.z }, snapCamera ? null : areaFocus, { ...AREA_CAMERA, ...(stage.camera || {}) }, dt);
+      const aspec = { ...AREA_CAMERA, ...(stage.camera || {}) };
+      areaYaw = stepAreaYaw(areaYaw, camTurnIn, dt, aspec.turnDamping);
+      camTurnIn = 0;
+      const t = areaCameraTarget({ x: pp.x, y: pp.y - half, z: pp.z }, snapCamera ? null : areaFocus, { ...aspec, yaw: areaYaw.yaw }, dt);
       areaFocus = t.focus;
       snapCamera = false;
       cam.position.set(t.position.x, t.position.y, t.position.z);
@@ -934,6 +940,7 @@ async function boot() {
     if (state === "playing" && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
+    { const turned = takeCamTurn(); if (stage.kind === "area") camTurnIn += turned; } // T82: rail stages drop it
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);

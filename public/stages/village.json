@@ -20,7 +20,7 @@
     "well": { "x": -3.5, "z": -3, "r": 1.1 },
     "hearth": { "x": 5.5, "z": -2, "w": 2.2, "d": 2.2 },
     "npcs": [ { "id": "elder", "x": 0, "z": -1 } ],
-    "camera": { "yaw": 0, "distance": 7.2, "height": 5.2, "fov": 55, "deadzone": 1.2, "damping": 6 }
+    "camera": { "yaw": 0, "distance": 7.2, "height": 3.4, "lookHeight": 1.7, "fov": 55, "deadzone": 1.2, "damping": 6, "turnDamping": 8 }
   },
   "decor": false
 }

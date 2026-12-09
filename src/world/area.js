@@ -95,7 +95,7 @@ export function assembleArea(json) {
   const railT = 0.3, railX = bWidth / 2 + railT / 2;
   for (const side of [-1, 1]) put(side * railX, (tNear + tFar) / 2, railT, bLen, railH / 2, railH, "bridge-rail");
   // The landing is walled in: a wall along each side and at the far end, and along the bridge mouth either side of the deck.
-  const wallH = 2.0, wallT = 0.6;
+  const wallH = 1.0, wallT = 0.6; // T82: low snow banks (were 2.0)
   for (const side of [-1, 1]) {
     put(side * (landW / 2 + wallT / 2), (tFar - wallT + tEnd + wallT) / 2, wallT, landD + wallT * 2, wallH / 2, wallH, "landing-wall");
     const lat0 = bWidth / 2 + railT, lat1 = landW / 2 + wallT; // from the rail's outer side to the side wall's outer side
