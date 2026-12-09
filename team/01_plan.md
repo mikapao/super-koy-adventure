@@ -225,3 +225,11 @@ to that repo with the owner's existing gh login), so no access token secret is n
   purple ring; an interaction button appears in front of it and opens the Next / Back to title menu. Forest: after the
   bear's end scenes the game returns to play and Mikoy walks to the gate; the gate stands at the far end of the clearing,
   visible all the time. Task T76.
+
+## Snow winter village (owner request 2026-12-09) - PARKED, plan not written yet (weekly usage 98%)
+Owner: "a closed-boundary snow winter village (circular area) with one bridge entry, 4-5 houses and a central town hall.
+Later some NPCs with predefined dialog and 1-2 key NPCs with scenario-based dialog that move the story on and unlock the
+Snow Mountain stage." To do after the usage reset: write the plan (options, recommendation) for Gate 1. Known technical
+point to cover: the camera and movement follow the stage rail today (`cameraTarget(stage.rail, ...)` in main.js), so a
+free-roam round village needs a non-rail camera mode; also NPC talk interaction (reuse the T76 interact button), how the
+village fits the stage order (forest -> village -> snow), and saving story progress.
