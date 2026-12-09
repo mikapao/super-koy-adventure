@@ -16,6 +16,7 @@ import { readInput, takeShootPress, takeInteractPress, setInteractButton } from 
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
+import { areaCameraTarget, AREA_CAMERA } from "./logic/camera.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening } from "./logic/gate.js";
@@ -174,6 +175,7 @@ async function boot() {
   cam.maxZ = 200;
   let camLook = new Vector3();
   let snapCamera = true;
+  let areaFocus = null; // T81: the fixed area camera's focus point (logic/camera.js)
 
   // ---- State ----
   const ctrl = createController(config);
@@ -407,6 +409,7 @@ async function boot() {
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
     renderInfo.setStage(stage);
+    cam.fov = (((stage.kind === "area" && stage.camera && stage.camera.fov) || (stage.kind === "area" ? AREA_CAMERA.fov : config.camera.fov)) * Math.PI) / 180; // T81: area stages have their own field of view
     applyTheme(stage.theme, scene);
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
@@ -450,7 +453,7 @@ async function boot() {
     yaw = 0;
     player.rotation.y = 0;
     if (endZone) {
-      const e = boss ? stage.checkpoints[nCp - 1] : endZonePoint(stage.rail, stage.goal, 12); // T70: with an arena, at its entrance
+      const e = boss ? stage.checkpoints[nCp - 1] : stage.goal ? endZonePoint(stage.rail, stage.goal, 12) : stage.spawn; // T81: an area stage has no goal: the spawn // T70: with an arena, at its entrance
       resetSafeGround(safeGround);
       respawnAt({ x: e.x, y: e.y + 0.6, z: e.z });
       if (startCp < 0 && nCp) checkpoint = nCp - 1; // falling there comes back at the last checkpoint, not the stage start
@@ -470,7 +473,7 @@ async function boot() {
     }
     const samples = [];
     try {
-      for (const p of chunkSamplePieces(stage.pieces)) {
+      for (const p of stage.kind === "area" ? [] : chunkSamplePieces(stage.pieces)) { // T81: an area stage has no chunks
         const built = buildPiece(scene, p, stage.theme, -1, {});
         for (const m of Array.isArray(built) ? built : [built]) {
           if (!m) continue;
@@ -626,6 +629,16 @@ async function boot() {
 
   function updateCamera(dt) {
     const pp = player.position;
+    if (stage.kind === "area") { // T81: the fixed 3/4 camera (never turns; the see-through shader clears buildings in the way)
+      const t = areaCameraTarget({ x: pp.x, y: pp.y - half, z: pp.z }, snapCamera ? null : areaFocus, { ...AREA_CAMERA, ...(stage.camera || {}) }, dt);
+      areaFocus = t.focus;
+      snapCamera = false;
+      cam.position.set(t.position.x, t.position.y, t.position.z);
+      camLook.set(t.lookAt.x, t.lookAt.y, t.lookAt.z);
+      cam.setTarget(camLook);
+      Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
+      return;
+    }
     const t = cameraTarget(stage.rail, { x: pp.x, y: pp.y - half, z: pp.z }, config.camera);
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
     const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
@@ -747,6 +760,7 @@ async function boot() {
     airTime = grounded ? 0 : airTime + dt;
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded);
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
+    if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing
     player.position.set(pos.x, pos.y + half, pos.z);
     if (boss) { // T70: Mikoy stays on her side of the fence until the bear is defeated; the trigger line starts the fight
       if (keepBack(boss, pos, P.radius)) player.position.set(pos.x, pos.y + half, pos.z);
@@ -798,7 +812,7 @@ async function boot() {
     gateUiOn = on;
   }
   function updateGate(dt) {
-    const usable = state === "playing" && stage && gateTimer <= 0 && (!boss || bossDone) && bossEnd <= 0 && !busy;
+    const usable = state === "playing" && stage && stage.goal && gateTimer <= 0 && (!boss || bossDone) && bossEnd <= 0 && !busy;
     const near = usable && stage.world.groundedAt(pos) && nearGate(pos, stage.goal);
     if (!near) { takeInteractPress(); gateUi(false); return; }
     gateUi(true, toScreen(gateOpening(stage.goal, 3.1))); // the hint floats in the arch opening

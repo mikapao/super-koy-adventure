@@ -6,6 +6,8 @@ import { createWorld } from "./collision.js";
 import { gatePieces } from "../logic/gate.js";
 import { resolveTheme } from "./themes.js";
 import { assembleStage } from "./assemble.js";
+import { assembleArea, clampToArea } from "./area.js";
+import { buildGreybox } from "./village/greybox.js";
 import { createChunks } from "./chunks.js";
 import { createDecor } from "./decor/index.js";
 import { createWalkTest } from "./decor/edging.js";
@@ -26,9 +28,11 @@ export async function fetchStage(id) {
 // rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
 // goal = { x, y, z, radius, height }; enemyDefs = the stage's enemy spawn definitions (built in T08).
 export function buildStage(scene, stageJson, playerSpec) {
-  const stage = assembleStage(stageJson); // `sections` stages -> pieces/rail/...; raw `pieces` stages unchanged
+  const isArea = !!stageJson && stageJson.kind === "area"; // T81: an area stage (the snow village), not a rail path
+  const stage = isArea ? assembleArea(stageJson) : assembleStage(stageJson); // `sections` stages -> pieces/rail/...; raw `pieces` stages unchanged
   const theme = resolveTheme(stage.theme); // name or old object form -> full theme
   const nodes = [];
+  if (isArea) return buildAreaStage(scene, stage, theme, playerSpec);
 
   // Meshes are built per ~40 m chunk of rail (chunks.js); only chunks near Mikoy are enabled. Barriers and seams
   // (invisible collision-only pieces) are skipped by the chunk planner. v2 ribbons are cut into ribbon parts by the
@@ -95,6 +99,41 @@ export function buildStage(scene, stageJson, playerSpec) {
       nodes.forEach((m) => m.dispose());
       goalVisual.materials.forEach((m) => m.dispose());
     },
+  };
+}
+
+// T81: an area stage ("kind": "area", world/area.js). Drawn as the greybox (3 shared materials, all built here, before the
+// shader warm-up), no chunks and no decor. No goal (null): no gate, no gate collision. `clamp(pos, radius)` keeps her inside
+// the village (main.js calls it after every physics move). Same fields as a rail stage, plus kind, camera, npcSpots, buildings.
+function buildAreaStage(scene, stage, theme, playerSpec) {
+  const look = buildGreybox(scene, stage);
+  return {
+    id: stage.id,
+    name: stage.name,
+    kind: "area",
+    theme,
+    spawn: stage.spawn,
+    killY: stage.killY,
+    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
+    pieces: stage.pieces,
+    world: createWorld({ player: playerSpec, pieces: stage.pieces, movers: [] }),
+    checkpoints: [],
+    goal: null,
+    camera: stage.camera,
+    npcSpots: stage.npcSpots,
+    buildings: stage.buildings,
+    areaBounds: stage.areaBounds,
+    clamp: (pos, radius) => clampToArea(pos, stage.areaBounds, radius),
+    enemyDefs: [],
+    gemDefs: [],
+    animalDefs: [],
+    moverDefs: [],
+    rollerDefs: [],
+    update() {},
+    chunkCounts: () => null,
+    decorCounts: () => null,
+    tris: look.tris,
+    dispose() { look.dispose(); },
   };
 }
 

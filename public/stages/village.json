@@ -1,0 +1,26 @@
+{
+  "id": "village",
+  "name": "Snow Village",
+  "version": 3,
+  "kind": "area",
+  "theme": "snow",
+  "area": {
+    "radius": 32,
+    "bridge": { "angle": 180, "length": 14, "width": 4, "railHeight": 1.0, "landing": { "width": 10, "depth": 8 } },
+    "gate": { "angle": 0 },
+    "hall": { "x": 0, "z": 5, "yaw": 180, "w": 11, "d": 8, "h": 7.5 },
+    "house": { "w": 5.5, "d": 4.5, "h": 3.6, "doorSpot": 1.5 },
+    "houses": [
+      { "id": "a", "angle": 45, "dist": 20 },
+      { "id": "b", "angle": 115, "dist": 21 },
+      { "id": "c", "angle": 245, "dist": 21 },
+      { "id": "d", "angle": 315, "dist": 20 },
+      { "id": "e", "angle": 78, "dist": 22 }
+    ],
+    "well": { "x": -3.5, "z": -3, "r": 1.1 },
+    "hearth": { "x": 5.5, "z": -2, "w": 2.2, "d": 2.2 },
+    "npcs": [ { "id": "elder", "x": 0, "z": -1 } ],
+    "camera": { "yaw": 0, "distance": 7.2, "height": 5.2, "fov": 55, "deadzone": 1.2, "damping": 6 }
+  },
+  "decor": false
+}

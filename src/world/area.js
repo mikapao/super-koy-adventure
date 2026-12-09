@@ -1,0 +1,270 @@
+// T81: area stages (the snow village, `"kind": "area"`). Pure: no Babylon, no DOM, testable in Node.
+// assembleArea(json) turns the declarative `area` block of a stage file into the stage shape the game already uses
+// ({ pieces, rail, spawn, killY, checkpoints, goal: null, ... }) plus `npcSpots`, `buildings` and `areaBounds`.
+//
+// Angles in the file are degrees; 0 = north (+z), 90 = east (+x), 180 = south: a point at (angle, dist) is
+// (dist * sin a, dist * cos a). A building's `yaw` (radians, like Babylon rotation.y) faces along (sin yaw, cos yaw).
+// Collision stays simple: one walkable ground disc, one obox per building / rail / prop, and NO ring of wall boxes.
+// The edge of the village is a pure clamp (clampToArea): the centre of her feet stays inside the circle, the bridge
+// corridor and the landing, each shrunk by her radius, so she cannot leak out anywhere.
+//
+// The spine rail (bridge start -> gate gap -> plaza centre -> hall door) is not a route: it only lets the rail-based
+// systems (respawn facing, animals, dev jumps) work unchanged.
+const DEG = Math.PI / 180;
+const STEP_RISE = 0.14; // porch step height (collision LEDGE is 0.15)
+const STEP_DEPTH = 0.4;
+const BUILDING_CLEARANCE = 3.0;
+const PROP_CLEARANCE = 1.5;
+const MIN_SECTOR = 15; // houses stay this many degrees away from the bridge and the north gate
+
+const num = (v, d) => (Number.isFinite(v) ? v : d);
+const ang = (deg) => deg * DEG;
+
+// ---- small geometry helpers (convex polygons are arrays of [x, z]) ----
+const segDist = (p, a, b) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+  const u = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
+  return Math.hypot(p[0] - (a[0] + dx * u), p[1] - (a[1] + dz * u));
+};
+function pointInPoly(p, poly) {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    if (Math.abs(c) < 1e-12) continue;
+    if (sign && Math.sign(c) !== sign) return false;
+    sign = Math.sign(c);
+  }
+  return true;
+}
+export const pointPolyDist = (p, poly) => (pointInPoly(p, poly) ? 0 : Math.min(...poly.map((a, i) => segDist(p, a, poly[(i + 1) % poly.length]))));
+const segCross = (a, b, c, d) => {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+};
+// Distance between two convex polygons (0 when they touch or overlap).
+export function polyDist(A, B) {
+  if (pointInPoly(A[0], B) || pointInPoly(B[0], A)) return 0;
+  for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) {
+    if (segCross(A[i], A[(i + 1) % A.length], B[j], B[(j + 1) % B.length])) return 0;
+  }
+  let best = Infinity;
+  for (const p of A) best = Math.min(best, pointPolyDist(p, B));
+  for (const p of B) best = Math.min(best, pointPolyDist(p, A));
+  return best;
+}
+
+// An oriented rectangle { x, z, w, d, yaw } (w along its local x, d along its local z) as a polygon.
+export function rectPoly(o) {
+  const c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const lx = (a * o.w) / 2, lz = (b * o.d) / 2;
+    return [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; // local (lx, lz) -> world, as collision.js oboxLocal inverted
+  });
+}
+
+// A frame at (x, z) turned by yaw: local x to the right of the facing direction, local z along it.
+function frame(x, z, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return { yaw, at: (lx, lz) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c }) };
+}
+
+// ---- layout ----
+export function assembleArea(json) {
+  const a = (json && json.area) || {};
+  const R = num(a.radius, 32);
+  const pieces = [], npcSpots = [], buildings = [];
+  const box = (extra) => pieces.push({ type: "obox", yaw: 0, ...extra }); // y is the centre, as in collision.js
+
+  // Walkable ground: one disc a metre wider than the village; its top is y = 0.
+  pieces.push({ type: "disc", x: 0, z: 0, r: R + 1, y: -0.5, h: 1 });
+
+  // -- the bridge in the south (angle 180): deck, side rails, landing --
+  const bg = a.bridge || {};
+  const bAngle = num(bg.angle, 180) * DEG;
+  const bLen = num(bg.length, 14), bWidth = num(bg.width, 4), railH = num(bg.railHeight, 1.0);
+  const land = bg.landing || {};
+  const landW = num(land.width, 10), landD = num(land.depth, 8);
+  const u = { x: Math.sin(bAngle), z: Math.cos(bAngle) }, v = { x: Math.cos(bAngle), z: -Math.sin(bAngle) };
+  const atT = (lat, t) => ({ x: u.x * t + v.x * lat, z: u.z * t + v.z * lat }); // bridge frame: t outward, lat sideways
+  const tNear = R, tFar = R + bLen, tEnd = tFar + landD;
+  const deckLo = { y: -0.15, h: 0.3 };
+  const put = (lat, t, w, d, y, h, tag) => box({ ...atT(lat, t), w, d, y, h, yaw: bAngle, tag });
+  put(0, (tNear + tFar) / 2, bWidth, bLen, deckLo.y, deckLo.h, "deck");
+  put(0, (tFar + tEnd) / 2, landW, landD, deckLo.y, deckLo.h, "landing");
+  const railT = 0.3, railX = bWidth / 2 + railT / 2;
+  for (const side of [-1, 1]) put(side * railX, (tNear + tFar) / 2, railT, bLen, railH / 2, railH, "bridge-rail");
+  // The landing is walled in: a wall along each side and at the far end, and along the bridge mouth either side of the deck.
+  const wallH = 2.0, wallT = 0.6;
+  for (const side of [-1, 1]) {
+    put(side * (landW / 2 + wallT / 2), (tFar - wallT + tEnd + wallT) / 2, wallT, landD + wallT * 2, wallH / 2, wallH, "landing-wall");
+    const lat0 = bWidth / 2 + railT, lat1 = landW / 2 + wallT; // from the rail's outer side to the side wall's outer side
+    put(side * (lat0 + lat1) / 2, tFar - wallT / 2, lat1 - lat0, wallT, wallH / 2, wallH, "landing-wall");
+  }
+  put(0, tEnd + wallT / 2, landW + wallT * 2, wallT, wallH / 2, wallH, "landing-wall");
+  const sp = atT(0, tFar);
+  const spawn = { x: sp.x, y: 0, z: sp.z, yaw: bAngle + Math.PI };
+
+  // -- the north gate / mountain pass (angle 0): a stone archway, closed by solid collision in V1 --
+  const gAngle = num(a.gate && a.gate.angle, 0) * DEG;
+  const gf = frame(0, 0, gAngle);
+  const gt = R + 0.4; // the arch's inner face sits just outside the village wall
+  const gate = [];
+  const gbox = (lat, t, w, d, y, h, tag) => { const p = gf.at(lat, t); gate.push({ type: "obox", x: p.x, z: p.z, w, d, y, h, yaw: gAngle, tag }); };
+  for (const side of [-1, 1]) gbox(side * 2.8, gt + 0.7, 1.4, 1.4, 2.55, 5.1, "gate-pillar");
+  gbox(0, gt + 0.7, 7.0, 1.4, 4.6, 1.0, "gate-lintel");
+  gbox(0, gt + 0.3, 4.2, 0.6, 1.5, 3.0, "gate-door");
+  pieces.push(...gate);
+
+  // -- the town hall --
+  const hl = a.hall || {};
+  const hallYaw = ang(num(hl.yaw, 180));
+  const hall = { id: "hall", kind: "hall", x: num(hl.x, 0), z: num(hl.z, 5), w: num(hl.w, 11), d: num(hl.d, 8), h: num(hl.h, 7.5), yaw: hallYaw };
+  const hf = frame(hall.x, hall.z, hallYaw);
+  box({ x: hall.x, z: hall.z, w: hall.w, d: hall.d, y: hall.h / 2, h: hall.h, yaw: hallYaw, tag: "hall" });
+  // Porch steps in front of the door (3 risers of STEP_RISE, outermost is the lowest), only 5 m wide so the plaza props stay free.
+  const stepsPoly = [];
+  const stepCount = 3, stepW = num(hl.stepWidth, 5);
+  for (let k = 0; k < stepCount; k++) {
+    const top = STEP_RISE * (stepCount - k); // k = 0 is against the wall (highest)
+    const lz = hall.d / 2 + STEP_DEPTH * (k + 0.5);
+    const p = hf.at(0, lz);
+    const st = { x: p.x, z: p.z, w: stepW, d: STEP_DEPTH, y: top / 2, h: top, yaw: hallYaw, tag: "step" };
+    box(st);
+    stepsPoly.push(rectPoly(st));
+  }
+  const door = hf.at(0, hall.d / 2 + stepCount * STEP_DEPTH + 0.3);
+  hall.door = { x: door.x, z: door.z };
+  hall.poly = rectPoly(hall);
+  buildings.push(hall);
+
+  // -- the houses, round the plaza, facing in --
+  const hs = a.house || {};
+  const houseDefs = Array.isArray(a.houses) ? a.houses : [];
+  houseDefs.forEach((d, i) => {
+    const an = ang(num(d.angle, 0)), dist = num(d.dist, 20);
+    const x = dist * Math.sin(an), z = dist * Math.cos(an);
+    const yaw = Math.atan2(-x, -z); // front toward the plaza centre
+    const h = { id: d.id || String.fromCharCode(97 + i), kind: "house", angle: num(d.angle, 0), dist, x, z, w: num(d.w, num(hs.w, 5.5)), d: num(d.d, num(hs.d, 4.5)), h: num(d.h, num(hs.h, 3.6)), yaw };
+    box({ x, z, w: h.w, d: h.d, y: h.h / 2, h: h.h, yaw, tag: "house" });
+    const sp2 = frame(x, z, yaw).at(0, h.d / 2 + num(hs.doorSpot, 1.5));
+    h.door = { x: sp2.x, z: sp2.z };
+    h.poly = rectPoly(h);
+    buildings.push(h);
+  });
+
+  // -- plaza landmarks --
+  const props = [];
+  if (a.well !== null) {
+    const w = { x: -3.5, z: -3, r: 1.1, ...(a.well || {}) };
+    pieces.push({ type: "disc", x: w.x, z: w.z, r: w.r, y: 0.55, h: 1.1, tag: "well" });
+    props.push({ id: "well", circle: { x: w.x, z: w.z, r: w.r } });
+  }
+  if (a.hearth !== null) {
+    const hr = { x: 5.5, z: -2, w: 2.2, d: 2.2, ...(a.hearth || {}) };
+    box({ x: hr.x, z: hr.z, w: hr.w, d: hr.d, y: 0.45, h: 0.9, yaw: 0, tag: "hearth" });
+    props.push({ id: "hearth", poly: rectPoly({ x: hr.x, z: hr.z, w: hr.w, d: hr.d, yaw: 0 }) });
+  }
+
+  // -- NPC spots (V1 reserves them): the elder on the plaza, one at each house door facing out of it --
+  for (const n of Array.isArray(a.npcs) ? a.npcs : [{ id: "elder", x: 0, z: -1 }]) {
+    npcSpots.push({ id: n.id, x: n.x, z: n.z, yaw: Math.PI });
+  }
+  for (const b of buildings) if (b.kind === "house") npcSpots.push({ id: `house-${b.id}`, x: b.door.x, z: b.door.z, yaw: b.yaw + Math.PI });
+
+  // -- where she may stand (centre of her feet), as wall faces; clampToArea shrinks them by her radius --
+  const areaBounds = {
+    radius: R,
+    angle: bAngle, gateAngle: gAngle,
+    rects: [
+      // the bridge corridor reaches into the circle and into the landing (open ends: no shrink, the neighbours cover them)
+      { name: "bridge", lat0: -bWidth / 2, lat1: bWidth / 2, t0: tNear - 3, t1: tFar + 1, open0: true, open1: true },
+      { name: "landing", lat0: -landW / 2, lat1: landW / 2, t0: tFar, t1: tEnd },
+    ],
+  };
+
+  // -- spine rail --
+  const rail = [spawn, atT(0, tNear), { x: 0, z: 0 }, hf.at(0, hall.d / 2)].map((p) => ({ x: p.x, y: 0, z: p.z }));
+
+  const out = {
+    ...json,
+    kind: "area",
+    decor: json.decor === undefined ? false : json.decor,
+    pieces, rail, spawn, killY: num(json.killY, -5), checkpoints: [], goal: null,
+    enemies: [], gems: [], movers: [], rollers: [],
+    npcSpots, buildings, areaBounds, props, gate,
+    camera: a.camera || null,
+  };
+  const problems = areaProblems(out, houseDefs, [bAngle / DEG, gAngle / DEG]);
+  if (problems.length) throw new Error(`Area "${json.id}": ${problems.join("; ")}`);
+  return out;
+}
+
+// Pure checks of a laid-out area (assembleArea throws on any): returns a list of problem texts (empty = fine).
+//  - every building (hall, houses) keeps >= 3.0 m of walkable clearance to the other buildings and to the village edge;
+//  - the plaza props (well, hearth) keep >= 1.5 m to the buildings (with the hall's porch), to each other and to the edge;
+//  - houses stay out of the bridge and north gate sectors.
+export function areaProblems(area, houseDefs = [], sectors = []) {
+  const out = [];
+  const R = area.areaBounds.radius;
+  const bs = area.buildings;
+  const edge = (poly) => R - Math.max(...poly.map((p) => Math.hypot(p[0], p[1])));
+  for (let i = 0; i < bs.length; i++) {
+    if (edge(bs[i].poly) < BUILDING_CLEARANCE) out.push(`building ${bs[i].id} is ${edge(bs[i].poly).toFixed(2)} m from the edge (< ${BUILDING_CLEARANCE})`);
+    for (let j = i + 1; j < bs.length; j++) {
+      const d = polyDist(bs[i].poly, bs[j].poly);
+      if (d < BUILDING_CLEARANCE) out.push(`buildings ${bs[i].id} and ${bs[j].id} are ${d.toFixed(2)} m apart (< ${BUILDING_CLEARANCE})`);
+    }
+  }
+  const steps = area.pieces.filter((p) => p.tag === "step").map(rectPoly);
+  const solid = [...bs.map((b) => ({ id: b.id, poly: b.poly })), ...steps.map((poly, i) => ({ id: `step${i}`, poly }))];
+  const props = area.props;
+  const toProp = (p, poly) => (p.circle ? pointPolyDist([p.circle.x, p.circle.z], poly) - p.circle.r : polyDist(p.poly, poly));
+  const between = (p, q) => {
+    if (p.circle && q.circle) return Math.hypot(p.circle.x - q.circle.x, p.circle.z - q.circle.z) - p.circle.r - q.circle.r;
+    return p.circle ? toProp(p, q.poly) : toProp(q, p.poly);
+  };
+  for (let i = 0; i < props.length; i++) {
+    const p = props[i];
+    for (const s of solid) {
+      const d = toProp(p, s.poly);
+      if (d < PROP_CLEARANCE) out.push(`${p.id} is ${d.toFixed(2)} m from ${s.id} (< ${PROP_CLEARANCE})`);
+    }
+    for (let j = i + 1; j < props.length; j++) {
+      const d = between(p, props[j]);
+      if (d < PROP_CLEARANCE) out.push(`${p.id} is ${d.toFixed(2)} m from ${props[j].id} (< ${PROP_CLEARANCE})`);
+    }
+    const far = p.circle ? Math.hypot(p.circle.x, p.circle.z) + p.circle.r : Math.max(...p.poly.map((q) => Math.hypot(q[0], q[1])));
+    if (R - far < PROP_CLEARANCE) out.push(`${p.id} is too close to the edge`);
+  }
+  for (const d of houseDefs) for (const s of sectors) {
+    let diff = Math.abs((((num(d.angle, 0) - s) % 360) + 540) % 360 - 180);
+    if (diff < MIN_SECTOR) out.push(`house ${d.id || "?"} sits in the ${s} degree sector`);
+  }
+  return out;
+}
+
+// ---- the boundary clamp ----
+// Keeps `pos` (feet centre, { x, z }) inside the village: the circle of radius `radius - r`, plus each rect of
+// areaBounds.rects (wall faces in the bridge frame, shrunk by r). A point inside any region is untouched, any other
+// point moves to the nearest point of the nearest region, so nothing leaks. Returns true when it moved her.
+export function clampToArea(pos, bounds, r = 0) {
+  const x = pos.x, z = pos.z;
+  const u = { x: Math.sin(bounds.angle), z: Math.cos(bounds.angle) }, v = { x: Math.cos(bounds.angle), z: -Math.sin(bounds.angle) };
+  const Rr = bounds.radius - r;
+  const d0 = Math.hypot(x, z);
+  const EPS = 1e-9;
+  if (d0 <= Rr + EPS) return false;
+  const t = x * u.x + z * u.z, lat = x * v.x + z * v.z;
+  let best = { d: d0 - Rr, x: (x / d0) * Rr, z: (z / d0) * Rr };
+  for (const q of bounds.rects) {
+    const la0 = q.lat0 + r, la1 = q.lat1 - r;
+    const t0 = q.open0 ? q.t0 : q.t0 + r, t1 = q.open1 ? q.t1 : q.t1 - r;
+    const cl = Math.max(la0, Math.min(la1, lat)), ct = Math.max(t0, Math.min(t1, t));
+    const d = Math.hypot(lat - cl, t - ct);
+    if (d < best.d) best = { d, x: u.x * ct + v.x * cl, z: u.z * ct + v.z * cl };
+    if (d <= EPS) return false; // inside this region
+  }
+  pos.x = best.x; pos.z = best.z;
+  return true;
+}

@@ -167,3 +167,4 @@
 | 2026-12-09 | STOP: weekly 98% (owner limit 95%); snow village plan request parked until the reset (2026-12-09 14:00 UTC) | 8% | 98% |
 | 2026-12-09 | Weekly reset; village build approach doc | 9% | 0% |
 | 2026-12-09 | T81 Coder (Sonnet) started (village V1 greybox) | ~12% | 1% |
+| 2026-12-09 | T81 reviewed PASS; commit | ~25% | 4% |
