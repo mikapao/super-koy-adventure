@@ -168,3 +168,4 @@
 | 2026-12-09 | Weekly reset; village build approach doc | 9% | 0% |
 | 2026-12-09 | T81 Coder (Sonnet) started (village V1 greybox) | ~12% | 1% |
 | 2026-12-09 | T81 reviewed PASS; commit | ~25% | 4% |
+| 2026-12-09 | T82 Coder (Sonnet) started (village camera turn/lower) | ~30% | 5% |
