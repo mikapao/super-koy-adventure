@@ -189,3 +189,4 @@
 | 2026-12-10 | T90 task written; Coder (Sonnet) start (owner said continue past 80%) | 80% | 16% |
 | 2026-12-10 | Owner: village triangle budget 55,000 -> 65,000 | ~82% | ~17% |
 | 2026-12-10 | T90 reviewed PASS; commit | ~88% | ~19% |
+| 2026-12-10 | After T90 commit: 5-hour limit reached, STOP until reset 07:40 UTC; next: owner shadow decision | 100% | 19% |
