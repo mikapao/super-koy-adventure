@@ -29,9 +29,12 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   for (let i = 0; i < 5; i++) { const b = el("div", "treebar"), f = el("div", "treefill"); b.append(f); b.style.display = "none"; treeBars.push({ b, f }); }
   // T76: the hint over the stone gate while Mikoy stands in front of it: a round gold badge with the arch icon (+ "E" on desktop).
   const gateHint = el("div", "gatehint");
-  gateHint.innerHTML = '<svg class="ico-gate" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 2px 2px rgba(120,80,10,.5))"><path d="M14 58 L14 30 Q14 10 32 10 Q50 10 50 30 L50 58 Z" fill="#fff6dc" stroke="#b9801c" stroke-width="3" stroke-linejoin="round"/><path d="M24 58 L24 33 Q24 22 32 22 Q40 22 40 33 L40 58 Z" fill="#c98f2a"/><path d="M54 6 L56.5 12 L62.5 12.8 L58 17 L59.2 23 L54 20 L48.8 23 L50 17 L45.5 12.8 L51.5 12 Z" fill="#ffc933" stroke="#ffc933" stroke-width="2" stroke-linejoin="round"/></svg><svg class="ico-talk" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 2px 2px rgba(120,80,10,.5))"><path d="M10 14 Q10 8 16 8 L48 8 Q54 8 54 14 L54 38 Q54 44 48 44 L28 44 L16 56 L18 44 L16 44 Q10 44 10 38 Z" fill="#fff6dc" stroke="#b9801c" stroke-width="3" stroke-linejoin="round"/><circle cx="22" cy="26" r="4" fill="#c98f2a"/><circle cx="32" cy="26" r="4" fill="#c98f2a"/><circle cx="42" cy="26" r="4" fill="#c98f2a"/></svg>' + (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 ? "" : '<span class="key">E</span>');
-  gateHint.style.display = "none";
-  hud.append(hearts, gemBox, bossBar, ...treeBars.map((t) => t.b), gateHint, pauseBtn);
+  gateHint.innerHTML = '<svg class="ico-fish" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 2px 2px rgba(120,80,10,.5))"><path d="M10 56 L44 10" fill="none" stroke="#a5651a" stroke-width="5" stroke-linecap="round"/><path d="M44 10 Q58 12 56 30" fill="none" stroke="#fff6dc" stroke-width="2.5" stroke-linecap="round"/><path d="M56 30 Q56 40 50 40" fill="none" stroke="#b9801c" stroke-width="3" stroke-linecap="round"/><path d="M30 52 Q40 44 52 50 Q40 58 30 52 Z" fill="#ffb347" stroke="#b9601c" stroke-width="2.5" stroke-linejoin="round"/><path d="M52 50 L60 44 L60 58 Z" fill="#ff8c42" stroke="#b9601c" stroke-width="2.5" stroke-linejoin="round"/><circle cx="36" cy="50" r="1.8" fill="#3a1a00"/></svg><svg class="ico-gate" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 2px 2px rgba(120,80,10,.5))"><path d="M14 58 L14 30 Q14 10 32 10 Q50 10 50 30 L50 58 Z" fill="#fff6dc" stroke="#b9801c" stroke-width="3" stroke-linejoin="round"/><path d="M24 58 L24 33 Q24 22 32 22 Q40 22 40 33 L40 58 Z" fill="#c98f2a"/><path d="M54 6 L56.5 12 L62.5 12.8 L58 17 L59.2 23 L54 20 L48.8 23 L50 17 L45.5 12.8 L51.5 12 Z" fill="#ffc933" stroke="#ffc933" stroke-width="2" stroke-linejoin="round"/></svg><svg class="ico-talk" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 2px 2px rgba(120,80,10,.5))"><path d="M10 14 Q10 8 16 8 L48 8 Q54 8 54 14 L54 38 Q54 44 48 44 L28 44 L16 56 L18 44 L16 44 Q10 44 10 38 Z" fill="#fff6dc" stroke="#b9801c" stroke-width="3" stroke-linejoin="round"/><circle cx="22" cy="26" r="4" fill="#c98f2a"/><circle cx="32" cy="26" r="4" fill="#c98f2a"/><circle cx="42" cy="26" r="4" fill="#c98f2a"/></svg>' + (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 ? "" : '<span class="key">E</span>');
+  gateHint.style.display = "none"; // T102: the fishing-rod icon (kind "fish") is the first svg of the hint
+  // T102: a small bobbing fish badge over the fishing spot on the bridge while the fish quest is active (DOM only: no 3D cost)
+  const fishMark = el("div", "fishmark", "\u{1F3A3}");
+  fishMark.style.display = "none";
+  hud.append(hearts, gemBox, bossBar, ...treeBars.map((t) => t.b), fishMark, gateHint, pauseBtn);
   const questList = createQuestList(hud); // T100: the village quest list (hidden until main.js gives it rows)
   hud.style.display = "none";
   root.append(hud);
@@ -96,13 +99,16 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
       });
     },
     // T76: the screen position (CSS px) of the hint's centre; hideGateHint() when Mikoy is not in front of the gate.
-    setGateHint(x, y, kind = "gate") { // kind "talk" (a villager) shows the speech bubble instead of the gate arch
+    setGateHint(x, y, kind = "gate") { // kind "talk" (a villager) shows the speech bubble, "fish" (T102) the fishing rod, instead of the gate arch
       gateHint.classList.toggle("talk", kind === "talk");
+      gateHint.classList.toggle("fish", kind === "fish");
       gateHint.style.display = "flex";
       gateHint.style.left = `${Math.round(x)}px`;
       gateHint.style.top = `${Math.round(y)}px`;
     },
     hideGateHint() { gateHint.style.display = "none"; },
+    // T102: screen position of the fishing-spot badge, or null to hide it
+    setFishMark(p) { if (!p) { fishMark.style.display = "none"; return; } fishMark.style.display = "flex"; fishMark.style.left = `${Math.round(p.x)}px`; fishMark.style.top = `${Math.round(p.y)}px`; },
     setQuests(rows) { questList.setRows(rows); }, // T100: rows from logic/quests.js questRows(), or null to hide the list
     showPause() { showSound(); showGfx(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },

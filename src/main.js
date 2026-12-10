@@ -12,7 +12,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
 import { createLoop } from "./core/loop.js";
-import { readInput, takeShootPress, takeInteractPress, takeCamTurn, setInteractButton } from "./core/input.js";
+import { readInput, takeShootPress, takeInteractPress, takeCamTurn, setInteractButton, setDirCapture, takeDirPresses } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
@@ -32,7 +32,7 @@ import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests } from "./logic/progress.js";
-import { routeTalk, startQuests, acceptQuest, addProgress, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS } from "./logic/quests.js"; // T100: the village quests
+import { routeTalk, startQuests, acceptQuest, addProgress, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
@@ -46,6 +46,9 @@ import { buildWoodTrees } from "./world/village/woodTrees.js";
 import { createWorld } from "./world/collision.js";
 import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
+import { createFishingUi } from "./ui/fishing.js"; // T102: the fishing minigame
+import { createFishing, stepFishing, tapFishing, nextFish } from "./logic/fishing.js";
+import { UI_ROOT } from "./ui/util.js";
 import { createSfx } from "./audio/sfx.js";
 import { createMusic } from "./audio/music.js";
 import { createBossMusic } from "./audio/bossMusic.js";
@@ -206,6 +209,7 @@ async function boot() {
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
   let gateOpenNow = false, gateDoorT = 0, gateWalked = false; // T100: the north gate (collision rebuilt without the door slab, leaves swung to gateDoorT 0..1), gateWalked = she already walked through
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
+  let fishUi = null, fishRun = null, fishOn = false, fishSpot = null, fishCatchT = 0, fishMeterKeep = 0; // T102: the fishing minigame (overlay, logic run, spot on the bridge crest, seconds left of the "Dapat ikan!" moment, meter kept between visits)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
@@ -334,6 +338,8 @@ async function boot() {
     if (villagers) { villagers.dispose(); villagers = null; }
     if (woodView) { woodView.dispose(); woodView = null; }
     woodRun = null; woodSpots = null; hud.setTreeBars([]);
+    if (fishOn) closeFishing();
+    fishSpot = null; hud.setFishMark(null);
     talkIdx = -1;
     gateOpenNow = false; gateDoorT = 0; gateWalked = false;
     hud.setQuests(null);
@@ -451,6 +457,12 @@ async function boot() {
       const mat = scene.getMaterialByName("matVillageOpaque");
       if (land && mat) { woodSpots = woodTreeSpots(land, stage.areaBounds.angle); woodView = buildWoodTrees(scene, mat, woodSpots); }
     }
+    if (stage.kind === "area") { // T102: the fishing spot = the middle of the bridge deck (bridge frame: t from the village edge R to the landing's start)
+      const land = stage.areaBounds.rects.find((r) => r.name === "landing"), an = stage.areaBounds.angle;
+      const t = land ? (stage.areaBounds.radius + land.t0) / 2 : 0;
+      const x = Math.sin(an) * t, z = Math.cos(an) * t;
+      fishSpot = land ? { x, y: Math.max(0, stage.world.groundHeight(x, z, 4)), z } : null;
+    }
     if (stage.kind === "area") { gateWalked = false; refreshQuestHud(); applyGate(false); refreshWood(); } // T100: quest list + the gate as saved
     let preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
     // T80: Continue restores the gems saved with the checkpoint (ignored when the stage's gem count changed).
@@ -550,7 +562,7 @@ async function boot() {
   }
 
   function pause() {
-    if (state !== "playing" || talkIdx >= 0) return; // T96: not while a villager talks
+    if (state !== "playing" || talkIdx >= 0 || fishOn) return; // T96: not while a villager talks (T102: nor while fishing: Selesai / Esc closes it)
     setState("paused");
     music.fadeOut();
     bossMusic.pause();
@@ -566,7 +578,7 @@ async function boot() {
 
   // Esc toggles pause while playing (the pause menu handles Esc itself while it is open).
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Escape" && state === "playing") { e.preventDefault(); pause(); }
+    if (e.code === "Escape" && state === "playing") { e.preventDefault(); if (fishOn) closeFishing(); else pause(); }
   });
 
   function respawn(index) {
@@ -635,6 +647,7 @@ async function boot() {
       goal: () => (stage ? stage.goal : null),
       villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
       talkIndex: () => talkIdx,
+      fish: () => ({ on: fishOn, spot: fishSpot, t: fishRun ? fishRun.t : 0, meter: fishRun ? fishRun.meter : 0, caught: fishRun ? fishRun.caught : false, fish: getVillageQuests(progress).quests.fish, keep: fishMeterKeep, arrows: fishRun ? fishRun.arrows.map((a) => ({ id: a.id, dir: a.dir, state: a.state, delta: +(a.tHit - fishRun.t).toFixed(3) })) : [] }), // T102
       wood: () => (woodRun ? { trees: woodRun.trees.map((t) => ({ id: t.id, x: t.x, z: t.z, hp: t.hp, state: t.state })), bundles: woodRun.bundles.map((b) => ({ x: b.x, z: b.z, state: b.state })), meshes: woodView ? woodView.meshes.map((m) => ({ name: m.name, on: m.isEnabled(), tris: m.getTotalIndices() / 3 })) : [] } : null), // T101
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
@@ -797,7 +810,7 @@ async function boot() {
 
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
-    if (talkIdx >= 0) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still
+    if (talkIdx >= 0 || fishOn) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still
     gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     // Camera-relative movement: stick up = away from camera.
@@ -933,6 +946,72 @@ async function boot() {
     await fader.fadeIn(FADE_MS);
     busy = false;
   }
+  // T102: the fishing minigame. While the fish quest is active (Granny explained it) the bridge crest is the fishing spot: a gold rod badge
+  // floats over it (DOM only, no 3D cost); standing in it shows the interact button (rod icon). Opening the overlay freezes Mikoy (the world
+  // keeps running, music plays on, the pause button / Start / Esc are blocked: Selesai or Esc closes it). Arrows come to the ring; ~8 good
+  // taps = a fish (quest counter +1, saved at once); 3 fish = the counter is full (the overlay closes by itself). Nothing is ever lost.
+  const fishActive = () => { const q = getVillageQuests(progress); return !!stage && stage.kind === "area" && q.stage === "questsActive" && q.quests.fish.state === "active"; };
+  // Returns true while she stands in the spot (the button / hint are then the fishing ones).
+  function updateFish() {
+    if (!fishSpot || !fishActive()) { hud.setFishMark(null); return false; }
+    const usable = state === "playing" && !busy && talkIdx < 0 && stage.world.groundedAt(pos);
+    const near = usable && Math.hypot(pos.x - fishSpot.x, pos.z - fishSpot.z) < 1.5;
+    hud.setFishMark(near || busy ? null : toScreen({ x: fishSpot.x, y: fishSpot.y + 2.1, z: fishSpot.z }));
+    if (!near) return false;
+    gateUi(true, toScreen({ x: fishSpot.x, y: fishSpot.y + 2.5, z: fishSpot.z }), "fish");
+    if (takeInteractPress()) openFishing();
+    return true;
+  }
+  function openFishing() {
+    if (!fishUi) fishUi = createFishingUi(UI_ROOT(), { onTap: (dir) => { if (fishOn) fishTap(dir); }, onClose: () => closeFishing() });
+    fishRun = createFishing({ meter: fishMeterKeep, seed: 1 + Math.floor(Math.random() * 100000) });
+    fishOn = true; fishCatchT = 0;
+    gateUi(false); hud.setFishMark(null);
+    takeShootPress(); takeInteractPress();
+    setDirCapture(true);
+    refreshQuestHud(); // hides the list while the overlay is open
+    fishUi.open(getVillageQuests(progress).quests.fish.count, QUEST_DEFS.fish.goal);
+    fishUi.render(fishRun);
+  }
+  function closeFishing() {
+    if (!fishOn) return;
+    fishMeterKeep = fishRun && !fishRun.caught ? fishRun.meter : 0; // the progress so far on this fish is kept
+    fishOn = false; fishRun = null; fishCatchT = 0;
+    setDirCapture(false);
+    if (fishUi) fishUi.close();
+    takeInteractPress(); takeShootPress();
+    refreshQuestHud();
+  }
+  function fishTap(dir) {
+    if (!fishRun || fishCatchT > 0) return;
+    const r = tapFishing(fishRun, dir);
+    fishUi.tapFlash(dir, r.result);
+    if (r.result !== "hit") { sfx.button(); return; } // wrong way / nothing near: a soft blip, no penalty
+    sfx.hit();
+    if (!r.caught) { fishUi.render(fishRun); return; }
+    const q = getVillageQuests(progress);
+    addProgress(q, "fish", 1);
+    saveVillageQuests(progress);
+    sfx.gem();
+    sparkles.burst(fishSpot.x, fishSpot.y + 1.4, fishSpot.z, 16);
+    fishUi.showCatch(q.quests.fish.count, QUEST_DEFS.fish.goal);
+    fishCatchT = 2.2; fishMeterKeep = 0;
+    fishUi.render(fishRun);
+  }
+  function updateFishing(dt) {
+    takeInteractPress(); takeShootPress();
+    for (const dir of takeDirPresses()) fishTap(dir);
+    if (!fishOn) return;
+    if (fishCatchT > 0) {
+      fishCatchT -= dt;
+      if (fishCatchT <= 0) {
+        fishUi.hideCatch();
+        if (fishActive()) nextFish(fishRun); else { closeFishing(); return; } // 3 / 3: done, back to the bridge
+      }
+    }
+    stepFishing(fishRun, dt); // an arrow that slides by unhit just goes away
+    fishUi.render(fishRun);
+  }
   // The state change a finished talk makes (route.after of routeTalk), saved at once.
   function applyTalkResult(after, quest) {
     if (!after) return;
@@ -951,7 +1030,7 @@ async function boot() {
   // The quest list shows in the village after the elder's first talk.
   function refreshQuestHud() {
     const q = getVillageQuests(progress);
-    hud.setQuests(stage && stage.kind === "area" && showsList(q) ? questRows(q) : null);
+    hud.setQuests(stage && stage.kind === "area" && showsList(q) && !fishOn ? questRows(q) : null);
   }
   // The north gate follows the saved quests: open = no door slab in the collision, the arch region in the clamp, the leaves swung out.
   // animate: the leaves swing over ~1.6 s (frame loop); otherwise they jump to their place.
@@ -1017,7 +1096,7 @@ async function boot() {
   // T100 dev panel: quest actions ("start", a quest id, "all", "reset"). Returns a short status text for the panel.
   function devQuest(action) {
     let q = getVillageQuests(progress);
-    if (action === "reset") { resetVillageQuests(progress); applyGate(false); refreshQuestHud(); refreshWood(); return "Quests reset"; }
+    if (action === "reset") { fishMeterKeep = 0; resetVillageQuests(progress); applyGate(false); refreshQuestHud(); refreshWood(); return "Quests reset"; }
     if (q.stage === "notStarted") startQuests(q);
     if (action !== "start") for (const id of QUEST_IDS) if (action === "all" || action === id) completeQuest(q, id);
     saveVillageQuests(progress);
@@ -1133,7 +1212,7 @@ async function boot() {
     if (dt <= 0) return;
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
-    if (state === "playing" && talkIdx < 0 && pressed.includes(9)) pause();
+    if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
     { const turned = takeCamTurn(); if (stage.kind === "area") camTurnIn += turned; } // T82: rail stages drop it
@@ -1144,7 +1223,8 @@ async function boot() {
     updateCombat(dt);
     if (state !== "playing") return;
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
-    else if (!updateGate(dt) && !updateTalk()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager
+    else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
+    else if (!updateGate(dt) && !updateTalk() && !updateFish()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") updateWood(dt); // T101
     if (stage.kind === "area") { // T100: the north gate swings open; walking into the open arch unlocks the Snow Mountain map
       stepGateDoors(dt);

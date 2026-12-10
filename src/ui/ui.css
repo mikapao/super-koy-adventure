@@ -17,8 +17,9 @@
 #ui .treebar { position: absolute; width: 64px; height: 11px; margin: -6px 0 0 -32px; box-sizing: border-box; border-radius: 7px; border: 2px solid #e8b53a; background: rgba(48, 0, 90, .6); box-shadow: 0 0 0 1px #9a5b0a, 0 1px 4px rgba(0,0,0,.4); overflow: hidden; pointer-events: none; } /* T101 */
 #ui .treebar .treefill { height: 100%; background: linear-gradient(#ffe27a, #f5a623); transition: width .15s linear; }
 #ui .gatehint { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; box-sizing: border-box; border: 3px solid #fff; background: radial-gradient(#fff3c0, #f5c542); box-shadow: 0 0 16px rgba(255,214,90,.95), 0 2px 6px rgba(0,0,0,.35); align-items: center; justify-content: center; pointer-events: none; animation: gate-bob 1.2s ease-in-out infinite; }
-#ui .gatehint .ico-talk, #ui .gatehint.talk .ico-gate { display: none; }
-#ui .gatehint.talk .ico-talk { display: inline; }
+#ui .gatehint .ico-talk, #ui .gatehint .ico-fish, #ui .gatehint.talk .ico-gate, #ui .gatehint.fish .ico-gate { display: none; }
+#ui .gatehint.talk .ico-talk, #ui .gatehint.fish .ico-fish { display: inline; }
+#ui .fishmark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-sizing: border-box; border: 3px solid #fff; background: radial-gradient(#fff3c0, #f5c542); box-shadow: 0 0 14px rgba(255,214,90,.95); align-items: center; justify-content: center; font-size: 24px; pointer-events: none; animation: gate-bob 1.4s ease-in-out infinite; }
 #ui .gatehint .key { position: absolute; right: -8px; bottom: -8px; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: 7px; background: #fff; color: #7a4a00; border: 2px solid #b9801c; font-size: 16px; font-weight: 700; line-height: 20px; text-align: center; }
 @keyframes gate-bob { 0%, 100% { margin-top: -32px; } 50% { margin-top: -38px; } }
 #ui .gemcount .gem-icon { color: #f5c542; font-size: 34px; text-shadow: 0 0 6px rgba(255,236,160,.8), 0 1px 0 #9a5b0a; }
@@ -160,4 +161,46 @@
 @media (max-height: 520px) {
   #ui .questlist { min-width: 150px; padding: 4px 10px 6px; }
   #ui .questlist .ql-head, #ui .questlist .ql-row { font-size: 16px; line-height: 1.35; }
+}
+
+/* T102: the fishing minigame overlay (gold, calm). Mikoy stands still behind it; the lane scrolls arrows toward the ring on the left. */
+#ui .fishing { position: absolute; inset: 0; pointer-events: auto; background: linear-gradient(rgba(20, 0, 60, .28), rgba(20, 0, 60, .12) 40%, rgba(20, 0, 60, .35)); user-select: none; touch-action: none; }
+#ui .fishing .fi-top { position: absolute; left: 0; right: 0; top: max(96px, calc(env(safe-area-inset-top) + 88px)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#ui .fishing .fi-line { padding: 6px 22px; border-radius: 20px; border: 3px solid #e8b53a; background: linear-gradient(#fff3c0, #f5d27a); color: #6a4300; font-weight: 800; font-size: 26px; box-shadow: 0 0 0 2px #9a5b0a, 0 3px 8px rgba(0,0,0,.35); }
+#ui .fishing .fi-count { padding: 2px 16px; border-radius: 16px; background: rgba(48, 0, 90, .65); color: #fff; font-weight: 800; font-size: 22px; }
+#ui .fishing .fi-lane { position: absolute; left: 4%; right: 4%; top: calc(max(96px, env(safe-area-inset-top) + 88px) + 92px); height: 96px; border-radius: 48px; border: 4px solid #e8b53a; background: rgba(48, 0, 90, .55); box-shadow: 0 0 0 2px #9a5b0a, inset 0 0 18px rgba(0,0,0,.35); overflow: hidden; pointer-events: none; }
+#ui .fishing .fi-ring { position: absolute; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; box-sizing: border-box; border-radius: 50%; border: 5px dashed #ffe27a; background: rgba(255, 226, 122, .18); transition: background .12s, box-shadow .12s; }
+#ui .fishing .fi-ring.lit { border-style: solid; border-color: #fff; background: rgba(255, 226, 122, .5); box-shadow: 0 0 18px 6px rgba(255, 226, 122, .85); }
+#ui .fishing .fi-ring.spark { animation: fi-spark .42s ease-out; }
+@keyframes fi-spark { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.95); transform: scale(1); } 60% { box-shadow: 0 0 24px 22px rgba(255,226,122,0); transform: scale(1.25); } 100% { transform: scale(1); } }
+#ui .fishing .fi-arrow { position: absolute; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: flex; align-items: center; justify-content: center; }
+#ui .fishing .fi-meter { position: absolute; left: 50%; width: min(86%, 560px); transform: translateX(-50%); top: calc(max(96px, env(safe-area-inset-top) + 88px) + 206px); display: flex; gap: 4px; padding: 5px; border-radius: 18px; border: 3px solid #e8b53a; background: rgba(48, 0, 90, .6); box-sizing: border-box; pointer-events: none; }
+#ui .fishing .fi-seg { flex: 1; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, .15); }
+#ui .fishing .fi-seg.on { background: linear-gradient(#ffe27a, #f5a623); box-shadow: 0 0 8px rgba(255, 214, 90, .9); }
+#ui .fishing .fi-catch { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -30%); flex-direction: column; align-items: center; padding: 14px 34px 16px; border-radius: 28px; border: 4px solid #e8b53a; background: linear-gradient(#fff3c0, #f5d27a); box-shadow: 0 0 0 3px #9a5b0a, 0 0 28px rgba(255, 226, 122, .9); pointer-events: none; animation: fi-pop .4s ease-out; }
+#ui .fishing .fi-catch-text { color: #6a4300; font-weight: 800; font-size: 34px; }
+@keyframes fi-pop { 0% { transform: translate(-50%, -30%) scale(.3); } 70% { transform: translate(-50%, -30%) scale(1.1); } 100% { transform: translate(-50%, -30%) scale(1); } }
+#ui .fishing .fi-bottom { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#ui .fishing .fi-done { min-width: 120px; min-height: 56px; padding: 0 28px; font-size: 22px; }
+#ui .fishing .fi-pad { display: flex; gap: 10px; }
+#ui .fishing .fi-btn { width: 92px; height: 92px; border-radius: 50%; border: 4px solid #fff; background: radial-gradient(#fff3c0, #f5c542); box-shadow: 0 5px 0 #9a5b0a, 0 0 14px rgba(255, 214, 90, .8); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; touch-action: none; }
+#ui .fishing .fi-btn:active, #ui .fishing .fi-btn.good { background: radial-gradient(#fff, #ffe27a); transform: translateY(3px); }
+#ui .fishing .fi-btn.soft { background: radial-gradient(#f2eee0, #cfc6a8); }
+@media (max-width: 480px) {
+  #ui .fishing .fi-btn { width: 76px; height: 76px; }
+  #ui .fishing .fi-pad { gap: 8px; }
+  #ui .fishing .fi-line { font-size: 22px; }
+  #ui .fishing .fi-ring { width: 72px; height: 72px; margin: -36px 0 0 -36px; }
+}
+@media (max-height: 520px) {
+  #ui .fishing .fi-top { top: 12px; }
+  #ui .fishing .fi-line { font-size: 20px; padding: 3px 18px; }
+  #ui .fishing .fi-count { font-size: 18px; }
+  #ui .fishing .fi-lane { top: 78px; height: 76px; }
+  #ui .fishing .fi-ring { width: 68px; height: 68px; margin: -34px 0 0 -34px; }
+  #ui .fishing .fi-meter { top: 162px; }
+  #ui .fishing .fi-seg { height: 12px; }
+  #ui .fishing .fi-bottom { flex-direction: row; justify-content: center; gap: 24px; bottom: 8px; }
+  #ui .fishing .fi-btn { width: 72px; height: 72px; }
+  #ui .fishing .fi-done { min-height: 48px; font-size: 18px; }
 }

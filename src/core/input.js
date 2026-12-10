@@ -11,7 +11,15 @@ export function takeShootPress() { const p = shootPressLatched; shootPressLatche
 let interactLatched = false;
 export function takeInteractPress() { const p = interactLatched; interactLatched = false; return p; }
 
+// T102: while the fishing minigame is open (setDirCapture(true)) arrow / WASD key presses, d-pad presses and stick flicks are queued as
+// "up" | "down" | "left" | "right" and main.js takes them with takeDirPresses(). Off the rest of the time (no queue growth while walking).
+let dirCapture = false, dirQueue = [];
+export function setDirCapture(on) { dirCapture = !!on; dirQueue = []; }
+export function takeDirPresses() { const q = dirQueue; dirQueue = []; return q; }
+const KEY_DIR = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+
 window.addEventListener("keydown", (e) => {
+  if (dirCapture && KEY_DIR[e.code] && !keys.has(e.code)) dirQueue.push(KEY_DIR[e.code]);
   if (e.code === "Space" && !keys.has("Space")) kbJumpQueued = true;
   if (e.code === "KeyJ" && !keys.has("KeyJ")) shootPressLatched = true;
   if ((e.code === "KeyE" || e.code === "Enter") && !keys.has(e.code)) interactLatched = true;
@@ -40,11 +48,12 @@ const stickBase = document.getElementById("stick-base");
 const stickKnob = document.getElementById("stick-knob");
 const btns = { jump: document.getElementById("btn-jump"), shoot: document.getElementById("btn-shoot"), interact: document.getElementById("btn-interact") };
 // T76: shown (pops in) while Mikoy stands in front of the gate. Touch buttons only; the DOM hint over the gate is in ui/hud.js.
-export function setInteractButton(on, kind = "gate") { // kind "talk": speech-bubble icon (a villager) instead of the gate arch
+export function setInteractButton(on, kind = "gate") { // kind "talk": speech-bubble icon (a villager); "fish" (T102): fishing rod; else the gate arch
   btns.interact.classList.toggle("show", !!on);
   if (on) {
     btns.interact.classList.toggle("talk", kind === "talk");
-    btns.interact.setAttribute("aria-label", kind === "talk" ? "Talk" : "Open the gate");
+    btns.interact.classList.toggle("fish", kind === "fish");
+    btns.interact.setAttribute("aria-label", kind === "talk" ? "Talk" : kind === "fish" ? "Fish" : "Open the gate");
   }
 }
 
@@ -145,7 +154,8 @@ for (const type of ["touchmove", "gesturestart", "contextmenu", "selectstart", "
 const touchHeld = (name) => [...touch.buttons.values()].includes(name);
 
 // ---- Gamepad ----
-const pad = { jumpWas: false, shootWas: false, interactWas: false };
+const pad = { jumpWas: false, shootWas: false, interactWas: false, dirsWas: [false, false, false, false] };
+const PAD_DIR_NAME = ["up", "down", "left", "right"];
 const PAD_DEAD = 0.15;
 
 function readPad() {
@@ -160,6 +170,11 @@ function readPad() {
     const jump = b(0);
     const shoot = b(1);
     const interact = b(3);
+    if (dirCapture) { // T102: d-pad or the left stick flicked past 0.6 = one press (edge)
+      const now = [b(12) || y > 0.6, b(13) || y < -0.6, b(14) || x < -0.6, b(15) || x > 0.6];
+      now.forEach((v, i) => { if (v && !pad.dirsWas[i]) dirQueue.push(PAD_DIR_NAME[i]); });
+      pad.dirsWas = now;
+    } else pad.dirsWas = [false, false, false, false];
     const turn = Math.abs(g.axes[2] || 0) < PAD_TURN_DEAD ? 0 : g.axes[2];
     const any = turn !== 0 || x !== 0 || y !== 0 || jump || shoot || interact;
     const out = { x, y, jumpHeld: jump, jumpPressed: jump && !pad.jumpWas, shoot, any, turn };

@@ -211,3 +211,5 @@
 | 2026-12-10 | T100 reviewed PASS; commit; T101 next | ~15% | ~32% |
 | 2026-12-10 | T101 Coder (Sonnet) start (wood trees) | ~16% | ~32% |
 | 2026-12-10 | T101 pass 2 PASS; commit; T102 next | ~25% | ~35% |
+| 2026-12-10 | T102 Coder (Sonnet) start (fishing) | ~26% | ~35% |
+| 2026-12-10 | T102 PASS; commit; T103 next | ~32% | ~37% |
