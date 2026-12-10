@@ -8,6 +8,7 @@ import { stepsUp, stepsDown, rampUp, rampDown } from "./slopes.js";
 import { movingPlatform, rollingLane } from "./moving.js";
 import { gemSidePath } from "./sidepaths.js";
 import * as natural from "./natural.js";
+import { ledgeRun, switchback } from "./climb.js"; // T110
 
 export const SETPIECES = {
   straight, gapRun, steppingStones, stepsUp, stepsDown, bend, rampUp, rampDown, bridge,
@@ -29,4 +30,5 @@ export const SETPIECES_V2 = {
   steppingStones: natural.steppingStones, bridge: natural.bridge, stepsUp: natural.stepsUp, stepsDown: natural.stepsDown,
   rampUp: natural.rampUp, rampDown: natural.rampDown, movingPlatform: natural.movingPlatform,
   rollingLane: natural.rollingLane, gemSidePath: natural.gemSidePath,
+  ledgeRun, switchback, // T110: the Snow Mountain cliff climb
 };

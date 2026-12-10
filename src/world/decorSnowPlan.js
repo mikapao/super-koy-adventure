@@ -11,7 +11,7 @@
 import { rng, hex, noise2 } from "./village/terrainGeo.js";
 import { treeGeometry } from "./village/treeGeo.js";
 import { addBoulder, addFence, addTuft } from "./village/groundGeo.js";
-import { addMound, newAcc } from "./village/propsGeo.js";
+import { addMound, newAcc, addBench, ctxFor, box, prism } from "./village/propsGeo.js";
 import { rockUVs } from "./village/rockTex.js";
 import { woodUVs } from "./village/woodTex.js";
 import { closestOnRail } from "../logic/rail.js";
@@ -22,11 +22,17 @@ export const BIOMES = ["lake", "cliff", "forest", "chasm", "cave"];
 const SAMPLE = 3; // metres between ribbon samples
 const SNOW = hex("#B8CBE6"), SNOW_SHADE = hex("#8EA6CC");
 const BANK = [[-0.6, -0.3], [1.4, -0.8], [4, -2.1], [11, -5.4]]; // [metres beyond the path edge, height under the path]
-export const bankY = (d) => {
-  if (d <= BANK[0][0]) return BANK[0][1];
-  for (let i = 1; i < BANK.length; i++) if (d <= BANK[i][0]) { const [d0, y0] = BANK[i - 1], [d1, y1] = BANK[i]; return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0); }
-  return BANK[BANK.length - 1][1];
+// T110: the cliff climb has its own shoulder profiles (same 4 knots): the wall side rises like a rock face, the drop side falls away steeply
+const WALL = [[-0.6, -0.3], [1, 0.3], [3, 2.2], [8, 7]];
+const DROP = [[-0.6, -0.3], [0.9, -0.6], [3, -6], [10, -14]];
+const profY = (prof, d) => {
+  if (d <= prof[0][0]) return prof[0][1];
+  for (let i = 1; i < prof.length; i++) if (d <= prof[i][0]) { const [d0, y0] = prof[i - 1], [d1, y1] = prof[i]; return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0); }
+  return prof[prof.length - 1][1];
 };
+export const bankY = (d) => profY(BANK, d);
+// the shoulder profile of ribbon sample p on side (-1 left, 1 right): p.wall = the cliff wall side of a climb ledge (0 / undefined = a normal bank)
+const profileOf = (p, side) => (!p.wall ? BANK : side === p.wall ? WALL : DROP);
 // T109: the frozen lake beside the first section. Bank profile on the lake side (blended in by the lake weight lw, 0 = the normal bank).
 const LAKE_BANK = [[-0.6, -0.3], [1.4, -0.5], [4, -0.85], [7, -1.0]];
 export const LAKE_DY = -1.0;     // the ice surface lies this far under the path (the lake bank reaches it 7 m beyond the path edge)
@@ -45,7 +51,7 @@ const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
 
 // Samples of a ribbon piece every ~SAMPLE metres: { x, y, z, tx, tz, half }.
 export function sampleRibbon(rb) {
-  const out = [], P = rb.points, E = rb.elev, half = rb.width / 2;
+  const out = [], P = rb.points, E = rb.elev, half = rb.width / 2, wall = rb.wallSide === "left" ? -1 : rb.wallSide === "right" ? 1 : 0;
   let next = 0, run = 0; // next = distance along the ribbon of the next sample
   for (let i = 1; i < P.length; i++) {
     const dx = P[i].x - P[i - 1].x, dz = P[i].z - P[i - 1].z, len = Math.hypot(dx, dz);
@@ -53,13 +59,13 @@ export function sampleRibbon(rb) {
     const tx = dx / len, tz = dz / len;
     while (next <= run + len) {
       const f = (next - run) / len;
-      out.push({ x: P[i - 1].x + dx * f, y: E[i - 1] + (E[i] - E[i - 1]) * f, z: P[i - 1].z + dz * f, tx, tz, half });
+      out.push({ x: P[i - 1].x + dx * f, y: E[i - 1] + (E[i] - E[i - 1]) * f, z: P[i - 1].z + dz * f, tx, tz, half, wall });
       next += SAMPLE;
     }
     run += len;
   }
   const e = P.length - 1;
-  if (e > 0) { const dx = P[e].x - P[e - 1].x, dz = P[e].z - P[e - 1].z, l = Math.hypot(dx, dz) || 1; out.push({ x: P[e].x, y: E[e], z: P[e].z, tx: dx / l, tz: dz / l, half }); }
+  if (e > 0) { const dx = P[e].x - P[e - 1].x, dz = P[e].z - P[e - 1].z, l = Math.hypot(dx, dz) || 1; out.push({ x: P[e].x, y: E[e], z: P[e].z, tx: dx / l, tz: dz / l, half, wall }); }
   return out;
 }
 
@@ -156,11 +162,21 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
       for (let i = 0; i + 1 < s.length; i++) cell(s[i].x, s[i].z).strips.push([s[i], s[i + 1]]);
       tris += (s.length - 1) * 6 * 2;
     }
+    if (rb.viewpoint && s.length > 4) { // T110: the lookout ledge: two benches and a flag on the drop side, looking out over the valley
+      const m = s[Math.floor(s.length / 2)], w = m.wall || 1, side = -w, nx = m.tz * side, nz = -m.tx * side, off = m.half - 1.6;
+      const yaw = Math.atan2(nx, nz); // the bench faces out over the drop
+      for (const k of [-1, 1]) { // a bench each side of the flag, along the ledge
+        const bx = m.x + nx * off + m.tx * k * 3.2, bz = m.z + nz * off + m.tz * k * 3.2;
+        put("bench", bx, m.y, bz, { yaw: yaw + Math.PI });
+      }
+      put("flag", m.x + nx * off, m.y, m.z + nz * off, { yaw });
+    }
     s.forEach((p, i) => {
       const t = closestOnRail(rail, p).t, biome = biomeAt(t);
       for (const side of [-1, 1]) {
         const nx = p.tz * side, nz = -p.tx * side; // the path's left or right
-        const at = (d, y0 = p.y) => ({ x: p.x + nx * (p.half + d), z: p.z + nz * (p.half + d), y: y0 + (side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) });
+        const prof = profileOf(p, side), isWall = p.wall === side, isDrop = p.wall === -side;
+        const at = (d, y0 = p.y) => ({ x: p.x + nx * (p.half + d), z: p.z + nz * (p.half + d), y: y0 + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) });
         const spot = (dMin, dMax, r) => {
           const d0 = Math.max(dMin, r * 0.7 + 1.3), d = Math.min(10.5, d0 + rnd() * (dMax - dMin)), q = at(d);
           return blocked(q.x, q.y, q.z, r * 0.7) ? null : { ...q, d };
@@ -170,7 +186,11 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
           const er = rnd(), edge = (d, r) => { const q = at(d); return blocked(q.x, q.y, q.z, r, rid) ? null : q; };
           const kindRock = [0.28, 0.6, 0.12, 0.2, 0.55][biome], kindBank = [0.5, 0.2, 0.55, 0.3, 0.1][biome];
           let e;
-          if (er < kindRock && (e = edge(0.55, 0.35))) { const r = 0.35 + rnd() * 0.35; put("rock", e.x, e.y, e.z, { r, h: 0.3 + rnd() * 0.3, yaw: rnd() * 6 }); }
+          if (isDrop) { // T110: the drop side of a climb ledge: low edge stones and short wooden posts, no snow mound
+            if (er < 0.42 && i % 2 === 0 && (e = edge(0.5, 0.3))) put("fence", e.x, e.y, e.z, { dx: p.tx * 5, dz: p.tz * 5 });
+            else if (er < 0.8 && (e = edge(0.55, 0.35))) put("rock", e.x, e.y, e.z, { r: 0.35 + rnd() * 0.3, h: 0.3 + rnd() * 0.25, yaw: rnd() * 6 });
+          } else if (isWall) { /* the wall: the rocks below */ }
+          else if (er < kindRock && (e = edge(0.55, 0.35))) { const r = 0.35 + rnd() * 0.35; put("rock", e.x, e.y, e.z, { r, h: 0.3 + rnd() * 0.3, yaw: rnd() * 6 }); }
           else if (er < kindRock + kindBank && i % 2 === 0 && (e = edge(1.0, 0.8))) put("mound", e.x, e.y, e.z, { w: 3.6 + rnd() * 1.6, d: 1.5 + rnd() * 0.6, h: 0.3 + rnd() * 0.25, yaw: Math.atan2(-p.tz, p.tx), seed: i });
           else if (biome === 3 && i % 2 === 0 && er < 0.9 && (e = edge(0.45, 0.3))) put("fence", e.x, e.y, e.z, { dx: p.tx * 5, dz: p.tz * 5 });
           if (biome === 0 && rnd() < 0.12 && (e = edge(0.7, 0.3))) put("reeds", e.x, e.y, e.z, {});
@@ -183,6 +203,11 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
           else if (roll < 0.2 && (q = spot(1.5, 6, 1.6))) put("mound", q.x, q.y, q.z, { w: 2 + rnd() * 2.5, d: 1.6 + rnd() * 1.6, h: 0.4 + rnd() * 0.4, yaw: rnd() * 6, seed: i });
           else if (roll < 0.34 && (q = spot(0.8, 4, 0.4))) put("reeds", q.x, q.y, q.z, {});
           else if (roll < 0.37 && (q = spot(5, 8, 2))) put("pine", q.x, q.y, q.z, { scale: 0.8 + rnd() * 0.4, turn: rnd() * 6 });
+        } else if (biome === 1 && isWall) { // T110: the cliff face of a climb ledge: tall painted rock close to the ledge, up to the next ledge
+          if (roll < 0.85 && (q = spot(0.6, 3.5, 3.0))) put("rock", q.x, q.y, q.z, { r: 3 + rnd() * 1.6, h: 4.5 + rnd() * 3.5, yaw: rnd() * 6 });
+          else if (roll < 0.88 && (q = spot(5, 9, 2))) put("pine", q.x, q.y, q.z, { scale: 0.7 + rnd() * 0.4, turn: rnd() * 6 });
+        } else if (biome === 1 && isDrop) { // T110: open drop: only a few far pines below
+          if (roll < 0.06 && (q = spot(6, 10, 1.4))) put("pine", q.x, q.y, q.z, { scale: 0.7 + rnd() * 0.4, turn: rnd() * 6 });
         } else if (biome === 1) { // cliff walls
           if (roll < 0.34 && (q = spot(1.2, 4, 3.2))) put("rock", q.x, q.y, q.z, { r: 2.2 + rnd() * 2.4, h: 3 + rnd() * 5, yaw: rnd() * 6 });
           else if (roll < 0.4 && (q = spot(4, 8, 2))) put("pine", q.x, q.y, q.z, { scale: 0.7 + rnd() * 0.4, turn: rnd() * 6 });
@@ -227,14 +252,16 @@ const tri = (g, p0, p1, p2, col) => {
   g.indices.push(b, b + 1, b + 2);
 };
 
-export function buildCell(cell) {
+// opts.lakeOnly (T110): only the frozen lake plate and its far shore (a far view from the cliff top): no banks, no items.
+export function buildCell(cell, { lakeOnly = false } = {}) {
   const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf();
   // snow bank strips
-  for (const [a, b] of cell.strips) {
+  for (const [a, b] of lakeOnly ? [] : cell.strips) {
     for (const side of [-1, 1]) {
-      const ring = (p, d) => { const o = p.half + d; return [p.x + p.tz * side * o, p.y + (side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o]; };
-      for (let j = 0; j + 1 < BANK.length; j++) {
-        const A = ring(a, BANK[j][0]), B = ring(b, BANK[j][0]), C = ring(b, BANK[j + 1][0]), D = ring(a, BANK[j + 1][0]);
+      const prof = profileOf(a, side);
+      const ring = (p, d) => { const o = p.half + d; return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o]; };
+      for (let j = 0; j + 1 < prof.length; j++) {
+        const A = ring(a, prof[j][0]), B = ring(b, prof[j][0]), C = ring(b, prof[j + 1][0]), D = ring(a, prof[j + 1][0]);
         const col = [SNOW[0] + (SNOW_SHADE[0] - SNOW[0]) * j / 3, SNOW[1] + (SNOW_SHADE[1] - SNOW[1]) * j / 3, SNOW[2] + (SNOW_SHADE[2] - SNOW[2]) * j / 3];
         tri(snow, A, B, C, col); tri(snow, A, C, D, col);
       }
@@ -255,7 +282,7 @@ export function buildCell(cell) {
   }
   lakeBuf.uvs = lakeUv;
   const rnd = rng(Math.floor(cell.items.length * 31 + (cell.items[0] ? cell.items[0].x * 7 : 3)) >>> 0);
-  for (const it of cell.items) {
+  for (const it of lakeOnly ? [] : cell.items) {
     if (it.kind === "pine") {
       const g = pineGeo(it.scale, it.turn);
       append(opaque, g.opaque, it.x, it.y - 0.1, it.z); append(snow, g.snow, it.x, it.y - 0.1, it.z);
@@ -269,6 +296,16 @@ export function buildCell(cell) {
       append(snow, acc.snow, 0, it.y, 0); append(opaque, acc.opaque, 0, it.y, 0);
     } else if (it.kind === "reeds") {
       for (let k = 0; k < 3; k++) addTuft(opaque, it.x + (rnd() - 0.5) * 1.4, it.y, it.z + (rnd() - 0.5) * 1.4, rnd);
+    } else if (it.kind === "bench") { // T110: the village bench (opaque = wood colours, snow = its cap)
+      const acc = newAcc();
+      addBench(acc, { x: it.x, y: it.y, z: it.z, yaw: it.yaw });
+      append(opaque, acc.opaque); append(snow, acc.snow);
+    } else if (it.kind === "flag") { // T110: a wooden pole with a pink pennant
+      const acc = newAcc(), k = ctxFor(acc, { x: it.x, y: it.y, z: it.z, yaw: it.yaw });
+      k.put("opaque", box(0, 1.5, 0, 0.12, 3.0, 0.12), hex("#7B5535"));
+      k.put("snow", box(0, 3.03, 0, 0.18, 0.06, 0.18), SNOW);
+      k.put("opaque", prism([[0.06, 2.95], [1.5, 2.7], [0.06, 2.4]], -0.025, 0.025), hex("#E8579A"));
+      append(opaque, acc.opaque); append(snow, acc.snow);
     } else if (it.kind === "fence") {
       const tmpS = newBuf();
       addFence(woodAcc, tmpS, [it.x - it.dx / 2, it.z - it.dz / 2], [it.x + it.dx / 2, it.z + it.dz / 2], it.y, woodAcc);

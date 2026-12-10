@@ -17,6 +17,7 @@ import { buildPaintedRock, buildIceSheet } from "./village/rockTex.js";
 import { snowDecorPlan, buildCell, CELL } from "./decorSnowPlan.js";
 
 const BUILD_R = 150, KEEP_R = 230; // metres from Mikoy: build inside, drop outside
+const LAKE_R = 380; // T110: the frozen lake alone (plate + far shore, a few triangles) is built this far, so the cliff top looks down on it
 
 function meshOf(scene, name, g, mat, uvs = true) {
   const m = new Mesh(name, scene), vd = new VertexData();
@@ -58,8 +59,11 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
   laneWarm.setEnabled(false); shadowReceiver(laneWarm); warmSample(laneWarm);
   const built = new Map(); // cell key -> { meshes, tris }
   const stats = { tris: 0 };
+  const lakeKeys = [...plan.cells].filter(([, c]) => c.lake.length).map(([k]) => k);
+  const builtLake = new Map(); // T110: cell key -> meshes of the lake-only build
   function ensure(key) {
     if (built.has(key)) return;
+    if (builtLake.has(key)) { builtLake.get(key).forEach((m) => m.dispose()); builtLake.delete(key); }
     const cell = plan.cells.get(key);
     if (!cell) { built.set(key, { meshes: [], tris: 0 }); return; }
     const g = buildCell(cell), meshes = [];
@@ -74,6 +78,15 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
       const cx = (i + 0.5) * CELL, cz = (j + 0.5) * CELL;
       if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > KEEP_R + CELL / 2) { b.meshes.forEach((m) => m.dispose()); built.delete(key); }
     }
+    for (const key of lakeKeys) { // far lake cells (lake only)
+      const [i, j] = key.split(",").map(Number), d = Math.max(Math.abs((i + 0.5) * CELL - x), Math.abs((j + 0.5) * CELL - z));
+      if (built.has(key)) continue;
+      if (d <= LAKE_R && !builtLake.has(key)) {
+        const g = buildCell(plan.cells.get(key), { lakeOnly: true }), meshes = [];
+        for (const k of ["snow", "lake"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-far-${k}`, g[k], mats[k], k === "lake"));
+        builtLake.set(key, meshes);
+      } else if (d > LAKE_R + CELL && builtLake.has(key)) { builtLake.get(key).forEach((m) => m.dispose()); builtLake.delete(key); }
+    }
     stats.tris = [...built.values()].reduce((n, b) => n + b.tris, 0);
   }
   return {
@@ -84,6 +97,8 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
     dispose() {
       for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
       built.clear();
+      for (const ms of builtLake.values()) ms.forEach((m) => m.dispose());
+      builtLake.clear();
       for (const m of scene.meshes.filter((q) => q.name.startsWith("snow-decor-warm-"))) m.dispose();
       rockMat.dispose(); tex.dispose(); lakeMat.dispose(); sheetTex.dispose();
       if (sun && sunSpec) sun.specular = sunSpec;

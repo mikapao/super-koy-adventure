@@ -17,7 +17,7 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec } from "./logic/camera.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening } from "./logic/gate.js";
@@ -410,6 +410,7 @@ async function boot() {
   // checkpoint: 0-based index to start at (-1 = the stage start). endZone: start ~12 m before the goal (dev only).
   // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
   let iceMap = null; // T109: surface lookup of the stage's ice ribbons (logic/ice.js), null when it has none
+  let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged)
   let gemsGot = new Set(); // T80: indices of the gems collected this run
   async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false } = {}) {
@@ -439,6 +440,8 @@ async function boot() {
       return;
     }
     LIGHT_FX.dapple = data.dapple !== false; // T108 pass 2: the snow stage has no dappled leaf light
+    climbCam = data.climbCamera === true; // T110
+    cam.maxZ = climbCam ? 420 : 200; // T110: the cliff top looks down on the frozen lake far away (the haze hides the rest)
     fallFree = data.fallCostsHeart === false; // T108: the Snow Mountain falls cost no heart
     unloadStage();
     // Music starts loading now (silent, held) while the stage builds. Without an audio context yet (no tap so far) it
@@ -707,7 +710,7 @@ async function boot() {
       Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
       return;
     }
-    const t = cameraTarget(stage.rail, { x: pp.x, y: pp.y - half, z: pp.z }, config.camera);
+    const t = cameraTarget(stage.rail, { x: pp.x, y: pp.y - half, z: pp.z }, climbCam ? climbCameraSpec(stage.rail, pp, config.camera) : config.camera); // T110: the climb look-up
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
     const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
 

@@ -85,5 +85,7 @@ export function look(params, role) {
   if (params.color) extra.color = params.color;
   else if (role) extra.role = role;
   if (params.ice) extra.surface = "ice"; // T109: a slippery ice floor (logic/ice.js; pieces.js draws it with the ice material)
+  if (params.wall === "left" || params.wall === "right") extra.wallSide = params.wall; // T110: the cliff wall side (decorSnowPlan)
+  if (params.viewpoint === true) extra.viewpoint = true; // T110: the lookout ledge (decorSnowPlan puts a bench and a flag on it)
   return extra;
 }

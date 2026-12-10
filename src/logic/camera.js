@@ -3,6 +3,7 @@
 // above a focus point. The focus trails Mikoy: inside a soft dead zone (`deadzone` m round the focus) she can move without
 // the camera following; past it the focus is pulled to keep her on the zone's rim, and it eases there with exponential
 // damping (`damping` per second). Movement stays screen-relative: stick up = along `yaw` = away from the camera.
+import { closestOnRail } from "./rail.js";
 export const AREA_CAMERA = { yaw: 0, distance: 7.2, height: 3.4, fov: 55, deadzone: 1.2, damping: 6, lookHeight: 1.7, turnDamping: 8 };
 
 // playerPos = Mikoy's feet { x, y, z }. prev = the focus returned last time ({ x, y, z }) or null (first frame / after a
@@ -38,4 +39,38 @@ export function stepAreaYaw(state, turnDeg, dt, damping = AREA_CAMERA.turnDampin
   const target = state.target + (turnDeg || 0);
   const k = 1 - Math.exp(-damping * Math.max(0, dt));
   return { yaw: state.yaw + (target - state.yaw) * k, target };
+}
+
+// ---- T110: the climb look-up for rail stages (the Snow Mountain cliff climb) ----
+// On a climbing rail the camera pulls back and up a little and looks higher, so the next ledge above is visible. The strength
+// `f` (0..1) follows the rail slope over the next `window` metres (only uphill counts: a flat run or a descent gives f = 0, so
+// the forest and the sled run keep the normal camera). Pure: no Babylon, no DOM.
+export const CLIMB_CAMERA = { window: 40, fullSlope: 0.05, lookUp: 3.2, pull: 3, lift: 1.2, ahead: 2.5 };
+
+// Rail height at arc length t (points = [[x, y, z], ...]; clamped at both ends).
+export function railHeightAt(points, t) {
+  let run = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    if (len < 1e-9) continue;
+    if (t <= run + len) return a[1] + (b[1] - a[1]) * Math.max(0, (t - run) / len);
+    run += len;
+  }
+  return points.length ? points[points.length - 1][1] : 0;
+}
+
+// Climb strength 0..1 at rail distance t.
+export function climbFactor(points, t, opts = CLIMB_CAMERA) {
+  const o = { ...CLIMB_CAMERA, ...opts };
+  const slope = (railHeightAt(points, t + o.window) - railHeightAt(points, t)) / o.window;
+  const u = Math.max(0, Math.min(1, slope / o.fullSlope));
+  return u * u * (3 - 2 * u);
+}
+
+// The camera spec of rail.js cameraTarget with the climb look-up added: `pos` = Mikoy ({ x, z } at least); `spec` = config.camera.
+// Returns a new spec ({ distance, height, lookHeight, lookAhead raised by f * the CLIMB_CAMERA amounts }) and `f`.
+export function climbCameraSpec(points, pos, spec, opts = CLIMB_CAMERA) {
+  const o = { ...CLIMB_CAMERA, ...opts };
+  const t = closestOnRail(points, pos).t, f = climbFactor(points, t, o);
+  return { ...spec, distance: spec.distance + o.pull * f, height: spec.height + o.lift * f, lookHeight: spec.lookHeight + o.lookUp * f, lookAhead: spec.lookAhead + o.ahead * f, f };
 }

@@ -230,3 +230,5 @@
 | 2026-12-11 | T108 pass 2 PASS; commit; T109 next | ~20% | ~4% |
 | 2026-12-11 | T109 Coder (Sonnet) start (frozen lake + ice) | ~21% | ~4% |
 | 2026-12-11 | T109 PASS; commit; T110 next | ~30% | ~6% |
+| 2026-12-11 | T110 Coder (Sonnet) start (cliff climb) | ~31% | ~6% |
+| 2026-12-11 | T110 PASS; commit; T111 next | ~40% | ~8% |
