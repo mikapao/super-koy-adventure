@@ -8,6 +8,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { shadowReceiver } from "../pieces.js";
 import { createVillageMaterials, buildHouses } from "./houses.js";
 import { buildHall } from "./hall.js"; // T85: the clock-tower town hall
+import { palisadeGeometry } from "./palisadeGeo.js"; // T87
 import { buildEnvironment } from "./environment.js"; // T86: terrain, river, bluffs, mountains, sky
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
@@ -90,25 +91,19 @@ export function buildGreybox(scene, area) {
     }
   }
 
-  // -- the palisade ring (visual only; the edge is the clamp in area.js), open at the bridge and at the north gate --
-  const SEG = 72;
-  const angDiff = (a, b) => Math.abs((((a - b) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
-  const rr = R + 0.3 + 0.15;
-  const chord = 2 * rr * Math.sin(Math.PI / SEG) + 0.1;
-  for (let i = 0; i < SEG; i++) {
-    const th = (i / SEG) * Math.PI * 2;
-    if (angDiff(th, bAngle) < 0.11 || angDiff(th, area.areaBounds.gateAngle) < 0.11) continue;
-    addBox(build, { x: Math.sin(th) * rr, y: 1.1, z: Math.cos(th) * rr, w: chord, h: 2.2, d: 0.6, yaw: th }, shade(hex(COLORS.palisade), 0.9 + 0.2 * ((i * 37) % 7) / 7), top);
-  }
+  // -- T87: the palisade (pointed stake clusters, stone sections, snowdrifts), visual only; open at the bridge and at the north gate --
+  const pal = palisadeGeometry({ R, bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle });
+  for (const key of ["positions", "normals", "colors"]) for (const v of pal.opaque[key]) build[key].push(v);
+  { const k0 = build.positions.length / 3 - pal.opaque.positions.length / 3; for (const i of pal.opaque.indices) build.indices.push(i + k0); }
 
   // T83: the shared village materials; T86: the greybox pieces draw with the opaque one (no extra materials)
   const vm = createVillageMaterials(scene);
-  const meshes = [meshOf(scene, "village-build", build, vm.opaque)];
+  const meshes = [meshOf(scene, "village-build", build, vm.opaque), meshOf(scene, "village-palisade-snow", pal.snow, vm.snow, false)];
   // T83: the five log cabins (variants a-e = the house ids), merged into one mesh per shared material; made once, before warmShaders
   const houses = buildHouses(scene, vm, area.buildings.filter((b) => b.kind === "house").map((b) => ({ variant: b.id, x: b.x, z: b.z, yaw: b.yaw, w: b.w, d: b.d })));
   const hallB = area.buildings.find((b) => b.kind === "hall");
   const hall = hallB && hallB.model ? buildHall(scene, vm, hallB.model) : { meshes: [] };
-  const env = buildEnvironment(scene, vm); // T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
+  const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle }); // T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
   const mats = [vm.opaque, vm.snow, vm.emissive, ...env.materials];
   meshes.push(...houses.meshes, ...hall.meshes, ...env.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);

@@ -179,3 +179,5 @@
 | 2026-12-10 | T85 pass 2 reviewed PASS; commit | ~33% | ~11% |
 | 2026-12-10 | V4 split into T86-T88; T86 Coder (Sonnet) start | 34% | 10% |
 | 2026-12-10 | T86 reviewed PASS; commit | ~42% | ~12% |
+| 2026-12-10 | T87 Coder (Sonnet) start (palisade + pines) | 43% | 12% |
+| 2026-12-10 | T87 reviewed PASS; commit | ~47% | ~13% |
