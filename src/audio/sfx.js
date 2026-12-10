@@ -41,6 +41,14 @@ export const EXTRA_SOUNDS = {
   // T105: a soft flat "wah-wah" horn for a missed fishing tap: two muted descending notes (triangle + a faint octave above so phone speakers
   // carry it), quiet and short (~0.45 s).
   miss: [N(0, 55, 0.22, 0.22, "triangle", 53), N(0, 67, 0.2, 0.06, "sine", 65), N(0.22, 51, 0.26, 0.22, "triangle", 47), N(0.22, 63, 0.24, 0.06, "sine", 59)],
+  // T113: the crystal puzzles. One bell chime per crystal colour (blue, pink, yellow, green: G5 C6 E6 G6, pentatonic like the rest), a soft low
+  // "bloop" for a wrong hit, a happy rising chord when the puzzle is solved.
+  crystalA: [N(0, 79, 0.7, 0.34, "sine"), N(0, 91, 0.5, 0.09, "sine")],
+  crystalB: [N(0, 84, 0.7, 0.34, "sine"), N(0, 96, 0.5, 0.09, "sine")],
+  crystalC: [N(0, 88, 0.7, 0.34, "sine"), N(0, 100, 0.5, 0.09, "sine")],
+  crystalD: [N(0, 91, 0.7, 0.32, "sine"), N(0, 103, 0.5, 0.08, "sine")],
+  crystalWrong: [N(0, 64, 0.3, 0.26, "sine", 55), N(0.05, 52, 0.28, 0.12, "triangle", 48)],
+  crystalDone: [N(0, 72, 0.9, 0.3, "sine"), N(0.07, 76, 0.9, 0.3, "sine"), N(0.14, 79, 0.9, 0.3, "sine"), N(0.21, 84, 1.1, 0.32, "sine"), N(0.21, 96, 0.8, 0.1, "sine")],
 };
 
 // T78: the boss sounds need noise, so they are parameter tables (not note lists). Times in seconds, pitches in Hz.
@@ -242,6 +250,7 @@ export function createSfx(storage = null) {
   };
   for (const name of Object.keys(SOUNDS)) api[name] = () => play(name);
   for (const name of Object.keys(EXTRA_SOUNDS)) api[name] = () => play(name); // T105: miss()
+  api.crystal = (i) => play(["crystalA", "crystalB", "crystalC", "crystalD"][((i | 0) % 4 + 4) % 4]); // T113: the chime of crystal colour i
   for (const name of Object.keys(BOSS_SOUNDS)) api[name] = () => playBoss(name); // T78: rockCrush(), roar()
   return api;
 }

@@ -66,7 +66,9 @@ function speedRun(file) {
     return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f, t: c.t };
   }
 
-  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers });
+  // T113: the bot "auto-solves" the crystal puzzles: every ice bridge stands (fully grown) and the cave door is open (its blocker is simply left out).
+  const crystalPieces = (stage.crystals || []).flatMap((d) => (d.kind === "bridge" ? d.bridge.segs.flatMap((sg) => sg.pieces) : []));
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces.concat(crystalPieces), movers });
   const ctrl = createController(cfg);
   const loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z }; // main.js respawn: feet 0.05 above the spawn

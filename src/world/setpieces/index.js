@@ -11,6 +11,7 @@ import * as natural from "./natural.js";
 import { ledgeRun, switchback } from "./climb.js"; // T110
 import { sledRun } from "./sled.js"; // T111
 import { windBridge } from "./wind.js"; // T112
+import { crystalBridge, crystalDoor } from "./crystal.js"; // T113
 
 export const SETPIECES = {
   straight, gapRun, steppingStones, stepsUp, stepsDown, bend, rampUp, rampDown, bridge,
@@ -35,4 +36,5 @@ export const SETPIECES_V2 = {
   ledgeRun, switchback, // T110: the Snow Mountain cliff climb
   sledRun, // T111: the Snow Mountain sled run (one winding downhill lane, logic/sled.js rides it)
   windBridge, // T112: a plank bridge with landings, wind-break walls and a wind zone (logic/wind.js)
+  crystalBridge, crystalDoor, // T113: crystal light puzzles: an ice bridge over a chasm / the sealed cave door (logic/crystals.js)
 };

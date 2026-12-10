@@ -22,9 +22,11 @@ import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nea
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
 import { buildWindStreaks } from "./world/village/snowfall.js";
+import { createCrystalRun, stepPuzzle, hitCrystal, solveBefore, worldPieces, worldSignature, pickCrystal, CRYSTAL } from "./logic/crystals.js"; // T113: the crystal light puzzles (ice bridges, the cave door)
+import { buildCrystalView } from "./world/crystals.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
-import { nearGate, gateOpening } from "./logic/gate.js";
+import { nearGate, gateOpening, gatePieces } from "./logic/gate.js";
 import { createBoss, startBoss, resetBoss, updateBoss, damageBoss, keepBack, bossBar } from "./logic/boss.js";
 import { createShooter, shootTick, pickTarget, AIM } from "./logic/shot.js";
 import { createLockMarker } from "./actors/lockMarker.js";
@@ -219,6 +221,7 @@ async function boot() {
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
   let fishUi = null, fishRun = null, fishOn = false, fishSpot = null, fishCatchT = 0, fishMeterKeep = 0; // T102: the fishing minigame (overlay, logic run, spot on the bridge crest, seconds left of the "Dapat ikan!" moment, meter kept between visits)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
+  let crystalRun = null, crystalView = null, crystalSig = ""; // T113: the stage's crystal puzzles (logic/crystals.js), their meshes, and the collision signature the world was built for
   let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
@@ -348,6 +351,8 @@ async function boot() {
     sledRide = null;
     if (windStreaks) { windStreaks.dispose(); windStreaks = null; }
     windZones = null; sfx.wind(0);
+    if (crystalView) { crystalView.dispose(); crystalView = null; }
+    crystalRun = null; crystalSig = "";
     if (bearActor) { bearActor.dispose(); bearActor = null; }
     if (villagers) { villagers.dispose(); villagers = null; }
     if (woodView) { woodView.dispose(); woodView = null; }
@@ -497,6 +502,7 @@ async function boot() {
     const sledDef = assembled ? assembled.sled : null;
     windZones = assembled && assembled.wind ? assembled.wind : null; // T112: wind zones; the streaks are built here too (before the shader warm-up)
     if (windZones) { windStreaks = buildWindStreaks(scene); windStreaks.enableForWarm(); }
+    if (assembled && assembled.crystals) { crystalRun = createCrystalRun(assembled.crystals); crystalView = buildCrystalView(scene, crystalRun); crystalView.enableForWarm(); } // T113: before the shader warm-up
     if (sledDef) { sledRide = createRide(sledDef); sledView = createSledView(scene, sledDef); sledView.reset(padPoint(sledRide)); }
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
@@ -535,6 +541,7 @@ async function boot() {
     } else if (startCp >= 0) respawn(startCp);
     else respawn(-1);
     faceAlongRail(); // spawn facing follows the rail (m2a-test starts along +x)
+    if (crystalRun) { solveBefore(crystalRun, stage.rail, pos); applyCrystalWorld(); } // T113: puzzles behind the start (a checkpoint jump / the end zone) count as solved; a fresh run has none
     stage.update(pos.x, pos.z);
     // T49: compile every shader this run can need (stage chunk kinds, decor, actors, gems, bolts, shadow casters; High
     // and Low share them) while the menu is still up, so nothing compiles during play.
@@ -685,6 +692,8 @@ async function boot() {
       interactShown: () => gateUiOn,
       sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
       wind: () => (windZones ? { ...windInfo, zones: windZones, t: gameTime, streaks: windStreaks ? windStreaks.mesh.isEnabled() : false } : null), // T112
+      crystals: () => (crystalRun ? crystalRun.puzzles.map((p) => ({ id: p.id, kind: p.kind, solved: p.solved, progress: p.progress, n: p.n, order: p.order, showT: +p.showT.toFixed(2), wrongT: +p.wrongT.toFixed(2), near: p.near, solvedT: p.solvedT, lit: p.crystals.map((c) => c.lit), pos: p.crystals.map((c) => ({ x: c.x, y: c.y, z: c.z })), def: p.def, meshOn: crystalView ? crystalView.meshes.map((m) => m.isEnabled()) : [] })) : null), // T113
+      facePoint: (x, z) => { yaw = Math.atan2(x - pos.x, z - pos.z); player.rotation.y = yaw; }, // T113: turn her to a point (aim at a crystal)
       sledStart: () => (sledRide ? startRide(sledRide) : false),
       sledTo: (s) => { if (sledRide && sledRide.phase === "riding") sledRide.s = s; },
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
@@ -770,8 +779,10 @@ async function boot() {
     // Shot targets: enemies and rolling logs.
     const base0 = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
     const base = () => (woodRun ? base0().concat(woodRun.trees) : base0()); // T101: the quest trees are shot targets
-    const targets = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
-    const lockTarget = pickTarget(feet, yaw, targets(), AIM); // the enemy the next shot would hit
+    const targets0 = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
+    const targets = () => (crystalRun ? targets0().concat(crystalRun.all) : targets0()); // T113: the crystals (alive = not solved yet) are shot targets too
+    // T113: a crystal in front of her wins over the nearest enemy: the one she faces most closely (the crystals stand in a row)
+    const lockTarget = (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM); // the target the next shot would hit
     lockMarker.update(lockTarget, dt);
     const sledding = !!sledRide && sledRide.phase === "riding"; // T111: on the sled: no shooting, nothing hurts
     const shootPress = takeShootPress();
@@ -794,6 +805,11 @@ async function boot() {
         else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
         if (br === "defeated" && bossEnd <= 0) bossEnd = 1.2; // T71
         return br;
+      }
+      if (e.crystal) { // T113: a crystal puzzle: right = steady light + its chime, wrong = all dim (no penalty), the last right one = the happy chord
+        const cr = hitCrystal(crystalRun.puzzles[e.puzzle], e.id);
+        if (cr === "right") sfx.crystal(e.color); else if (cr === "wrong") sfx.crystalWrong(); else if (cr === "solved") sfx.crystalDone();
+        return cr;
       }
       if (e.tree) { // T101: a quest tree: shake + chips, falls at 0 HP and drops a bundle
         const wr = hitTree(woodRun, e);
@@ -1439,6 +1455,23 @@ async function boot() {
     sfx.wind(lk.look * (wp.sheltered ? 0.5 : 1));
   }
 
+  // T113: the crystal puzzles, once per frame: the show (chimes), the bridge / door growing (the collision world follows), the meshes.
+  function updateCrystals(dt) {
+    for (const p of crystalRun.puzzles) {
+      const near = Math.hypot(pos.x - p.def.x, pos.z - p.def.z) < (p.def.nearR || CRYSTAL.nearR) && Math.abs(pos.y - p.def.y) < 10;
+      for (const ev of stepPuzzle(p, dt, near)) sfx.crystal(ev.color);
+    }
+    applyCrystalWorld();
+    crystalView.update(crystalRun, gameTime, pos);
+  }
+  // The walkable world = the stage pieces + the gate + the grown ice bridge segments + the doors still shut. Rebuilt only when that changes.
+  function applyCrystalWorld() {
+    const sg = worldSignature(crystalRun);
+    if (sg === crystalSig) return;
+    crystalSig = sg;
+    stage.world = createWorld({ player: config.player, pieces: stage.pieces.concat(gatePieces(stage.goal), worldPieces(crystalRun)), movers: stage.moverDefs });
+  }
+
   let fpsFrames = 0, fpsTime = 0; // auto-Low watch (T44), counted only while playing
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.25);
@@ -1470,6 +1503,7 @@ async function boot() {
     updateShadow(dt);
     updateCamera(Math.min(dt, 0.05));
     if (windZones) updateWind();
+    if (crystalRun) updateCrystals(dt);
     {
       let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
       const fl = Math.hypot(fx, fz) || 1;

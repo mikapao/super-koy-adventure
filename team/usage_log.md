@@ -236,3 +236,5 @@
 | 2026-12-11 | T111 PASS; commit; T112 next | 45% | 6% |
 | 2026-12-11 | T112 Coder (Sonnet) start (wind bridges) | 45% | 6% |
 | 2026-12-11 | T112 PASS; commit; T113 next | ~55% | ~8% |
+| 2026-12-11 | T113 Coder (Sonnet) start (crystal puzzles) | ~56% | ~8% |
+| 2026-12-11 | T113 PASS; commit; T114 next | ~65% | ~10% |
