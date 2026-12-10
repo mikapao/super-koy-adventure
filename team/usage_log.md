@@ -207,3 +207,4 @@
 | 2026-12-10 | Owner: 12 NPCs, colour variants, tri limit 74,000; village = Snow Mountain submap. T97/T98 written; T97 start | ~68% | ~37% |
 | 2026-12-10 | T97 reviewed PASS; commit; T98 start | ~75% | ~40% |
 | 2026-12-10 | T98 reviewed PASS; commit | ~80% | ~42% |
+| 2026-12-10 | Quest plan written (team/plans/village-quests.md); T99 talk icon done; T100 Coder (Sonnet) start | 8% | 30% |

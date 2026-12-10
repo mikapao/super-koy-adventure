@@ -46,5 +46,5 @@ Open items parked by the owner, to pick up later. Newest first.
 - [ ] Faces boxier than `team/art/npc-*.jpg`; side profiles blocky; child's head smaller than ~2/5; elder woman's hood round (sheet pointed). Opus polish pass possible.
 
 ## Village NPCs (T96)
-- [ ] Talk button/hint uses the gate icon (make a speech-bubble icon); pause ignored during NPC dialog; scenery thinner after the trim (pines 68) - phone check.
+- [x] (T99 done) Talk button/hint uses the gate icon (make a speech-bubble icon); pause ignored during NPC dialog; scenery thinner after the trim (pines 68) - phone check.
 - [ ] Owner writes the real NPC dialog in public/story/village-<npc>.txt (placeholders now); key-NPC quest (elder_man isKeyStoryNpc) not built yet.
