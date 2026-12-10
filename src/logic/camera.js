@@ -74,3 +74,9 @@ export function climbCameraSpec(points, pos, spec, opts = CLIMB_CAMERA) {
   const t = closestOnRail(points, pos).t, f = climbFactor(points, t, o);
   return { ...spec, distance: spec.distance + o.pull * f, height: spec.height + o.lift * f, lookHeight: spec.lookHeight + o.lookUp * f, lookAhead: spec.lookAhead + o.ahead * f, f };
 }
+
+// ---- T111: the sled ride camera (rail stages) ----
+// Behind and a little above the sled, looking well down the lane so the next curve is visible. The same rail camera rule as the walk
+// (rail.js cameraTarget), with these amounts instead of the config's: base = config.camera.
+export const SLED_CAMERA = { distance: 5.2, height: 2.7, lookAhead: 8, lookHeight: 0.8, lateralFollow: 0.4 };
+export const sledCameraSpec = (base) => ({ ...base, ...SLED_CAMERA });

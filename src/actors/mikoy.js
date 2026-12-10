@@ -8,13 +8,15 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 // Low-poly, flat-shaded facets, coloured per face (vertex colours), with code animation.
 // createMikoy(scene, { pose }?) -> { root, setState(name), update(dt, speed01), meshes }
 //   root     TransformNode at her feet, facing +Z. The caller positions it and sets rotation.y (yaw).
-//   setState idle | run | sprint | jump | fall | shoot | hurt (unknown names are ignored).
+//   setState idle | run | sprint | jump | fall | shoot | hurt | sit (T111: on the sled) (unknown names are ignored).
 //   update   dt in seconds; speed01 = horizontal speed / sprint speed (0..1), scales the run cycle.
 //            Non-finite or negative dt / speed are treated as 0.
 //   pose     optional state name: freezes that pose (for screenshots, ?pose=<state>); setState is ignored.
 // About 1.15 m to the top of the hair (1.3 m to the bunny-ear tips), 4 materials, ~5.7k triangles.
 
 export const MIKOY_STATES = ["idle", "run", "sprint", "jump", "fall", "shoot", "hurt"];
+// T111: "sit" (on the sled) is a state too, but not in MIKOY_STATES (tests pin that list to the 7 walking states): setState / ?pose= accept it.
+const ALL_STATES = [...MIKOY_STATES, "sit"];
 
 const C = {
   skin: "#f2d3b5",
@@ -624,7 +626,7 @@ export function createMikoy(scene, opts = {}) {
   };
   const J = { ...REST };     // current joint values (blended)
   const T = { ...REST };     // target pose this frame
-  const frozen = MIKOY_STATES.includes(opts.pose) ? opts.pose : null;
+  const frozen = ALL_STATES.includes(opts.pose) ? opts.pose : null;
   let state = frozen || "idle";
   let stateT = 0;   // time in the current state
   let t = 0;        // running clock
@@ -632,7 +634,7 @@ export function createMikoy(scene, opts = {}) {
   let spring = 0, springV = 0; // squash (-) / stretch (+) impulse
 
   function setState(name) {
-    if (frozen || name === state || !MIKOY_STATES.includes(name)) return;
+    if (frozen || name === state || !ALL_STATES.includes(name)) return;
     const wasAir = state === "jump" || state === "fall";
     if (name === "jump") { spring = -0.16; springV = 7; }
     else if (wasAir && name !== "fall") { spring = -0.14; springV = 0; } // landing squash
@@ -706,6 +708,18 @@ export function createMikoy(scene, opts = {}) {
         T.wand = Math.PI; // wand points straight ahead, along the arm
         T.glow = 1;
         break;
+      case "sit": { // T111: sitting on the sled, legs straight out in front, both hands on the front rope, hair and cape streaming back
+        const sway = Math.sin(t * 3.1);
+        T.bodyY = -0.17;
+        T.legL = -1.42; T.legR = -1.42;
+        T.armLx = -0.95; T.armRx = -0.95; T.armLz = -0.16; T.armRz = 0.16;
+        T.lean = -0.06;
+        T.headX = 0.04;
+        T.hairX = 0.22 + 0.04 * sway;
+        T.capeX = 0.5 + 0.05 * sway;
+        T.wand = Math.PI;
+        break;
+      }
       case "hurt": {
         const wob = Math.sin(stateT * 18) * Math.exp(-stateT * 6);
         T.lean = -0.3;

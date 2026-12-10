@@ -52,12 +52,13 @@ const stickBase = document.getElementById("stick-base");
 const stickKnob = document.getElementById("stick-knob");
 const btns = { jump: document.getElementById("btn-jump"), shoot: document.getElementById("btn-shoot"), interact: document.getElementById("btn-interact") };
 // T76: shown (pops in) while Mikoy stands in front of the gate. Touch buttons only; the DOM hint over the gate is in ui/hud.js.
-export function setInteractButton(on, kind = "gate") { // kind "talk": speech-bubble icon (a villager); "fish" (T102): fishing rod; else the gate arch
+export function setInteractButton(on, kind = "gate") { // kind "talk": speech-bubble icon (a villager); "fish" (T102): fishing rod; "sled" (T111): the sled; else the gate arch
   btns.interact.classList.toggle("show", !!on);
   if (on) {
     btns.interact.classList.toggle("talk", kind === "talk");
     btns.interact.classList.toggle("fish", kind === "fish");
-    btns.interact.setAttribute("aria-label", kind === "talk" ? "Talk" : kind === "fish" ? "Fish" : "Open the gate");
+    btns.interact.classList.toggle("sled", kind === "sled"); // T111: the sled icon
+    btns.interact.setAttribute("aria-label", kind === "talk" ? "Talk" : kind === "fish" ? "Fish" : kind === "sled" ? "Ride the sled" : "Open the gate");
   }
 }
 

@@ -117,6 +117,7 @@ function assembleV2(json) {
   let cursor = { x: num(s0.x, 0), y: num(s0.y, 0), z: num(s0.z, 0), yaw: num(s0.yaw, 0) };
   const F0 = frame2(cursor);
   const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [], brooks = [];
+  let sled = null; // T111: the sled run's ride data (setpieces/sled.js), at most one per stage
   let openNext = false; // the previous section ended with a break: the next ribbon's start is open
   const density = json.enemyDensity === undefined ? 1 : num(json.enemyDensity, 1); // roadside patrols (0 = none)
 
@@ -173,6 +174,7 @@ function assembleV2(json) {
     if (out.movers) movers.push(...out.movers);
     if (out.rollers) rollers.push(...out.rollers);
     if (out.brooks) brooks.push(...out.brooks);
+    if (out.sled && !sled) sled = out.sled;
   };
 
   json.sections.forEach((sec, i) => {
@@ -220,6 +222,7 @@ function assembleV2(json) {
     killY: num(json.killY, round((Number.isFinite(lowest) ? lowest : 0) - 8)),
     rail, pieces, checkpoints, enemies, gems, movers, rollers, goal,
     ...(brooks.length ? { brooks } : {}), // T56: stream crossings at gapRun gaps (decor only)
+    ...(sled ? { sled } : {}), // T111: the sled ride (logic/sled.js)
   };
 }
 

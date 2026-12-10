@@ -15,9 +15,9 @@ test("snow.json: v2 sections, snow theme, falls cost no heart, no decor, uses on
   assert.ok(stage.rail.length > 100 && stage.goal && stage.spawn);
 });
 
-test("snow.json: 5 checkpoints, 60-90 gems (T110: the climb has corner gems, T116 tunes the total), a few enemies, no animals", () => {
+test("snow.json: 5 checkpoints, 60-100 gems (T110: the climb has corner gems, T111: the sled lane has 4 gem lines, T116 tunes the total), a few enemies, no animals", () => {
   assert.equal(stage.checkpoints.length, 5);
-  assert.ok(stage.gems.length >= 60 && stage.gems.length <= 90, `gems ${stage.gems.length}`);
+  assert.ok(stage.gems.length >= 60 && stage.gems.length <= 100, `gems ${stage.gems.length}`);
   assert.ok(stage.enemies.length >= 10, `enemies ${stage.enemies.length}`);
   assert.equal((stage.animals || []).length, 0);
 });

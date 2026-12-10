@@ -17,7 +17,9 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCameraSpec } from "./logic/camera.js";
+import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
+import { createSledView } from "./actors/sled.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening } from "./logic/gate.js";
@@ -215,6 +217,7 @@ async function boot() {
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
   let fishUi = null, fishRun = null, fishOn = false, fishSpot = null, fishCatchT = 0, fishMeterKeep = 0; // T102: the fishing minigame (overlay, logic run, spot on the bridge crest, seconds left of the "Dapat ikan!" moment, meter kept between visits)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
+  let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
   let progress;
@@ -338,6 +341,8 @@ async function boot() {
     if (platforms) { platforms.dispose(); platforms = null; }
     if (rollers) { rollers.dispose(); rollers = null; }
     if (arena) { arena.dispose(); arena = null; }
+    if (sledView) { sledView.dispose(); sledView = null; }
+    sledRide = null;
     if (bearActor) { bearActor.dispose(); bearActor = null; }
     if (villagers) { villagers.dispose(); villagers = null; }
     if (woodView) { woodView.dispose(); woodView = null; }
@@ -482,6 +487,9 @@ async function boot() {
     gemsGot = new Set(preGems);
     if (preCollect && startCp >= 0 && stage.checkpoints[startCp]) saveCheckpoint(progress, id, startCp, preGems, stage.gemDefs.length); // T79 jump: saved for Continue
     gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { const gi = stage.gemDefs.indexOf(g); if (gi >= 0) gemsGot.add(gi); sparkles.burst(g.x, y, g.z, 10); sfx.gem(); }, preGems);
+    // T111: the sled of the Snow Mountain (built here, before the shader warm-up below): at its pad, obstacles standing
+    const sledDef = Array.isArray(data.sections) && data.version === 2 ? assembleStage(data).sled : null;
+    if (sledDef) { sledRide = createRide(sledDef); sledView = createSledView(scene, sledDef); sledView.reset(padPoint(sledRide)); }
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
     if (data.arena && stage.checkpoints.length) {
@@ -601,6 +609,8 @@ async function boot() {
 
   // Puts the feet at p (a little above, so they settle onto the floor) and clears motion.
   function respawnAt(c) {
+    if (sledRide && sledRide.phase === "riding") { resetRide(sledRide); sledView.reset(padPoint(sledRide)); } // T111: teleported off the sled: the sled goes back to its pad
+    else if (sledRide && sledRide.phase !== "ready" && c.y > padPoint(sledRide).y - 3) { resetRide(sledRide); sledView.reset(padPoint(sledRide)); } // T111: back at / above the start of the lane (Continue, checkpoint 2, a fall in the climb): the sled waits at the pad again
     pos.x = c.x; pos.y = c.y + 0.05; pos.z = c.z;
     player.position.set(c.x, pos.y + half, c.z);
     ctrl.vx = ctrl.vy = ctrl.vz = 0;
@@ -665,6 +675,9 @@ async function boot() {
       wood: () => (woodRun ? { trees: woodRun.trees.map((t) => ({ id: t.id, x: t.x, z: t.z, hp: t.hp, state: t.state })), bundles: woodRun.bundles.map((b) => ({ x: b.x, z: b.z, state: b.state })), meshes: woodView ? woodView.meshes.map((m) => ({ name: m.name, on: m.isEnabled(), tris: m.getTotalIndices() / 3 })) : [] } : null), // T101
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
+      sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
+      sledStart: () => (sledRide ? startRide(sledRide) : false),
+      sledTo: (s) => { if (sledRide && sledRide.phase === "riding") sledRide.s = s; },
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
       scene: () => scene, // bird's-eye map shots
     };
@@ -710,7 +723,8 @@ async function boot() {
       Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
       return;
     }
-    const t = cameraTarget(stage.rail, { x: pp.x, y: pp.y - half, z: pp.z }, climbCam ? climbCameraSpec(stage.rail, pp, config.camera) : config.camera); // T110: the climb look-up
+    const riding = !!sledRide && sledRide.phase === "riding"; // T111: the sled camera: behind and above the sled, the next curve visible
+    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? ridePose(sledRide).gy : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera) : climbCam ? climbCameraSpec(stage.rail, pp, config.camera) : config.camera); // T110: the climb look-up
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
     const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
 
@@ -750,7 +764,9 @@ async function boot() {
     const targets = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
     const lockTarget = pickTarget(feet, yaw, targets(), AIM); // the enemy the next shot would hit
     lockMarker.update(lockTarget, dt);
-    if (shootTick(shooter, gameTime, shootHeld, takeShootPress())) {
+    const sledding = !!sledRide && sledRide.phase === "riding"; // T111: on the sled: no shooting, nothing hurts
+    const shootPress = takeShootPress();
+    if (!sledding && shootTick(shooter, gameTime, shootHeld, shootPress)) {
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       const from = { x: pos.x + fx * 0.5, y: pos.y + half, z: pos.z + fz * 0.5 };
       const aim = lockTarget ? { x: lockTarget.x, y: lockTarget.y + 0.6, z: lockTarget.z } : null;
@@ -793,6 +809,7 @@ async function boot() {
       arena.update(boss, dt, feet); // T73: the bear turns to Mikoy while throwing
       if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; endBossFight(); return; } } // T71 (T76: the end scenes, then back to play; the gate ends the stage)
     }
+    if (sledding) return; // T111: enemies and logs do not touch the sled
     // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
     if (rollers.touching(feet, P)) {
       damagePlayer();
@@ -811,6 +828,7 @@ async function boot() {
   function animateMikoy(dt) {
     hurtTime = Math.max(0, hurtTime - dt);
     shootTime = Math.max(0, shootTime - dt);
+    if (sledRide && sledRide.phase === "riding") { mikoy.setState("sit"); mikoy.update(dt, 0); return; } // T111
     const speed = Math.hypot(ctrl.vx, ctrl.vz);
     let anim;
     if (hurtTime > 0) anim = "hurt";
@@ -822,11 +840,45 @@ async function boot() {
     mikoy.update(dt, speed / P.sprintSpeed);
   }
 
+  // T111: one fixed step on the sled. The ride logic moves the sled along the lane; Mikoy sits on it; a bump only slows it (poof, no heart).
+  function rideStep(inp, dt) {
+    const events = stepRide(sledRide, { steer: inp.x, jumpPressed: inp.jumpPressed }, dt);
+    const p = ridePose(sledRide);
+    pos.x = p.x; pos.y = p.y; pos.z = p.z;
+    ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false;
+    airTime = 0; wasAir = 0; wasJumping = false;
+    yaw = p.yaw;
+    player.rotation.y = yaw;
+    player.position.set(pos.x, pos.y + half, pos.z);
+    sledView.place(p);
+    for (const e of events) {
+      if (e.type === "hop") sfx.jump();
+      else if (e.type === "land") sfx.land();
+      else if (e.type === "bump") { // snow poof + soft sound, the obstacle is gone; hearts unchanged
+        sfx.poof();
+        sparkles.burst(e.obstacle.x, e.obstacle.y + (e.obstacle.kind === "snowman" ? 1.0 : 0.3), e.obstacle.z, 14);
+        sledView.hideObstacle(e.obstacle.id);
+        if (statLog) statLog(`[sled] bump ${e.obstacle.kind} #${e.obstacle.id} (hearts ${health.hearts})`);
+      } else if (e.type === "end") { // stopped on the run-out: Mikoy hops off, the sled stays parked
+        const d = dismountPoint(sledRide);
+        sledView.park(p);
+        pos.x = d.x; pos.y = d.y + 0.05; pos.z = d.z;
+        player.position.set(pos.x, pos.y + half, pos.z);
+        yaw = d.yaw; player.rotation.y = yaw;
+        resetSafeGround(safeGround);
+        sparkles.burst(d.x, d.y + 0.6, d.z, 8);
+        sfx.checkpoint();
+        if (statLog) statLog("[sled] end: dismount");
+      }
+    }
+  }
+
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
     if (talkIdx >= 0 || fishOn) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still
     gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
+    if (sledRide && sledRide.phase === "riding") { rideStep(inp, dt); return; } // T111: the sled rides itself; the stick steers, jump hops
     // Camera-relative movement: stick up = away from camera.
     let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
     const fl = Math.hypot(fx, fz) || 1;
@@ -907,6 +959,21 @@ async function boot() {
       sfx.checkpoint();
       gateTimer = 0.8;
       gateUi(false);
+    }
+    return true;
+  }
+
+  // T111: the waiting sled. Next to it (grounded, playing) the touch button shows the sled icon (E / Enter / pad Y too); a press sits Mikoy
+  // down and starts the ride. Returns true while the sled button is up. (No floating hint: the hint icons are the gate / bubble / rod.)
+  function updateSledPad() {
+    const near = sledRide && state === "playing" && !busy && stage.world.groundedAt(pos) && nearPad(sledRide, pos);
+    if (!near) return false;
+    gateUi(true, null, "sled");
+    if (takeInteractPress()) {
+      startRide(sledRide);
+      gateUi(false);
+      sfx.checkpoint();
+      if (statLog) statLog("[sled] ride start");
     }
     return true;
   }
@@ -1372,7 +1439,7 @@ async function boot() {
     if (state !== "playing") return;
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
-    else if (!updateGate(dt) && !updateTalk() && !updateFish()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
+    else if (!updateGate(dt) && !updateTalk() && !updateFish() && !updateSledPad()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") updateWood(dt); // T101
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);
