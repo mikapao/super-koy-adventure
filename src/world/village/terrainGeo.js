@@ -117,16 +117,18 @@ export function terrainHeight(x, z) {
 // A grid with 4 m cells near the village (2 m around the river), 18 m outward to r = 135; vertices are jittered outside r = 33 so the
 // banks and the outer slopes are irregular; faces are flat shaded; snow white with a very soft variation.
 export const TERRAIN_R = 135;
-const FAR_STEP = 18; // T94: the far ground (outside |x| 84 / z 52) has 18 m cells (was 12): about 370 tris saved for the snow mounds
+const FAR_STEP = 24; // T96: the far ground (outside |x| 84 / z 52) has 24 m cells (T94: 18, before 12); T96: and 8 m cells in x from |x| 40 to 84 (was 4 m)
 export function terrainGeometry({ pools = [] } = {}) {
   const R = TERRAIN_R + 3;
   // grid lines: 4 m up to |x| = 84, then 18 m; z: 2 m across the river band (-52..-26), 4 m round the village, 18 m outside
-  const X = []; for (let v = -84; v <= 84; v += 4) X.push(v);
+  const X = []; for (let v = -36; v <= 36; v += 4) X.push(v);
+  for (let v = 44; v <= 84; v += 8) { X.push(v); X.unshift(-v); } // T96: 8 m cells from |x| 36 to 84
   for (let v = 96; v < R + FAR_STEP; v += FAR_STEP) { const w = Math.min(v, R); X.push(w); X.unshift(-w); if (w === R) break; }
   const Z = [];
   for (let v = -R + 4; v < -52; v += FAR_STEP) Z.push(v);
   for (let v = -52; v < -26; v += 2) Z.push(v);
-  for (let v = -26; v <= 52; v += 4) Z.push(v);
+  for (let v = -26; v <= 36; v += 4) Z.push(v);
+  for (let v = 44; v <= 52; v += 8) Z.push(v); // T96: 8 m rows beyond z 36
   for (let v = 64; v < R + FAR_STEP; v += FAR_STEP) { Z.push(Math.min(v, R)); if (v >= R) break; }
   const rnd = rng(SEED + 11);
   const nx = X.length, nz = Z.length;
@@ -182,7 +184,7 @@ export function cliffGeometry() {
 // peak is 8-sided with five rings (jittered in height and radius, rings half a facet apart so every ridge is a hard edge). One buffer:
 // every facet takes #485673 twilight rock (lilac on the sun side) or #B8CBE6 dusk snow from its height AND its slope: the snow line is a
 // jagged diagonal (noise by position, lower on gentle facets, higher on steep ones), so it is never a flat ring.
-export const PEAKS = 29;
+export const PEAKS = 22; // T96: 22 (was 29)
 export function mountainPeaks() {
   const rnd = rng(SEED + 31), out = [];
   const N = PEAKS;
@@ -209,7 +211,7 @@ export function mountainGeometry() {
   const sunLen = Math.hypot(...sun);
   for (const pk of mountainPeaks()) {
     const cx = Math.sin(pk.angle) * pk.dist, cz = Math.cos(pk.angle) * pk.dist;
-    const N = 8, H = pk.height;
+    const N = 6, H = pk.height; // T96: 6 sided (was 8): about 25 % fewer triangles in the mountain ring
     const lean = pk.tall ? 0.22 * pk.base : 0.1 * pk.base; // the apex sits off-centre (the hero leans east)
     const apex = [cx + lean + (rnd() - 0.5) * pk.base * 0.2, H, cz + (rnd() - 0.5) * pk.base * 0.2];
     const half = Math.PI / N;

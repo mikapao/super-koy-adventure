@@ -269,6 +269,18 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
   }
 
   return {
+    // T96: a villager's dialog over the live game (no black screen, no picture, no fader, no music): only the `say` lines are shown, in the
+    // same gold box; a tap / Space / Enter / pad A goes on. Resolves after the last line. A script with errors is only logged.
+    async talk(script) {
+      if (!script) return;
+      if (script.errors && script.errors.length) { for (const m of script.errors) console.error(`[Super Koy] story script: ${m}`); return; }
+      const lines = script.steps.filter((s) => s.type === "say");
+      if (!lines.length) return;
+      root.classList.add("talk");
+      begin();
+      try { for (const st of lines) await say(st, script.cast); }
+      finally { box.classList.remove("on"); end(); root.classList.remove("talk"); }
+    },
     async play(script, opts = {}) {
       if (!script) return;
       if (script.errors && script.errors.length) { await showErrors(script); return; }

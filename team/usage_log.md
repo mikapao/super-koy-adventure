@@ -203,3 +203,4 @@
 | 2026-12-10 | Owner: NPC budget = trim scenery, stay 65k / 78 draw calls; T96 written | ~46% | ~29% |
 | 2026-12-10 | T95 review 1: back for pass 2 (heads/faces) | ~50% | ~31% |
 | 2026-12-10 | T95 pass 2 PASS; commit; T96 next | ~55% | ~32% |
+| 2026-12-10 | T96 reviewed PASS; commit | ~65% | ~36% |

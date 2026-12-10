@@ -37,6 +37,8 @@ import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
 import { createFader } from "./ui/fade.js";
 import { createStory, loadStory } from "./ui/story.js";
+import { createVillagers } from "./world/village/villagers.js"; // T96: the walking villagers
+import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
 import { createMusic } from "./audio/music.js";
@@ -196,6 +198,7 @@ async function boot() {
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
+  let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
   let progress;
@@ -316,6 +319,8 @@ async function boot() {
     if (rollers) { rollers.dispose(); rollers = null; }
     if (arena) { arena.dispose(); arena = null; }
     if (bearActor) { bearActor.dispose(); bearActor = null; }
+    if (villagers) { villagers.dispose(); villagers = null; }
+    talkIdx = -1;
     boss = null; bossTrigger = null; bossStarting = false; bossEnd = 0; bossDone = false; gateTimer = 0;
     hud.hideBossBar();
     gateUi(false);
@@ -423,6 +428,7 @@ async function boot() {
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
+    if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
     let preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
     // T80: Continue restores the gems saved with the checkpoint (ignored when the stage's gem count changed).
     if (savedGems && startCp >= 0 && stage.checkpoints[startCp] && savedGemTotal === stage.gemDefs.length) preGems = savedGems;
@@ -521,7 +527,7 @@ async function boot() {
   }
 
   function pause() {
-    if (state !== "playing") return;
+    if (state !== "playing" || talkIdx >= 0) return; // T96: not while a villager talks
     setState("paused");
     music.fadeOut();
     bossMusic.pause();
@@ -604,6 +610,9 @@ async function boot() {
       rail: () => (stage ? stage.rail : null),
       gems: () => (stage && gems ? { found: gems.found(), total: gems.total(), got: [...gemsGot].sort((a, b) => a - b), defs: stage.gemDefs, checkpoints: stage.checkpoints.map((c) => ({ x: c.x, y: c.y, z: c.z })) } : null), // T80
       goal: () => (stage ? stage.goal : null),
+      villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
+      talkIndex: () => talkIdx,
+      interactShown: () => gateUiOn,
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
       scene: () => scene, // bird's-eye map shots
     };
@@ -755,6 +764,7 @@ async function boot() {
 
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
+    if (talkIdx >= 0) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still
     gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     // Camera-relative movement: stick up = away from camera.
@@ -770,6 +780,7 @@ async function boot() {
     airTime = grounded ? 0 : airTime + dt;
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded);
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
+    if (villagers) pushOut(pos, P.radius, villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her
     if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing
     player.position.set(pos.x, pos.y + half, pos.z);
     if (boss) { // T70: Mikoy stays on her side of the fence until the bear is defeated; the trigger line starts the fight
@@ -821,10 +832,11 @@ async function boot() {
     if (on !== gateUiOn) setInteractButton(on);
     gateUiOn = on;
   }
+  // Returns true while she stands in front of a usable gate (the button / hint are then the gate's).
   function updateGate(dt) {
     const usable = state === "playing" && stage && stage.goal && gateTimer <= 0 && (!boss || bossDone) && bossEnd <= 0 && !busy;
     const near = usable && stage.world.groundedAt(pos) && nearGate(pos, stage.goal);
-    if (!near) { takeInteractPress(); gateUi(false); return; }
+    if (!near) return false;
     gateUi(true, toScreen(gateOpening(stage.goal, 3.1))); // the hint floats in the arch opening
     if (takeInteractPress()) {
       const o = gateOpening(stage.goal, 1.7);
@@ -834,6 +846,34 @@ async function boot() {
       gateTimer = 0.8;
       gateUi(false);
     }
+    return true;
+  }
+
+  // T96: Talk. Within 2.2 m of a villager (the gate wins when both are in reach) the same interact button / hint as the gate appears
+  // (the hint floats over the nearest villager); a press stops that villager (it turns to face her, nods) and opens its dialog (the
+  // story box over the live game, lines from public/story/village-<type>.txt); closing it lets the villager walk on.
+  function updateTalk() {
+    if (talkIdx >= 0) return true; // a dialog is open: no button
+    const near = villagers && state === "playing" && !busy && stage.world.groundedAt(pos) ? villagers.nearest(pos) : null;
+    if (!near) return false;
+    gateUi(true, toScreen(villagers.headPoint(near.index)));
+    if (takeInteractPress()) openTalk(near.index);
+    return true;
+  }
+  async function openTalk(i) {
+    const v = villagers && villagers.list[i];
+    if (!v) return;
+    talkIdx = i;
+    villagers.startTalk(i);
+    gateUi(false);
+    takeShootPress();
+    let script = null;
+    try { script = await loadStory(`village-${v.type}`, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
+    if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }
+    else { if (script && script.errors.length) await story.talk(script); await new Promise((r) => setTimeout(r, 1200)); } // no (or a broken) script: only the greeting nod
+    talkIdx = -1;
+    takeInteractPress(); takeShootPress(); // taps made during the dialog are not for the world
   }
 
   // fromBoss (T76: a stage whose boss end scenes already played): no outro here, the screen only fades to black and back.
@@ -941,7 +981,7 @@ async function boot() {
     if (dt <= 0) return;
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
-    if (state === "playing" && pressed.includes(9)) pause();
+    if (state === "playing" && talkIdx < 0 && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
     { const turned = takeCamTurn(); if (stage.kind === "area") camTurnIn += turned; } // T82: rail stages drop it
@@ -952,7 +992,8 @@ async function boot() {
     updateCombat(dt);
     if (state !== "playing") return;
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
-    else updateGate(dt);
+    else if (!updateGate(dt) && !updateTalk()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager
+    if (villagers) villagers.update(dt, { player: pos, talkIndex: talkIdx, pr: P.radius });
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
     updateShadow(dt);

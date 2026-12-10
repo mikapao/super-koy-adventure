@@ -12,3 +12,10 @@ andi   = Andi   | Papa            | #7ec8ff
 dea    = Dea    | Mama            | #ff9ec8
 akamin = Akamin | Penyihir Jahat  | #c58cff
 monster_bear = Monster Bear | Penjaga Hutan | #ff7a4d
+
+# T96: the villagers (snow village NPC dialog: public/story/village-<key>.txt)
+elder_man   = Village Elder | Tetua Desa    | #9fc4d0
+elder_woman = Granny        | Nenek         | #d9a9c0
+adult_man   = Woodcutter    | Penebang Kayu | #e0905f
+adult_woman = Villager      | Penduduk Desa | #e0c060
+child       = Little Villager | Anak Desa   | #ff8a80

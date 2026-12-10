@@ -83,6 +83,8 @@
 
 /* T59: story scenes. Same gold / purple look as the title buttons. */
 #ui .screen.story { display: none; background: #000; overflow: hidden; z-index: 20; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#ui .screen.story.talk { background: transparent; } /* T96: a villager's dialog sits over the live game */
+#ui .screen.story.talk .story-pics { display: none; }
 #ui .story-pics { position: absolute; inset: 0; z-index: 0; isolation: isolate; overflow: hidden; background: #000; }
 #ui .story-pics.shake { animation: story-shake .5s linear; }
 #ui .story-pic { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; object-fit: cover; opacity: 0; pointer-events: none; will-change: transform, opacity; }

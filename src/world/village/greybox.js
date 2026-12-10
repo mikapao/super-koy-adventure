@@ -72,6 +72,36 @@ function meshOf(scene, name, g, mat, receive = true) {
   return mesh;
 }
 
+// T96: meshes that share a material AND the same flags (receives shadows, Mikoy's blob ray / camera "track") become one mesh: one draw
+// call instead of several. Unique ones (sky, river, wood, snowfall, ...) and any mesh that is not frozen / static stay as they are.
+// The village merges from 22 to about 11 meshes; the geometry is identical, only culling is coarser (they were all in view anyway).
+function mergeByMaterial(scene, meshes) {
+  const groups = new Map();
+  for (const m of meshes) {
+    const track = !!(m.metadata && m.metadata.track);
+    const key = `${m.material ? m.material.name : ""}|${m.receiveShadows ? 1 : 0}|${track ? 1 : 0}`;
+    if (m.infiniteDistance || m.alwaysSelectAsActiveMesh || !m.material) { groups.set(`solo|${m.name}`, [m]); continue; }
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  }
+  const out = [];
+  for (const [key, arr] of groups) {
+    if (arr.length === 1) { out.push(arr[0]); continue; }
+    const [matName, recv, track] = key.split("|");
+    const mat = arr[0].material;
+    const mesh = Mesh.MergeMeshes(arr, true, true, undefined, false, false);
+    mesh.name = `village-${matName.replace("matVillage", "").toLowerCase()}${recv === "1" ? "-recv" : ""}${track === "1" ? "-track" : ""}`;
+    mesh.material = mat;
+    mesh.isPickable = false;
+    if (track === "1") mesh.metadata = { track: true };
+    if (recv === "1") shadowReceiver(mesh);
+    mesh.computeWorldMatrix(true);
+    mesh.freezeWorldMatrix();
+    out.push(mesh);
+  }
+  return out;
+}
+
 // area = assembleArea(...) output. Returns { meshes, materials, tris, dispose() }.
 export function buildGreybox(scene, area) {
   const build = newGeo();
@@ -133,9 +163,10 @@ export function buildGreybox(scene, area) {
   const woodTex = vm.wood.diffuseTexture;
   const mats = [vm.opaque, vm.snow, vm.emissive, vm.wood, ...env.materials, snowfall.material];
   meshes.push(woodMesh, ...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes, ...snowfall.meshes);
-  const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
+  const merged = mergeByMaterial(scene, meshes); // T96: fewer draw calls (the villagers need them)
+  const tris = merged.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
-    meshes, materials: mats, tris, env, props,
-    dispose() { if (sun && sunSpec) sun.specular = sunSpec; snowfall.dispose(); meshes.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); if (woodTex) woodTex.dispose(); },
+    meshes: merged, materials: mats, tris, env, props,
+    dispose() { if (sun && sunSpec) sun.specular = sunSpec; snowfall.dispose(); merged.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); if (woodTex) woodTex.dispose(); },
   };
 }

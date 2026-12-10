@@ -24,11 +24,12 @@ function tri(g, p0, p1, p2, col, hint) {
 // Tiers: [y of the tier foot, radius, height]. Total height about 4.3 m (scaled per tree).
 const TIERS = [[0.55, 1.45, 1.55], [1.55, 1.1, 1.45], [2.5, 0.75, 1.5]];
 // A tree at (0,0,0), `scale` bigger or smaller, `turn` radians. Returns { opaque, snow, tris, height, radius }.
-export function treeGeometry({ scale = 1, turn = 0, tone = 1 } = {}) {
+export function treeGeometry({ scale = 1, turn = 0, tone = 1, sides = 6 } = {}) {
   const opaque = newBuf(), snow = newBuf();
-  const N = 6, dark = hex(PINE.dark), white = hex(PINE.snow), trunk = hex(PINE.trunk);
+  const N = sides, dark = hex(PINE.dark), white = hex(PINE.snow), trunk = hex(PINE.trunk);
   const ang = (i) => turn + (i / N) * Math.PI * 2;
   const pt = (r, y, a) => [Math.sin(a) * r * scale, y * scale, Math.cos(a) * r * scale];
+  // T96: `sides` 6 (5 for the far pines: 60 triangles a tree instead of 72)
   // trunk: 6 sides, short and thin (mostly hidden by the first tier)
   for (let i = 0; i < N; i++) {
     const a0 = ang(i), a1 = ang(i + 1), am = (a0 + a1) / 2, o = [Math.sin(am), 0, Math.cos(am)];
@@ -132,7 +133,8 @@ export const nearClearing = (x, z, clearing, bridgeAngle, margin) => {
 };
 
 // T94: the hillside keeps its 27 nearest pines (was 35): the 8 farthest were dropped (about 800 tris) to pay for the snow mounds
-const HILL_PINES = 27;
+const HILL_PINES = 8; // T96: 8 (was 27, T94; 35 before): the far hillside is thinned to pay for the village NPCs
+const MID_PINES = 18; // T96: 18 mid-valley pines (was 51)
 export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing = null } = {}) {
   const rnd = rng(SEED + 41), out = [];
   const opt = { gateAngle, bridgeAngle };
@@ -162,9 +164,9 @@ export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing 
     }
   }
   let mid = 0;
-  for (let pass = 0; pass < 12 && mid < 51; pass++) {
+  for (let pass = 0; pass < 12 && mid < MID_PINES; pass++) {
     for (const [cx, cz] of centers) {
-      if (mid >= 51) break;
+      if (mid >= MID_PINES) break;
       for (let t = 0; t < 14; t++) { // one more tree round this cluster centre
         const a = rnd() * Math.PI * 2, d = 1.5 + 5 * Math.sqrt(rnd()), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, r = Math.hypot(x, z);
         if (r < 36 || r > 75 || !freeSpot(x, z, opt) || blocked(x, z) || apart(x, z, 3.4)) continue;
@@ -201,7 +203,7 @@ export function allPinesGeometry(opts) {
   const drifts = opts && opts.clearing ? clearingDrifts(opts.clearing, opts.bridgeAngle) : [];
   for (const d of drifts) { const g = driftGeometry(d); addTo(g, snow, d.x, d.y, d.z); tris += g.indices.length / 3; }
   for (const s of spots) {
-    const g = treeGeometry({ scale: s.scale, turn: s.turn, tone: 0.92 + 0.16 * ((Math.abs(s.x * 7 + s.z * 13) % 10) / 10) });
+    const g = treeGeometry({ sides: s.ring === "mid" || s.ring === "hill" ? 5 : 6, scale: s.scale, turn: s.turn, tone: 0.92 + 0.16 * ((Math.abs(s.x * 7 + s.z * 13) % 10) / 10) });
     for (const [src, dst] of [[g.opaque, opaque], [g.snow, snow]]) {
       const k0 = dst.positions.length / 3;
       for (let i = 0; i < src.positions.length; i += 3) dst.positions.push(src.positions[i] + s.x, src.positions[i + 1] + s.y, src.positions[i + 2] + s.z);
