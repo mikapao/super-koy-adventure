@@ -31,7 +31,7 @@ import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll } from "./logic/progress.js";
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
@@ -256,8 +256,11 @@ async function boot() {
   }
 
   // ---- Screens ----
+  let snowFile = false; // T98: does stages/snow.json exist (the real Snow Mountain map)? probed at boot; false until then
+  fetch(`${import.meta.env.BASE_URL}stages/snow.json`).then((r) => { snowFile = r.ok && /json/.test(r.headers.get("content-type") || ""); }).catch(() => {});
   const cpCounts = {}; // T79: checkpoint count per stage id (read from the stage file once)
   const title = createTitle({
+    hasSnowMap: () => snowMapReady(progress, snowFile), // T98
     isUnlocked: (id) => isUnlocked(progress, id),
     // Start and a stage pick play from the beginning with the intro story and forget that stage's saved checkpoint (T66).
     onPlay: (id) => { if (busy) return; clearCheckpoint(progress, id); startStage(id); },
@@ -386,6 +389,7 @@ async function boot() {
   let gemsGot = new Set(); // T80: indices of the gems collected this run
   async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0 } = {}) {
     if (busy) return;
+    id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked
     busy = true;
     if (!fromBlack) {
       logT("start: fade out");

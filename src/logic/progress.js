@@ -10,7 +10,7 @@ export function nextStage(stageId) {
 }
 
 export function createProgress(storage) {
-  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {}, checkpoint: null }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
+  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {}, checkpoint: null, snowMapUnlocked: false }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     const data = raw ? JSON.parse(raw) : null;
@@ -26,6 +26,7 @@ export function createProgress(storage) {
       }
     }
     p.checkpoint = validCheckpoint(data && data.checkpoint);
+    p.snowMapUnlocked = !!data && data.snowMapUnlocked === true; // T98
   } catch (e) { /* unreadable save: start fresh */ }
   return p;
 }
@@ -49,6 +50,7 @@ export function completeStage(p, stageId) {
 function save(p) {
   try {
     const data = { unlocked: p.unlocked };
+    if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
     if (p.checkpoint) {
       data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
@@ -120,4 +122,20 @@ export function clearCheckpoint(p, stageId) {
 export function unlockAll(p) {
   p.unlocked = STAGE_ORDER.slice();
   save(p);
+}
+
+// T98: the Snow Mountain stage plays the village until a quest unlocks the real map (flag `snowMapUnlocked`, nothing sets it yet).
+export function setSnowMapUnlocked(p, on = true) {
+  p.snowMapUnlocked = on === true;
+  save(p);
+}
+
+// True when "snow" means the real map: the flag is set AND stages/snow.json exists.
+export function snowMapReady(p, snowFileExists) {
+  return !!(p && p.snowMapUnlocked === true && snowFileExists);
+}
+
+// The stage file to load for a stage id: "snow" -> "village" unless the real map is ready; everything else unchanged.
+export function resolveStageId(p, stageId, snowFileExists) {
+  return stageId === "snow" && !snowMapReady(p, snowFileExists) ? "village" : stageId;
 }

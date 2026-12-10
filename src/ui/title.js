@@ -13,7 +13,7 @@ export const STAGE_INFO = [
 // getCheckpointCount(id) -> Promise<number>); a checkpoint button calls onPlayAt(stageId, index0).
 // T66: getContinue() returns the saved checkpoint { stage, index } or null; when there is one a big gold Continue button
 // (with a small place line) shows above Start. onDev (only given on ?dev) adds a small gold Dev button top-right.
-export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null }) {
+export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null, hasSnowMap = () => false }) {
   const screen = el("div", "screen title");
   const art = el("img", "keyart");
   art.alt = "";
@@ -59,12 +59,24 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckp
     panel.append(group);
   }
   // Builds a stage's Start + checkpoint buttons once (async: the count comes from the stage data).
+  // T98: Snow Mountain shows a gold "Village" button; Start + checkpoints only once the real snow map is ready.
   async function fillRow(id) {
     const r = rows[id];
-    if (r.filled) return;
+    const full = id !== "snow" || hasSnowMap();
+    if (r.filled && r.full === full) return;
     r.filled = true;
+    r.full = full;
+    for (const b of r.buttons) b.remove();
+    r.buttons = [];
+    if (id === "snow") {
+      const v = el("button", "btn gold cp start village", "Village");
+      v.dataset.stage = "village";
+      v.addEventListener("click", () => onPlay("village"));
+      r.buttons.push(v);
+    }
     let n = 0;
-    try { n = await getCheckpointCount(id); } catch (e) { n = 0; }
+    if (full) { try { n = await getCheckpointCount(id); } catch (e) { n = 0; } }
+    if (!full) { r.row.append(...r.buttons); if (panelOpen) menu.open(); return; }
     const startB = el("button", "btn gold cp start", "Start");
     startB.dataset.stage = id;
     startB.addEventListener("click", () => onPlay(id));
