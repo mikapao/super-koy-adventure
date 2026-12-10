@@ -41,3 +41,6 @@ Open items parked by the owner, to pick up later. Newest first.
 - [ ] Forest sparser than `team/art/village-dusk-ref.jpg` south of the river; river slightly saturated; glow pools faceted.
 - [ ] V4.2 done: owner phone check (fps; 57.8k mesh / 63.5k active tris, 75 draw calls on High).
 - [ ] T93: wood knots look like pits up close (fewer/softer); flakes are hard triangles; High has 0 tri / draw-call headroom (trim before adding anything).
+
+## Village NPC models (T95)
+- [ ] Faces boxier than `team/art/npc-*.jpg`; side profiles blocky; child's head smaller than ~2/5; elder woman's hood round (sheet pointed). Opus polish pass possible.

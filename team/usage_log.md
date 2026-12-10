@@ -199,3 +199,7 @@
 | 2026-12-10 | T93 reviewed PASS; commit | ~36% | ~26% |
 | 2026-12-10 | T94 Coder (Sonnet) start (snow mounds) | ~37% | ~26% |
 | 2026-12-10 | T94 reviewed PASS; commit | ~42% | ~28% |
+| 2026-12-10 | V5 split T95 (models) / T96 (patrol+talk); T95 Coder (Sonnet) start | ~44% | ~29% |
+| 2026-12-10 | Owner: NPC budget = trim scenery, stay 65k / 78 draw calls; T96 written | ~46% | ~29% |
+| 2026-12-10 | T95 review 1: back for pass 2 (heads/faces) | ~50% | ~31% |
+| 2026-12-10 | T95 pass 2 PASS; commit; T96 next | ~55% | ~32% |

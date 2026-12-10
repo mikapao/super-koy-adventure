@@ -109,6 +109,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "gate") return gateViewer(); // T76 dev viewer
   if (new URLSearchParams(location.search).get("model") === "house") return houseViewer(); // T83 dev viewer
   if (new URLSearchParams(location.search).get("model") === "hall") return houseViewer(true); // T85 dev viewer (the clock-tower hall)
+  if (new URLSearchParams(location.search).get("model") === "npc") return npcViewer(); // T95 dev viewer (the village NPCs)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -1137,6 +1138,66 @@ async function houseViewer(hall = false) {
   window.addEventListener("resize", fit);
   window.skaHouse = { tris: out.tris, houses: out.houses, ready: true };
   if (hall) window.skaHall = { tris: out.tris, draws: out.meshes.length, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T95 dev option ?model=npc&type=elder_man|elder_woman|adult_man|adult_woman|child[&view=front|back|left|right|iso1|iso2|top|bottom|lineup]
+// [&pose=idle|walk|nod][&t=<seconds or walk phase>]: one village NPC alone on a plain light background, orthographic, the same 8 views as
+// the sheets team/art/npc-*.jpg. view=lineup: all five next to Mikoy. window.skaNpc = { tris, draws, ... } for the compare tools.
+async function npcViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front";
+  const type = q.get("type") || "elder_man";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { createVillageMaterials } = await import("./world/village/houses.js");
+  const { buildNpc } = await import("./world/village/npcs.js");
+  const { NPC_TYPES, NPC_HEIGHT } = await import("./world/village/npcGeo.js");
+  scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
+  buildLight(scene, config.world);
+  applyTheme(resolveTheme("snow"), scene);
+  const mats = createVillageMaterials(scene);
+  const shadowMat = new StandardMaterial("shadowMat", scene);
+  shadowMat.diffuseColor = Color3.Black(); shadowMat.emissiveColor = Color3.Black(); shadowMat.specularColor = Color3.Black();
+  shadowMat.alpha = config.world.shadowAlpha; shadowMat.backFaceCulling = false;
+  const PI = Math.PI, poseName = q.get("pose") || "idle", t = Number(q.get("t")) || (poseName === "walk" ? 0.8 : poseName === "nod" ? 0.25 : 0);
+  const lineup = view === "lineup";
+  const types = lineup ? NPC_TYPES : [type];
+  const h = NPC_HEIGHT[type] || 1.3, py = lineup ? 0.65 : h * 0.5;
+  const v = { front: [0, 0.03], back: [PI, 0.03], left: [PI / 2, 0.03], right: [-PI / 2, 0.03], iso1: [-0.6, 0.45], iso2: [0.6, 0.45], top: [0, PI / 2], bottom: [PI, -PI / 2], lineup: [0, 0.03] }[view] || [0, 0.03];
+  const tilt = new TransformNode("npc-tilt", scene);
+  tilt.position.set(0, py, 0);
+  tilt.rotation.x = v[1];
+  const spin = new TransformNode("npc-spin", scene);
+  spin.parent = tilt;
+  spin.position.set(0, -py, 0);
+  spin.rotation.y = v[0];
+  let tris = 0, draws = 0;
+  const made = types.map((ty, i) => {
+    const n = buildNpc(scene, mats, ty, { parent: spin, shadowMat });
+    if (n.shadow && (view === "top" || view === "bottom")) n.shadow.setEnabled(false);
+    n.root.position.x = lineup ? (i - 2) * 0.62 + 0.62 : 0;
+    n.pose(poseName === "walk" || poseName === "nod" ? poseName : "idle", t);
+    tris += n.tris; draws += n.meshes.length;
+    return n;
+  });
+  if (lineup) { // Mikoy at the left end, for scale
+    const mikoy = createMikoy(scene, { pose: "idle" });
+    mikoy.update(1 / 60, 0);
+    mikoy.root.parent = spin;
+    mikoy.root.position.x = -1.55;
+  }
+  const cam = new UniversalCamera("cam", new Vector3(0, py, 30), scene);
+  cam.setTarget(new Vector3(0, py, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.minZ = 0.1;
+  cam.maxZ = 80;
+  const halfH = lineup ? 0.95 : view === "top" || view === "bottom" ? h * 0.42 : view.startsWith("iso") ? h * 0.6 : h * 0.585;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  const warm = await warmShaders(scene, {}); // the same warm-up the game runs before play: the skinned variant is compiled here
+  window.skaNpc = { tris, draws, perNpc: made.map((n) => ({ tris: n.tris, draws: n.meshes.length + (n.shadow ? 1 : 0) })), warm, linksAfterWarm: (window.__links || []).length, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }
