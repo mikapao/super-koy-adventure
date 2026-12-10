@@ -1,0 +1,64 @@
+// T86: Babylon side of the village surroundings (geometry: terrainGeo.js, pure): the snowfield with the river carved in, the water,
+// the rock bluffs, the mountain ring and the sky dome.
+// Render rules (T48 / T49): the terrain, water, rock and snow caps use the shared village materials (houses.js
+// createVillageMaterials: opaque + snow), so only ONE new material exists, the unlit sky (made here with the light plugin at
+// creation, never cloned). Everything is built before warmShaders. Draw calls: terrain, rock + water, snow caps, sky = 4.
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { seeThrough } from "../pieces.js";
+import { riverGeometry, terrainGeometry, cliffGeometry, mountainGeometry, skyGeometry } from "./terrainGeo.js";
+
+function merge(parts) {
+  const out = { positions: [], normals: [], colors: [], indices: [] };
+  for (const p of parts) {
+    const k0 = out.positions.length / 3;
+    for (const key of ["positions", "normals", "colors"]) for (let i = 0; i < p[key].length; i++) out[key].push(p[key][i]);
+    for (let i = 0; i < p.indices.length; i++) out.indices.push(p.indices[i] + k0);
+  }
+  return out;
+}
+
+function meshOf(scene, name, g, mat, { track = false } = {}) {
+  const mesh = new Mesh(name, scene);
+  const vd = new VertexData();
+  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  vd.applyToMesh(mesh);
+  mesh.material = mat;
+  mesh.isPickable = false;
+  if (track) mesh.metadata = { track: true }; // Mikoy's blob-shadow ray hits the ground (the fixed camera does not use rays)
+  return mesh;
+}
+
+// mats = createVillageMaterials(scene) output. Returns { meshes, materials: [sky], tris, geo, dispose() }.
+export function buildEnvironment(scene, mats) {
+  const terrain = terrainGeometry(), river = riverGeometry(), cliffs = cliffGeometry(), peaks = mountainGeometry(), sky = skyGeometry();
+  const meshes = [];
+
+  const skyMat = new StandardMaterial("matVillageSky", scene);
+  skyMat.diffuseColor = Color3.Black();
+  skyMat.emissiveColor = Color3.White(); // the vertex colours show as they are (emissive is multiplied by them)
+  skyMat.specularColor = Color3.Black();
+  skyMat.disableLighting = true;
+  skyMat.fogEnabled = false; // the sky is the colour the fog fades to
+  skyMat.backFaceCulling = false;
+  seeThrough(skyMat); // the light plugin at creation (never cloned)
+
+  const ground = meshOf(scene, "village-terrain", terrain.snow, mats.snow, { track: true });
+  const rockMesh = meshOf(scene, "village-env-rock", merge([river.opaque, cliffs.opaque, peaks.opaque]), mats.opaque);
+  const snowMesh = meshOf(scene, "village-env-snow", merge([cliffs.snow, peaks.snow]), mats.snow);
+  const skyMesh = meshOf(scene, "village-sky", sky.sky, skyMat);
+  skyMesh.infiniteDistance = true; // the dome follows the camera, so it never clips and the horizon never moves
+  skyMesh.alwaysSelectAsActiveMesh = true;
+  skyMesh.applyFog = false;
+  for (const m of [ground, rockMesh, snowMesh]) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
+  meshes.push(ground, rockMesh, snowMesh, skyMesh);
+
+  const tris = terrain.tris + river.tris + cliffs.tris + peaks.tris + sky.tris;
+  return {
+    meshes, materials: [skyMat], tris,
+    geo: { terrain: terrain.tris, river: river.tris, cliffs: cliffs.tris, mountains: peaks.tris, sky: sky.tris },
+    dispose() { meshes.forEach((m) => m.dispose()); skyMat.dispose(); },
+  };
+}

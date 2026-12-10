@@ -32,7 +32,11 @@ export function buildStage(scene, stageJson, playerSpec) {
   const stage = isArea ? assembleArea(stageJson) : assembleStage(stageJson); // `sections` stages -> pieces/rail/...; raw `pieces` stages unchanged
   const theme = resolveTheme(stage.theme); // name or old object form -> full theme
   const nodes = [];
-  if (isArea) return buildAreaStage(scene, stage, theme, playerSpec);
+  if (isArea) {
+    // T86: an area stage may ask for exponential fog ("fog": { "color", "density" }); rail stages and the forest keep their linear fog
+    const fog = stageJson.fog && stageJson.fog.color ? { fog: stageJson.fog.color, fogMode: "exp2", fogDensity: stageJson.fog.density ?? 0.0045 } : null;
+    return buildAreaStage(scene, stage, fog ? { ...theme, ...fog } : theme, playerSpec);
+  }
 
   // Meshes are built per ~40 m chunk of rail (chunks.js); only chunks near Mikoy are enabled. Barriers and seams
   // (invisible collision-only pieces) are skipped by the chunk planner. v2 ribbons are cut into ribbon parts by the
@@ -157,7 +161,11 @@ function buildTurnedRamp(scene, p, theme, index) {
 export function applyTheme(theme, scene) {
   document.body.style.background = `linear-gradient(${theme.sky[0]}, ${theme.sky[1]})`;
   if (!scene) return;
-  if (theme.fog) {
+  if (theme.fog && theme.fogMode === "exp2") { // T86: the snow village's horizon haze
+    scene.fogMode = Scene.FOGMODE_EXP2;
+    scene.fogColor = Color3.FromHexString(theme.fog);
+    scene.fogDensity = theme.fogDensity ?? 0.0045;
+  } else if (theme.fog) {
     scene.fogMode = Scene.FOGMODE_LINEAR;
     scene.fogColor = Color3.FromHexString(theme.fog);
     scene.fogStart = theme.fogStart ?? 40;

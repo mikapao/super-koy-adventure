@@ -4,6 +4,7 @@
   "version": 3,
   "kind": "area",
   "theme": "snow",
+  "fog": { "color": "#DDF2FF", "density": 0.0045 },
   "area": {
     "radius": 32,
     "bridge": { "angle": 180, "length": 14, "width": 4, "railHeight": 1.0, "landing": { "width": 10, "depth": 8 } },
@@ -20,7 +21,7 @@
     "well": { "x": -3.5, "z": -3, "r": 1.1 },
     "hearth": { "x": 5.5, "z": -2, "w": 2.2, "d": 2.2 },
     "npcs": [ { "id": "elder", "x": 0, "z": -1 } ],
-    "camera": { "yaw": 0, "distance": 7.2, "height": 3.4, "lookHeight": 1.7, "fov": 55, "deadzone": 1.2, "damping": 6, "turnDamping": 8 }
+    "camera": { "yaw": 0, "distance": 8.5, "height": 6.2, "lookHeight": 3.0, "fov": 55, "deadzone": 1.2, "damping": 6, "turnDamping": 8 }
   },
   "decor": false
 }

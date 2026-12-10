@@ -22,3 +22,7 @@ Open items parked by the owner, to pick up later. Newest first.
 ## Town hall (T85)
 - [ ] Belfry a bit squat, bell small; snow facets simpler than `team/art/hall-sheet.jpg`; underside grey. ~100 tris left.
 - [ ] Village camera (3.4 m) cuts off the clock and spire when Mikoy stands near the hall (camera tilt/zoom-out near tall buildings?).
+
+## Village environment (T86)
+- [ ] Bluffs by the north gate read as thin grey ledges from above (white tops blend into the snowfield); mountain rock a bit dark.
+- [ ] Camera: spire tip is cut when Mikoy is within ~12 m of the hall (lookHeight 3.0 already); owner phone check of height 6.2.

@@ -177,3 +177,5 @@
 | 2026-12-10 | T85 task written; Coder (Sonnet) start (town hall) | 20% | 9% |
 | 2026-12-10 | T85 review 1: back to Coder for a detail pass | 28% | 10% |
 | 2026-12-10 | T85 pass 2 reviewed PASS; commit | ~33% | ~11% |
+| 2026-12-10 | V4 split into T86-T88; T86 Coder (Sonnet) start | 34% | 10% |
+| 2026-12-10 | T86 reviewed PASS; commit | ~42% | ~12% |
