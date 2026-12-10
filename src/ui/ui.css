@@ -134,6 +134,7 @@
 #ui .dev-box .btn { min-width: 56px; min-height: 56px; padding: 0 16px; font-size: 18px; border-radius: 28px; border-width: 3px; }
 #ui .dev-box .btn.dev-toggle.on { background: linear-gradient(#d6ffc0, #6fd46a 55%, #3fa83f); }
 #ui .dev-box .dev-close { align-self: center; display: block; margin: 6px auto 0; }
+#ui .dev-panel .btn.dev-close-x { position: absolute; z-index: 1; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); width: 56px; height: 56px; min-width: 56px; padding: 0; border-radius: 50%; font-size: 26px; line-height: 1; }
 @media (max-height: 520px) {
   #ui .dev-box { padding: 8px 14px 10px; }
   #ui .dev-box h2 { font-size: 20px; margin: 0; }

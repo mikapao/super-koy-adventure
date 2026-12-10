@@ -104,7 +104,11 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
   actions.append(line1, line2);
 
   box.append(goSection, toggles, actions, close);
-  screen.append(box);
+  // Always-visible close button in the screen's top-right corner (the box scrolls on phones, so "Close" can be off screen).
+  const closeX = el("button", "btn gold dev-close-x", "✕");
+  closeX.setAttribute("aria-label", "Close dev tools");
+  closeX.addEventListener("click", () => closePanel());
+  screen.append(box, closeX);
   UI_ROOT().append(screen);
 
   // ---- fps overlay (same idea as ?stats, switchable here) ----
