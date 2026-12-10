@@ -47,6 +47,7 @@ import { createWorld } from "./world/collision.js";
 import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
 import { createFishingUi } from "./ui/fishing.js"; // T102: the fishing minigame
+import { createQuiz, answerQuiz, QUIZ_QUESTIONS } from "./logic/mathsQuiz.js"; // T103: the children's maths quiz
 import { createFishing, stepFishing, tapFishing, nextFish } from "./logic/fishing.js";
 import { UI_ROOT } from "./ui/util.js";
 import { createSfx } from "./audio/sfx.js";
@@ -927,11 +928,39 @@ async function boot() {
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
     if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script);
     else if (scene && hasLines) { /* dev Skip story: straight to the result */ }
+    else if (hasLines && route.kind === "giver-progress" && route.quest === "maths") { try { await runMathsQuiz(script.cast); } catch (e) { console.error("[Super Koy] quiz failed", e); } } // T103
     else if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }
     else { if (script && script.errors.length) await story.talk(script); await new Promise((r) => setTimeout(r, 1200)); } // no (or a broken) script: only the greeting nod
     talkIdx = -1;
     takeInteractPress(); takeShootPress(); // taps made during the dialog are not for the world
     if (stage && stage.kind === "area") applyTalkResult(route.after, route.quest);
+  }
+  // T103: the children's maths quiz. The question is the child's line in the gold dialog box with 3 answer buttons (tap / click, keys 1-3 or
+  // arrows + Enter, pad d-pad + A / Y); "Selesai" / Esc / pad B stops. A right answer counts +1 (saved at once, sparkle sound); a wrong one
+  // is a gentle "try again" with the same question (the wrong button greys out, nothing is lost). Asks the questions still missing (5 - counter).
+  async function runMathsQuiz(cast) {
+    const m = () => getVillageQuests(progress).quests.maths;
+    const run = createQuiz({ seed: 1 + Math.floor(Math.random() * 100000), total: QUIZ_QUESTIONS - m().count });
+    await story.quiz(async ({ ask, note }) => {
+      let wrong = [];
+      while (run.question) {
+        const pick = await ask({ who: "child", text: run.question.text, choices: run.question.options, cast, disabled: wrong });
+        if (pick < 0) return; // Selesai: the counter stays
+        const r = answerQuiz(run, pick);
+        if (r.result === "right") {
+          addProgress(getVillageQuests(progress), "maths", 1);
+          saveVillageQuests(progress);
+          refreshQuestHud();
+          sfx.gem();
+          wrong = [];
+          await note({ who: "child", text: "Benar! Hebat, Mikha!", cast });
+        } else if (r.result === "wrong") {
+          sfx.button();
+          wrong = wrong.concat(pick);
+          await note({ who: "child", text: "Hmm, coba lagi ya!", cast });
+        }
+      }
+    });
   }
   // The key-art scene of a talk (T100): same fades as the boss scenes. The world stands still ("paused", no menu) meanwhile.
   async function playTalkScene(script) {

@@ -124,8 +124,11 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
   const text = el("div", "story-text");
   const next = el("span", "story-next", "▼");
   box.append(tag, text, next);
+  const choicesBox = el("div", "story-choices"); // T103: answer buttons under the question
+  choicesBox.style.display = "none";
   const errPanel = el("div", "story-errors");
   errPanel.style.display = "none";
+  box.append(choicesBox);
   root.append(pics, box, errPanel);
   UI_ROOT().append(root);
 
@@ -142,8 +145,34 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
     });
   }
   root.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); press(); });
+  // T103: a question with answer buttons (ask() below). choose(i) resolves it: i = the option, -1 = closed ("Selesai" / Esc / pad B).
+  let choice = null; // { resolve, count, focus, buttons }
+  function choose(i) { const c = choice; if (c) { choice = null; c.resolve(i); } }
+  function focusChoice(i) {
+    const c = choice;
+    if (!c) return;
+    const free = c.buttons.map((b, k) => (b.disabled ? -1 : k)).filter((k) => k >= 0);
+    if (!free.length) return;
+    const at = free.indexOf(c.focus);
+    c.focus = free[(((at < 0 ? (i > 0 ? -1 : 0) : at) + i) % free.length + free.length) % free.length];
+    c.buttons.forEach((b, k) => b.classList.toggle("focus", k === c.focus));
+  }
+  function choiceKey(e) { // returns true when the key was used
+    const c = choice;
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (digit) { const k = +digit[1] - 1; if (k < c.count && !c.buttons[k].disabled) choose(k); return true; }
+    if (e.code === "ArrowLeft" || e.code === "ArrowUp") { focusChoice(-1); return true; }
+    if (e.code === "ArrowRight" || e.code === "ArrowDown") { focusChoice(1); return true; }
+    if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") {
+      if (c.focus < 0) focusChoice(1); else choose(c.focus);
+      return true;
+    }
+    if (e.code === "Escape") { choose(-1); return true; }
+    return false;
+  }
   window.addEventListener("keydown", (e) => {
     if (!open) return;
+    if (choice) { if (choiceKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     if (e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat) press();
@@ -151,7 +180,13 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
   }, true);
   function padTick() {
     if (!open) return;
-    if (edges.poll().includes(0)) press();
+    const pressed = edges.poll();
+    if (choice) {
+      if (pressed.includes(14) || pressed.includes(12) || pressed.includes(102) || pressed.includes(100)) focusChoice(-1);
+      if (pressed.includes(15) || pressed.includes(13) || pressed.includes(103) || pressed.includes(101)) focusChoice(1);
+      if (pressed.includes(0) || pressed.includes(3)) { if (choice.focus < 0) focusChoice(1); else choose(choice.focus); }
+      else if (pressed.includes(1)) choose(-1);
+    } else if (pressed.includes(0)) press();
     raf = requestAnimationFrame(padTick);
   }
 
@@ -230,6 +265,52 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
     next.style.visibility = "hidden";
   }
 
+  // T103: a question in the box (shown at once, not word by word) with big answer buttons. opts: { who, text, choices: [string], cast, disabled: [index],
+  // closeLabel }. Resolves with the picked index, or -1 for "Selesai" / Esc / pad B. Needs talk() to be open (see talkOpen / talkClose).
+  function ask({ who, text: line, choices, cast = {}, disabled = [], closeLabel = "Selesai" }) {
+    const c = cast[who] || { name: who, alias: "", color: "#ffd54a" };
+    box.classList.remove("narrator");
+    tagName.textContent = c.name;
+    tagAlias.textContent = c.alias || "";
+    tagAlias.style.display = c.alias ? "" : "none";
+    tag.style.setProperty("--tag", c.color);
+    text.textContent = line;
+    next.style.visibility = "hidden";
+    choicesBox.textContent = "";
+    const buttons = choices.map((label, k) => {
+      const b = el("button", "story-choice", String(label));
+      b.disabled = disabled.includes(k);
+      b.dataset.choice = String(k);
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (!b.disabled) choose(k); });
+      b.addEventListener("keydown", (e) => e.preventDefault()); // keys are read by the window handler above
+      choicesBox.append(b);
+      return b;
+    });
+    const stop = el("button", "story-choice-stop", closeLabel);
+    stop.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); choose(-1); });
+    stop.addEventListener("keydown", (e) => e.preventDefault());
+    choicesBox.append(stop);
+    choicesBox.style.display = "flex";
+    box.classList.add("on", "asking");
+    return new Promise((resolve) => {
+      choice = { resolve, count: choices.length, focus: -1, buttons };
+      edges.reset();
+    }).finally(() => { choice = null; choicesBox.style.display = "none"; choicesBox.textContent = ""; box.classList.remove("asking"); });
+  }
+  // A short line in the box for the quiz (right / try again): fully shown at once, goes on after `ms` or at a tap.
+  async function note({ who, text: line, cast = {}, ms = 1300 }) {
+    const c = cast[who] || { name: who, alias: "", color: "#ffd54a" };
+    box.classList.remove("narrator");
+    tagName.textContent = c.name;
+    tagAlias.textContent = c.alias || "";
+    tagAlias.style.display = c.alias ? "" : "none";
+    tag.style.setProperty("--tag", c.color);
+    text.textContent = line;
+    next.style.visibility = "hidden";
+    box.classList.add("on");
+    await waitPress(ms);
+  }
+
   function begin() {
     open = true;
     cur = -1; panFlip = false;
@@ -280,6 +361,13 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
       begin();
       try { for (const st of lines) await say(st, script.cast); }
       finally { box.classList.remove("on"); end(); root.classList.remove("talk"); }
+    },
+    // T103: the dialog box stays open over the live game while `run({ ask, note })` plays a quiz; resolves with run's result.
+    async quiz(run) {
+      root.classList.add("talk");
+      begin();
+      try { return await run({ ask, note }); }
+      finally { choose(-1); box.classList.remove("on"); end(); root.classList.remove("talk"); }
     },
     async play(script, opts = {}) {
       if (!script) return;

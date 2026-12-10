@@ -213,3 +213,5 @@
 | 2026-12-10 | T101 pass 2 PASS; commit; T102 next | ~25% | ~35% |
 | 2026-12-10 | T102 Coder (Sonnet) start (fishing) | ~26% | ~35% |
 | 2026-12-10 | T102 PASS; commit; T103 next | ~32% | ~37% |
+| 2026-12-10 | T103 Coder (Sonnet) start (maths quiz) | ~33% | ~37% |
+| 2026-12-10 | T103 PASS; commit; T104 next | ~40% | ~40% |
