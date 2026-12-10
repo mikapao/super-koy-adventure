@@ -31,13 +31,17 @@ import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests } from "./logic/progress.js";
+import { routeTalk, startQuests, acceptQuest, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
 import { createFader } from "./ui/fade.js";
 import { createStory, loadStory } from "./ui/story.js";
 import { createVillagers } from "./world/village/villagers.js"; // T96: the walking villagers
+import { setGateDoors } from "./world/village/gateDoors.js"; // T100: the north gate swings open
+import { inGateway } from "./world/area.js";
+import { createWorld } from "./world/collision.js";
 import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
 import { createSfx } from "./audio/sfx.js";
@@ -198,6 +202,7 @@ async function boot() {
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
+  let gateOpenNow = false, gateDoorT = 0, gateWalked = false; // T100: the north gate (collision rebuilt without the door slab, leaves swung to gateDoorT 0..1), gateWalked = she already walked through
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
@@ -241,6 +246,7 @@ async function boot() {
         return true;
       },
       onUnlockAll: () => { unlockAll(progress); title.refresh(); },
+      onQuest: (action) => devQuest(action), // T100
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -324,6 +330,8 @@ async function boot() {
     if (bearActor) { bearActor.dispose(); bearActor = null; }
     if (villagers) { villagers.dispose(); villagers = null; }
     talkIdx = -1;
+    gateOpenNow = false; gateDoorT = 0; gateWalked = false;
+    hud.setQuests(null);
     boss = null; bossTrigger = null; bossStarting = false; bossEnd = 0; bossDone = false; gateTimer = 0;
     hud.hideBossBar();
     gateUi(false);
@@ -433,6 +441,7 @@ async function boot() {
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
+    if (stage.kind === "area") { gateWalked = false; refreshQuestHud(); applyGate(false); } // T100: quest list + the gate as saved
     let preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
     // T80: Continue restores the gems saved with the checkpoint (ignored when the stage's gem count changed).
     if (savedGems && startCp >= 0 && stage.checkpoints[startCp] && savedGemTotal === stage.gemDefs.length) preGems = savedGems;
@@ -866,6 +875,8 @@ async function boot() {
     if (takeInteractPress()) openTalk(near.index);
     return true;
   }
+  // T100: what the talk does depends on the quests (logic/quests.js routeTalk): the elder's first / last talks are key-art scenes (fade to
+  // black -> scene -> back), the quest givers offer / report / thank, everybody else keeps the T96 / T97 lines.
   async function openTalk(i) {
     const v = villagers && villagers.list[i];
     if (!v) return;
@@ -873,13 +884,94 @@ async function boot() {
     villagers.startTalk(i);
     gateUi(false);
     takeShootPress();
+    const route = stage && stage.kind === "area" ? routeTalk(getVillageQuests(progress), v.type, v.copy, v.script) : { kind: "normal", script: v.script, after: null };
+    const scene = route.kind === "elder-first" || route.kind === "elder-done";
     let script = null;
-    try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    try { script = await loadStory(route.script || v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    if (!script || (route.script !== v.script && !script.steps.length && !script.errors.length)) { // a missing quest script: the everyday lines
+      try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    }
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
-    if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }
+    if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script);
+    else if (scene && hasLines) { /* dev Skip story: straight to the result */ }
+    else if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }
     else { if (script && script.errors.length) await story.talk(script); await new Promise((r) => setTimeout(r, 1200)); } // no (or a broken) script: only the greeting nod
     talkIdx = -1;
     takeInteractPress(); takeShootPress(); // taps made during the dialog are not for the world
+    if (stage && stage.kind === "area") applyTalkResult(route.after, route.quest);
+  }
+  // The key-art scene of a talk (T100): same fades as the boss scenes. The world stands still ("paused", no menu) meanwhile.
+  async function playTalkScene(script) {
+    busy = true;
+    setState("paused");
+    await fader.fadeOut(FADE_MS);
+    try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
+    if (!stage) { busy = false; return; }
+    takeShootPress(); takeInteractPress();
+    setState("playing");
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+  }
+  // The state change a finished talk makes (route.after of routeTalk), saved at once.
+  function applyTalkResult(after, quest) {
+    if (!after) return;
+    const q = getVillageQuests(progress);
+    let changed = false;
+    if (after === "start") changed = startQuests(q);
+    else if (after === "accept") changed = acceptQuest(q, quest);
+    else if (after === "thank") { changed = thankQuest(q, quest); if (changed) { sfx.gem(); } }
+    else if (after === "openGate") changed = openQuestGate(q);
+    if (!changed) return;
+    saveVillageQuests(progress);
+    refreshQuestHud();
+    if (after === "openGate") applyGate(true);
+  }
+  // The quest list shows in the village after the elder's first talk.
+  function refreshQuestHud() {
+    const q = getVillageQuests(progress);
+    hud.setQuests(stage && stage.kind === "area" && showsList(q) ? questRows(q) : null);
+  }
+  // The north gate follows the saved quests: open = no door slab in the collision, the arch region in the clamp, the leaves swung out.
+  // animate: the leaves swing over ~1.6 s (frame loop); otherwise they jump to their place.
+  function applyGate(animate) {
+    if (!stage || stage.kind !== "area") return;
+    const open = isGateOpen(getVillageQuests(progress));
+    if (open !== gateOpenNow) {
+      gateOpenNow = open;
+      stage.areaBounds.gateOpen = open;
+      stage.world = createWorld({ player: config.player, pieces: open ? stage.pieces.filter((p) => p.tag !== "gate-door") : stage.pieces, movers: [] });
+    }
+    if (!animate) { gateDoorT = open ? 1 : 0; setGateDoors(scene, gateDoorT); }
+  }
+  function stepGateDoors(dt) {
+    const target = gateOpenNow ? 1 : 0;
+    if (gateDoorT === target) return;
+    gateDoorT = target > gateDoorT ? Math.min(target, gateDoorT + dt / 1.6) : Math.max(target, gateDoorT - dt / 1.6);
+    setGateDoors(scene, gateDoorT);
+  }
+  // T100: she walked into the open arch: Snow Mountain's map is unlocked and the stage clear menu shows (no Next while the map is not built).
+  function enterNorthGate() {
+    gateWalked = true;
+    setSnowMapUnlocked(progress, true);
+    sparkles.burst(pos.x, pos.y + 1.2, pos.z, 18);
+    sfx.checkpoint();
+    music.fadeOut(1.2);
+    setState("clear");
+    gateUi(false);
+    showClear(stage.id, 0, 0, true);
+  }
+  // T100 dev panel: quest actions ("start", a quest id, "all", "reset"). Returns a short status text for the panel.
+  function devQuest(action) {
+    let q = getVillageQuests(progress);
+    if (action === "reset") { resetVillageQuests(progress); applyGate(false); refreshQuestHud(); return "Quests reset"; }
+    if (q.stage === "notStarted") startQuests(q);
+    if (action !== "start") for (const id of QUEST_IDS) if (action === "all" || action === id) completeQuest(q, id);
+    saveVillageQuests(progress);
+    applyGate(false);
+    refreshQuestHud();
+    q = getVillageQuests(progress);
+    return `Quests: ${q.stage} (${QUEST_IDS.map((id) => `${id} ${q.quests[id].state}`).join(", ")})`;
   }
 
   // fromBoss (T76: a stage whose boss end scenes already played): no outro here, the screen only fades to black and back.
@@ -999,6 +1091,10 @@ async function boot() {
     if (state !== "playing") return;
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
     else if (!updateGate(dt) && !updateTalk()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager
+    if (stage.kind === "area") { // T100: the north gate swings open; walking into the open arch unlocks the Snow Mountain map
+      stepGateDoors(dt);
+      if (gateOpenNow && !gateWalked && !busy && talkIdx < 0 && inGateway(pos, stage.areaBounds)) { enterNorthGate(); return; }
+    }
     if (villagers) villagers.update(dt, { player: pos, talkIndex: talkIdx, pr: P.radius });
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);

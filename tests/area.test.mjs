@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assembleArea, areaProblems, clampToArea, polyDist, rectPoly, pointPolyDist } from "../src/world/area.js";
+import { assembleArea, areaProblems, clampToArea, inGateway, polyDist, rectPoly, pointPolyDist } from "../src/world/area.js";
 import { createWorld } from "../src/world/collision.js";
 import { assembleStage } from "../src/world/assemble.js";
 import { closestOnRail } from "../src/logic/rail.js";
@@ -200,6 +200,43 @@ test("north gate: pillars and the door slab are solid and sit beyond the walkabl
   const pos = { x: 0, y: 0, z: 28 };
   for (let i = 0; i < 300; i++) { world.move(pos, 0, -1, 4, 0.02); }
   assert.ok(pos.z <= 32.4 - PR + 1e-3, `door stops her at ${pos.z}`);
+});
+
+// ---- T100: the north gate opens (door slab out of the collision, an arch region in the clamp) ----
+test("T100 gate closed: the door slab stops her and the clamp keeps her inside the circle (gateOpen false)", () => {
+  assert.equal(area.areaBounds.gateOpen, false);
+  const p = { x: 0, z: 40 };
+  assert.equal(clampToArea(p, area.areaBounds, PR), true);
+  near(Math.hypot(p.x, p.z), 32 - PR, 1e-6);
+  assert.equal(inGateway({ x: 0, y: 0, z: 33.6 }, area.areaBounds), false, "closed gate: never in the gateway");
+});
+
+test("T100 gate open: she walks through the arch between the pillars, not through the pillars or beside the arch", () => {
+  const bounds = { ...area.areaBounds, gateOpen: true };
+  const open = area.pieces.filter((q) => q.tag !== "gate-door");
+  assert.ok(open.length === area.pieces.length - 1 && area.pieces.some((q) => q.tag === "gate-door"));
+  const world = createWorld({ player: cfg.player, pieces: open });
+  const pos = { x: 0, y: 0, z: 28 };
+  for (let i = 0; i < 400; i++) { world.move(pos, 0, -1, 4, 0.02); clampToArea(pos, bounds, PR); }
+  assert.ok(pos.z > 33.2, `walked through the doorway to z ${pos.z}`);
+  assert.ok(pos.z <= 32 + 2.2 - PR + 1e-6, `stops at the end of the arch region (${pos.z})`);
+  assert.ok(Math.abs(pos.y) < 0.05, `stays on the ground under the arch (y ${pos.y})`);
+  assert.equal(inGateway(pos, bounds), true);
+  // beside the arch (outside the pillars) she is pushed back to the circle
+  const side = { x: 5, z: 36 };
+  assert.equal(clampToArea(side, bounds, PR), true);
+  assert.ok(Math.hypot(side.x, side.z) <= 32 + 1e-6 || Math.abs(side.x) <= 2.1, "the clamp never lets her stand beside the arch");
+  // aiming at a pillar: the clamp slides her into the opening, she never stands inside a pillar (|lat| 2.1..3.5, t 32.4..33.8)
+  const p2 = { x: 2.8, y: 0, z: 28 };
+  for (let i = 0; i < 300; i++) { world.move(p2, 0, -1, 4, 0.02); clampToArea(p2, bounds, PR); }
+  assert.ok(Math.abs(p2.x) <= 2.1 - PR + 1e-6 || p2.z < 32.4 - PR + 1e-3, `not inside the pillar (x ${p2.x}, z ${p2.z})`);
+});
+
+test("T100 inGateway: only between the pillars and past their front face", () => {
+  const b = { ...area.areaBounds, gateOpen: true };
+  assert.equal(inGateway({ x: 0, y: 0, z: 31 }, b), false);
+  assert.equal(inGateway({ x: 0, y: 0, z: 33.6 }, b), true);
+  assert.equal(inGateway({ x: 3, y: 0, z: 33.6 }, b), false);
 });
 
 // ---- T88: props (lamps, signpost, snowmen, arch posts) ----

@@ -1,0 +1,16 @@
+# T100 PLACEHOLDER: the Village Elder gives Mikha the four tasks (first talk). Key-art scene with fades, then back to the village.
+# The pictures are placeholders (forest art). When the owner sends the new key art, copy it to public/keyarts as village_elder01..03
+# (scripts/story-art.ps1) and change the three [scene ...] names below to village_elder01, village_elder02, village_elder03.
+# Keep each dialog line under 140 characters.
+[scene forest_scene01]
+narrator: Mikha tiba di Desa Salju. Salju turun pelan-pelan, dan lampu-lampu desa bersinar hangat.
+elder_man: Selamat datang, Mikha! Kami sudah lama menunggumu.
+mikha: Halo, Tetua! Aku mau menyeberangi gunung salju. Bolehkah aku lewat gerbang utara?
+[scene forest_scene02]
+elder_man: Gerbang itu masih tertutup rapat. Desa kami perlu bantuan dulu, supaya aman untuk pergi.
+elder_man: Ada empat tugas kecil. Penebang kayu, Nenek, anak-anak, dan ibu di dapur, masing-masing butuh bantuanmu.
+mikha: Siap! Aku pasti bantu semuanya!
+[scene forest_scene03]
+elder_man: Terima kasih, Mikha. Bicaralah dengan mereka satu per satu. Daftar tugasmu ada di pojok layar.
+elder_man: Kalau semuanya selesai, datanglah lagi padaku. Aku akan membuka gerbangnya.
+narrator: Mikha mengangguk mantap. Petualangan kecil di desa pun dimulai!

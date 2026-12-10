@@ -8,9 +8,10 @@ import { STAGE_INFO } from "./title.js";
 //   loadInfo(stageId) -> Promise<{ checkpoints: n }>   rejects when the stage cannot be loaded
 //   onGo(stageId, { checkpoint?, endZone? }) -> false when busy (the panel then stays open)
 //   onUnlockAll(), onReset(), getFps(), onClose()
+//   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 // }
 // Returns { open(), close(), isOpen() }.
-export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose }) {
+export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null }) {
   const screen = el("div", "screen dev-panel");
   screen.style.display = "none";
   const box = el("div", "dev-box");
@@ -103,7 +104,24 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
   line2.append(reset, confirmRow);
   actions.append(line1, line2);
 
-  box.append(goSection, toggles, actions, close);
+  // ---- T100: village quests ----
+  const questSection = el("div", "dev-section");
+  const questBtns = [];
+  const questMsg = el("div", "dev-msg", "");
+  if (onQuest) {
+    questSection.append(el("h3", null, "Village quests"));
+    const line = el("div", "dev-line");
+    for (const [action, text] of [["start", "Quest: start"], ["wood", "complete wood"], ["fish", "fish"], ["maths", "maths"], ["cook", "cook"], ["all", "all"], ["reset", "reset"]]) {
+      const b = el("button", "btn gold dev-action", text);
+      b.dataset.quest = action;
+      b.addEventListener("click", () => { questMsg.textContent = onQuest(action) || ""; });
+      line.append(b);
+      questBtns.push(b);
+    }
+    questSection.append(line, questMsg);
+  }
+
+  box.append(goSection, ...(onQuest ? [questSection] : []), toggles, actions, close);
   // Always-visible close button in the screen's top-right corner (the box scrolls on phones, so "Close" can be off screen).
   const closeX = el("button", "btn gold dev-close-x", "✕");
   closeX.setAttribute("aria-label", "Close dev tools");
@@ -129,7 +147,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
 
   const menu = createMenu(
     screen,
-    () => [...rows.flatMap((r) => r.buttons), ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
+    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
     () => { if (confirming) setConfirm(false); else closePanel(); },
   );
 

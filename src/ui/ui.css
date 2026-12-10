@@ -143,3 +143,19 @@
   #ui .dev-label { flex-basis: 150px; font-size: 16px; }
   #ui .dev-box .btn { font-size: 16px; padding: 0 12px; }
 }
+
+/* T100: the village quest list (gold panel under the hearts; tap folds it to the scroll icon) */
+#ui .questlist { position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 62px); min-width: 170px; box-sizing: border-box; padding: 6px 12px 8px; border-radius: 16px; border: 3px solid #e8b53a; background: linear-gradient(#fff3c0, #f5d27a); color: #6a4300; box-shadow: 0 0 0 2px #9a5b0a, 0 3px 8px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; user-select: none; font-weight: bold; }
+#ui .questlist .ql-head { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.3; }
+#ui .questlist .ql-scroll { font-size: 24px; }
+#ui .questlist .ql-row { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.5; }
+#ui .questlist .ql-icon { width: 24px; text-align: center; }
+#ui .questlist .ql-text { flex: 1; }
+#ui .questlist .ql-tick { color: #2e8b3d; font-size: 22px; min-width: 18px; text-align: right; }
+#ui .questlist .ql-row.done .ql-text { color: #8a6a30; text-decoration: line-through; text-decoration-thickness: 2px; }
+#ui .questlist.folded { min-width: 0; padding: 4px 8px; border-radius: 50%; }
+#ui .questlist.folded .ql-title, #ui .questlist.folded .ql-rows { display: none; }
+@media (max-height: 520px) {
+  #ui .questlist { min-width: 150px; padding: 4px 10px 6px; }
+  #ui .questlist .ql-head, #ui .questlist .ql-row { font-size: 16px; line-height: 1.35; }
+}

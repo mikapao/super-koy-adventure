@@ -125,6 +125,11 @@ export function assembleArea(json) {
   gbox(0, gt + 0.7, 7.0, 1.4, 4.6, 1.0, "gate-lintel");
   gbox(0, gt + 0.3, 4.2, 0.6, 1.5, 3.0, "gate-door");
   pieces.push(...gate);
+  // T100: the way through the arch once the doors are open: invisible ground under it (the village disc ends 1 m beyond the wall) and the
+  // clamp region areaBounds.gateRect (used only while areaBounds.gateOpen is true, see clampToArea). The door slab (tag gate-door) is the
+  // only collision that closes the way; main.js rebuilds the world without it when the gate opens.
+  const gateHalf = 2.1; // the opening between the pillars' inner faces
+  { const p = gf.at(0, gt + 1.35); pieces.push({ type: "obox", x: p.x, z: p.z, w: gateHalf * 2, d: 2.5, y: -0.15, h: 0.3, yaw: gAngle, tag: "pass-floor" }); }
 
   // T88: the entrance arch over the bridge mouth (village end of the deck, t = R - 1): its two posts stand outside the 4 m deck
   const archT = R - 1, archHalf = 2.65;
@@ -208,6 +213,8 @@ export function assembleArea(json) {
   const areaBounds = {
     radius: R,
     angle: bAngle, gateAngle: gAngle,
+    gateOpen: false, // T100: true = the clamp also lets her through the arch (gateRect)
+    gateRect: { name: "gate", angle: gAngle, lat0: -gateHalf, lat1: gateHalf, t0: R - 3, t1: gt + 1.8, open0: true },
     rects: [
       // the bridge corridor reaches into the circle and into the landing (open ends: no shrink, the neighbours cover them)
       { name: "bridge", lat0: -bWidth / 2, lat1: bWidth / 2, t0: tNear - 3, t1: tFar + 1, open0: true, open1: true },
@@ -329,16 +336,26 @@ export function clampToArea(pos, bounds, r = 0) {
   const d0 = Math.hypot(x, z);
   const EPS = 1e-9;
   if (d0 <= Rr + EPS) return false;
-  const t = x * u.x + z * u.z, lat = x * v.x + z * v.z;
   let best = { d: d0 - Rr, x: (x / d0) * Rr, z: (z / d0) * Rr };
-  for (const q of bounds.rects) {
+  const regions = bounds.gateOpen && bounds.gateRect ? [...bounds.rects, bounds.gateRect] : bounds.rects; // T100: the open gate is one more region (own frame)
+  for (const q of regions) {
+    const qu = q.angle === undefined ? u : { x: Math.sin(q.angle), z: Math.cos(q.angle) }, qv = q.angle === undefined ? v : { x: Math.cos(q.angle), z: -Math.sin(q.angle) };
+    const t = x * qu.x + z * qu.z, lat = x * qv.x + z * qv.z;
     const la0 = q.lat0 + r, la1 = q.lat1 - r;
     const t0 = q.open0 ? q.t0 : q.t0 + r, t1 = q.open1 ? q.t1 : q.t1 - r;
     const cl = Math.max(la0, Math.min(la1, lat)), ct = Math.max(t0, Math.min(t1, t));
     const d = Math.hypot(lat - cl, t - ct);
-    if (d < best.d) best = { d, x: u.x * ct + v.x * cl, z: u.z * ct + v.z * cl };
+    if (d < best.d) best = { d, x: qu.x * ct + qv.x * cl, z: qu.z * ct + qv.z * cl };
     if (d <= EPS) return false; // inside this region
   }
   pos.x = best.x; pos.z = best.z;
   return true;
+}
+
+// T100: true while she stands inside the open gate's arch (feet centre past the pillars' front, between them): the walk-through that
+// unlocks the Snow Mountain map. Always false while the gate is closed.
+export function inGateway(pos, bounds) {
+  if (!bounds.gateOpen || !bounds.gateRect) return false;
+  const a = bounds.gateAngle, t = pos.x * Math.sin(a) + pos.z * Math.cos(a), lat = pos.x * Math.cos(a) - pos.z * Math.sin(a);
+  return t >= bounds.radius + 1.5 && Math.abs(lat) < bounds.gateRect.lat1 - 0.1;
 }

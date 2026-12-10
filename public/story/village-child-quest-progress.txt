@@ -1,0 +1,4 @@
+# T100 PLACEHOLDER dialog (the owner writes the real lines). Only the dialog lines show (gold box over the game); the [scene] line below is only there
+# so the script checker (npm test) is happy. Keep each line under 140 characters.
+[scene forest_scene01]
+child: Ayo, Kak, lima pertanyaan hitung-hitungan. Pasti Kakak bisa!

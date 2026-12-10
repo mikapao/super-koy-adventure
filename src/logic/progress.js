@@ -1,6 +1,8 @@
 // Pure unlocked-stage logic + a storage adapter. `storage` is { getItem, setItem } (localStorage shape).
 // No Babylon, no DOM. Broken or missing storage never throws: the game just starts with only the forest.
 
+import { validateQuests } from "./quests.js"; // T100: the village quests
+
 export const STAGE_ORDER = ["forest", "snow", "candy"];
 export const STORAGE_KEY = "superKoyAdventure.progress";
 
@@ -10,7 +12,7 @@ export function nextStage(stageId) {
 }
 
 export function createProgress(storage) {
-  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {}, checkpoint: null, snowMapUnlocked: false }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
+  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {}, checkpoint: null, snowMapUnlocked: false, villageQuests: validateQuests(null) }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     const data = raw ? JSON.parse(raw) : null;
@@ -27,6 +29,7 @@ export function createProgress(storage) {
     }
     p.checkpoint = validCheckpoint(data && data.checkpoint);
     p.snowMapUnlocked = !!data && data.snowMapUnlocked === true; // T98
+    p.villageQuests = validateQuests(data && data.villageQuests); // T100: old saves have none = notStarted
   } catch (e) { /* unreadable save: start fresh */ }
   return p;
 }
@@ -51,6 +54,7 @@ function save(p) {
   try {
     const data = { unlocked: p.unlocked };
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
+    if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
     if (p.checkpoint) {
       data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
@@ -138,4 +142,17 @@ export function snowMapReady(p, snowFileExists) {
 // The stage file to load for a stage id: "snow" -> "village" unless the real map is ready; everything else unchanged.
 export function resolveStageId(p, stageId, snowFileExists) {
   return stageId === "snow" && !snowMapReady(p, snowFileExists) ? "village" : stageId;
+}
+
+// T100: the village quest state (live object; main.js changes it with logic/quests.js and calls saveVillageQuests).
+export function getVillageQuests(p) {
+  if (!p.villageQuests) p.villageQuests = validateQuests(null);
+  return p.villageQuests;
+}
+export function saveVillageQuests(p) {
+  save(p);
+}
+export function resetVillageQuests(p) {
+  p.villageQuests = validateQuests(null);
+  save(p);
 }

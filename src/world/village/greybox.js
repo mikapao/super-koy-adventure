@@ -16,6 +16,7 @@ import { areaGlowPools } from "./glow.js"; // T91
 import { buildEnvironment } from "./environment.js"; // T86: terrain, river, bluffs, mountains, sky
 import { woodUVs } from "./woodTex.js"; // T93: painted wood UVs
 import { buildSnowfall } from "./snowfall.js"; // T93: gentle looping snowfall
+import { buildGateDoors } from "./gateDoors.js"; // T100: the north gate's swinging door leaves
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
@@ -116,7 +117,7 @@ export function buildGreybox(scene, area) {
       case "hall": break; // T85: drawn as the clock-tower hall model below (collision stays these oboxes)
       case "house": break; // T83: drawn as the log cabins below (collision stays this obox)
       case "step": break; // T85: the hall's stair is part of the hall model
-      case "hearth": case "arch-post": break; // T88: drawn by props.js
+      case "hearth": case "arch-post": case "pass-floor": break; // T88: drawn by props.js (T100: pass-floor = the invisible ground under the gate)
       case "deck": case "clearing": case "bridge-rail": break; // T89: the arched bridge is drawn by bridgeGeo.js; the clearing is the terrain (collision only)
       case "gate-door": case "gate-pillar": case "gate-lintel": break; // T88: the gate arch is drawn by props.js (the boxes stay as collision)
       default: addBox(build, spec, hex(COLORS.gate), top);
@@ -159,14 +160,15 @@ export function buildGreybox(scene, area) {
   }
   wood.uvs = woodUVs(wood);
   const woodMesh = meshOf(scene, "village-wood", wood, vm.wood);
+  const gateDoors = buildGateDoors(scene, vm.wood, area); // T100: two separate leaves (the wood material above, no new material)
   const snowfall = buildSnowfall(scene); // T93: its material is made here, before warmShaders
   const woodTex = vm.wood.diffuseTexture;
   const mats = [vm.opaque, vm.snow, vm.emissive, vm.wood, ...env.materials, snowfall.material];
   meshes.push(woodMesh, ...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes, ...snowfall.meshes);
   const merged = mergeByMaterial(scene, meshes); // T96: fewer draw calls (the villagers need them)
-  const tris = merged.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
+  const tris = merged.reduce((n, m) => n + m.getTotalIndices() / 3, 0) + gateDoors.tris;
   return {
     meshes: merged, materials: mats, tris, env, props,
-    dispose() { if (sun && sunSpec) sun.specular = sunSpec; snowfall.dispose(); merged.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); if (woodTex) woodTex.dispose(); },
+    dispose() { if (sun && sunSpec) sun.specular = sunSpec; snowfall.dispose(); gateDoors.dispose(); merged.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); if (woodTex) woodTex.dispose(); },
   };
 }

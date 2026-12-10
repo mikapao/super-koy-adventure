@@ -271,13 +271,22 @@ export function addGateArch(acc, at, R = 32) {
   k.put("wood", box(0, 4.6, t0, 7.0, 1.0, 1.4), C.woodDark);                                         // lintel beam
   k.put("opaque", prism([[-3.9, 5.1], [3.9, 5.1], [0, 6.2]], t0 - 0.8, t0 + 0.8), C.roof);            // gable above it
   k.put("snow", prism([[-3.6, 5.28], [3.6, 5.28], [0, 6.36]], t0 - 0.86, t0 + 0.86), C.snow);
-  for (const sx of [-1, 1]) {
-    k.put("wood", box(sx * 1.05, 1.5, R + 0.3, 2.05, 3.0, 0.3), C.wood);                              // door leaves
-    k.put("opaque", box(sx * 1.05, 1.0, R + 0.12, 1.95, 0.12, 0.06), C.iron);
-    k.put("opaque", box(sx * 1.05, 2.1, R + 0.12, 1.95, 0.12, 0.06), C.iron);
-  }
+  // T100: the two door leaves are not here any more: gateDoorLeaf() below builds them as separate swinging meshes (village/gateDoors.js)
   k.put("wood", box(0, 3.55, R + 0.3, 4.2, 1.1, 0.3), C.woodDark);                                   // timber above the doors
-  k.put("opaque", box(0, 1.5, R + 0.1, 0.1, 3.0, 0.1), C.iron);                                        // the seam
+}
+
+// T100: one door leaf of the north gate, local to its hinge (the hinge is the outer edge, at lateral sx * GATE_HINGE, t = R + 0.3; the leaf
+// stands closed along the doorway, from the hinge toward the middle). sx = -1 (left) or +1 (right). Returns { positions, normals, colors, indices }
+// (all in the wood material: the plank leaf and its two iron bands, which keep their own vertex colours).
+export const GATE_HINGE = 2.1;
+export function gateDoorLeaf(sx) {
+  const acc = newAcc(), k = ctxFor(acc, { x: 0, z: 0, yaw: 0 }), cx = -sx * 1.05;
+  k.put("wood", box(cx, 1.5, 0, 2.05, 3.0, 0.3), C.wood);
+  k.put("wood", box(cx, 1.0, -0.18, 1.95, 0.12, 0.06), C.iron);
+  k.put("wood", box(cx, 2.1, -0.18, 1.95, 0.12, 0.06), C.iron);
+  k.put("wood", box(cx, 1.5, 0.18, 1.95, 0.12, 0.06), C.iron); // the outside bands too: the leaves swing outward and are seen from both sides
+  k.put("wood", box(cx - sx * 0.98, 1.5, -0.18, 0.1, 3.0, 0.06), C.iron); // the edge at the seam
+  return acc.wood;
 }
 
 // T94: a solid snow mound (in the "snow" group): a lumpy faceted dome, round or oval (w x d across, h high, the long axis along local x),

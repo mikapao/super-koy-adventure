@@ -1,0 +1,11 @@
+# T100 PLACEHOLDER: the four helpers are thanked: the elder opens the north gate. Key-art scene with fades.
+# Placeholder pictures; the owner's art will be village_elder04..06 (copy to public/keyarts, then change the [scene ...] names below).
+# Keep each dialog line under 140 characters.
+[scene forest_scene04]
+elder_man: Mikha! Semua orang bercerita betapa baiknya kamu.
+elder_man: Kayu sudah ada, ikan sudah ada, anak-anak pintar berhitung, dan sup hangat sudah siap. Desa ini berutang budi padamu.
+[scene forest_scene05]
+mikha: Hehe, aku senang bisa membantu!
+elder_man: Sekarang waktunya membuka gerbang utara. Jalan menuju Gunung Salju terbuka untukmu.
+narrator: Dengan bunyi berderit pelan, pintu gerbang besar itu terbuka lebar.
+mikha: Wah! Terima kasih, Tetua. Aku berangkat!
