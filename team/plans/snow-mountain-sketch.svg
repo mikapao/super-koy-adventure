@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1440" viewBox="0 0 680 720" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="680" height="720" fill="#ffffff"/>
+<text x="40" y="30" font-size="15" font-weight="bold" fill="#2c2c2a">Snow Mountain - top-down route (plan sketch)</text>
+<ellipse cx="185" cy="345" rx="78" ry="30" fill="#e6f1fb" stroke="#185fa5" stroke-width="0.6"/>
+<text x="185" y="349" font-size="11" fill="#0c447c" text-anchor="middle">frozen lake</text>
+<rect x="300" y="90" width="110" height="250" rx="8" fill="#d3d1c7" stroke="#5f5e5a" stroke-width="0.6"/>
+<text x="355" y="82" font-size="11" fill="#5f5e5a" text-anchor="middle">cliff face</text>
+<rect x="575" y="300" width="22" height="16" rx="2" fill="#5f5e5a"/>
+<rect x="583" y="340" width="22" height="16" rx="2" fill="#5f5e5a"/>
+<text x="612" y="332" font-size="10" fill="#5f5e5a">chasms</text>
+<rect x="420" y="372" width="160" height="56" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="0.8" stroke-dasharray="5 4"/>
+<text x="500" y="444" font-size="11" fill="#3c3489" text-anchor="middle">ice cave</text>
+<path d="M75 375 L110 330 L150 305 L200 298 L250 305 L292 328" fill="none" stroke="#378add" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M292 328 L380 318 L318 282 L388 246 L320 210 L390 172 L326 136 L378 104" fill="none" stroke="#444441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M378 104 Q430 96 450 130 Q470 175 515 150 Q560 130 555 200 Q550 245 585 268" fill="none" stroke="#1d9e75" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M585 268 L586 298 M586 318 L594 338 M594 358 L590 378" fill="none" stroke="#d85a30" stroke-width="4" stroke-linecap="round"/>
+<path d="M586 298 L586 318 M594 338 L594 358" fill="none" stroke="#d85a30" stroke-width="2" stroke-dasharray="2 3"/>
+<path d="M590 378 L560 398 L520 402 L470 398 L440 396" fill="none" stroke="#7f77dd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="75" cy="375" r="7" fill="#444441"/>
+<text x="55" y="398" font-size="11" fill="#2c2c2a">start (village cave)</text>
+<g fill="#ef9f27" stroke="#854f0b" stroke-width="0.6">
+<circle cx="292" cy="328" r="6"/><circle cx="378" cy="104" r="6"/><circle cx="585" cy="268" r="6"/><circle cx="590" cy="378" r="6"/><circle cx="470" cy="398" r="6"/></g>
+<rect x="430" y="388" width="14" height="16" rx="2" fill="#534ab7"/>
+<line x1="437" y1="406" x2="437" y2="452" stroke="#888780" stroke-width="0.6" stroke-dasharray="3 3"/>
+<text x="425" y="466" font-size="11" fill="#2c2c2a">goal (boss later)</text>
+<text x="105" y="268" font-size="13" font-weight="bold" fill="#185fa5">1 Frozen Lake</text>
+<text x="105" y="284" font-size="11" fill="#185fa5">slippery ice, flat</text>
+<text x="175" y="150" font-size="13" font-weight="bold" fill="#2c2c2a">2 Cliff Climb</text>
+<text x="175" y="166" font-size="11" fill="#444441">switchbacks up</text>
+<text x="465" y="70" font-size="13" font-weight="bold" fill="#0f6e56">3 Sled Run</text>
+<text x="465" y="86" font-size="11" fill="#0f6e56">ride downhill</text>
+<text x="440" y="242" font-size="13" font-weight="bold" fill="#993c1d">4 Windy Bridges</text>
+<text x="440" y="258" font-size="11" fill="#993c1d">gusts + crystal bridges</text>
+<text x="600" y="430" font-size="13" font-weight="bold" fill="#3c3489" text-anchor="end">5 Ice Cave</text>
+<text x="600" y="414" font-size="11" fill="#3c3489" text-anchor="end">icicles + crystals</text>
+<circle cx="60" cy="500" r="5" fill="#ef9f27" stroke="#854f0b" stroke-width="0.6"/>
+<text x="72" y="504" font-size="11" fill="#2c2c2a">checkpoint (5 in total)</text>
+<line x1="215" y1="500" x2="241" y2="500" stroke="#d85a30" stroke-width="2" stroke-dasharray="2 3"/>
+<text x="249" y="504" font-size="11" fill="#2c2c2a">crystal ice bridge over a gap</text>
+<text x="40" y="548" font-size="15" font-weight="bold" fill="#2c2c2a">Height along the route</text>
+<line x1="80" y1="690" x2="630" y2="690" stroke="#b4b2a9" stroke-width="0.6"/>
+<line x1="80" y1="560" x2="80" y2="690" stroke="#b4b2a9" stroke-width="0.6"/>
+<line x1="80" y1="640" x2="630" y2="640" stroke="#b4b2a9" stroke-width="0.6" stroke-dasharray="3 4"/>
+<text x="72" y="644" font-size="11" fill="#5f5e5a" text-anchor="end">0 m</text>
+<text x="72" y="578" font-size="11" fill="#5f5e5a" text-anchor="end">+55 m</text>
+<text x="72" y="690" font-size="11" fill="#5f5e5a" text-anchor="end">-30 m</text>
+<path d="M80 640 L200 640" fill="none" stroke="#378add" stroke-width="4" stroke-linecap="round"/>
+<path d="M200 640 L225 625 L245 625 L270 605 L290 605 L315 585 L335 574" fill="none" stroke="#444441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M335 574 Q380 610 410 640 Q440 668 470 684" fill="none" stroke="#1d9e75" stroke-width="4" stroke-linecap="round"/>
+<path d="M470 684 L495 682 M510 682 L530 680 M545 680 L560 678" fill="none" stroke="#d85a30" stroke-width="4" stroke-linecap="round"/>
+<path d="M560 678 L630 676" fill="none" stroke="#7f77dd" stroke-width="4" stroke-linecap="round"/>
+<text x="140" y="630" font-size="11" fill="#185fa5" text-anchor="middle">flat ice</text>
+<text x="250" y="592" font-size="11" fill="#444441" text-anchor="middle">climb</text>
+<text x="432" y="628" font-size="11" fill="#0f6e56">sled down</text>
+<text x="520" y="668" font-size="11" fill="#993c1d" text-anchor="middle">gaps</text>
+<text x="600" y="666" font-size="11" fill="#3c3489" text-anchor="middle">cave</text>
+</svg>
