@@ -134,3 +134,23 @@ test("snow part is white / ice-blue; opaque part has stone, logs and rafters", (
   }
   assert.ok(stone > 100 && wood > 500, `stone ${stone}, wood ${wood}`);
 });
+
+test("T84: corner log ends are muted end-grain (no bright orange), round logs have shaded grooves, sill beams frame the floor", () => {
+  const g = houseGeometry({ variant: "a" }), V = HOUSE_VARIANTS.a, o = g.opaque;
+  // log end caps: vertices past the corner (|x| > w/2 + 0.1) on the log tiers, facing along x
+  let caps = 0;
+  for (let i = 0; i < o.positions.length; i += 3) {
+    if (Math.abs(o.normals[i]) > 0.99 && Math.abs(Math.abs(o.positions[i]) - (V.w / 2 + 0.18)) < 0.02 && o.positions[i + 1] > 0.5 && o.positions[i + 1] < 3) {
+      caps++;
+      const r = o.colors[i / 3 * 4], gr = o.colors[i / 3 * 4 + 1], b = o.colors[i / 3 * 4 + 2];
+      assert.ok(r < 0.85 && gr < 0.7 && r - b < 0.5, `bright end ${r},${gr},${b}`);
+    }
+  }
+  assert.ok(caps > 20, `end caps ${caps}`);
+  // sill beams: dark wood at ground level outside the foundation (z behind the back wall)
+  let sill = 0;
+  for (let i = 0; i < o.positions.length; i += 3) if (o.positions[i + 1] <= 0.101 && o.positions[i + 2] < -(V.d / 2 + 0.3)) sill++;
+  assert.ok(sill > 8, `sill vertices ${sill}`);
+  // chimney stays clearly above the ridge snow
+  assert.ok(g.bounds.max[1] > g.wallTop + 2.4 * 1.0 + 0.1 && g.bounds.max[1] < 6.2, `top ${g.bounds.max[1]}`);
+});

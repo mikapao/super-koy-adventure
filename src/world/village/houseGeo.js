@@ -34,6 +34,7 @@ const C = {
   stoneLo: hexc("#8c949e"), stoneHi: hexc("#a9b1bb"), mortar: hexc("#4c5259"),
   rafter: hexc("#5C3A1E"), deck: hexc("#6d4524"), barge: hexc("#80542c"), core: hexc("#5a3b22"), frame: hexc("#6a4426"), door: hexc("#7b4f2a"), doorDark: hexc("#5f3c20"),
   handle: hexc("#24190f"), dark: hexc("#17141a"), snowTop: hexc("#F4F9FF"), snowUnder: hexc("#DCE8F5"),
+  endGrain: hexc("#B98A5A"), endRim: hexc("#94673F"), snowIce: hexc("#C6DAEE"), sill: hexc("#6a4426"),
   amber: hexc("#FFAE42"), glow: hexc("#FFE0A0"), floor: hexc("#8a5f34"),
 };
 
@@ -109,7 +110,7 @@ export function houseGeometry(opts = {}) {
   const yDeck = (z) => Hw + 0.12 + (d / 2 - Math.abs(z)) * tanP; // top of the dark roof deck
   const oh = 0.5, zEave = d / 2 + oh; // the deck's overhang at the front and back
   const oc = -0.5 * r; // the plane where the V grooves between logs bottom out: door slab, window panes
-  const stub = 0.22; // log ends past the corner
+  const stub = 0.18; // log ends past the corner
 
   // ---- openings (cut out of the log walls, snapped to tier boundaries) ----
   const tierY = (k) => FOUNDATION_H + k * p;
@@ -134,21 +135,27 @@ export function houseGeometry(opts = {}) {
 
   // ---- walls: a dark core, hexagonal logs, corner log ends ----
   box(opaque, -(w / 2 + oc - 0.02), w / 2 + oc - 0.02, FOUNDATION_H, Hw, -(d / 2 + oc - 0.02), d / 2 + oc - 0.02, C.core, [0, 1, 4, 5]); // oc < 0: inside the ridge planes
-  const hint3 = (s, k) => { const a = (k * 60 + 30) * D2R, n = frames[s].n; return [n[0] * Math.cos(a), Math.sin(a), n[2] * Math.cos(a)]; };
+  // T84: round logs: a 6-sided profile with a flat bulging front (3 visible facets, darker in the grooves between tiers) and muted end-grain caps
+  const ANG = [-90, -30, 30, 90, 150, 210].map((q) => q * D2R);
+  const hint6 = (s, k) => { const a = (ANG[k] + ANG[(k + 1) % 6]) / 2, n = frames[s].n; return [n[0] * Math.cos(a), Math.sin(a), n[2] * Math.cos(a)]; };
+  const SHADE = [0.74, 1.04, 1.04, 0.74, 0.55, 0.55]; // per ring vertex: dark in the groove, bright on the bulge
   function logSeg(s, t0, t1, cy, col, o = {}) {
     const P = frames[s].P;
-    const rad = o.rad ?? r, oCen = o.oCen ?? -r;
-    const ring = (t) => [0, 1, 2, 3, 4, 5].map((k) => P(t, cy + rad * Math.sin(k * Math.PI / 3), oCen + rad * Math.cos(k * Math.PI / 3)));
+    const rad = o.rad ?? r, oCen = o.oCen ?? -r, hh = rad * Math.sin(Math.PI / 3), rx = rad / Math.cos(30 * D2R);
+    const ring = (t) => ANG.map((q) => P(t, cy + hh * Math.sin(q), oCen + rx * Math.cos(q)));
     const A = ring(t0), B = ring(t1);
-    const ks = o.top ? [5, 0, 1] : [5, 0];
-    for (const k of ks) quad(opaque, A[k], B[k], B[(k + 1) % 6], A[(k + 1) % 6], k === 5 ? col.map((q) => Math.min(1, q * 1.12)) : col, hint3(s, k));
-    const capAt = (R, sg) => {
-      const dirv = sub(P(1, 0, 0), P(0, 0, 0)), h = [dirv[0] * sg, 0, dirv[2] * sg];
-      const cc = [Math.min(1, col[0] * 1.45), Math.min(1, col[1] * 1.38), Math.min(1, col[2] * 1.25)];
-      for (let k = 1; k < 5; k++) tri(opaque, R[0], R[k], R[k + 1], cc, h);
+    const cl = (k) => col.map((q) => Math.min(1, q * SHADE[k]));
+    for (const k of o.top ? [0, 1, 2, 3] : [0, 1, 2]) {
+      const k2 = (k + 1) % 6, ck = cl(k), ck2 = cl(k2), h = hint6(s, k);
+      tri(opaque, A[k], B[k], B[k2], [ck, ck, ck2], h); tri(opaque, A[k], B[k2], A[k2], [ck, ck2, ck2], h);
+    }
+    const capAt = (R, t, sg) => {
+      const dirv = sub(P(1, 0, 0), P(0, 0, 0)), h = [dirv[0] * sg, 0, dirv[2] * sg], cen = P(t, cy, oCen);
+      const k0 = 0.94 + 0.12 * rng(), cc = C.endGrain.map((q) => Math.min(1, q * k0)), rc = C.endRim.map((q) => Math.min(1, q * k0));
+      for (let k = 0; k < 6; k++) tri(opaque, cen, R[k], R[(k + 1) % 6], [cc, rc, rc], h);
     };
-    if (o.cap) capAt(o.cap > 0 ? B : A, o.cap > 0 ? 1 : -1);
-    if (o.capBoth) { capAt(A, -1); capAt(B, 1); }
+    if (o.cap) o.cap > 0 ? capAt(B, t1, 1) : capAt(A, t0, -1);
+    if (o.capBoth) { capAt(A, t0, -1); capAt(B, t1, 1); }
   }
   const freeRanges = (a, b, cuts) => {
     const out = []; let cur = a;
@@ -165,11 +172,11 @@ export function houseGeometry(opts = {}) {
       const inset = long ? 0 : 1.7 * r;
       for (const [a, b] of freeRanges(-L / 2 + inset, L / 2 - inset, cuts)) {
         // split long free ranges in two so the log tone changes along the wall
-        const mid = (b - a) > 2.4 ? a + (b - a) * (0.4 + 0.2 * rng()) : null;
+        const mid = (b - a) > 2.4 && k % 2 === 0 ? a + (b - a) * (0.4 + 0.2 * rng()) : null;
         const segs = mid === null ? [[a, b]] : [[a, mid], [mid, b]];
-        for (const [x0, x1] of segs) logSeg(s, x0, x1, cy, jc(base, 0.07));
+        for (const [x0, x1] of segs) logSeg(s, x0, x1, cy, jc(base, 0.09));
       }
-      if (long) for (const e of [-1, 1]) logSeg(s, e * L / 2, e * (L / 2 + stub), cy, jc(base, 0.06), { top: true, cap: e });
+      if (long) for (const e of [-1, 1]) logSeg(s, e > 0 ? L / 2 : -(L / 2 + stub), e > 0 ? L / 2 + stub : -L / 2, cy, jc(base, 0.06), { top: true, cap: e });
     }
   }
 
@@ -219,6 +226,16 @@ export function houseGeometry(opts = {}) {
   const zs = d / 2 + 0.04;
   box(opaque, -0.9, 0.9, 0, STEP_RISE * 2, zs, zs + 0.42, C.stoneHi, [0, 1, 3, 5], 0.05);
   box(opaque, -1.05, 1.05, 0, STEP_RISE, zs + 0.42, zs + 0.86, C.stoneLo, [0, 1, 3, 5], 0.05);
+
+  // T84: outer wooden sill beams around the foundation (seen from below), with a cross beam out of the back
+  const sb = 0.22, sh = 0.1;
+  const SB = [0, 1, 2, 3, 4], SF = [0, 1, 2, 3, 5];
+  box(opaque, -fx - sb, fx + sb, 0, sh, -fz - sb, -fz, C.sill, SB, 0.07);
+  box(opaque, fx, fx + sb, 0, sh, -fz, fz + sb, C.sill, [1, 2, 3, 5], 0.07);
+  box(opaque, -fx - sb, -fx, 0, sh, -fz, fz + sb, C.sill, [0, 2, 3, 5], 0.07);
+  box(opaque, -fx, -1.25, 0, sh, fz, fz + sb, C.sill, SF, 0.07);
+  box(opaque, 1.25, fx, 0, sh, fz, fz + sb, C.sill, SF, 0.07);
+  box(opaque, -0.3, 0.3, 0, sh, -fz - sb - 0.55, -fz - sb, C.sill, SB, 0.07);
 
   // ---- door (front centre), recessed, 2.0 m tall x 1.05 m wide, frame and a dark handle ----
   const bar = 0.12, fo = 0.07;
@@ -303,14 +320,15 @@ export function houseGeometry(opts = {}) {
   // ---- snow cap: a thick faceted slab over the whole roof, overhanging all four eaves, lumpy edges ----
   const zS = zEave + 0.12, xs = w / 2 + 0.38;
   const prof = (() => { // [z, dy above deck top (negative = below), fraction of jitter]
-    const front = [[zS, -0.10, 1.4], [zS - 0.03, 0.22, 1.2], [zS * 0.62, 0.26, 1], [zS * 0.3, 0.3, 1], [zS * 0.1, 0.34, 1]];
-    const ridge = [[0, 0.42, 0.8]];
+    // T84: a thick rounded edge: a hanging drip row, an outer bulge, the lip top, then the slope up to a gentle rounded ridge
+    const front = [[zS + 0.02, -0.13, 1.4], [zS + 0.07, 0.06, 1.3], [zS - 0.06, 0.28, 1.2], [zS * 0.74, 0.31, 1], [zS * 0.45, 0.35, 1], [zS * 0.2, 0.4, 0.9]];
+    const ridge = [[0, 0.43, 0.7]];
     const back = front.slice().reverse().map(([z, dy, j]) => [-z, dy, j]);
     const top = [...front.slice(1), ...ridge, ...back.slice(0, -1)]; // from the front lip top to the back lip top
     // ring: front lip bottom, top points..., back lip bottom, ridge underside
     return [front[0], ...top, back[back.length - 1], [0, -0.01, 0.2]];
   })();
-  const NC = Math.max(7, Math.round((2 * xs) / 0.7)), nr = prof.length;
+  const NC = Math.max(7, Math.round((2 * xs) / 0.62)), nr = prof.length;
   const grid = [];
   const jx = []; // x jitter per column
   for (let i = 0; i <= NC; i++) jx.push(i === 0 || i === NC ? 0.05 * (rng() - 0.5) : 0.22 * (rng() - 0.5));
@@ -320,11 +338,19 @@ export function houseGeometry(opts = {}) {
       const [z0, dy, jt] = prof[j];
       const x = -xs + (2 * xs * i) / NC + jx[i];
       let z = z0 + (rng() - 0.5) * 0.09 * jt, y = yDeck(z0) + dy + (rng() - 0.5) * 0.1 * jt;
-      const lip = j === 0 || j === 1 || j === nr - 3 || j === nr - 2 ? 1 : 0; // the four eave-edge points undulate
-      if (lip) y += 0.07 * Math.sin(i * 1.35 + (j < 2 ? 0 : 2)) + 0.05 * (rng() - 0.5);
-      if (lip) z += (rng() - 0.5) * 0.1;
+      const front = j <= 2, back = j >= nr - 4 && j <= nr - 2;
+      if (front || back) { // the two edge rows (drip and bulge, lip top) undulate: lumps along the eave, drips hanging below
+        const ph = front ? 0 : 2.1;
+        y += 0.075 * Math.sin(i * 1.35 + ph) + 0.05 * (rng() - 0.5);
+        z += (rng() - 0.5) * 0.1 + (front ? 1 : -1) * 0.05 * Math.sin(i * 1.9 + ph + j);
+        if (j === 0 || j === nr - 2) y -= 0.1 * Math.max(0, Math.sin(i * 1.7 + ph + 0.6)) ** 2;
+      }
       if (j === nr - 1) y = Math.min(y, yDeck(0) - 0.02); // underside stays tucked in
       row.push([x, y, z]);
+    }
+    if (i === 0 || i === NC) { // rounded gable edge: the end column is a smaller copy of the profile
+      const c = avg(row);
+      for (const q of row) { q[1] = c[1] + (q[1] - c[1]) * 0.8; q[2] = c[2] + (q[2] - c[2]) * 0.9; }
     }
     grid.push(row);
   }
@@ -333,8 +359,10 @@ export function houseGeometry(opts = {}) {
   for (let j = 0; j < nr; j++) { const a = prof[j], b = prof[(j + 1) % nr]; area2 += a[0] * (b[1] + yDeck(b[0])) - b[0] * (a[1] + yDeck(a[0])); }
   const ccw = area2 > 0;
   const snowCol = (n, f) => {
-    const base = n[1] > 0.55 ? C.snowTop : n[1] < -0.3 ? C.snowUnder : [(C.snowTop[0] + C.snowUnder[0]) / 2, (C.snowTop[1] + C.snowUnder[1]) / 2, (C.snowTop[2] + C.snowUnder[2]) / 2];
-    const k = n[1] > 0.55 ? 0.93 + 0.07 * (0.5 + 0.5 * n[2]) + 0.04 * (f - 0.5) : 1 + 0.05 * (f - 0.5);
+    // top #F4F9FF, side/edge band #DCE8F5, a little ice-blue on the lower and underside faces
+    const t = Math.max(0, Math.min(1, (0.6 - n[1]) / 0.6)), u = Math.max(0, Math.min(1, (-0.1 - n[1]) / 0.6));
+    const base = [0, 1, 2].map((q) => (C.snowTop[q] + (C.snowUnder[q] - C.snowTop[q]) * t) + (C.snowIce[q] - C.snowUnder[q]) * u * (t > 0 ? 1 : 0));
+    const k = n[1] > 0.55 ? 0.95 + 0.05 * (0.5 + 0.5 * n[2]) + 0.04 * (f - 0.5) : 1 + 0.06 * (f - 0.5);
     return [Math.min(1, base[0] * k), Math.min(1, base[1] * k), Math.min(1, base[2] * k)];
   };
   const stri = (a, b, c, hint) => {
@@ -363,17 +391,17 @@ export function houseGeometry(opts = {}) {
   }
 
   // ---- chimney: stacked stone, dark opening, stepped crown with a small snow cap (on the back slope, right or left) ----
-  const cx = -V.chimney * 0.27 * w, cz = -0.25 * d, ch = 0.36;
-  const yTop = yDeck(0) + 0.42 + 0.5;
+  const cx = -V.chimney * 0.27 * w, cz = -0.22 * d, ch = 0.3;
+  const yTop = yDeck(0) + 0.8;
   const yBase = yDeck(cz - ch);
-  const nCourse = Math.max(4, Math.round((yTop - 0.24 - yBase) / 0.34)), cH = (yTop - 0.24 - yBase) / nCourse;
+  const nCourse = Math.max(4, Math.round((yTop - 0.2 - yBase) / 0.34)), cH = (yTop - 0.2 - yBase) / nCourse;
   for (let i = 0; i < nCourse; i++) {
     const g = 0.012 * (i % 2), y0 = yBase + i * cH, y1 = y0 + cH - 0.012, col = jc(i % 2 ? C.stoneLo : C.stoneHi, 0.07);
     box(opaque, cx - ch + g, cx + ch - g, y0, y1, cz - ch + g, cz + ch - g, col, [0, 1, 4, 5], 0.05);
   }
-  box(opaque, cx - 0.43, cx + 0.43, yTop - 0.24, yTop - 0.12, cz - 0.43, cz + 0.43, C.stoneLo, [0, 1, 4, 5, 2]);
-  const cw = 0.52, ci = 0.22;
-  box(opaque, cx - cw, cx + cw, yTop - 0.12, yTop, cz - cw, cz + cw, C.stoneHi, [0, 1, 4, 5, 2]);
+  box(opaque, cx - 0.36, cx + 0.36, yTop - 0.2, yTop - 0.1, cz - 0.36, cz + 0.36, C.stoneLo, [0, 1, 4, 5, 2]);
+  const cw = 0.43, ci = 0.18;
+  box(opaque, cx - cw, cx + cw, yTop - 0.1, yTop, cz - cw, cz + cw, C.stoneHi, [0, 1, 4, 5, 2]);
   const topF = (a0, a1, b0, b1) => quad(opaque, [cx + a0, yTop, cz + b0], [cx + a1, yTop, cz + b0], [cx + a1, yTop, cz + b1], [cx + a0, yTop, cz + b1], jc(C.stoneHi, 0.04), [0, 1, 0]);
   topF(-cw, cw, ci, cw); topF(-cw, cw, -cw, -ci); topF(-cw, -ci, -ci, ci); topF(ci, cw, -ci, ci);
   quad(opaque, [cx - ci, yTop - 0.06, cz - ci], [cx + ci, yTop - 0.06, cz - ci], [cx + ci, yTop - 0.06, cz + ci], [cx - ci, yTop - 0.06, cz + ci], C.dark, [0, 1, 0], true);
@@ -399,7 +427,7 @@ export function houseGeometry(opts = {}) {
     const side = sd, rr = 0.12, ws = side > 0 ? 2 : 3; // the wall opposite the window
     [4, 3, 2].forEach((cnt, ri) => {
       for (let i = 0; i < cnt; i++) {
-        const oc2 = 0.2 + rr + (i + ri * 0.5) * 1.95 * rr, cy = rr + ri * 1.7 * rr + 0.02, len = 0.62 + 0.08 * rng();
+        const oc2 = 0.4 + rr + (i + ri * 0.5) * 1.95 * rr, cy = rr + ri * 1.7 * rr + 0.02, len = 0.62 + 0.08 * rng();
         logSeg(ws, -len, len, cy, jc(tint[(i + ri) % 2], 0.08), { rad: rr, oCen: oc2, top: true, capBoth: true });
       }
     });

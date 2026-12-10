@@ -172,3 +172,5 @@
 | 2026-12-09 | T82 reviewed PASS; commit | ~33% | 6% |
 | 2026-12-09 | T83 Coder (Sonnet) started (log cabin) | ~36% | 7% |
 | 2026-12-09 | T83 reviewed PASS; commit | ~45% | 10% |
+| 2026-12-10 | T84 task written; Coder (Sonnet) start (cabin polish) | 14% | 8% |
+| 2026-12-10 | T84 reviewed PASS; commit | 17% | 9% |
