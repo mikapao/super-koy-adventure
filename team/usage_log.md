@@ -197,3 +197,5 @@
 | 2026-12-10 | T92 reviewed PASS; commit | ~30% | ~24% |
 | 2026-12-10 | T93 Coder (Sonnet) start (painted wood + snowfall) | ~31% | ~24% |
 | 2026-12-10 | T93 reviewed PASS; commit | ~36% | ~26% |
+| 2026-12-10 | T94 Coder (Sonnet) start (snow mounds) | ~37% | ~26% |
+| 2026-12-10 | T94 reviewed PASS; commit | ~42% | ~28% |

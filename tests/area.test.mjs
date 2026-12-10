@@ -209,7 +209,7 @@ test("props: every small prop keeps >= 3.0 m of walkway to buildings and the pla
   assert.ok(small.length >= 10, `${small.length} small props`);
   for (const p of small) {
     for (const n of area.npcSpots) assert.ok(Math.hypot(p.circle.x - n.x, p.circle.z - n.z) - p.circle.r >= 1.5, `${p.id} / ${n.id}`);
-    for (const q of area.props) if (q !== p) {
+    for (const q of area.props) if (q !== p && !q.mound) { // T94: the mounds have their own 2.5 m rule
       const d = q.circle ? Math.hypot(p.circle.x - q.circle.x, p.circle.z - q.circle.z) - p.circle.r - q.circle.r : polyDist([[p.circle.x - p.circle.r, p.circle.z], [p.circle.x + p.circle.r, p.circle.z], [p.circle.x, p.circle.z + p.circle.r], [p.circle.x, p.circle.z - p.circle.r]], q.poly);
       assert.ok(d >= 3.0 - 1e-9, `${p.id} / ${q.id} ${d}`);
     }
@@ -247,4 +247,69 @@ test("collision: lamps, the signpost, snowmen and the bridge-arch posts are soli
   const through = { x: 0, y: 0, z: -29 }; // the gap between the posts stays open
   for (let i = 0; i < 300; i++) world.move(through, 0, -1, -2, 0.02);
   assert.ok(through.z < -31.5, `through the arch ${through.z}`);
+});
+
+// ---- T94: solid snow mounds ----
+const mounds = area.props.filter((p) => p.mound);
+const moundDefs = json.area.props.filter((p) => p.type === "mound");
+test("mounds (T94): 10-13 of them, varied (1.2-3.0 m across, 0.5-1.1 m high, round and oval), all in the stage file", () => {
+  assert.ok(mounds.length >= 10 && mounds.length <= 13, `${mounds.length} mounds`);
+  assert.equal(mounds.length, moundDefs.length);
+  const wide = moundDefs.map((m) => Math.max(m.w, m.d)), low = moundDefs.map((m) => m.h);
+  for (const m of moundDefs) { assert.ok(Math.min(m.w, m.d) >= 1.2 && Math.max(m.w, m.d) <= 3.0 && m.h >= 0.5 && m.h <= 1.1, JSON.stringify(m)); assert.ok(Number.isFinite(m.seed)); }
+  assert.ok(Math.max(...wide) - Math.min(...wide) >= 1.2 && Math.max(...low) - Math.min(...low) >= 0.4, "sizes vary");
+  assert.ok(moundDefs.some((m) => Math.abs(m.w - m.d) < 0.1) && moundDefs.some((m) => Math.abs(m.w - m.d) > 0.6), "round and oval");
+});
+
+test("mounds (T94): >= 1.0 m clear of every path ribbon, 2.5 m walkway to buildings / props / each other, NPC spots free, inside r 30", () => {
+  assert.deepEqual(areaProblems(area), []);
+  const paths = areaPaths(area);
+  for (const m of mounds) {
+    for (const path of paths) {
+      let best = Infinity;
+      for (let i = 1; i < path.pts.length; i++) { // dense walk along each segment
+        const a = path.pts[i - 1], b = path.pts[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2));
+        for (let k = 0; k <= n; k++) best = Math.min(best, pointPolyDist([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n], m.poly));
+      }
+      assert.ok(best - (path.width || 2.7) / 2 >= 1.0, `${m.id} ${path.name} ${(best - (path.width || 2.7) / 2).toFixed(2)}`);
+    }
+    for (const b of area.buildings) assert.ok(polyDist(m.poly, b.poly) >= 2.5, `${m.id} / ${b.id}`);
+    for (const q of area.props) if (q !== m) assert.ok((q.circle ? pointPolyDist([q.circle.x, q.circle.z], m.poly) - q.circle.r : polyDist(q.poly, m.poly)) >= 2.5, `${m.id} / ${q.id}`);
+    for (const n of area.npcSpots) assert.ok(pointPolyDist([n.x, n.z], m.poly) >= 1.5, `${m.id} / ${n.id}`);
+    assert.ok(Math.max(...m.poly.map((p) => Math.hypot(p[0], p[1]))) <= 30, `${m.id} r`);
+  }
+});
+
+test("mounds (T94): the check rejects a mound on a path, against a house, or on top of another mound", () => {
+  const bad = (m) => { const j = structuredClone(json); j.area.props.push({ type: "mound", w: 2, d: 2, h: 0.7, seed: 1, ...m }); return j; };
+  assert.throws(() => assembleArea(bad({ x: 0, z: -12 })), /path/); // on the bridge path / plaza ring
+  assert.throws(() => assembleArea(bad({ x: 14.5, z: 14.5 })), /from/); // next to a house
+  assert.throws(() => assembleArea(bad({ x: moundDefs[0].x + 1, z: moundDefs[0].z })), /mound/);
+});
+
+test("mounds (T94): solid: walking at the centre of each mound from 6 sides stops outside it, and she cannot cross it", () => {
+  const world = createWorld({ player: cfg.player, pieces: area.pieces });
+  for (const d of moundDefs) {
+    const cs = Math.cos(d.yaw), sn = Math.sin(d.yaw), top = d.h * 0.6;
+    assert.ok(top > 0.15, "higher than LEDGE");
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2, sx = Math.sin(a), sz = Math.cos(a);
+      const pos = { x: d.x + sx * 5, y: 0, z: d.z + sz * 5 };
+      for (let i = 0; i < 300; i++) {
+        world.move(pos, -sx * 3, -1, -sz * 3, 0.02);
+        const lx = (pos.x - d.x) * cs - (pos.z - d.z) * sn, lz = (pos.x - d.x) * sn + (pos.z - d.z) * cs; // into the mound's own frame
+        const e = (lx / (d.w / 2)) ** 2 + (lz / (d.d / 2)) ** 2;
+        assert.ok(e >= 0.55 && pos.y < 0.1, `${d.x},${d.z} side ${k} step ${i}: inside (${e.toFixed(2)}, y ${pos.y.toFixed(2)})`);
+      }
+    }
+  }
+});
+
+test("mounds (T94): every path is still walkable end to end with the mounds in place (the T88 walk, plus the elder's plaza)", () => {
+  const world = createWorld({ player: cfg.player, pieces: area.pieces });
+  const pos = { x: 0, y: 0, z: -1 };
+  for (const [tx, tz] of [[8, -10], [-8, -10], [-1.1, 0.5], [0, -20], [0, -29]]) {
+    for (let i = 0; i < 600; i++) { const dx = tx - pos.x, dz = tz - pos.z, l = Math.hypot(dx, dz); if (l < 0.3) break; world.move(pos, (dx / l) * 4, -1, (dz / l) * 4, 0.02); }
+    assert.ok(Math.hypot(tx - pos.x, tz - pos.z) < 0.8, `stuck at ${pos.x.toFixed(2)},${pos.z.toFixed(2)} on the way to ${tx},${tz}`);
+  }
 });

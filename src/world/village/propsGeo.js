@@ -280,6 +280,46 @@ export function addGateArch(acc, at, R = 32) {
   k.put("opaque", box(0, 1.5, R + 0.1, 0.1, 3.0, 0.1), C.iron);                                        // the seam
 }
 
+// T94: a solid snow mound (in the "snow" group): a lumpy faceted dome, round or oval (w x d across, h high, the long axis along local x),
+// 12 sides in three rings (a wide foot, a shoulder, a crown) and a crown point: 60 tris. `seed` varies the lumps; `rock` adds a small
+// stone poking out of the shoulder, `twig` two bare twigs on top. The foot never reaches beyond the w x d ellipse (the colliders in
+// area.js are discs of radius d / 2 along the long axis). Local origin = the centre; the ground is y = 0.
+export const MOUND = { sides: 12, tris: 60 };
+const MOUND_SHADE = hex("#8EA4CC");
+export function addMound(acc, at, { w = 2, d = 2, h = 0.7, seed = 1, rock = false, twig = false } = {}) {
+  const g = acc.snow, rnd = rng(SEED + 940 + seed * 7), N = MOUND.sides;
+  const x0 = at.x || 0, z0 = at.z || 0, yaw = at.yaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+  const W = (p) => [x0 + p[0] * c + p[2] * sn, p[1], z0 - p[0] * sn + p[2] * c];
+  const dirW = (m, up) => [m[0] * c + m[2] * sn, up, -m[0] * sn + m[2] * c]; // a local outward direction as a world hint
+  const a = w / 2, b = d / 2, ph = rnd() * 0.5;
+  const ring = (kk, y, jit, lo) => Array.from({ length: N }, (_, i) => {
+    const t = (i / N) * Math.PI * 2 + ph, r = kk * (lo + jit * rnd());
+    return [Math.cos(t) * a * r, y * (0.92 + 0.16 * rnd()), Math.sin(t) * b * r];
+  });
+  const foot = ring(1, 0, 0.08, 0.92).map((p) => [p[0], -0.04, p[2]]), mid = ring(0.74, 0.62 * h, 0.2, 0.9), high = ring(0.4, 0.92 * h, 0.2, 0.85);
+  const top = [(rnd() - 0.5) * 0.12 * a, h, (rnd() - 0.5) * 0.12 * b];
+  const side = (t) => mix(C.snow, MOUND_SHADE, t);
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N, f = 0.95 + 0.05 * (i % 2);
+    const quad = (A, B, E, D, col, up) => {
+      const m = [(A[0] + B[0] + E[0] + D[0]) / 4, 0, (A[2] + B[2] + E[2] + D[2]) / 4], hint = dirW(m, up);
+      tri(g, W(A), W(B), W(E), col, hint);
+      tri(g, W(A), W(E), W(D), col, hint);
+    };
+    quad(foot[i], foot[j], mid[j], mid[i], shade(side(0.34), f), 0.5);
+    quad(mid[i], mid[j], high[j], high[i], shade(side(0.12), f), 1.2);
+    const m = [(high[i][0] + high[j][0]) / 2, 0, (high[i][2] + high[j][2]) / 2];
+    tri(g, W(high[i]), W(high[j]), W(top), shade(C.snow, 1.0 + 0.03 * (i % 2)), dirW(m, 1.5));
+  }
+  const spot = (t, rr) => ({ x: x0 + Math.cos(t) * a * rr * c + Math.sin(t) * b * rr * sn, z: z0 - Math.cos(t) * a * rr * sn + Math.sin(t) * b * rr * c, yaw });
+  if (rock) ctxFor(acc, spot(ph + 2.2, 0.55)).put("opaque", frustum(0, 0.62 * h * 0.8, 0, 0.26, 0.15, 0.3, 5, { phase: seed }), C.stone, { top: C.stoneLight });
+  if (twig) {
+    const tk = ctxFor(acc, spot(ph + 4.1, 0.2));
+    tk.put("opaque", frustum(0, h * 0.9, 0, 0.03, 0.012, 0.5, 3), C.woodDark);
+    tk.put("opaque", frustum(0.12, h * 0.88, 0.05, 0.025, 0.01, 0.36, 3), C.wood);
+  }
+}
+
 // ---- layout + merge ----
 // list: [{ type, x, z, yaw?, boards? }] (lamp, barrel, bench, firewood, snowman, signpost). Returns { opaque, snow, emissive, tris, counts }.
 export function propsGeometry({ well = null, hearth = null, list = [], bridge = null, gate = null } = {}) {
@@ -290,11 +330,11 @@ export function propsGeometry({ well = null, hearth = null, list = [], bridge = 
   if (hearth) run("hearth", () => addHearth(acc, { x: hearth.x, z: hearth.z, yaw: hearth.yaw || 0 }));
   if (bridge) run("bridgeArch", () => addBridgeArch(acc, bridge));
   if (gate) run("gateArch", () => addGateArch(acc, gate, gate.R || 32));
-  const fns = { lamp: addLamp, handcart: addHandcart, barrel: addBarrel, bench: addBench, firewood: addFirewood, snowman: addSnowman };
+  const fns = { mound: addMound, lamp: addLamp, handcart: addHandcart, barrel: addBarrel, bench: addBench, firewood: addFirewood, snowman: addSnowman };
   for (const p of list) {
     const at = { x: p.x, z: p.z, yaw: p.yaw || 0 };
     if (p.type === "signpost") run("signpost", () => addSignpost(acc, at, p.boards || []));
-    else if (fns[p.type]) run(p.type, () => fns[p.type](acc, at));
+    else if (fns[p.type]) run(p.type, () => fns[p.type](acc, at, p));
   }
   return { ...acc, tris: trisOf(acc), counts };
 }

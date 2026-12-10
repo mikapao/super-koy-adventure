@@ -114,19 +114,20 @@ export function terrainHeight(x, z) {
 }
 
 // ---- terrain ----
-// A grid with 4 m cells near the village (2 m around the river), 12 m outward to r = 135; vertices are jittered outside r = 33 so the
+// A grid with 4 m cells near the village (2 m around the river), 18 m outward to r = 135; vertices are jittered outside r = 33 so the
 // banks and the outer slopes are irregular; faces are flat shaded; snow white with a very soft variation.
 export const TERRAIN_R = 135;
+const FAR_STEP = 18; // T94: the far ground (outside |x| 84 / z 52) has 18 m cells (was 12): about 370 tris saved for the snow mounds
 export function terrainGeometry({ pools = [] } = {}) {
   const R = TERRAIN_R + 3;
-  // grid lines: 4 m up to |x| = 84, then 12 m; z: 2 m across the river band (-52..-26), 4 m round the village, 12 m outside
+  // grid lines: 4 m up to |x| = 84, then 18 m; z: 2 m across the river band (-52..-26), 4 m round the village, 18 m outside
   const X = []; for (let v = -84; v <= 84; v += 4) X.push(v);
-  for (let v = 96; v <= R; v += 12) { X.push(v); X.unshift(-v); }
+  for (let v = 96; v < R + FAR_STEP; v += FAR_STEP) { const w = Math.min(v, R); X.push(w); X.unshift(-w); if (w === R) break; }
   const Z = [];
-  for (let v = -R + 4; v < -52; v += 12) Z.push(v);
+  for (let v = -R + 4; v < -52; v += FAR_STEP) Z.push(v);
   for (let v = -52; v < -26; v += 2) Z.push(v);
   for (let v = -26; v <= 52; v += 4) Z.push(v);
-  for (let v = 64; v <= R; v += 12) Z.push(v);
+  for (let v = 64; v < R + FAR_STEP; v += FAR_STEP) { Z.push(Math.min(v, R)); if (v >= R) break; }
   const rnd = rng(SEED + 11);
   const nx = X.length, nz = Z.length;
   const P = new Array(nx * nz);

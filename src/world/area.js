@@ -12,11 +12,16 @@
 // systems (respawn facing, animals, dev jumps) work unchanged.
 import { hallColliders } from "./village/hallGeo.js"; // T85: the hall's collision boxes come from its model (pure)
 import { deckY } from "./village/bridgeGeo.js"; // T89: the arch of the bridge deck (pure)
+import { areaPaths } from "./village/propsGeo.js"; // T94: the mounds keep off the painted paths (pure)
 const DEG = Math.PI / 180;
 const BUILDING_CLEARANCE = 3.0;
 const PROP_CLEARANCE = 1.5;
 const WALKWAY = 3.0; // T88: small props with a collider (lamps, signpost, snowmen) keep this much walkway to buildings, plaza props and NPC spots
 const SMALL_PROP = { lamp: { r: 0.3, h: 2.6 }, signpost: { r: 0.3, h: 2.4 }, snowman: { r: 0.5, h: 1.9 }, handcart: { r: 0.85, h: 1.1 } }; // T90: handcart // collider cylinders
+const MOUND_WALKWAY = 2.5; // T94: snow mounds keep this much walkway to buildings, props and other mounds
+const MOUND_PATH = 1.0;    // ... and this much clear of every path ribbon (measured from the edge of the ribbon)
+const MOUND_SIZE = { w: [1.2, 3.0], h: [0.5, 1.1] }; // across (either axis) and high, in metres
+const VISUAL_PROP = { barrel: 0.5, bench: 1.0, firewood: 1.0 }; // T94: props without a collider: a rough radius for the mound walkway check
 const MIN_SECTOR = 15; // houses stay this many degrees away from the bridge and the north gate
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
@@ -175,6 +180,17 @@ export function assembleArea(json) {
   // signpost and snowmen get a small round collider and the walkway check; barrels, benches and firewood are visual only.
   const list = (Array.isArray(a.props) ? a.props : []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z));
   list.forEach((p, i) => {
+    if (p.type === "mound") { // T94: a solid snow mound: a round disc, or for an oval a row of discs along its long axis (a stadium shape)
+      const w = num(p.w, 2), d = num(p.d, 2), h = num(p.h, 0.7), yaw = num(p.yaw, 0);
+      const along = w >= d ? w : d, across = w >= d ? d : w, r = across / 2, f = frame(p.x, p.z, yaw);
+      const n = Math.max(1, Math.ceil((along - across) / (r * 0.9)) + 1), top = h * 0.6; // the walk-on top sits below the crown (the dome slopes away)
+      for (let k = 0; k < n; k++) {
+        const t = n === 1 ? 0 : -(along - across) / 2 + ((along - across) * k) / (n - 1), c = w >= d ? f.at(t, 0) : f.at(0, t);
+        pieces.push({ type: "disc", x: c.x, z: c.z, r, y: top / 2, h: top, tag: "mound" });
+      }
+      props.push({ id: `mound${i}`, poly: rectPoly({ x: p.x, z: p.z, w, d, yaw }), mound: true, size: { w, d, h } });
+      return;
+    }
     const sp = SMALL_PROP[p.type];
     if (!sp) return;
     pieces.push({ type: "disc", x: p.x, z: p.z, r: sp.r, y: sp.h / 2, h: sp.h, tag: p.type });
@@ -244,12 +260,14 @@ export function areaProblems(area, houseDefs = [], sectors = []) {
   };
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
+    if (p.mound) continue; // T94: the mounds have their own (2.5 m) checks below
     for (const s of solid) {
       const lim = p.small ? WALKWAY : PROP_CLEARANCE;
       const d = toProp(p, s.poly);
       if (d < lim) out.push(`${p.id} is ${d.toFixed(2)} m from ${s.id} (< ${lim})`);
     }
     for (let j = i + 1; j < props.length; j++) {
+      if (props[j].mound) continue;
       const lim = p.small || props[j].small ? WALKWAY : PROP_CLEARANCE;
       const d = between(p, props[j]);
       if (d < lim) out.push(`${p.id} is ${d.toFixed(2)} m from ${props[j].id} (< ${lim})`);
@@ -260,6 +278,38 @@ export function areaProblems(area, houseDefs = [], sectors = []) {
     }
     const far = p.circle ? Math.hypot(p.circle.x, p.circle.z) + p.circle.r : Math.max(...p.poly.map((q) => Math.hypot(q[0], q[1])));
     if (R - far < PROP_CLEARANCE) out.push(`${p.id} is too close to the edge`);
+  }
+  // T94: snow mounds: sizes in range, >= 2.5 m walkway to buildings, steps, every prop (collider or not) and other mounds, >= 1.0 m clear of
+  // every path ribbon, the elder and the door spots stay >= 1.5 m free, and inside the village (r < 30 incl. the foot).
+  const paths = props.some((p) => p.mound) ? areaPaths(area) : [];
+  const dense = paths.map((path) => { // each path as points every <= 0.25 m with its half width (the stoop paths wobble up to 10 % wider)
+    const pts = [];
+    for (let i = 1; i < path.pts.length; i++) {
+      const a = path.pts[i - 1], b = path.pts[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
+      for (let k = 0; k < n; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    }
+    pts.push(path.pts[path.pts.length - 1]);
+    return { name: path.name, pts, half: ((path.width || 2.7) / 2) * 1.1 };
+  });
+  const visual = (area.furnishing ? area.furnishing.list : []).filter((q) => VISUAL_PROP[q.type]);
+  const arch = [-1, 1].map((sd) => area.pieces.find((q) => q.tag === "arch-post" && Math.sign(q.x) === sd)).filter(Boolean);
+  for (const m of props) {
+    if (!m.mound) continue;
+    const { w, d, h } = m.size;
+    if (Math.min(w, d) < MOUND_SIZE.w[0] || Math.max(w, d) > MOUND_SIZE.w[1] || h < MOUND_SIZE.h[0] || h > MOUND_SIZE.h[1]) out.push(`${m.id} has a size outside ${MOUND_SIZE.w} x ${MOUND_SIZE.h}`);
+    for (const b of bs) { const dd = polyDist(m.poly, b.poly); if (dd < MOUND_WALKWAY) out.push(`${m.id} is ${dd.toFixed(2)} m from ${b.id} (< ${MOUND_WALKWAY})`); }
+    for (const s of steps) { const dd = polyDist(m.poly, s); if (dd < MOUND_WALKWAY) out.push(`${m.id} is ${dd.toFixed(2)} m from the hall steps (< ${MOUND_WALKWAY})`); }
+    for (const q of props) if (q !== m) { const dd = between(m, q); if (dd < MOUND_WALKWAY) out.push(`${m.id} is ${dd.toFixed(2)} m from ${q.id} (< ${MOUND_WALKWAY})`); }
+    for (const q of visual) { const dd = pointPolyDist([q.x, q.z], m.poly) - VISUAL_PROP[q.type]; if (dd < MOUND_WALKWAY) out.push(`${m.id} is ${dd.toFixed(2)} m from a ${q.type} (< ${MOUND_WALKWAY})`); }
+    for (const q of arch) { const dd = polyDist(m.poly, rectPoly(q)); if (dd < MOUND_WALKWAY) out.push(`${m.id} is ${dd.toFixed(2)} m from the bridge arch (< ${MOUND_WALKWAY})`); }
+    for (const n of area.npcSpots) { const dd = pointPolyDist([n.x, n.z], m.poly); if (dd < PROP_CLEARANCE) out.push(`${m.id} is ${dd.toFixed(2)} m from NPC spot ${n.id} (< ${PROP_CLEARANCE})`); }
+    for (const pa of dense) {
+      let best = Infinity;
+      for (const pt of pa.pts) best = Math.min(best, pointPolyDist(pt, m.poly));
+      if (best - pa.half < MOUND_PATH) out.push(`${m.id} is ${(best - pa.half).toFixed(2)} m from the ${pa.name} path (< ${MOUND_PATH})`);
+    }
+    const far = Math.max(...m.poly.map((q) => Math.hypot(q[0], q[1])));
+    if (far > 30) out.push(`${m.id} reaches r ${far.toFixed(2)} (> 30)`);
   }
   for (const d of houseDefs) for (const s of sectors) {
     let diff = Math.abs((((num(d.angle, 0) - s) % 360) + 540) % 360 - 180);

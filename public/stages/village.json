@@ -53,7 +53,19 @@
       {"type":"barrel","x":-12.0,"z":3.5,"yaw":2.0},
       {"type":"bench","x":9.13,"z":-6.47,"yaw":-1.26},
       {"type":"bench","x":-9.13,"z":-6.47,"yaw":1.26},
-      {"type":"bench","x":-8.53,"z":-0.05,"yaw":1.95}
+      {"type":"bench","x":-8.53,"z":-0.05,"yaw":1.95},
+      {"type":"mound","x":-10.5,"z":26,"yaw":2.85,"w":2.8,"d":2,"h":0.95,"seed":1,"rock":false,"twig":false},
+      {"type":"mound","x":-12.5,"z":-15.5,"yaw":1.16,"w":1.6,"d":1.6,"h":0.6,"seed":2,"rock":true,"twig":false},
+      {"type":"mound","x":11,"z":-26,"yaw":2.23,"w":2.4,"d":1.5,"h":0.8,"seed":3,"rock":false,"twig":true},
+      {"type":"mound","x":-1.5,"z":16.5,"yaw":2.36,"w":3,"d":2.2,"h":1.05,"seed":4,"rock":false,"twig":false},
+      {"type":"mound","x":-20.5,"z":11.5,"yaw":1.26,"w":1.3,"d":1.2,"h":0.5,"seed":5,"rock":false,"twig":false},
+      {"type":"mound","x":-17,"z":21,"yaw":1.81,"w":2,"d":2,"h":0.8,"seed":6,"rock":true,"twig":false},
+      {"type":"mound","x":28,"z":5,"yaw":0.05,"w":2.6,"d":1.4,"h":0.7,"seed":7,"rock":false,"twig":false},
+      {"type":"mound","x":4.5,"z":-19,"yaw":1.05,"w":1.8,"d":1.3,"h":0.6,"seed":8,"rock":false,"twig":true},
+      {"type":"mound","x":18,"z":-19,"yaw":2.86,"w":2.9,"d":2.4,"h":1,"seed":9,"rock":false,"twig":false},
+      {"type":"mound","x":-14.5,"z":-24,"yaw":2.53,"w":1.5,"d":1.5,"h":0.55,"seed":10,"rock":true,"twig":false},
+      {"type":"mound","x":1,"z":-7,"yaw":2.82,"w":2.2,"d":1.7,"h":0.85,"seed":11,"rock":false,"twig":false},
+      {"type":"mound","x":-24.5,"z":-13.5,"yaw":0.73,"w":2.5,"d":1.8,"h":0.9,"seed":12,"rock":false,"twig":false}
     ],
     "camera": { "yaw": 0, "distance": 8.5, "height": 6.2, "lookHeight": 3.0, "fov": 55, "deadzone": 1.2, "damping": 6, "turnDamping": 8 }
   },

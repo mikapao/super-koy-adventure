@@ -22,13 +22,13 @@ test("tree (T92): lean 6-sided, 70..130 triangles, valid buffers, a few metres t
   assert.ok(maxY > 3.5 && maxY < 5.5, `height ${maxY}`);
 });
 
-test("pines (T92): huggers 28..32 at r 32.6..34.4, mid woods 50..55 at r 36..75, hillside 34..38 at r 75..105; deterministic; about 117 without the clearing ring (see bridge.test.mjs)", () => {
+test("pines (T92): huggers 28..32 at r 32.6..34.4, mid woods 50..55 at r 36..75, hillside 25..29 at r 75..105 (T94: the 8 farthest dropped); deterministic; about 107 without the clearing ring (see bridge.test.mjs)", () => {
   const a = pinePlacements(), b = pinePlacements();
   assert.deepEqual(a, b);
   const per = a.filter((p) => p.ring === "perimeter"), mid = a.filter((p) => p.ring === "mid"), hill = a.filter((p) => p.ring === "hill");
   assert.ok(per.length >= 28 && per.length <= 32, `perimeter ${per.length}`);
   assert.ok(mid.length >= 50 && mid.length <= 55, `mid ${mid.length}`);
-  assert.ok(hill.length >= 34 && hill.length <= 38, `hill ${hill.length}`);
+  assert.ok(hill.length >= 25 && hill.length <= 29, `hill ${hill.length}`);
   for (const p of per) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 32.5 && r <= 34.5, `r ${r}`); }
   for (const p of mid) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 36 && r <= 75, `r ${r}`); assert.ok(p.scale >= 0.85 && p.scale <= 1.35 + 1e-9); }
   for (const p of hill) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 75 && r <= 105, `r ${r}`); }
@@ -53,7 +53,7 @@ test("pines: all merged, two buffers, about 11k triangles", () => {
   bufOk(all.opaque); bufOk(all.snow);
   assert.equal(all.tris, (all.opaque.indices.length + all.snow.indices.length) / 3);
   assert.ok(all.tris <= 15000, `pine tris ${all.tris}`);
-  assert.ok(all.count >= 115 && all.count <= 123, `count ${all.count}`);
+  assert.ok(all.count >= 104 && all.count <= 110, `count ${all.count}`);
 });
 
 test("palisade: pointed stakes 1.8..2.4 m, open at the bridge and the gate, stays outside r 30, valid buffers", () => {

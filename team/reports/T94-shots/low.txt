@@ -1,0 +1,89 @@
+{
+ "gfx": "low",
+ "shots": {
+  "spawn": {
+   "fps": 6,
+   "drawCalls": 49,
+   "tris": 58404,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "plaza": {
+   "fps": 5,
+   "drawCalls": 49,
+   "tris": 58404,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "3-bird": {
+   "fps": 5,
+   "drawCalls": 49,
+   "tris": 58404,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "4-bird-high": {
+   "fps": 6,
+   "drawCalls": 49,
+   "tris": 58404,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "5-close-a": {
+   "fps": 6,
+   "drawCalls": 49,
+   "tris": 58404,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "6-close-b": {
+   "fps": 6,
+   "drawCalls": 17,
+   "tris": 49271,
+   "meshes": 17,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "7-close-c": {
+   "fps": 7,
+   "drawCalls": 17,
+   "tris": 49271,
+   "meshes": 17,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "8-close-d": {
+   "fps": 7,
+   "drawCalls": 19,
+   "tris": 52635,
+   "meshes": 19,
+   "materials": 21,
+   "totalTris": 58404
+  },
+  "9-plaza-mound": {
+   "fps": 6,
+   "drawCalls": 49,
+   "tris": 58404,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58404
+  }
+ },
+ "casters": "",
+ "frameMs": {
+  "spawn": {
+   "mean": 204,
+   "median": 200,
+   "n": 29
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 18,
+ "playFrame": 16
+}
+["log: [Super Koy] t=709ms start: loading","log: [Super Koy] shaders warmed: 350 checks in 1756 ms","log: [Super Koy] t=3135ms start: ready","log: [Super Koy] t=3866ms start: fade in done"]

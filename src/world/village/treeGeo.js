@@ -131,6 +131,8 @@ export const nearClearing = (x, z, clearing, bridgeAngle, margin) => {
   return lat > clearing.lat0 - margin && lat < clearing.lat1 + margin && t > clearing.t0 - margin && t < clearing.t1 + margin;
 };
 
+// T94: the hillside keeps its 27 nearest pines (was 35): the 8 farthest were dropped (about 800 tris) to pay for the snow mounds
+const HILL_PINES = 27;
 export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing = null } = {}) {
   const rnd = rng(SEED + 41), out = [];
   const opt = { gateAngle, bridgeAngle };
@@ -170,7 +172,7 @@ export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing 
       }
     }
   }
-  // zone 3, hillside and cliff-base pines: 36 at r 75..105 in front of the mountain ring
+  // zone 3, hillside and cliff-base pines: 27 (T94) at r 75..105 in front of the mountain ring
   let hill = 0, tries = 0;
   while (hill < 35 && tries < 4000) {
     tries++;
@@ -178,8 +180,10 @@ export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing 
     if (!freeSpot(x, z, opt) || apart(x, z, 4.5)) continue;
     put(x, z, 1.1 + 0.6 * rnd(), "hill"); hill++;
   }
-  out.push(...ring);
-  return out;
+  const hills = out.filter((p) => p.ring === "hill").sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z)).slice(0, 35 - HILL_PINES);
+  const kept = out.filter((p) => !hills.includes(p));
+  kept.push(...ring);
+  return kept;
 }
 
 // Every pine merged (world positions baked in). Returns { opaque, snow, tris, count, placements }.
