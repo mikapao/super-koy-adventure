@@ -604,6 +604,7 @@ async function boot() {
       gems: () => (stage && gems ? { found: gems.found(), total: gems.total(), got: [...gemsGot].sort((a, b) => a - b), defs: stage.gemDefs, checkpoints: stage.checkpoints.map((c) => ({ x: c.x, y: c.y, z: c.z })) } : null), // T80
       goal: () => (stage ? stage.goal : null),
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
+      scene: () => scene, // bird's-eye map shots
     };
   }
 
