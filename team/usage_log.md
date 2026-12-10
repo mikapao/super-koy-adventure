@@ -217,3 +217,5 @@
 | 2026-12-10 | T103 PASS; commit; T104 next | ~40% | ~40% |
 | 2026-12-10 | T104 Coder (Sonnet) start (memory cards) | ~41% | ~40% |
 | 2026-12-10 | T104 PASS; commit; quests complete | ~48% | ~42% |
+| 2026-12-10 | T105 Coder (Sonnet) start (quest fine tuning) | ~50% | ~43% |
+| 2026-12-10 | T105 PASS; commit | ~57% | ~45% |

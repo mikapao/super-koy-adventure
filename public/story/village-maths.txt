@@ -1,0 +1,17 @@
+# The children's maths quiz (the child villager, quest "Hitung"). You can change this file; save it and reload the game.
+# Lines starting with # are notes and are ignored. Blank lines are ignored too.
+#
+# SETTINGS
+count: 5        # how many questions one quiz visit asks (1 to 20). The quest is done after 5 right answers in all.
+max: 10         # random questions only: the biggest number used (1 to 20)
+ops: + -        # random questions only: + (plus), - (minus) or both
+#
+# YOUR OWN QUESTIONS (optional). If you write any, the quiz uses only these (in a mixed order) and ignores max / ops.
+# Remove the # in front of a line to switch it on.
+#   a plain question: the game works out the answer and makes 2 wrong options
+# 3 + 4
+# 9 - 5
+#   a question with your own 2 wrong options: "= answer | wrong, wrong"
+# 7 + 2 = 9 | 8, 10
+# 10 - 6 = 4 | 3, 5
+# Answers must be 0 to 20 and never below 0. A line that does not fit is skipped.

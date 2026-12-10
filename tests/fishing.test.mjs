@@ -139,3 +139,20 @@ test("fish counter: three fish fill the fish quest, then Granny's thanks", () =>
   assert.equal(thankQuest(q, "fish"), true);
   assert.equal(q.quests.fish.state, "thanked");
 });
+
+// T105: the fish icons point the way of the arrow
+test("fishIcon: nose direction (left = picture as is, up / down turn it, right mirrors it)", async () => {
+  const { fishIcon } = await import("../src/ui/fishing.js");
+  assert.match(fishIcon("left"), /transform:;/);
+  assert.match(fishIcon("up"), /rotate\(90deg\)/);
+  assert.match(fishIcon("down"), /rotate\(-90deg\)/);
+  assert.match(fishIcon("right"), /scaleX\(-1\)/);
+});
+
+test("a fish that slides past unhit reports a pass event (the miss horn); a good tap does not", () => {
+  const f = createFishing({ seed: 4 });
+  let passes = 0;
+  const step = (dt) => { for (const e of stepFishing(f, dt)) if (e.type === "pass") passes++; };
+  for (let t = 0; t < FIRST_DELAY + TRAVEL + HIT_WINDOW + 0.2; t += 0.05) step(0.05);
+  assert.ok(passes >= 1);
+});

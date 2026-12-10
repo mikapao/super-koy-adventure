@@ -36,6 +36,13 @@ export const SOUNDS = {
   button: [N(0, 84, 0.06, 0.3, "triangle")],
 };
 
+// T105: later note sounds (kept apart from SOUNDS, the ten chimes of T26).
+export const EXTRA_SOUNDS = {
+  // T105: a soft flat "wah-wah" horn for a missed fishing tap: two muted descending notes (triangle + a faint octave above so phone speakers
+  // carry it), quiet and short (~0.45 s).
+  miss: [N(0, 55, 0.22, 0.22, "triangle", 53), N(0, 67, 0.2, 0.06, "sine", 65), N(0.22, 51, 0.26, 0.22, "triangle", 47), N(0.22, 63, 0.24, 0.06, "sine", 59)],
+};
+
 // T78: the boss sounds need noise, so they are parameter tables (not note lists). Times in seconds, pitches in Hz.
 export const BOSS_SOUNDS = {
   // A short stone crunch: low-passed noise burst + a low thump + a few tiny crackle clicks.
@@ -92,7 +99,7 @@ export function createSfx(storage = null) {
   }
 
   function play(name) {
-    const notes = SOUNDS[name];
+    const notes = SOUNDS[name] || EXTRA_SOUNDS[name];
     if (!notes || !ctx || muted || ctx.state !== "running") return;
     const now = ctx.currentTime;
     if (lastAt[name] !== undefined && now - lastAt[name] < 0.04) return;
@@ -211,6 +218,7 @@ export function createSfx(storage = null) {
     toggleMuted() { api.setMuted(!muted); return muted; },
   };
   for (const name of Object.keys(SOUNDS)) api[name] = () => play(name);
+  for (const name of Object.keys(EXTRA_SOUNDS)) api[name] = () => play(name); // T105: miss()
   for (const name of Object.keys(BOSS_SOUNDS)) api[name] = () => playBoss(name); // T78: rockCrush(), roar()
   return api;
 }

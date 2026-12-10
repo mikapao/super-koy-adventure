@@ -28,3 +28,20 @@ Put the original in `public/keyarts/` (named like `snow_scene01.jpeg`), then run
 
 ## Characters
 `cast.txt`: `key = Name | Alias | #colour`.
+
+## Village maths quiz (`village-maths.txt`)
+The questions of the child villager's quiz. Open the file, change it, save, reload the game. Lines starting with `#` are notes.
+
+    count: 5          questions one quiz visit asks (1-20; the quest needs 5 right answers in all)
+    max: 10           random questions: the biggest number (1-20)
+    ops: + -          random questions: + , - or both
+    3 + 4             your own question (the game works out the answer and 2 wrong options)
+    9 - 5 = 4 | 3, 6  your own question with your own 2 wrong options (the number after = must be the right answer)
+
+If you write any question lines the quiz uses only those (mixed order; with fewer than 5 they repeat) and ignores `max` / `ops`.
+With no question lines the quiz makes random ones from the settings. Answers must be 0-20 and never below 0; a line that does
+not fit is skipped. The shipped file has no question lines (random, 5 questions, numbers up to 10, plus and minus).
+
+## Cooking game (Masak)
+Three rounds, each a fresh board of 6 pairs (round 1 soup vegetables, round 2 bread and baking, round 3 fruit and cake). The
+counter "Masak n/3" counts finished rounds; Selesai keeps the finished rounds and the round in progress starts again.

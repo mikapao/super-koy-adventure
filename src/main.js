@@ -32,7 +32,7 @@ import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests } from "./logic/progress.js";
-import { routeTalk, startQuests, acceptQuest, addProgress, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS } from "./logic/quests.js"; // T100: the village quests
+import { routeTalk, startQuests, acceptQuest, addProgress, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
@@ -48,8 +48,8 @@ import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
 import { createFishingUi } from "./ui/fishing.js"; // T102: the fishing minigame
 import { createMemoryUi } from "./ui/memoryCards.js"; // T104: the cooking memory game
-import { createMemory, flipCard, hideMismatch, isDone as memoryDone, moveCursor } from "./logic/memoryCards.js";
-import { createQuiz, answerQuiz, QUIZ_QUESTIONS } from "./logic/mathsQuiz.js"; // T103: the children's maths quiz
+import { createMemory, flipCard, hideMismatch, isDone as memoryDone, moveCursor, setOfRound } from "./logic/memoryCards.js";
+import { createQuiz, answerQuiz, parseMaths, DEFAULT_MATHS } from "./logic/mathsQuiz.js"; // T103: the children's maths quiz
 import { createFishing, stepFishing, tapFishing, nextFish } from "./logic/fishing.js";
 import { UI_ROOT } from "./ui/util.js";
 import { createSfx } from "./audio/sfx.js";
@@ -650,6 +650,8 @@ async function boot() {
       goal: () => (stage ? stage.goal : null),
       villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
       talkIndex: () => talkIdx,
+      sfx: () => sfx, // T105: wrap sfx.miss to log the horn
+      questMarks: () => [...document.querySelectorAll('.questmark')].filter((m) => m.style.display !== 'none').map((m) => ({ x: parseInt(m.style.left), y: parseInt(m.style.top) })),
       fish: () => ({ on: fishOn, spot: fishSpot, t: fishRun ? fishRun.t : 0, meter: fishRun ? fishRun.meter : 0, caught: fishRun ? fishRun.caught : false, fish: getVillageQuests(progress).quests.fish, keep: fishMeterKeep, arrows: fishRun ? fishRun.arrows.map((a) => ({ id: a.id, dir: a.dir, state: a.state, delta: +(a.tHit - fishRun.t).toFixed(3) })) : [] }), // T102
       wood: () => (woodRun ? { trees: woodRun.trees.map((t) => ({ id: t.id, x: t.x, z: t.z, hp: t.hp, state: t.state })), bundles: woodRun.bundles.map((b) => ({ x: b.x, z: b.z, state: b.state })), meshes: woodView ? woodView.meshes.map((m) => ({ name: m.name, on: m.isEnabled(), tris: m.getTotalIndices() / 3 })) : [] } : null), // T101
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
@@ -903,13 +905,38 @@ async function boot() {
   // T96: Talk. Within 2.2 m of a villager (the gate wins when both are in reach) the same interact button / hint as the gate appears
   // (the hint floats over the nearest villager); a press stops that villager (it turns to face her, nods) and opens its dialog (the
   // story box over the live game, lines from public/story/village-<type>[-<n>].txt); closing it lets the villager walk on.
+  let talkHintIdx = -1, marksShown = false; // T105: the villager showing the talk hint (no star over it); are quest stars on screen
   function updateTalk() {
+    talkHintIdx = -1;
     if (talkIdx >= 0) return true; // a dialog is open: no button
     const near = villagers && state === "playing" && !busy && stage.world.groundedAt(pos) ? villagers.nearest(pos) : null;
     if (!near) return false;
+    talkHintIdx = near.index;
     gateUi(true, toScreen(villagers.headPoint(near.index)), "talk");
     if (takeInteractPress()) openTalk(near.index);
     return true;
+  }
+  // T105: a small gold star over every villager with a quest waiting: the four givers from the elder's first talk until they have said
+  // thanks, and the elder when all four are thanked (waiting for the last talk). Projected DOM markers (no 3D cost): hidden while the villager
+  // shows the talk hint, during dialogs and minigames, behind the camera, or > 30 m away.
+  function updateQuestMarks() {
+    const pts = [];
+    if (villagers && stage && stage.kind === "area" && state === "playing" && !busy && talkIdx < 0 && !fishOn && !memCur) {
+      const q = getVillageQuests(progress);
+      const want = [];
+      if (q.stage === "questsActive") for (const id of QUEST_IDS) { if (q.quests[id].state !== "thanked") want.push(QUEST_DEFS[id].giver); }
+      else if (q.stage === "allDone") want.push(ELDER);
+      for (const g of want) {
+        const i = villagers.list.findIndex((v) => v.type === g.type && v.copy === g.copy);
+        if (i < 0 || i === talkHintIdx) continue;
+        const v = villagers.list[i];
+        if (Math.hypot(v.x - pos.x, v.z - pos.z) > 30) continue;
+        const h = villagers.headPoint(i), sp = toScreen({ x: h.x, y: h.y + 0.55, z: h.z });
+        if (sp) pts.push(sp);
+      }
+    }
+    if (pts.length || marksShown) hud.setQuestMarks(pts);
+    marksShown = pts.length > 0;
   }
   // T100: what the talk does depends on the quests (logic/quests.js routeTalk): the elder's first / last talks are key-art scenes (fade to
   // black -> scene -> back), the quest givers offer / report / thank, everybody else keeps the T96 / T97 lines.
@@ -943,7 +970,9 @@ async function boot() {
   // is a gentle "try again" with the same question (the wrong button greys out, nothing is lost). Asks the questions still missing (5 - counter).
   async function runMathsQuiz(cast) {
     const m = () => getVillageQuests(progress).quests.maths;
-    const run = createQuiz({ seed: 1 + Math.floor(Math.random() * 100000), total: QUIZ_QUESTIONS - m().count });
+    let cfg = DEFAULT_MATHS; // T105: the owner's public/story/village-maths.txt (a missing / broken file = the defaults)
+    try { const res = await fetch(`${import.meta.env.BASE_URL}story/village-maths.txt`, { cache: "no-cache" }); if (res.ok) cfg = parseMaths(await res.text()); } catch (e) { cfg = DEFAULT_MATHS; }
+    const run = createQuiz({ seed: 1 + Math.floor(Math.random() * 100000), total: Math.min(cfg.count, QUEST_DEFS.maths.goal - m().count), cfg });
     await story.quiz(async ({ ask, note }) => {
       let wrong = [];
       while (run.question) {
@@ -966,20 +995,20 @@ async function boot() {
     });
   }
   // T104: the cooking memory game (adult woman #1). A DOM overlay over the frozen game (she is in a dialog: talkIdx >= 0, no pause). 12 cards,
-  // tap / click, arrows + Enter / Space / E, pad d-pad + A / Y; Selesai / Esc closes. A match = quest counter +1 (saved at once); a mismatch
-  // flips back after ~1 s. The cards already found (the counter) start open. 6 / 6 = "Supnya siap!" then the overlay closes by itself.
+  // tap / click, arrows + Enter / Space / E, pad d-pad + A / Y; Selesai / Esc closes. T105: THREE rounds, each a fresh deal of 6 pairs with its
+  // own ingredient set; the quest counter counts finished rounds (saved at once). Between rounds "Bagus!" + "Lanjut"; after round 3
+  // "Supnya siap!" and the overlay closes by itself. Selesai keeps the finished rounds; the round in progress starts again next time.
   let memUi = null, memCur = null; // memCur = { flip(i), finish() } of the run that is open now (the overlay is built once)
   function runCooking() {
     return new Promise((resolve) => {
-      if (!memUi) memUi = createMemoryUi(UI_ROOT(), { onFlip: (i) => { if (memCur) memCur.flip(i); }, onClose: () => { if (memCur) memCur.finish(); } });
+      if (!memUi) memUi = createMemoryUi(UI_ROOT(), { onFlip: (i) => { if (memCur) memCur.flip(i); }, onClose: () => { if (memCur) memCur.finish(); }, onNext: () => { if (memCur && memCur.next) memCur.next(); } });
       const goal = QUEST_DEFS.cook.goal;
       const cnt = () => getVillageQuests(progress).quests.cook.count;
-      let memOn = true, hideT = 0, doneT = 0, cursor = 0, poll = 0;
-      const run = createMemory({ seed: 1 + Math.floor(Math.random() * 100000), found: cnt() });
+      let memOn = true, between = false, hideT = 0, doneT = 0, cursor = 0, poll = 0, run = null;
       const onKey = (e) => { if (e.code === "Escape") { e.preventDefault(); e.stopPropagation(); finish(); } };
       function finish() {
-        if (!memOn && !memUi.isOpen()) return;
-        memOn = false; memCur = null;
+        if (!memOn && !between && !memUi.isOpen()) return;
+        memOn = false; between = false; memCur = null;
         clearTimeout(hideT); clearTimeout(doneT); clearInterval(poll);
         window.removeEventListener("keydown", onKey, true);
         setDirCapture(false);
@@ -988,6 +1017,15 @@ async function boot() {
         takeInteractPress(); takeShootPress();
         resolve();
       }
+      function deal() { // a fresh board for the round after the finished ones
+        const round = Math.min(goal - 1, cnt());
+        run = createMemory({ seed: 1 + Math.floor(Math.random() * 100000), round });
+        memOn = true; between = false;
+        memUi.setRound(round + 1, goal, setOfRound(round).name);
+        memUi.setCount(cnt(), goal);
+        memUi.render(run);
+        cursor = 0; memUi.setCursor(cursor);
+      }
       function memFlip(i) {
         if (!memOn) return;
         const r = flipCard(run, i);
@@ -995,34 +1033,41 @@ async function boot() {
         cursor = i; memUi.setCursor(i); // a tap moves the key cursor too
         if (r.result === "flip") sfx.button();
         else if (r.result === "match") {
-          addProgress(getVillageQuests(progress), "cook", 1);
-          saveVillageQuests(progress);
-          refreshQuestHud();
           sfx.gem();
           memUi.sparkle(r.a, r.b);
-          memUi.setCount(run.found, goal);
-          if (memoryDone(run)) { memOn = false; memUi.showDone(); sfx.checkpoint(); doneT = setTimeout(finish, 2400); }
+          if (memoryDone(run)) { // the round is finished: +1 round (saved at once)
+            memOn = false;
+            addProgress(getVillageQuests(progress), "cook", 1);
+            saveVillageQuests(progress);
+            memUi.setCount(cnt(), goal);
+            if (cnt() >= goal) { memUi.showDone(); sfx.checkpoint(); doneT = setTimeout(finish, 2400); }
+            else { between = true; sfx.checkpoint(); doneT = setTimeout(() => { if (between) memUi.showBetween(); }, 700); }
+          }
         } else if (r.result === "mismatch") {
           hideT = setTimeout(() => { hideMismatch(run); memUi.render(run); }, 1000);
         }
         memUi.render(run);
       }
-      memCur = { flip: memFlip, finish };
+      function nextRound() { // "Lanjut"
+        if (!between) return;
+        clearTimeout(doneT);
+        memUi.hideBetween();
+        deal();
+      }
+      memCur = { flip: memFlip, finish, next: nextRound };
       refreshQuestHud(); // hides the list while the overlay is open
-      memUi.open(run.found, goal);
-      memUi.render(run);
-      cursor = Math.max(0, run.cards.findIndex((c) => c.state === "down"));
-      memUi.setCursor(cursor);
+      memUi.open(cnt(), goal);
+      if (cnt() >= goal) { memOn = false; run = createMemory({ round: goal - 1, found: 6 }); memUi.setRound(goal, goal, setOfRound(goal - 1).name); memUi.render(run); memUi.showDone(); doneT = setTimeout(finish, 1800); }
+      else deal();
       setDirCapture(true);
       takeInteractPress(); takeShootPress();
       window.addEventListener("keydown", onKey, true);
       poll = setInterval(() => { // keys / pad: the cursor and the confirm press (the world is frozen meanwhile)
         takeInteractPress(); takeShootPress();
-        if (!memOn) { takeDirPresses(); takeConfirmPress(); return; }
+        if (!memOn) { takeDirPresses(); if (takeConfirmPress() && between && memUi.betweenShown()) nextRound(); return; }
         for (const d of takeDirPresses()) { cursor = moveCursor(cursor, d, memUi.cols()); memUi.setCursor(cursor); }
         if (takeConfirmPress()) memFlip(cursor);
       }, 40);
-      if (memoryDone(run)) { memOn = false; memUi.showDone(); doneT = setTimeout(finish, 1800); }
     });
   }
   // The key-art scene of a talk (T100): same fades as the boss scenes. The world stands still ("paused", no menu) meanwhile.
@@ -1078,7 +1123,7 @@ async function boot() {
     if (!fishRun || fishCatchT > 0) return;
     const r = tapFishing(fishRun, dir);
     fishUi.tapFlash(dir, r.result);
-    if (r.result !== "hit") { sfx.button(); return; } // wrong way / nothing near: a soft blip, no penalty
+    if (r.result !== "hit") { sfx.miss(); return; } // wrong fish / nothing near: the soft flat horn (T105), no penalty
     sfx.hit();
     if (!r.caught) { fishUi.render(fishRun); return; }
     const q = getVillageQuests(progress);
@@ -1101,7 +1146,7 @@ async function boot() {
         if (fishActive()) nextFish(fishRun); else { closeFishing(); return; } // 3 / 3: done, back to the bridge
       }
     }
-    stepFishing(fishRun, dt); // an arrow that slides by unhit just goes away
+    if (stepFishing(fishRun, dt).some((e) => e.type === "pass")) sfx.miss(); // a fish that slides by unhit just goes away (T105: soft horn)
     fishUi.render(fishRun);
   }
   // The state change a finished talk makes (route.after of routeTalk), saved at once.
@@ -1305,7 +1350,7 @@ async function boot() {
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
     if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
-    if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); return; } // paused / menus: the world stands still
+    if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
     { const turned = takeCamTurn(); if (stage.kind === "area") camTurnIn += turned; } // T82: rail stages drop it
     if (state !== "playing") return;
@@ -1323,6 +1368,7 @@ async function boot() {
       if (gateOpenNow && !gateWalked && !busy && talkIdx < 0 && inGateway(pos, stage.areaBounds)) { enterNorthGate(); return; }
     }
     if (villagers) villagers.update(dt, { player: pos, talkIndex: talkIdx, pr: P.radius });
+    updateQuestMarks(); // T105
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
     updateShadow(dt);

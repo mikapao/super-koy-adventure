@@ -34,7 +34,11 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
   // T102: a small bobbing fish badge over the fishing spot on the bridge while the fish quest is active (DOM only: no 3D cost)
   const fishMark = el("div", "fishmark", "\u{1F3A3}");
   fishMark.style.display = "none";
-  hud.append(hearts, gemBox, bossBar, ...treeBars.map((t) => t.b), fishMark, gateHint, pauseBtn);
+  // T105: small bobbing gold stars over the villagers whose quest is waiting (pooled DOM markers like the tree bars; 5 = 4 givers + the elder)
+  const STAR_SVG = '<svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M32 4 L40 24 L61 25 L45 38 L50 59 L32 47 L14 59 L19 38 L3 25 L24 24 Z" fill="#ffd83a" stroke="#fff6dc" stroke-width="4" stroke-linejoin="round"/></svg>';
+  const questMarks = [];
+  for (let i = 0; i < 5; i++) { const m = el("div", "questmark"); m.innerHTML = STAR_SVG; m.style.display = "none"; questMarks.push(m); }
+  hud.append(hearts, gemBox, bossBar, ...treeBars.map((t) => t.b), ...questMarks, fishMark, gateHint, pauseBtn);
   const questList = createQuestList(hud); // T100: the village quest list (hidden until main.js gives it rows)
   hud.style.display = "none";
   root.append(hud);
@@ -107,6 +111,16 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
       gateHint.style.top = `${Math.round(y)}px`;
     },
     hideGateHint() { gateHint.style.display = "none"; },
+    // T105: points = [{ x, y }] screen px of each star's centre (at most 5); the rest of the pool is hidden. setQuestMarks([]) hides all.
+    setQuestMarks(points) {
+      questMarks.forEach((m, i) => {
+        const d = points[i];
+        if (!d) { if (m.style.display !== "none") m.style.display = "none"; return; }
+        m.style.display = "flex";
+        m.style.left = `${Math.round(d.x)}px`;
+        m.style.top = `${Math.round(d.y)}px`;
+      });
+    },
     // T102: screen position of the fishing-spot badge, or null to hide it
     setFishMark(p) { if (!p) { fishMark.style.display = "none"; return; } fishMark.style.display = "flex"; fishMark.style.left = `${Math.round(p.x)}px`; fishMark.style.top = `${Math.round(p.y)}px`; },
     setQuests(rows) { questList.setRows(rows); }, // T100: rows from logic/quests.js questRows(), or null to hide the list

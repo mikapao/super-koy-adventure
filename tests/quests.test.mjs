@@ -14,8 +14,8 @@ function fakeStorage(initial = {}) {
 }
 const thankAll = (q) => { for (const id of QUEST_IDS) { acceptQuest(q, id); completeQuest(q, id); thankQuest(q, id); } };
 
-test("goals: wood 5, fish 3, maths 5, cook 6; givers adult_man, elder_woman, child, adult_woman (copy 1)", () => {
-  assert.deepEqual(QUEST_IDS.map((id) => QUEST_DEFS[id].goal), [5, 3, 5, 6]);
+test("goals: wood 5, fish 3, maths 5, cook 3 (rounds); givers adult_man, elder_woman, child, adult_woman (copy 1)", () => {
+  assert.deepEqual(QUEST_IDS.map((id) => QUEST_DEFS[id].goal), [5, 3, 5, 3]);
   assert.deepEqual(QUEST_IDS.map((id) => QUEST_DEFS[id].giver.type), ["adult_man", "elder_woman", "child", "adult_woman"]);
   assert.equal(questOfGiver("adult_man", 1), "wood");
   assert.equal(questOfGiver("adult_man", 2), null);
@@ -67,7 +67,7 @@ test("completeQuest (dev): from offered or active to a full counter; not before 
   assert.equal(completeQuest(q, "fish"), false);
   acceptQuest(q, "cook"); addProgress(q, "cook", 2);
   assert.equal(completeQuest(q, "cook"), true);
-  assert.equal(q.quests.cook.count, 6);
+  assert.equal(q.quests.cook.count, 3);
 });
 
 test("validateQuests: junk -> notStarted; repairs counts, states and the stage", () => {
@@ -78,6 +78,13 @@ test("validateQuests: junk -> notStarted; repairs counts, states and the stage",
   assert.deepEqual(v.quests.fish, { state: "offered", count: 0 });
   assert.deepEqual(v.quests.maths, { state: "done", count: 5 });
   assert.deepEqual(v.quests.cook, { state: "active", count: 0 });
+  // T105: a save from before the rounds (no v) counted pairs: 6 pairs -> 1 round, fewer -> 0; a v2 save keeps its rounds
+  const old = (cook) => validateQuests({ stage: "questsActive", quests: { cook } }).quests.cook;
+  assert.deepEqual(old({ state: "active", count: 6 }), { state: "active", count: 1 });
+  assert.deepEqual(old({ state: "active", count: 4 }), { state: "active", count: 0 });
+  assert.deepEqual(old({ state: "done", count: 6 }), { state: "done", count: 3 });
+  assert.deepEqual(validateQuests({ v: 2, stage: "questsActive", quests: { cook: { state: "active", count: 2 } } }).quests.cook, { state: "active", count: 2 });
+  assert.equal(createQuests().v, 2);
   // a gate that is "open" without four thanks is downgraded; four thanks with a stage of questsActive become allDone
   const open = { stage: "gateOpen", quests: { wood: { state: "thanked", count: 5 } } };
   assert.equal(validateQuests(open).stage, "questsActive");
@@ -145,7 +152,7 @@ test("questRows: name + counter, tick when thanked, shown after the elder", () =
   const q = createQuests();
   startQuests(q);
   assert.equal(showsList(q), true);
-  assert.deepEqual(questRows(q).map((r) => r.text), ["Kayu 0/5", "Ikan 0/3", "Hitung 0/5", "Masak 0/6"]);
+  assert.deepEqual(questRows(q).map((r) => r.text), ["Kayu 0/5", "Ikan 0/3", "Hitung 0/5", "Masak 0/3"]);
   acceptQuest(q, "wood"); addProgress(q, "wood", 2);
   assert.equal(questRows(q)[0].text, "Kayu 2/5");
   completeQuest(q, "fish");

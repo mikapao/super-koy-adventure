@@ -1,7 +1,7 @@
 // T104: the cooking memory card game logic and its quest counter. Run: node --test tests/memory-cards.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAIRS, INGREDIENTS, createMemory, flipCard, hideMismatch, isDone, moveCursor } from "../src/logic/memoryCards.js";
+import { PAIRS, INGREDIENTS, ROUNDS, SETS, setOfRound, createMemory, flipCard, hideMismatch, isDone, moveCursor } from "../src/logic/memoryCards.js";
 import { createQuests, startQuests, acceptQuest, addProgress, thankQuest, validateQuests, routeTalk } from "../src/logic/quests.js";
 
 const where = (run, kind) => run.cards.map((c, i) => (c.kind === kind ? i : -1)).filter((i) => i >= 0);
@@ -63,17 +63,30 @@ test("cursor stays in the grid (4 and 3 columns)", () => {
   assert.equal(moveCursor(4, "right", 3), 5);
 });
 
-test("cook quest counter: each pair +1 (saved shape), 6 = done, thanked after", () => {
+test("3 rounds: each round has its own set of 6 different ingredients and a fresh deal", () => {
+  assert.equal(ROUNDS, 3);
+  assert.equal(SETS.length, 3);
+  const seen = new Set();
+  for (const set of SETS) { assert.equal(set.items.length, PAIRS); for (const it of set.items) { assert.ok(!seen.has(it.id)); seen.add(it.id); } }
+  assert.equal(setOfRound(0), SETS[0]); assert.equal(setOfRound(2), SETS[2]); assert.equal(setOfRound(9), SETS[2]); assert.equal(setOfRound(-1), SETS[0]);
+  assert.equal(createMemory({ seed: 1, round: 2 }).round, 2);
+  assert.equal(createMemory({ seed: 1 }).round, 0);
+  assert.notDeepEqual(createMemory({ seed: 1 }).cards.map((c) => c.kind), createMemory({ seed: 2 }).cards.map((c) => c.kind));
+});
+
+test("cook quest counter counts ROUNDS: 3 rounds = done, thanked after", () => {
   const q = createQuests(); startQuests(q);
   assert.equal(routeTalk(q, "adult_woman", 1).kind, "giver-offer");
   acceptQuest(q, "cook");
   assert.equal(routeTalk(q, "adult_woman", 1).kind, "giver-progress");
-  for (let i = 0; i < 3; i++) addProgress(q, "cook", 1);
+  addProgress(q, "cook", 1);
   const back = validateQuests(JSON.parse(JSON.stringify(q)));
-  assert.equal(back.quests.cook.count, 3);
+  assert.equal(back.quests.cook.count, 1);
   assert.equal(back.quests.cook.state, "active");
-  assert.equal(createMemory({ found: back.quests.cook.count }).found, 3);
-  for (let i = 0; i < 3; i++) addProgress(q, "cook", 1);
+  assert.equal(createMemory({ found: 0, round: back.quests.cook.count }).round, 1, "the next round after the saved ones");
+  addProgress(q, "cook", 1);
+  assert.equal(q.quests.cook.state, "active");
+  addProgress(q, "cook", 1);
   assert.equal(q.quests.cook.state, "done");
   assert.equal(routeTalk(q, "adult_woman", 1).kind, "giver-done");
   assert.equal(thankQuest(q, "cook"), true);

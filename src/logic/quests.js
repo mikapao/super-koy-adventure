@@ -9,26 +9,30 @@ export const QUEST_DEFS = {
   wood:  { name: "Kayu",   icon: "\u{1FAB5}", goal: 5, giver: { type: "adult_man", copy: 1 } },
   fish:  { name: "Ikan",   icon: "\u{1F41F}", goal: 3, giver: { type: "elder_woman", copy: 1 } },
   maths: { name: "Hitung", icon: "\u{1F522}", goal: 5, giver: { type: "child", copy: 1 } },
-  cook:  { name: "Masak",  icon: "\u{1F372}", goal: 6, giver: { type: "adult_woman", copy: 1 } },
+  cook:  { name: "Masak",  icon: "\u{1F372}", goal: 3, giver: { type: "adult_woman", copy: 1 } },
 };
 export const ELDER = { type: "elder_man", copy: 1 };
 export const QUEST_STATES = ["locked", "offered", "active", "done", "thanked"];
 export const QUEST_STAGES = ["notStarted", "questsActive", "allDone", "gateOpen"];
 
+// T105: v 2 = the cook counter counts memory ROUNDS (goal 3); a save without v counted pairs (0..6): 6 pairs -> 1 round, fewer -> 0.
+export const SAVE_VERSION = 2;
 export function createQuests() {
-  return { stage: "notStarted", quests: Object.fromEntries(QUEST_IDS.map((id) => [id, { state: "locked", count: 0 }])) };
+  return { v: SAVE_VERSION, stage: "notStarted", quests: Object.fromEntries(QUEST_IDS.map((id) => [id, { state: "locked", count: 0 }])) };
 }
 
 // Any value -> a consistent quest state (unknown / broken -> notStarted). Never throws; returns a new object.
 export function validateQuests(raw) {
   const out = createQuests();
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !QUEST_STAGES.includes(raw.stage) || raw.stage === "notStarted") return out;
+  const oldCook = raw.v !== SAVE_VERSION; // T105
   const src = raw.quests && typeof raw.quests === "object" ? raw.quests : {};
   for (const id of QUEST_IDS) {
     const q = src[id], goal = QUEST_DEFS[id].goal;
     let state = q && QUEST_STATES.includes(q.state) ? q.state : "offered";
     if (state === "locked") state = "offered"; // the stage is running: nothing is locked any more
-    let count = q && Number.isInteger(q.count) ? Math.max(0, Math.min(goal, q.count)) : 0;
+    let count = q && Number.isInteger(q.count) ? Math.max(0, Math.min(id === "cook" && oldCook ? 6 : goal, q.count)) : 0;
+    if (oldCook && id === "cook" && state !== "done" && state !== "thanked") count = count >= 6 ? 1 : 0;
     if (state === "done" || state === "thanked") count = goal;
     else if (count >= goal) state = "done"; // a full counter is a finished task
     out.quests[id] = { state, count };

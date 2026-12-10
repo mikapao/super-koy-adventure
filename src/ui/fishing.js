@@ -12,6 +12,12 @@ const RING_X = 14; // % of the lane width where the ring centre is
 export function arrowSvg(dir, size = 52) {
   return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" style="transform:rotate(${ARROW_ROT[dir] || 0}deg);filter:drop-shadow(0 2px 2px rgba(80,40,0,.45))"><path d="${ARROW_PATH}" fill="#fff6dc" stroke="#b9801c" stroke-width="4" stroke-linejoin="round"/></svg>`;
 }
+// T105: the lane and the buttons show a little fish whose NOSE points the arrow's way (the picture faces left; up / down turn it, right mirrors it
+// so the belly stays down). The old arrow stays exported for anyone who wants it.
+const FISH_XFORM = { left: "", up: "rotate(90deg)", down: "rotate(-90deg)", right: "scaleX(-1)" };
+export function fishIcon(dir, size = 64) {
+  return `<svg viewBox="0 0 96 64" width="${size}" height="${Math.round(size * 2 / 3)}" aria-hidden="true" style="transform:${FISH_XFORM[dir] || ""};filter:drop-shadow(0 2px 2px rgba(80,40,0,.45))"><path d="M6 32 Q28 4 62 14 Q80 20 90 32 Q80 44 62 50 Q28 60 6 32 Z" fill="#ffb347" stroke="#b9601c" stroke-width="4" stroke-linejoin="round"/><path d="M80 32 L96 14 L96 50 Z" fill="#ff8c42" stroke="#b9601c" stroke-width="4" stroke-linejoin="round"/><circle cx="24" cy="27" r="5" fill="#3a1a00"/><circle cx="25.5" cy="25.5" r="1.8" fill="#fff"/><path d="M42 20 Q48 32 42 44" fill="none" stroke="#b9601c" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+}
 export const FISH_SVG = '<svg viewBox="0 0 96 64" width="150" height="100" aria-hidden="true" style="filter:drop-shadow(0 3px 3px rgba(60,30,0,.4))"><path d="M6 32 Q28 4 62 14 Q80 20 90 32 Q80 44 62 50 Q28 60 6 32 Z" fill="#ffb347" stroke="#b9601c" stroke-width="3" stroke-linejoin="round"/><path d="M80 32 L96 14 L96 50 Z" fill="#ff8c42" stroke="#b9601c" stroke-width="3" stroke-linejoin="round"/><circle cx="26" cy="27" r="4.5" fill="#3a1a00"/><circle cx="27.5" cy="25.5" r="1.5" fill="#fff"/><path d="M40 20 Q46 32 40 44" fill="none" stroke="#b9601c" stroke-width="3" stroke-linecap="round"/><path d="M12 36 Q18 40 24 37" fill="none" stroke="#b9601c" stroke-width="2.5" stroke-linecap="round"/></svg>';
 
 export function createFishingUi(parent, { onTap = () => {}, onClose = () => {} } = {}) {
@@ -49,7 +55,7 @@ export function createFishingUi(parent, { onTap = () => {}, onClose = () => {} }
     const b = el("button", "fi-btn");
     b.dataset.dir = dir;
     b.setAttribute("aria-label", dir);
-    b.innerHTML = arrowSvg(dir, 56);
+    b.innerHTML = fishIcon(dir, 62); // T105: the same fish as in the lane
     b.addEventListener("pointerdown", (e) => { e.preventDefault(); onTap(dir); });
     b.addEventListener("keydown", (e) => e.preventDefault()); // keys are read by core/input.js, not by a focused button
     btns[dir] = b;
@@ -87,7 +93,7 @@ export function createFishingUi(parent, { onTap = () => {}, onClose = () => {} }
       for (const a of f.arrows) {
         live.add(a.id);
         let e = arrowEls.get(a.id);
-        if (!e) { e = el("div", "fi-arrow"); e.innerHTML = arrowSvg(a.dir, 52); arrowEls.set(a.id, e); lane.append(e); }
+        if (!e) { e = el("div", "fi-arrow"); e.innerHTML = fishIcon(a.dir, 66); arrowEls.set(a.id, e); lane.append(e); }
         const p = arrowPos(f, a);
         e.style.left = `${RING_X + p * (100 - RING_X - 6)}%`;
         e.style.opacity = a.state === "hit" ? "0" : String(Math.max(0, Math.min(1, 1 + p * 2.2)));

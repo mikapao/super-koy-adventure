@@ -2,14 +2,35 @@
 // open (+1 for the quest, main.js saves it), a mismatch stays face up until the caller calls hideMismatch() (the UI waits ~1 s), then both flip
 // back. No third flip while two are open. No move limit, no timer, nothing is ever lost.
 export const PAIRS = 6;
-export const INGREDIENTS = [
-  { id: "carrot", emoji: "\u{1F955}", name: "Wortel" },
-  { id: "potato", emoji: "\u{1F954}", name: "Kentang" },
-  { id: "onion", emoji: "\u{1F9C5}", name: "Bawang" },
-  { id: "mushroom", emoji: "\u{1F344}", name: "Jamur" },
-  { id: "fish", emoji: "\u{1F41F}", name: "Ikan" },
-  { id: "bread", emoji: "\u{1F35E}", name: "Roti" },
+export const ROUNDS = 3; // T105: the cook quest = 3 rounds, each a fresh deal of 6 pairs (a different ingredient set per round)
+export const SETS = [
+  { name: "Sup sayur", items: [
+    { id: "carrot", emoji: "\u{1F955}", name: "Wortel" },
+    { id: "potato", emoji: "\u{1F954}", name: "Kentang" },
+    { id: "onion", emoji: "\u{1F9C5}", name: "Bawang" },
+    { id: "mushroom", emoji: "\u{1F344}", name: "Jamur" },
+    { id: "fish", emoji: "\u{1F41F}", name: "Ikan" },
+    { id: "bread", emoji: "\u{1F35E}", name: "Roti" },
+  ] },
+  { name: "Roti dan kue", items: [
+    { id: "egg", emoji: "\u{1F95A}", name: "Telur" },
+    { id: "milk", emoji: "\u{1F95B}", name: "Susu" },
+    { id: "croissant", emoji: "\u{1F950}", name: "Croissant" },
+    { id: "baguette", emoji: "\u{1F956}", name: "Roti panjang" },
+    { id: "cookie", emoji: "\u{1F36A}", name: "Kue kering" },
+    { id: "cupcake", emoji: "\u{1F9C1}", name: "Kue mangkuk" },
+  ] },
+  { name: "Buah dan kue manis", items: [
+    { id: "apple", emoji: "\u{1F34E}", name: "Apel" },
+    { id: "banana", emoji: "\u{1F34C}", name: "Pisang" },
+    { id: "strawberry", emoji: "\u{1F353}", name: "Stroberi" },
+    { id: "grapes", emoji: "\u{1F347}", name: "Anggur" },
+    { id: "orange", emoji: "\u{1F34A}", name: "Jeruk" },
+    { id: "cake", emoji: "\u{1F370}", name: "Kue" },
+  ] },
 ];
+export const INGREDIENTS = SETS[0].items; // round 1
+export const setOfRound = (round) => SETS[Math.max(0, Math.min(ROUNDS - 1, Number.isInteger(round) ? round : 0))];
 
 export function rng(seed) { // mulberry32: the same seed gives the same deal
   let s = (seed >>> 0) || 1;
@@ -22,16 +43,16 @@ export function rng(seed) { // mulberry32: the same seed gives the same deal
   };
 }
 
-// A new board. `found` pairs (0..6, from the saved quest counter) start open; the rest are face down.
+// A new board for ingredient set `round` (0..2). `found` pairs (0..6) start open (T105: the saved counter is rounds now, so main.js passes 0); the rest are face down.
 // cards: [{ kind: ingredient index 0..5, state: "down" | "up" | "matched" }]; open = indexes of the face-up unmatched cards (0..2).
-export function createMemory({ seed = 1, found = 0 } = {}) {
+export function createMemory({ seed = 1, found = 0, round = 0 } = {}) {
   const r = rng(seed);
   const kinds = [];
   for (let i = 0; i < PAIRS; i++) kinds.push(i, i);
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.min(i, Math.floor(r() * (i + 1))); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   const n = Math.max(0, Math.min(PAIRS, Number.isInteger(found) ? found : 0));
   const cards = kinds.map((kind) => ({ kind, state: kind < n ? "matched" : "down" }));
-  return { cards, open: [], found: n, mismatch: false };
+  return { cards, open: [], found: n, mismatch: false, round: Math.max(0, Math.min(ROUNDS - 1, Number.isInteger(round) ? round : 0)) };
 }
 
 export const isDone = (run) => run.found >= PAIRS;
