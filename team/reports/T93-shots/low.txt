@@ -1,0 +1,97 @@
+{
+ "gfx": "low",
+ "shots": {
+  "spawn": {
+   "fps": 5,
+   "drawCalls": 49,
+   "tris": 58554,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "plaza": {
+   "fps": 5,
+   "drawCalls": 49,
+   "tris": 58554,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "3-reference": {
+   "fps": 5,
+   "drawCalls": 49,
+   "tris": 58554,
+   "meshes": 49,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "4-bridge-arch": {
+   "fps": 6,
+   "drawCalls": 16,
+   "tris": 49261,
+   "meshes": 16,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "4b-bridge-arch-far": {
+   "fps": 7,
+   "drawCalls": 17,
+   "tris": 49421,
+   "meshes": 17,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "5-palisade": {
+   "fps": 7,
+   "drawCalls": 16,
+   "tris": 49261,
+   "meshes": 16,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "5b-palisade-gate": {
+   "fps": 7,
+   "drawCalls": 17,
+   "tris": 49421,
+   "meshes": 17,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "6-fence": {
+   "fps": 8,
+   "drawCalls": 11,
+   "tris": 33329,
+   "meshes": 11,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "6b-fence-far": {
+   "fps": 8,
+   "drawCalls": 11,
+   "tris": 33329,
+   "meshes": 11,
+   "materials": 21,
+   "totalTris": 58554
+  },
+  "7-bridge-planks": {
+   "fps": 6,
+   "drawCalls": 13,
+   "tris": 38685,
+   "meshes": 13,
+   "materials": 21,
+   "totalTris": 58554
+  }
+ },
+ "casters": "",
+ "frameMs": {
+  "spawn": {
+   "mean": 209.5,
+   "median": 200,
+   "n": 28
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 18,
+ "playFrame": 16
+}
+["log: [Super Koy] t=703ms start: loading","log: [Super Koy] shaders warmed: 350 checks in 1876 ms","log: [Super Koy] t=3223ms start: ready","log: [Super Koy] t=3955ms start: fade in done"]

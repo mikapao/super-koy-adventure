@@ -25,7 +25,7 @@ const join = (a, b) => { // append buffer b to a copy of a
   return { positions: a.positions.concat(b.positions), normals: a.normals.concat(b.normals), colors: a.colors.concat(b.colors), indices: a.indices.concat(b.indices.map((i) => i + k0)) };
 };
 
-// area = assembleArea(...) output; mats = createVillageMaterials(scene). Returns { meshes, tris, geo }.
+// area = assembleArea(...) output; mats = createVillageMaterials(scene). Returns { meshes, tris, geo, wood } (wood = a buffer, not a mesh).
 export function buildProps(scene, mats, area) {
   const geo = areaPropsGeometry(area, { pools: areaGlowPools(area) }); // T91: the lamp pools tint the paths
   const meshes = [
@@ -33,5 +33,5 @@ export function buildProps(scene, mats, area) {
     meshOf(scene, "village-props-snow", join(geo.props.snow, geo.paths.snow), mats.snow, { receive: false, track: false }),
     meshOf(scene, "village-props-emissive", geo.props.emissive, mats.emissive, { receive: false, track: false }),
   ];
-  return { meshes, tris: geo.tris, geo };
+  return { meshes, tris: geo.tris, geo, wood: geo.props.wood }; // T93: the arch timber (geo.props.wood) is merged into the one village-wood mesh by greybox.js
 }

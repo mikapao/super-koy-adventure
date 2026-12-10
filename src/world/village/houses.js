@@ -9,13 +9,29 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { seeThrough, shadowReceiver } from "../pieces.js";
 import { houseGeometry } from "./houseGeo.js";
+import { buildPaintedWood } from "./woodTex.js"; // T93
 
 // T92: the cabin / hall roof snow is modelled white (#F4F9FF); at dusk it is dusk blue-white (#B8CBE6 lit), so its vertex colours are scaled by
 // #B8CBE6 / #F4F9FF when a mesh is built (the geometry and its tests stay as they were).
 export const DUSK_SNOW = [0.75, 0.82, 0.9];
 export const duskSnow = (colors) => { const o = new Array(colors.length); for (let i = 0; i < colors.length; i += 4) { o[i] = colors[i] * DUSK_SNOW[0]; o[i + 1] = colors[i + 1] * DUSK_SNOW[1]; o[i + 2] = colors[i + 2] * DUSK_SNOW[2]; o[i + 3] = colors[i + 3]; } return o; };
+
+// T93: matVillageWood = the opaque look (white diffuse, same emissive) with the painted wood texture as a multiplier on the vertex colours.
+// The texture is generated in code (woodTex.js), 256 x 256, tileable; the material is made once with the light plugin and never cloned.
+function makeWood(scene, make) {
+  const img = buildPaintedWood(256);
+  const tex = RawTexture.CreateRGBATexture(img.data, img.size, img.size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.name = "villageWoodTex";
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
+  const m = make("matVillageWood", Color3.White(), new Color3(0.4, 0.4, 0.44));
+  m.diffuseTexture = tex;
+  return m;
+}
 
 export function createVillageMaterials(scene) {
   const make = (name, diffuse, emissive) => {
@@ -29,6 +45,7 @@ export function createVillageMaterials(scene) {
   return {
     opaque: make("matVillageOpaque", Color3.White(), new Color3(0.4, 0.4, 0.44)),
     snow: make("matVillageSnow", Color3.White(), new Color3(0.44, 0.47, 0.55)),
+    wood: makeWood(scene, make),
     emissive: make("matVillageEmissive", new Color3(0.25, 0.2, 0.1), new Color3(1.6, 1.05, 0.38)), // T91: #FFB340 glow, brighter than 1 so the dusk windows, lanterns and embers burn (vertex colours dim it)
   };
 }

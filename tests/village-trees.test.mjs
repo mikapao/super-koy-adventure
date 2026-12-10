@@ -58,13 +58,13 @@ test("pines: all merged, two buffers, about 11k triangles", () => {
 
 test("palisade: pointed stakes 1.8..2.4 m, open at the bridge and the gate, stays outside r 30, valid buffers", () => {
   const p = palisadeGeometry({ R: 32, bridgeAngle: Math.PI, gateAngle: 0 });
-  bufOk(p.opaque); bufOk(p.snow);
+  bufOk(p.opaque); bufOk(p.snow); bufOk(p.wood); // T93: the stakes and rails are in p.wood
   assert.ok(p.stakes > 300 && p.stones > 10 && p.drifts > 40, JSON.stringify([p.stakes, p.stones, p.drifts]));
-  const ys = p.opaque.positions.filter((_, i) => i % 3 === 1);
+  const ys = p.wood.positions.filter((_, i) => i % 3 === 1);
   assert.ok(Math.max(...ys) <= 2.4 + 0.2, `tallest ${Math.max(...ys)}`); // a 2.4 m stake leans up to 3 degrees
   assert.ok(Math.max(...ys) >= 1.8);
   assert.ok(Math.max(...p.snow.positions.filter((_, i) => i % 3 === 1)) <= 0.95);
-  for (const g of [p.opaque, p.snow]) for (let i = 0; i < g.positions.length; i += 3) {
+  for (const g of [p.opaque, p.snow, p.wood]) for (let i = 0; i < g.positions.length; i += 3) {
     const x = g.positions[i], z = g.positions[i + 2], r = Math.hypot(x, z);
     assert.ok(r > 30, `r ${r}`);
     const a = Math.atan2(x, z);

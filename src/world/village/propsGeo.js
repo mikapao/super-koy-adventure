@@ -17,8 +17,8 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const C = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, hex(v)]));
 
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
-export const newAcc = () => ({ opaque: newBuf(), snow: newBuf(), emissive: newBuf() });
-export const trisOf = (a) => (a.opaque.indices.length + a.snow.indices.length + a.emissive.indices.length) / 3;
+export const newAcc = () => ({ opaque: newBuf(), snow: newBuf(), emissive: newBuf(), wood: newBuf() }); // T93: wood = the painted-wood timber of the arches (woodTex.js UVs, matVillageWood)
+export const trisOf = (a) => (a.opaque.indices.length + a.snow.indices.length + a.emissive.indices.length + a.wood.indices.length) / 3;
 
 // One flat triangle, its normal toward `hint` (Babylon is left-handed: front faces go out as p0, p2, p1, as in terrainGeo.js).
 function tri(g, p0, p1, p2, col, hint) {
@@ -241,14 +241,14 @@ export function addBridgeArch(acc, at) {
   const { halfSpan: s, post, height: h } = BRIDGE_ARCH;
   for (const sx of [-1, 1]) {
     k.put("opaque", box(sx * s, 0.15, 0, post + 0.28, 0.3, post + 0.28), C.stoneDark, { top: C.stone });
-    k.put("opaque", box(sx * s, 0.3 + (h - 0.3) / 2, 0, post, h - 0.3, post), C.wood);
+    k.put("wood", box(sx * s, 0.3 + (h - 0.3) / 2, 0, post, h - 0.3, post), C.wood);
     k.put("snow", box(sx * s, h + 0.07, 0, post + 0.2, 0.14, post + 0.2), C.snow);
     // knee braces (parallelograms in the x-y plane)
     const bx = sx * s, dir = -sx;
-    k.put("opaque", prism([[bx, h - 1.15], [bx, h - 0.6], [bx + dir * 0.95, h - 0.1], [bx + dir * 0.95, h - 0.65]].map(([x, y]) => [x, y]), -0.1, 0.1), C.woodDark);
+    k.put("wood", prism([[bx, h - 1.15], [bx, h - 0.6], [bx + dir * 0.95, h - 0.1], [bx + dir * 0.95, h - 0.65]].map(([x, y]) => [x, y]), -0.1, 0.1), C.woodDark);
   }
-  k.put("opaque", box(0, h + 0.2, 0, s * 2 + 0.9, 0.5, 0.52), C.woodDark);                            // the beam
-  k.put("opaque", box(0, h + 0.62, 0, s * 2 + 0.2, 0.34, 0.42), C.wood);                              // upper beam
+  k.put("wood", box(0, h + 0.2, 0, s * 2 + 0.9, 0.5, 0.52), C.woodDark);                            // the beam
+  k.put("wood", box(0, h + 0.62, 0, s * 2 + 0.2, 0.34, 0.42), C.wood);                              // upper beam
   k.put("snow", box(0, h + 0.88, 0, s * 2 + 0.6, 0.18, 0.7), C.snow);                                 // snow cap
   k.put("emissive", box(0, h - 0.35, 0, 0.18, 0.26, 0.18, 0, true), C.glow);                          // lantern in the middle
   k.put("opaque", box(0, h - 0.07, 0, 0.03, 0.3, 0.03), C.iron);
@@ -268,15 +268,15 @@ export function addGateArch(acc, at, R = 32) {
     k.put("snow", box(sx * 2.8, py + 0.1, t0, 1.5, 0.2, 1.5), C.snow);
     k.put("emissive", box(sx * 2.8, 2.9, t0 - 0.86, 0.2, 0.3, 0.14, 0, true), C.glow);               // lanterns on the village face
   }
-  k.put("opaque", box(0, 4.6, t0, 7.0, 1.0, 1.4), C.woodDark);                                         // lintel beam
+  k.put("wood", box(0, 4.6, t0, 7.0, 1.0, 1.4), C.woodDark);                                         // lintel beam
   k.put("opaque", prism([[-3.9, 5.1], [3.9, 5.1], [0, 6.2]], t0 - 0.8, t0 + 0.8), C.roof);            // gable above it
   k.put("snow", prism([[-3.6, 5.28], [3.6, 5.28], [0, 6.36]], t0 - 0.86, t0 + 0.86), C.snow);
   for (const sx of [-1, 1]) {
-    k.put("opaque", box(sx * 1.05, 1.5, R + 0.3, 2.05, 3.0, 0.3), C.wood);                              // door leaves
+    k.put("wood", box(sx * 1.05, 1.5, R + 0.3, 2.05, 3.0, 0.3), C.wood);                              // door leaves
     k.put("opaque", box(sx * 1.05, 1.0, R + 0.12, 1.95, 0.12, 0.06), C.iron);
     k.put("opaque", box(sx * 1.05, 2.1, R + 0.12, 1.95, 0.12, 0.06), C.iron);
   }
-  k.put("opaque", box(0, 3.55, R + 0.3, 4.2, 1.1, 0.3), C.woodDark);                                   // timber above the doors
+  k.put("wood", box(0, 3.55, R + 0.3, 4.2, 1.1, 0.3), C.woodDark);                                   // timber above the doors
   k.put("opaque", box(0, 1.5, R + 0.1, 0.1, 3.0, 0.1), C.iron);                                        // the seam
 }
 

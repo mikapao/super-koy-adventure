@@ -53,15 +53,15 @@ function box(g, { x, y, z, w, h, d, yaw }, col) {
   face(P(-hw, -hh, -hd), P(-hw, hh, -hd), P(-hw, hh, hd), P(-hw, -hh, hd), 0.9);
 }
 // A post-and-rail fence section from (x0, z0) to (x1, z1): a post every ~1.2 m (1.0 m high), two rails. 12 triangles per piece (10 with no bottom).
-export function addFence(rock, snow, a, b, y = 0) {
+export function addFence(rock, snow, a, b, y = 0, timber = rock) { // T93: timber = the buffer for the posts and rails (the painted wood; default: rock)
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), n = Math.max(2, Math.round(len / 1.2));
   const wood = hex(GROUND.wood), dark = hex(GROUND.woodDark), white = hex(COL.snow);
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = a[0] + dx * t, z = a[1] + dz * t;
-    box(rock, { x, y: y + 0.5, z, w: 0.14, h: 1.0, d: 0.14, yaw }, i % 2 ? wood : dark);
+    box(timber, { x, y: y + 0.5, z, w: 0.14, h: 1.0, d: 0.14, yaw }, i % 2 ? wood : dark);
     box(snow, { x, y: y + 1.03, z, w: 0.18, h: 0.06, d: 0.18, yaw }, white);
   }
-  for (const [ry, rh] of [[0.78, 0.09], [0.45, 0.09]]) box(rock, { x: (a[0] + b[0]) / 2, y: y + ry, z: (a[1] + b[1]) / 2, w: len, h: rh, d: 0.07, yaw }, wood);
+  for (const [ry, rh] of [[0.78, 0.09], [0.45, 0.09]]) box(timber, { x: (a[0] + b[0]) / 2, y: y + ry, z: (a[1] + b[1]) / 2, w: len, h: rh, d: 0.07, yaw }, wood);
 }
 
 // One dry grass tuft: a tall and two short 3-sided blades (9 triangles), leaning a little.
@@ -78,7 +78,7 @@ export function addTuft(g, x, y, z, rnd) {
 
 // Everything: { rock, snow, tris, boulders, fences, tufts, items } for the bridge frame (bridgeAngle) and the clearing rect.
 export function groundGeometry({ bridgeAngle = Math.PI, clearing = null, riverX = 133 } = {}) {
-  const rock = newBuf(), snow = newBuf(), rnd = rng(SEED + 301);
+  const rock = newBuf(), snow = newBuf(), wood = newBuf(), rnd = rng(SEED + 301);
   const items = { boulders: [], fences: [], tufts: [] };
   // -- river boulders on both banks (never within 9 m of the bridge line) --
   for (const side of [-1, 1]) {
@@ -98,7 +98,7 @@ export function groundGeometry({ bridgeAngle = Math.PI, clearing = null, riverX 
     const sections = [[lat0 - edge, t0 + 5.2, t0 + 8.9], [lat1 + edge, t0 + 0.6, t0 + 4.3]];
     for (const [lat, ta, tb] of sections) {
       const p = at(lat, ta), q = at(lat, tb);
-      addFence(rock, snow, p, q, 0);
+      addFence(rock, snow, p, q, 0, wood);
       items.fences.push({ from: p, to: q });
     }
     for (const [lat, t, r] of [[lat0 - 0.9, t0 + 3.2, 0.75], [lat1 + 1.0, t0 + 6.6, 0.65], [lat0 - 0.7, t0 + 10.2, 0.55], [lat1 + 0.8, t0 + 9.8, 0.8]]) {
@@ -116,5 +116,5 @@ export function groundGeometry({ bridgeAngle = Math.PI, clearing = null, riverX 
       addTuft(rock, p[0], terrainHeight(p[0], p[1]) - 0.02, p[1], rnd); items.tufts.push({ x: p[0], z: p[1] });
     }
   }
-  return { rock, snow, tris: (rock.indices.length + snow.indices.length) / 3, ...items };
+  return { rock, snow, wood, tris: (rock.indices.length + snow.indices.length + wood.indices.length) / 3, ...items };
 }

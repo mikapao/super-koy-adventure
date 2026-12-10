@@ -195,3 +195,5 @@
 | 2026-12-10 | T91 review 1: back for pass 2 (dusk too light, shadow smudges) | ~12% | ~20% |
 | 2026-12-10 | T91 pass 2 PASS; commit; T92 next | ~25% | ~22% |
 | 2026-12-10 | T92 reviewed PASS; commit | ~30% | ~24% |
+| 2026-12-10 | T93 Coder (Sonnet) start (painted wood + snowfall) | ~31% | ~24% |
+| 2026-12-10 | T93 reviewed PASS; commit | ~36% | ~26% |

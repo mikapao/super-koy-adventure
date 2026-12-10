@@ -14,6 +14,8 @@ import { bridgeGeometry } from "./bridgeGeo.js"; // T89: the arched plank bridge
 import { palisadeGeometry } from "./palisadeGeo.js"; // T87
 import { areaGlowPools } from "./glow.js"; // T91
 import { buildEnvironment } from "./environment.js"; // T86: terrain, river, bluffs, mountains, sky
+import { woodUVs } from "./woodTex.js"; // T93: painted wood UVs
+import { buildSnowfall } from "./snowfall.js"; // T93: gentle looping snowfall
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
@@ -60,6 +62,7 @@ function meshOf(scene, name, g, mat, receive = true) {
   const mesh = new Mesh(name, scene);
   const vd = new VertexData();
   vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  if (g.uvs) vd.uvs = g.uvs; // T93: the wood mesh
   vd.applyToMesh(mesh);
   mesh.material = mat;
   mesh.metadata = { track: true }; // Mikoy's blob shadow ray hits it (the fixed camera does not use rays)
@@ -97,7 +100,7 @@ export function buildGreybox(scene, area) {
 
   // -- T89: the arched plank bridge (planks, stringers, posts, rails; snow on the rails and posts) merged into the same two meshes --
   const bg = area.bridge, pools = areaGlowPools(area); // T91: warm light pools (lamps, hall door, hearth, bridge arch)
-  const bridge = bridgeGeometry({ angle: bAngle, tNear: R, ...bg, pools });
+  const bridge = bridgeGeometry({ angle: bAngle, tNear: R, ...bg, pools, splitWood: true }); // T93: planks, stringers, posts, rails -> the wood buffer
   for (const [src, dst] of [[bridge.opaque, build], [bridge.snow, pal.snow]]) {
     const k0 = dst.positions.length / 3;
     for (const key of ["positions", "normals", "colors"]) for (const v of src[key]) dst[key].push(v);
@@ -117,11 +120,22 @@ export function buildGreybox(scene, area) {
   // T92: the sun gets a cool specular (#88B8E0) for the river glint; only the water material has a specular colour in the village. Restored on dispose.
   const sun = scene.getLightByName("sun"), sunSpec = sun ? sun.specular.clone() : null;
   if (sun) sun.specular = Color3.FromHexString("#88B8E0");
-  const mats = [vm.opaque, vm.snow, vm.emissive, ...env.materials];
-  meshes.push(...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes);
+  // T93: ONE painted-wood mesh (matVillageWood): palisade stakes + rails, bridge timber, both arches' timber, the clearing's rail fences
+  const wood = newGeo();
+  for (const src of [pal.wood, bridge.wood, props.wood, env.wood]) {
+    const k0 = wood.positions.length / 3;
+    for (const key of ["positions", "normals", "colors"]) for (const v of src[key]) wood[key].push(v);
+    for (const i of src.indices) wood.indices.push(i + k0);
+  }
+  wood.uvs = woodUVs(wood);
+  const woodMesh = meshOf(scene, "village-wood", wood, vm.wood);
+  const snowfall = buildSnowfall(scene); // T93: its material is made here, before warmShaders
+  const woodTex = vm.wood.diffuseTexture;
+  const mats = [vm.opaque, vm.snow, vm.emissive, vm.wood, ...env.materials, snowfall.material];
+  meshes.push(woodMesh, ...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes, ...snowfall.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
     meshes, materials: mats, tris, env, props,
-    dispose() { if (sun && sunSpec) sun.specular = sunSpec; meshes.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); },
+    dispose() { if (sun && sunSpec) sun.specular = sunSpec; snowfall.dispose(); meshes.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); if (woodTex) woodTex.dispose(); },
   };
 }

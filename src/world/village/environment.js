@@ -72,7 +72,8 @@ export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle
 
   const tris = terrain.tris + river.tris + cliffs.tris + peaks.tris + sky.tris + pines.tris + ground2.tris;
   return {
-    meshes, materials: [skyMat, waterMat], tris,
+    meshes, materials: [skyMat, waterMat], tris, wood: ground2.wood, // T93: the rail fences' timber, merged into the village-wood mesh by greybox.js
+
     geo: { terrain: terrain.tris, river: river.tris, cliffs: cliffs.tris, mountains: peaks.tris, ground: ground2.tris, sky: sky.tris, pines: pines.tris, pineCount: pines.count },
     dispose() { meshes.forEach((m) => m.dispose()); skyMat.dispose(); waterMat.dispose(); },
   };

@@ -1,6 +1,7 @@
 // T87: pure geometry (no Babylon, no DOM) of the village perimeter (V4b): a palisade of pointed timber stakes in clusters (1.8..2.4 m,
 // tilted up to 3 degrees), low stone wall sections along the outside foot and mounded snowdrifts banked inside and out. Visual only
-// (the walking edge is clampToArea in area.js). Open at the bridge mouth and at the north gate. { opaque, snow, tris }, flat shaded.
+// (the walking edge is clampToArea in area.js). Open at the bridge mouth and at the north gate. { opaque, snow, wood, tris }, flat shaded.
+// T93: the stakes and their rails are in `wood` (painted wood texture, UVs from woodTex.js); the stone and curb stay in `opaque`.
 import { SEED, rng, hex } from "./terrainGeo.js";
 
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
@@ -70,9 +71,9 @@ function mound(g, a, r, rx, rz, h, col) {
   }
 }
 
-// R = the village radius (32). `bridgeAngle` and `gateAngle` in radians. Returns { opaque, snow, tris, stakes, stones, drifts }.
+// R = the village radius (32). `bridgeAngle` and `gateAngle` in radians. Returns { opaque, snow, wood, tris, stakes, stones, drifts }.
 export function palisadeGeometry({ R = 32, bridgeAngle = Math.PI, gateAngle = 0 } = {}) {
-  const opaque = newBuf(), snow = newBuf(), rnd = rng(SEED + 51);
+  const opaque = newBuf(), snow = newBuf(), wood = newBuf(), rnd = rng(SEED + 51);
   const open = (a) => angDist(a, bridgeAngle) < GAP || angDist(a, gateAngle) < GAP;
   const rr = R + 0.45;
   const timber = TIMBER.map(hex), stone = STONE.map(hex), white = hex(SNOW);
@@ -87,14 +88,14 @@ export function palisadeGeometry({ R = 32, bridgeAngle = Math.PI, gateAngle = 0 
       const w = 0.42, step = (w * 0.9) / rr;
       if (!open(a)) {
         const h = Math.max(1.8, Math.min(2.4, base + (rnd() - 0.5) * 0.4));
-        stake(opaque, a, rr + (rnd() - 0.5) * 0.12, h, w, [lean + (rnd() - 0.5) * 0.03, (rnd() - 0.5) * 0.06], shade(col, 0.9 + 0.2 * rnd()));
+        stake(wood, a, rr + (rnd() - 0.5) * 0.12, h, w, [lean + (rnd() - 0.5) * 0.03, (rnd() - 0.5) * 0.06], shade(col, 0.9 + 0.2 * rnd()));
         stakes++;
       }
       a += step;
     }
     a += 0.01 + 0.012 * rnd(); // the little gap between clusters
     const am = (a0 + a) / 2;
-    if (!open(a0) && !open(a)) for (const y of [0.7, 1.45]) block(opaque, am, rr - 0.3, (a - a0) * rr, 0.12, 0.16, shade(col, 0.7), y);
+    if (!open(a0) && !open(a)) for (const y of [0.7, 1.45]) block(wood, am, rr - 0.3, (a - a0) * rr, 0.12, 0.16, shade(col, 0.7), y);
   }
   // -- low stone wall sections along the outside foot (about 6 sections of 5..8 blocks) --
   const sections = 9;
@@ -126,5 +127,5 @@ export function palisadeGeometry({ R = 32, bridgeAngle = Math.PI, gateAngle = 0 
   };
   doRing(R + 1.7, 0.85, GAP + 0.04, 0.5);   // outside, over the stone wall's foot
   doRing(R - 0.6, 0.5, GAP + 0.04, 0.3); // inside, low: Mikoy walks beside it
-  return { opaque, snow, tris: (opaque.indices.length + snow.indices.length) / 3, stakes, stones, drifts, curb };
+  return { opaque, snow, wood, tris: (opaque.indices.length + snow.indices.length + wood.indices.length) / 3, stakes, stones, drifts, curb };
 }
