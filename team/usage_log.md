@@ -225,3 +225,6 @@
 | 2026-12-10 | Snow Mountain plan written (team/plans/snow-mountain.md), Gate 1 pending | ~75% | ~51% |
 | 2026-12-10 | Gate 1 approved (Snow Mountain); T108 Coder (Sonnet) start (greybox) | 65% | 37% |
 | 2026-12-10 | T108 paused by the owner (map sketch review first); Coder stopped | ~70% | ~38% |
+| 2026-12-10 | Owner approved the sketch; T108 resumed (organic layout, dusk, snowfall, painted textures) | 0% | 0% |
+| 2026-12-11 | T108 review 1: back for pass 2 (forest edging, path smudges, straights) | ~10% | ~2% |
+| 2026-12-11 | T108 pass 2 PASS; commit; T109 next | ~20% | ~4% |

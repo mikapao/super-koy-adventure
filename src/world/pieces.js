@@ -18,7 +18,7 @@ import { buildTrailTexture, buildStoneTexture } from "./textures/trail.js";
 import { buildWoodTexture } from "./textures/wood.js";
 import { buildFoliageTexture } from "./textures/foliage.js";
 import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
-import { edgingGeometry } from "./decor/edging.js";
+import { edgingGeometry, EDGING_COLORS } from "./decor/edging.js";
 
 const matCache = new Map();
 export function flatMaterial(scene, hex) {
@@ -75,7 +75,7 @@ export const shadowReceiver = (mesh) => {
 };
 
 // T45: shared state of the light effects (dappled leaf light, decor light shafts). on = Graphics High; x, z = Mikoy.
-export const LIGHT_FX = { on: true, x: 0, z: 0 };
+export const LIGHT_FX = { on: true, dapple: true, x: 0, z: 0 }; // T108 pass 2: dapple false = no leaf-light blotches (the snow stage)
 const fxTime = () => performance.now() / 1000;
 // T47: main.js sets SEE_THROUGH each frame: c = camera, m = Mikoy's head, feetY.
 export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0, radius: 0.9 };
@@ -114,7 +114,7 @@ class SeeThroughPlugin extends MaterialPluginBase {
     const s = SEE_THROUGH;
     ub.updateFloat4("seeA", s.cx, s.cy, s.cz, s.feetY);
     ub.updateFloat4("seeB", s.mx, s.my, s.mz, s.radius);
-    ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on ? 1 : 0);
+    ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on && LIGHT_FX.dapple ? 1 : 0);
     if (this._wood) ub.setTexture("woodSampler", this._wood);
     if (this._leaf) ub.setTexture("leafSampler", this._leaf);
   }
@@ -460,7 +460,12 @@ export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
     const g = trailGeometry(part, { walkable, shade });
     if (g.indices.length) out.push(meshFrom(scene, `piece${index}`, g, trailMaterial(scene, theme, part.color), true));
   }
-  const e = edgingGeometry(part, { walkable, shade });
+  const saved = theme && theme.edging ? { ...EDGING_COLORS } : null; // T108: a theme may swap the edging palette while this part is built (synchronous)
+  if (saved) Object.assign(EDGING_COLORS, theme.edging);
+  let e = { p: [] };
+  if (!(theme && theme.noEdging && !part.bridge)) { // T108 pass 2: the snow theme has no hedge / log edging (decorSnowPlan draws snow banks and edge stones); bridges keep their rails
+    try { e = edgingGeometry(part, { walkable, shade }); } finally { if (saved) Object.assign(EDGING_COLORS, saved); }
+  }
   if (e.p.length) {
     const indices = Array.from({ length: e.p.length / 3 }, (_, i) => i);
     const mat = part.bridge ? bridgeMaterial(scene) : edgingMaterial(scene);

@@ -1,0 +1,81 @@
+// T108: Babylon side of the Snow Mountain biomes (plan and geometry: decorSnowPlan.js, pure). Built per ~120 m cell near Mikoy and
+// dropped when she is far (the same idea as the forest decor), four meshes a cell: opaque (pines, reeds), snow (snow banks, caps, drifts),
+// painted rock and painted wood. No collision, not pickable, no shadows.
+// Render rules (T48 / T49): the materials are made ONCE here (never cloned), each with the light plugin at creation, and one hidden
+// sample mesh per material is registered with warmSample() so warmShaders compiles them before play. The village materials (opaque,
+// snow, painted wood) are reused through createVillageMaterials; the painted rock material is new (rockTex.js).
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
+import { seeThrough, warmSample } from "./pieces.js";
+import { createVillageMaterials } from "./village/houses.js";
+import { buildPaintedRock } from "./village/rockTex.js";
+import { snowDecorPlan, buildCell, CELL } from "./decorSnowPlan.js";
+
+const BUILD_R = 150, KEEP_R = 230; // metres from Mikoy: build inside, drop outside
+
+function meshOf(scene, name, g, mat, uvs = true) {
+  const m = new Mesh(name, scene), vd = new VertexData();
+  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  if (uvs && g.uvs) vd.uvs = g.uvs;
+  vd.applyToMesh(m);
+  m.material = mat;
+  m.isPickable = false;
+  m.checkCollisions = false;
+  m.freezeWorldMatrix();
+  return m;
+}
+
+export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) {
+  const plan = snowDecorPlan({ pieces, rail, checkpoints, seed });
+  const vm = createVillageMaterials(scene);
+  const img = buildPaintedRock(256);
+  const tex = RawTexture.CreateRGBATexture(img.data, img.size, img.size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.name = "snowRockTex"; tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE; tex.anisotropicFilteringLevel = 4;
+  const rockMat = new StandardMaterial("matSnowRock", scene);
+  rockMat.diffuseColor = Color3.White(); rockMat.emissiveColor = new Color3(0.4, 0.4, 0.44); rockMat.specularColor = Color3.Black();
+  rockMat.diffuseTexture = tex;
+  seeThrough(rockMat);
+  const mats = { opaque: vm.opaque, snow: vm.snow, rock: rockMat, wood: vm.wood };
+  // one hidden triangle per material so the shader warm-up compiles all four (cells far away are not built yet)
+  const tinyBuf = () => ({ positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2], uvs: [0, 0, 1, 0, 0, 1] });
+  for (const k of Object.keys(mats)) { const m = meshOf(scene, `snow-decor-warm-${k}`, tinyBuf(), mats[k]); m.setEnabled(false); warmSample(m); }
+  const built = new Map(); // cell key -> { meshes, tris }
+  const stats = { tris: 0 };
+  function ensure(key) {
+    if (built.has(key)) return;
+    const cell = plan.cells.get(key);
+    if (!cell) { built.set(key, { meshes: [], tris: 0 }); return; }
+    const g = buildCell(cell), meshes = [];
+    for (const k of ["opaque", "snow", "rock", "wood"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood"));
+    built.set(key, { meshes, tris: g.tris });
+  }
+  function update(x, z) {
+    const c0x = Math.floor((x - BUILD_R) / CELL), c1x = Math.floor((x + BUILD_R) / CELL), c0z = Math.floor((z - BUILD_R) / CELL), c1z = Math.floor((z + BUILD_R) / CELL);
+    for (let i = c0x; i <= c1x; i++) for (let j = c0z; j <= c1z; j++) ensure(`${i},${j}`);
+    for (const [key, b] of built) {
+      const [i, j] = key.split(",").map(Number);
+      const cx = (i + 0.5) * CELL, cz = (j + 0.5) * CELL;
+      if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > KEEP_R + CELL / 2) { b.meshes.forEach((m) => m.dispose()); built.delete(key); }
+    }
+    stats.tris = [...built.values()].reduce((n, b) => n + b.tris, 0);
+  }
+  return {
+    shade: null,
+    plan,
+    update,
+    counts: () => ({ cells: built.size, triangles: stats.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
+    dispose() {
+      for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
+      built.clear();
+      for (const m of scene.meshes.filter((q) => q.name.startsWith("snow-decor-warm-"))) m.dispose();
+      rockMat.dispose(); tex.dispose();
+      if (vm.wood.diffuseTexture) vm.wood.diffuseTexture.dispose();
+      [vm.opaque, vm.snow, vm.wood, vm.emissive].forEach((m) => m.dispose());
+    },
+  };
+}

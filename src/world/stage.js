@@ -11,6 +11,8 @@ import { buildGreybox } from "./village/greybox.js";
 import { createChunks } from "./chunks.js";
 import { createDecor } from "./decor/index.js";
 import { createWalkTest } from "./decor/edging.js";
+import { createSnowDecor } from "./decorSnow.js"; // T108
+import { buildSnowfall } from "./village/snowfall.js"; // T108
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -30,7 +32,13 @@ export async function fetchStage(id) {
 export function buildStage(scene, stageJson, playerSpec) {
   const isArea = !!stageJson && stageJson.kind === "area"; // T81: an area stage (the snow village), not a rail path
   const stage = isArea ? assembleArea(stageJson) : assembleStage(stageJson); // `sections` stages -> pieces/rail/...; raw `pieces` stages unchanged
-  const theme = resolveTheme(stage.theme); // name or old object form -> full theme
+  let theme = resolveTheme(stage.theme); // name or old object form -> full theme
+  if (!isArea) { // T108: a rail stage may take the village dusk: "fog" { color, density } (exp2), "light" {...} and "sky" [top, bottom] in its file
+    const fog = stageJson.fog && stageJson.fog.color ? { fog: stageJson.fog.color, fogMode: "exp2", fogDensity: stageJson.fog.density ?? 0.0045 } : null;
+    const light = stageJson.light ? { light: { ...theme.light, ...stageJson.light } } : null;
+    const sky = Array.isArray(stageJson.sky) && stageJson.sky.length === 2 ? { sky: stageJson.sky } : null;
+    theme = { ...theme, ...(fog || {}), ...(light || {}), ...(sky || {}) };
+  }
   const nodes = [];
   if (isArea) {
     // T86: an area stage may ask for exponential fog ("fog": { "color", "density" }); rail stages and the forest keep their linear fog
@@ -49,11 +57,13 @@ export function buildStage(scene, stageJson, playerSpec) {
   // forest floor and the treeline backdrop (T31b). Stage `decor`: { density?, seed? } or false; forest-themed stages
   // get it by default (density 1).
   const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
-  const decor = decorSpec ? createDecor(scene, {
+  const snowBiomes = !decorSpec && stageJson.biomes ? createSnowDecor(scene, { rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, checkpoints: stage.checkpoints, seed: stageJson.biomes.seed ?? 5 }) : null; // T108: snow biomes
+  const snowfall = stageJson.snowfall ? buildSnowfall(scene) : null; // T108: the village snowfall (material made here, before the shader warm-up)
+  const decor = snowBiomes || (decorSpec ? createDecor(scene, {
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
     density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
     brooks: stage.brooks || [], // T56: stream crossings at gapRun gaps
-  }) : null;
+  }) : null);
   // T43: the trail and edging take the canopy shade from the decor (Commander wiring).
   const ctx = { walkable: stage.pieces.some(v2) ? createWalkTest(stage.pieces) : null, shade: decor ? decor.shade : null };
   const chunks = createChunks({
@@ -102,6 +112,7 @@ export function buildStage(scene, stageJson, playerSpec) {
     dispose() {
       chunks.dispose();
       if (decor) decor.dispose();
+      if (snowfall) snowfall.dispose();
       nodes.forEach((m) => m.dispose());
       goalVisual.materials.forEach((m) => m.dispose());
     },

@@ -33,10 +33,20 @@ export const THEMES = {
     checkpoint: "#3a3340", checkpointLit: "#4a56f6", portal: "#ba78fe",
     enemy: "#4a56f6", enemyAccent: "#eafeff", gem: "#54ffff", ui: "#ff0076",
     light: { sunDir: [-0.5, -0.85, -0.3], sunColor: "#fff2de", sunIntensity: 0.85, sky: "#dff6ff", ground: "#c4d4ee", hemiIntensity: 0.3 },
+    // T108: dusk tones for the Snow Mountain rail stage (the village sets its own colours); `edging` = the path edging palette (pieces.js
+    // swaps it into decor/edging.js EDGING_COLORS while it builds): dark pine hedges, painted-wood logs, slate rocks, frosty moss.
     trail: {
-      earth: "#dfe9f2", earthLight: "#f4fbff", earthDark: "#b9c6dc", pebble: "#ffffff", pebbleDark: "#9aa6c4",
-      grass: "#eafeff", grassLight: "#ffffff", grassDark: "#c8e4f2", moss: "#b6e8f0", root: "#8a86b0", bankEarth: "#a9b4d4",
-      stone: "#b4b0d6", stoneLight: "#d6d4f0", stoneDark: "#8a86b0", stoneMoss: "#eafeff",
+      earth: "#9FB4D6", earthLight: "#B8CBE6", earthDark: "#7E94BC", pebble: "#C9D8F5", pebbleDark: "#6C7CA0",
+      grass: "#A9BEDD", grassLight: "#BFD0EA", grassDark: "#8EA6CC", moss: "#7F9CB8", root: "#5B6A8C", bankEarth: "#6C7CA0",
+      stone: "#7E86A6", stoneLight: "#9AA2C0", stoneDark: "#566080", stoneMoss: "#8EA6CC",
+    },
+    noEdging: true, // T108 pass 2: no hedge / log edging on the snow rail stage (bridges keep their rails)
+    edging: {
+      log: "#7B5535", logDark: "#55391F", logEnd: "#B89870", logRing: "#8F6A48",
+      hedge: ["#2E4F4F", "#34585A", "#2A4646"], hedgeLight: ["#4A7474", "#52807F", "#436A6A"], hedgeDark: ["#1F3838", "#223F42", "#1B3232"],
+      berry: ["#9FC8F0", "#E6F0FF", "#B8A8F0"],
+      rock: "#56607A", rockDark: "#485673", moss: "#7F9CB8",
+      plank: "#8F6A48", plankDark: "#6B4A30", rope: "#C9C0AE", post: "#55391F",
     },
   },
   candy: {
