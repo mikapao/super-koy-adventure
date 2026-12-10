@@ -204,3 +204,5 @@
 | 2026-12-10 | T95 review 1: back for pass 2 (heads/faces) | ~50% | ~31% |
 | 2026-12-10 | T95 pass 2 PASS; commit; T96 next | ~55% | ~32% |
 | 2026-12-10 | T96 reviewed PASS; commit | ~65% | ~36% |
+| 2026-12-10 | Owner: 12 NPCs, colour variants, tri limit 74,000; village = Snow Mountain submap. T97/T98 written; T97 start | ~68% | ~37% |
+| 2026-12-10 | T97 reviewed PASS; commit; T98 start | ~75% | ~40% |

@@ -72,7 +72,7 @@ test("palisade: pointed stakes 1.8..2.4 m, open at the bridge and the gate, stay
   }
 });
 
-test("budget: palisade + pines stay well inside the 65,000 triangle village budget", () => {
+test("budget: palisade + pines stay well inside the 74,000 triangle village budget", () => {
   const p = palisadeGeometry(), all = allPinesGeometry();
   assert.ok(p.tris + all.tris <= 24000, `${p.tris} + ${all.tris}`);
 });

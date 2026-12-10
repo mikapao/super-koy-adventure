@@ -1,0 +1,194 @@
+{
+ "gfx": "high",
+ "casters": "shadows high 1024: 28 casters, 2 receivers",
+ "spawn": {
+  "fps": 4,
+  "drawCalls": 74,
+  "tris": 73572,
+  "meshes": 46
+ },
+ "moved": [
+  {
+   "id": "elder_man",
+   "from": [
+    1.87,
+    -0.86
+   ],
+   "to": [
+    1.16,
+    -3.49
+   ],
+   "d": 2.72,
+   "state": "walk"
+  },
+  {
+   "id": "elder_woman",
+   "from": [
+    -4.21,
+    -0.22
+   ],
+   "to": [
+    -6.49,
+    -3.74
+   ],
+   "d": 4.2,
+   "state": "walk"
+  },
+  {
+   "id": "adult_man",
+   "from": [
+    13.17,
+    -1.52
+   ],
+   "to": [
+    14.28,
+    4.69
+   ],
+   "d": 6.31,
+   "state": "walk"
+  },
+  {
+   "id": "adult_man_2",
+   "from": [
+    -21.59,
+    -3
+   ],
+   "to": [
+    -19.05,
+    0.91
+   ],
+   "d": 4.66,
+   "state": "walk"
+  },
+  {
+   "id": "adult_man_3",
+   "from": [
+    24.41,
+    -3.5
+   ],
+   "to": [
+    26.02,
+    -0.71
+   ],
+   "d": 3.21,
+   "state": "walk"
+  },
+  {
+   "id": "adult_woman",
+   "from": [
+    -2.41,
+    20.6
+   ],
+   "to": [
+    3.51,
+    20.98
+   ],
+   "d": 5.93,
+   "state": "walk"
+  },
+  {
+   "id": "adult_woman_2",
+   "from": [
+    -22.91,
+    8
+   ],
+   "to": [
+    -16.97,
+    8
+   ],
+   "d": 5.94,
+   "state": "walk"
+  },
+  {
+   "id": "adult_woman_3",
+   "from": [
+    25.71,
+    10.19
+   ],
+   "to": [
+    24.82,
+    15.75
+   ],
+   "d": 5.64,
+   "state": "walk"
+  },
+  {
+   "id": "child",
+   "from": [
+    0.66,
+    -15.11
+   ],
+   "to": [
+    4.42,
+    -11.71
+   ],
+   "d": 5.07,
+   "state": "idle"
+  },
+  {
+   "id": "child_2",
+   "from": [
+    -6.35,
+    -20.01
+   ],
+   "to": [
+    -7.92,
+    -23.57
+   ],
+   "d": 3.89,
+   "state": "walk"
+  },
+  {
+   "id": "child_3",
+   "from": [
+    13.65,
+    -18.01
+   ],
+   "to": [
+    12.55,
+    -21.88
+   ],
+   "d": 4.03,
+   "state": "walk"
+  },
+  {
+   "id": "child_4",
+   "from": [
+    0.89,
+    -20.12
+   ],
+   "to": [
+    -1.92,
+    -22.95
+   ],
+   "d": 3.99,
+   "state": "walk"
+  }
+ ],
+ "bird": {
+  "fps": 5,
+  "drawCalls": 74,
+  "tris": 73572,
+  "meshes": 46
+ },
+ "talkShown": true,
+ "talk": {
+  "index": 10,
+  "id": "child_3",
+  "state": "talk",
+  "speed": 0,
+  "yawErrDeg": 0,
+  "text": "Mikha, Mikha! Aku membuat bola salju besar sekali!",
+  "closedIndex": -1,
+  "resumedMoved": 3.84
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 21,
+ "final": {
+  "fps": 5,
+  "drawCalls": 74,
+  "tris": 73572,
+  "meshes": 46
+ }
+}
+["log: [Super Koy] t=726ms start: loading","log: [Super Koy] shaders warmed: 360 checks in 3379 ms","log: [Super Koy] t=4945ms start: ready","log: [Super Koy] t=5679ms start: fade in done"]

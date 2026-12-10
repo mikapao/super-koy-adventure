@@ -12,24 +12,29 @@ import {
 const json = JSON.parse(readFileSync(new URL("../public/stages/village.json", import.meta.url), "utf8"));
 const area = assembleArea(json);
 const routes = Object.fromEntries(Object.entries(json.npcRoutes).map(([id, r]) => [id, { id, ...r }]));
+const KEYS = Object.keys(routes);
+const typeOf = (k) => k.replace(/_\d+$/, "");
+const SPEED = { elder_man: 0.9, elder_woman: 1.0, adult_man: 1.3, adult_woman: 1.2, child: 1.7 };
+const COUNT = { elder_man: 1, elder_woman: 1, adult_man: 3, adult_woman: 3, child: 4 }; // T97: 12 villagers
 const DT = 1 / 60;
 const run = (s, route, secs, ctxOf = () => ({})) => { for (let t = 0; t < secs; t += DT) stepPatrol(s, route, DT, ctxOf(t)); return s; };
 // distance from a point to the closed polyline of a route
 const segD = (p, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, u = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0; return Math.hypot(p.x - a.x - dx * u, p.z - a.z - dz * u); };
 const lineD = (p, r) => Math.min(...r.points.map((a, i) => segD(p, a, r.points[(i + 1) % r.points.length])));
 
-test("village.json: one closed route per NPC type, with the owner's speeds, the elder's 2.5 s pause and the child's 1.5 s pauses", () => {
-  assert.deepEqual(Object.keys(routes).sort(), [...NPC_TYPES].sort());
-  const speed = { elder_man: 0.9, elder_woman: 1.0, adult_man: 1.3, adult_woman: 1.2, child: 1.7 };
-  for (const t of NPC_TYPES) { assert.equal(routes[t].closed, true, t); assert.equal(routes[t].speed, speed[t], t); assert.ok(routes[t].points.length >= 4, t); }
+test("village.json: 12 closed routes (elder man 1, elder woman 1, woodcutter 3, adult woman 3, child 4), the owner's speeds, the elder's 2.5 s pause and the child's 1.5 s pauses", () => {
+  const want = NPC_TYPES.flatMap((t) => Array.from({ length: COUNT[t] }, (_, i) => (i === 0 ? t : `${t}_${i + 1}`)));
+  assert.equal(want.length, 12);
+  assert.deepEqual([...KEYS].sort(), want.sort());
+  for (const k of KEYS) { assert.equal(routes[k].closed, true, k); assert.equal(routes[k].speed, SPEED[typeOf(k)], k); assert.ok(routes[k].points.length >= 4, k); }
   assert.equal(routes.elder_man.isKeyStoryNpc, true);
   assert.deepEqual(routes.elder_man.points.filter((p) => p.pause).map((p) => p.pause), [2.5]);
   assert.ok(routes.child.points.filter((p) => p.pause === 1.5).length >= 2);
-  for (const t of NPC_TYPES) if (t !== "elder_man") assert.ok(!routes[t].isKeyStoryNpc, t);
+  for (const k of KEYS) if (k !== "elder_man") assert.ok(!routes[k].isKeyStoryNpc, k);
 });
 
 test("routes: every segment keeps >= 1.5 m from the buildings, hall steps, props, mounds, arches and the r = 32 edge", () => {
-  for (const t of NPC_TYPES) assert.deepEqual(routeProblems(routes[t], area, 1.5), [], t);
+  for (const k of KEYS) assert.deepEqual(routeProblems(routes[k], area, 1.5), [], k);
 });
 
 test("routeProblems really sees an obstacle: a route through the hall, off the edge or not closed is reported", () => {
@@ -40,9 +45,9 @@ test("routeProblems really sees an obstacle: a route through the hall, off the e
 });
 
 test("routes keep apart: at least 1.2 m between any two loops", () => {
-  for (let i = 0; i < NPC_TYPES.length; i++) for (let k = i + 1; k < NPC_TYPES.length; k++) {
-    const g = routeGap(routes[NPC_TYPES[i]], routes[NPC_TYPES[k]]);
-    assert.ok(g >= 1.2, `${NPC_TYPES[i]} / ${NPC_TYPES[k]} ${g.toFixed(2)} m`);
+  for (let i = 0; i < KEYS.length; i++) for (let k = i + 1; k < KEYS.length; k++) {
+    const g = routeGap(routes[KEYS[i]], routes[KEYS[k]]);
+    assert.ok(g >= 1.2, `${KEYS[i]} / ${KEYS[k]} ${g.toFixed(2)} m`);
   }
 });
 
@@ -72,7 +77,7 @@ test("face-target maths: yaw 0 looks +z, +x is yaw pi/2; a talking villager turn
 });
 
 test("loop wrap: after the last waypoint it goes on to the first; laps count; it stays on its line and visits every waypoint", () => {
-  for (const t of NPC_TYPES) {
+  for (const t of KEYS) {
     const r = routes[t], s = createPatrol(r), seen = new Set();
     let far = 0;
     const len = r.points.reduce((n, a, i) => n + Math.hypot(r.points[(i + 1) % r.points.length].x - a.x, r.points[(i + 1) % r.points.length].z - a.z), 0);
@@ -96,7 +101,7 @@ test("loop wrap: after the last waypoint it goes on to the first; laps count; it
 });
 
 test("turn rate: never more than 5 rad/s", () => {
-  for (const t of NPC_TYPES) {
+  for (const t of KEYS) {
     const r = routes[t], s = createPatrol(r);
     let last = s.yaw, worst = 0;
     for (let tt = 0; tt < 60; tt += DT) { stepPatrol(s, r, DT, {}); worst = Math.max(worst, Math.abs(angleDiff(last, s.yaw))); last = s.yaw; }
@@ -198,12 +203,13 @@ test("blendPose: w 0 = a, w 1 = b, halfway between", () => {
   assert.deepEqual(blendPose(a, b, 0.5), { rootY: 0.5, torso: [0.5, 0.5, 0.5], head: [0.1, 0, 0] });
 });
 
-test("dialog scripts: public/story/village-<type>.txt exists for every villager, parses with the cast, lines fit the box", () => {
+test("dialog scripts: public/story/village-<type>[-<n>].txt exists for every one of the 12 villagers, parses with the cast, lines fit the box", () => {
   const dir = new URL("../public/story/", import.meta.url);
   const cast = parseCast(readFileSync(new URL("cast.txt", dir), "utf8"));
   assert.deepEqual(cast.errors, []);
-  for (const t of NPC_TYPES) {
-    const file = new URL(`village-${t}.txt`, dir);
+  for (const k of KEYS) {
+    const t = typeOf(k), n = k === t ? 1 : Number(k.slice(t.length + 1));
+    const file = new URL(n === 1 ? `village-${t}.txt` : `village-${t}-${n}.txt`, dir);
     assert.ok(existsSync(file), t);
     const res = parseScript(readFileSync(file, "utf8"), cast.cast);
     assert.deepEqual(res.errors, [], t);

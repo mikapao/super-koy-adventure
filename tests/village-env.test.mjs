@@ -123,7 +123,7 @@ test("buffers: valid indices, unit normals, RGBA in 0..1, no NaN", () => {
   }
 });
 
-test("triangle budget: the whole environment <= 11,000 (the village total stays <= 65,000)", () => {
+test("triangle budget: the whole environment <= 11,000 (the village total stays <= 74,000)", () => {
   const sum = Object.values(all).reduce((n, r) => n + r.tris, 0);
   assert.ok(sum <= 11000, `${sum} tris`);
 });

@@ -851,7 +851,7 @@ async function boot() {
 
   // T96: Talk. Within 2.2 m of a villager (the gate wins when both are in reach) the same interact button / hint as the gate appears
   // (the hint floats over the nearest villager); a press stops that villager (it turns to face her, nods) and opens its dialog (the
-  // story box over the live game, lines from public/story/village-<type>.txt); closing it lets the villager walk on.
+  // story box over the live game, lines from public/story/village-<type>[-<n>].txt); closing it lets the villager walk on.
   function updateTalk() {
     if (talkIdx >= 0) return true; // a dialog is open: no button
     const near = villagers && state === "playing" && !busy && stage.world.groundedAt(pos) ? villagers.nearest(pos) : null;
@@ -868,7 +868,7 @@ async function boot() {
     gateUi(false);
     takeShootPress();
     let script = null;
-    try { script = await loadStory(`village-${v.type}`, import.meta.env.BASE_URL); } catch (e) { script = null; }
+    try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
     if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }
     else { if (script && script.errors.length) await story.talk(script); await new Promise((r) => setTimeout(r, 1200)); } // no (or a broken) script: only the greeting nod
@@ -1193,7 +1193,7 @@ async function npcViewer() {
   const { Camera } = await import("@babylonjs/core/Cameras/camera");
   const { createVillageMaterials } = await import("./world/village/houses.js");
   const { buildNpc } = await import("./world/village/npcs.js");
-  const { NPC_TYPES, NPC_HEIGHT } = await import("./world/village/npcGeo.js");
+  const { NPC_TYPES, NPC_HEIGHT, NPC_VARIANTS } = await import("./world/village/npcGeo.js");
   scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
   buildLight(scene, config.world);
   applyTheme(resolveTheme("snow"), scene);
@@ -1203,7 +1203,9 @@ async function npcViewer() {
   shadowMat.alpha = config.world.shadowAlpha; shadowMat.backFaceCulling = false;
   const PI = Math.PI, poseName = q.get("pose") || "idle", t = Number(q.get("t")) || (poseName === "walk" ? 0.8 : poseName === "nod" ? 0.25 : 0);
   const lineup = view === "lineup";
-  const types = lineup ? NPC_TYPES : [type];
+  const allVariants = lineup && q.get("variants") === "1"; // T97: &variants=1 -> the 12 villagers (every colour variant), close together
+  const items = allVariants ? NPC_TYPES.flatMap((ty) => NPC_VARIANTS[ty].map((_, k) => [ty, k])) : (lineup ? NPC_TYPES : [type]).map((ty) => [ty, Number(q.get("variant")) || 0]);
+  const gap = allVariants ? 0.5 : 0.62;
   const h = NPC_HEIGHT[type] || 1.3, py = lineup ? 0.65 : h * 0.5;
   const v = { front: [0, 0.03], back: [PI, 0.03], left: [PI / 2, 0.03], right: [-PI / 2, 0.03], iso1: [-0.6, 0.45], iso2: [0.6, 0.45], top: [0, PI / 2], bottom: [PI, -PI / 2], lineup: [0, 0.03] }[view] || [0, 0.03];
   const tilt = new TransformNode("npc-tilt", scene);
@@ -1214,10 +1216,10 @@ async function npcViewer() {
   spin.position.set(0, -py, 0);
   spin.rotation.y = v[0];
   let tris = 0, draws = 0;
-  const made = types.map((ty, i) => {
-    const n = buildNpc(scene, mats, ty, { parent: spin, shadowMat });
+  const made = items.map(([ty, variant], i) => {
+    const n = buildNpc(scene, mats, ty, { parent: spin, shadowMat, variant });
     if (n.shadow && (view === "top" || view === "bottom")) n.shadow.setEnabled(false);
-    n.root.position.x = lineup ? (i - 2) * 0.62 + 0.62 : 0;
+    n.root.position.x = lineup ? (allVariants ? (i - (items.length - 1) / 2) * gap : (i - 2) * 0.62 + 0.62) : 0;
     n.pose(poseName === "walk" || poseName === "nod" ? poseName : "idle", t);
     tris += n.tris; draws += n.meshes.length;
     return n;
@@ -1226,14 +1228,14 @@ async function npcViewer() {
     const mikoy = createMikoy(scene, { pose: "idle" });
     mikoy.update(1 / 60, 0);
     mikoy.root.parent = spin;
-    mikoy.root.position.x = -1.55;
+    mikoy.root.position.x = allVariants ? -(items.length * gap) / 2 - 0.45 : -1.55;
   }
   const cam = new UniversalCamera("cam", new Vector3(0, py, 30), scene);
   cam.setTarget(new Vector3(0, py, 0));
   cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
   cam.minZ = 0.1;
   cam.maxZ = 80;
-  const halfH = lineup ? 0.95 : view === "top" || view === "bottom" ? h * 0.42 : view.startsWith("iso") ? h * 0.6 : h * 0.585;
+  const halfH = lineup ? (allVariants ? 0.9 : 0.95) : view === "top" || view === "bottom" ? h * 0.42 : view.startsWith("iso") ? h * 0.6 : h * 0.585;
   const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
   fit();
   window.addEventListener("resize", fit);

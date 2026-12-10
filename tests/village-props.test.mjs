@@ -40,7 +40,7 @@ test("props: valid buffers in the three shared material groups, all props placed
   assert.ok(json.area.props.filter((p) => p.type === "snowman").length >= 2);
 });
 
-test("budget: props + paths about 5,500 triangles (max 8,000), the whole village scene stays under 65,000", () => {
+test("budget: props + paths about 5,500 triangles (max 8,000), the whole village scene stays under 74,000", () => {
   assert.ok(geo.props.tris >= 2500 && geo.props.tris <= 6500, `props ${geo.props.tris}`);
   assert.ok(geo.paths.tris <= 1600, `paths ${geo.paths.tris}`);
   assert.ok(geo.tris <= 8000, `total ${geo.tris}`);
@@ -110,7 +110,7 @@ test("paths: widths about 2.5 m, vertex colours blend from snow at the edge to #
   assert.ok(treeGeometry().tris > 0);
 });
 
-test("budget: the whole village (terrain, trees, palisade, props) stays under 65,000 triangles", async () => {
+test("budget: the whole village (terrain, trees, palisade, props) stays under 74,000 triangles (T97: raised from 65,000 for 12 villagers)", async () => {
   const { terrainGeometry, cliffGeometry, mountainGeometry, skyGeometry, riverGeometry } = await import("../src/world/village/terrainGeo.js");
   const { allPinesGeometry } = await import("../src/world/village/treeGeo.js");
   const { palisadeGeometry } = await import("../src/world/village/palisadeGeo.js");
@@ -120,5 +120,5 @@ test("budget: the whole village (terrain, trees, palisade, props) stays under 65
   const houses = area.buildings.filter((b) => b.kind === "house").reduce((n, b) => n + houseGeometry({ variant: b.id, w: b.w, d: b.d }).tris, 0);
   const total = terrainGeometry({ pools: areaGlowPools(area) }).tris + cliffGeometry().tris + mountainGeometry().tris + skyGeometry().tris + riverGeometry().tris
     + allPinesGeometry({ bridgeAngle: area.areaBounds.angle, gateAngle: area.areaBounds.gateAngle }).tris + pal.tris + hallGeometry().tris + houses + geo.tris;
-  assert.ok(total <= 65000, `village ${total} tris`);
+  assert.ok(total <= 74000, `village ${total} tris`);
 });

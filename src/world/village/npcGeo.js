@@ -54,8 +54,23 @@ const frontZ = (rings, y) => at(rings, y, (r) => r.c[2] + r.v[2]);
 const backZ = (rings, y) => at(rings, y, (r) => r.c[2] - r.v[2]);
 const sideX = (rings, y) => at(rings, y, (r) => r.c[0] + r.u[0]);
 
-export function npcGeometry(type) {
+// T97: colour variants (same shapes, other colours). Variant 0 = the sheet; a palette key not listed keeps the sheet colour.
+// Keys: adult_man tun/tund (tunic), vest/vestd, hair, beard; adult_woman bl/bld (dress), vest/vestd, mit (mittens), hair/haird;
+// child red/redd (parka + beanie), gold/goldd (scarf, pockets, cuff), pom, hair. The elders have a single look.
+export const NPC_VARIANTS = {
+  elder_man: [{}],
+  elder_woman: [{}],
+  adult_man: [{}, { tun: "#4F7A45", tund: "#3E6137", vest: "#7A7F86", vestd: "#62676E", hair: "#2A2420", beard: "#3A2E26" }, { tun: "#35629A", tund: "#2A4F7D", vest: "#8A6A3E", vestd: "#6F5330", hair: "#8A6A3A", beard: "#9A7746" }],
+  adult_woman: [{}, { bl: "#3F6B4A", bld: "#325739", vest: "#C86A7A", vestd: "#A9566A", mit: "#C86A7A", hair: "#2A2020", haird: "#1F1818" }, { bl: "#4C5A96", bld: "#3C4878", vest: "#D9A85A", vestd: "#B88C45", mit: "#D9A85A", hair: "#B88A4A", haird: "#9A7338" }],
+  child: [{}, { red: "#2F6FB5", redd: "#255A96", gold: "#E8D8A0", goldd: "#C9B978", pom: "#F2EBD0", hair: "#2A2020" }, { red: "#3E9158", redd: "#32774A", gold: "#C94A3C", goldd: "#A33A2E", pom: "#D9604F", hair: "#8A5A30" }, { red: "#E0B22E", redd: "#BC9322", gold: "#3E6FB0", goldd: "#315A92", pom: "#5A86C4", hair: "#B88A4A" }],
+};
+export const npcVariantCount = (type) => (NPC_VARIANTS[type] || [{}]).length;
+
+export function npcGeometry(type, { variant = 0 } = {}) {
   if (!NPC_HEIGHT[type]) throw new Error("unknown npc type " + type);
+  const PAL = (NPC_VARIANTS[type] || [{}])[variant];
+  if (!PAL) throw new Error(`unknown variant ${variant} of ${type}`);
+  const pc = (k, def) => hx(PAL[k] || def);
   const h = NPC_HEIGHT[type];
   const rng = rngOf(9500 + NPC_TYPES.indexOf(type) * 131);
   const opaque = newMesh(), emissive = newMesh();
@@ -273,7 +288,7 @@ export function npcGeometry(type) {
     loft([vr(hY(0.835), 0.02 * h, 0.02 * h, 0, -0.16 * h), vr(hY(0.86), 0.05 * h, 0.05 * h, 0, -0.16 * h), vr(hY(0.89), 0.06 * h, 0.06 * h, 0, -0.16 * h), vr(hY(0.92), 0.05 * h, 0.05 * h, 0, -0.16 * h), vr(hY(0.945), 0.02 * h, 0.02 * h, 0, -0.16 * h)], 8, GR, { capA: GR, capB: GR });
     bodyTopY = hY(1.02);
   } else if (type === "adult_man") {
-    const TUN = hx("#B04F34"), TUND = hx("#8E3F2A"), VEST = hx("#63432D"), VESTD = hx("#4E3423"), TR = hx("#6B4A30"), BT = hx("#23262B"), GL = hx("#6B4A30"), HAIR = hx("#3D2B1F"), BEARD = hx("#5A3D29"), HANDLE = hx("#8A6240"), STEEL = hx("#8C96A1"), STEELD = hx("#6D7782");
+    const TUN = pc("tun", "#B04F34"), TUND = pc("tund", "#8E3F2A"), VEST = pc("vest", "#63432D"), VESTD = pc("vestd", "#4E3423"), TR = hx("#6B4A30"), BT = hx("#23262B"), GL = hx("#6B4A30"), HAIR = pc("hair", "#3D2B1F"), BEARD = pc("beard", "#5A3D29"), HANDLE = hx("#8A6240"), STEEL = hx("#8C96A1"), STEELD = hx("#6D7782");
     legs({ trouser: TR, boot: BT, bootCuff: hx("#1b1d21"), r: 0.052 * h });
     use("torso");
     const rings = [vr(hY(0.37), 0.155 * h, 0.1 * h), vr(hY(0.48), 0.15 * h, 0.095 * h), vr(hY(0.6), 0.155 * h, 0.098 * h), vr(hY(0.71), 0.165 * h, 0.1 * h), vr(hY(0.74), 0.095 * h, 0.075 * h)];
@@ -309,7 +324,7 @@ export function npcGeometry(type) {
     cube(0, hY(0.835), frontZ(hr, hY(0.835)) + 0.016 * h, 0.04 * h, 0.011 * h, 0.012 * h, hx("#4A3324"), ALL, 0.03); // moustache
     bodyTopY = hY(0.995);
   } else if (type === "adult_woman") {
-    const BL = hx("#2B5863"), BLD = hx("#224852"), VEST = hx("#B58938"), VESTD = hx("#9B7430"), CR = hx("#E3DCCB"), AP = hx("#DDD6C8"), BT = hx("#2B2E33"), BTC = hx("#5A4234"), MIT = hx("#A67B37"), HAIR = hx("#5C3E2B"), HAIRD = hx("#4B3223"), BARK = hx("#7D5436"), CUT = hx("#C9A478");
+    const BL = pc("bl", "#2B5863"), BLD = pc("bld", "#224852"), VEST = pc("vest", "#B58938"), VESTD = pc("vestd", "#9B7430"), CR = hx("#E3DCCB"), AP = hx("#DDD6C8"), BT = hx("#2B2E33"), BTC = hx("#5A4234"), MIT = pc("mit", "#A67B37"), HAIR = pc("hair", "#5C3E2B"), HAIRD = pc("haird", "#4B3223"), BARK = hx("#7D5436"), CUT = hx("#C9A478");
     legs({ skirted: true, boot: BT, bootCuff: BTC, sock: hx("#6A5A52"), bootTop: 0.18 * h, r: 0.05 * h });
     use("torso");
     const rings = [vr(hY(0.17), 0.2 * h, 0.17 * h), vr(hY(0.3), 0.17 * h, 0.14 * h), vr(hY(0.42), 0.14 * h, 0.115 * h), vr(hY(0.5), 0.12 * h, 0.095 * h), vr(hY(0.6), 0.14 * h, 0.1 * h), vr(hY(0.7), 0.16 * h, 0.103 * h), vr(hY(0.74), 0.1 * h, 0.078 * h)];
@@ -351,7 +366,7 @@ export function npcGeometry(type) {
     }
     bodyTopY = hY(0.995);
   } else { // child (big head, short body: joints lower than the adults', see npcPivots)
-    const RED = hx("#B83B32"), REDD = hx("#9E3028"), CR = hx("#E3DCCB"), GOLD = hx("#C99A3E"), POM = hx("#D4A74A"), TR = hx("#4F3A2C"), BT = hx("#5E4433"), HAIR = hx("#5A3B28"), SNOW = hx("#F2F6FA");
+    const RED = pc("red", "#B83B32"), REDD = pc("redd", "#9E3028"), CR = hx("#E3DCCB"), GOLD = pc("gold", "#C99A3E"), GOLDD = pc("goldd", "#B58533"), POM = pc("pom", "#D4A74A"), TR = hx("#4F3A2C"), BT = hx("#5E4433"), HAIR = pc("hair", "#5A3B28"), SNOW = hx("#F2F6FA");
     legs({ trouser: TR, boot: BT, bootCuff: hx("#4a3627"), bootTop: 0.18 * h, r: 0.055 * h });
     use("torso");
     const rings = [vr(hY(0.27), 0.185 * h, 0.14 * h), vr(hY(0.38), 0.18 * h, 0.135 * h), vr(hY(0.5), 0.17 * h, 0.125 * h), vr(hY(0.58), 0.17 * h, 0.12 * h), vr(hY(0.62), 0.12 * h, 0.095 * h)];
@@ -365,7 +380,7 @@ export function npcGeometry(type) {
     for (const yy of [0.34, 0.44, 0.54]) cube(0.03 * h, hY(yy), frontZ(rings, hY(yy)) + 0.01, 0.007 * h, 0.007 * h, 0.006, GOLD, ALL, 0.02);
     loft([vr(hY(0.5), 0.17 * h, 0.13 * h), vr(hY(0.55), 0.178 * h, 0.14 * h), vr(hY(0.6), 0.155 * h, 0.13 * h), vr(hY(0.625), 0.11 * h, 0.1 * h)], 8, GOLD, { capA: GOLD, capB: null }); // scarf
     obox([0.055 * h, hY(0.48), frontZ(rings, hY(0.52)) + 0.02 * h], [0.03 * h, 0, 0], [0, 0.09 * h, 0], [0, 0, 0.012 * h], GOLD); // scarf tail
-    const sl = { sleeve: RED, cuff: CR, hand: hx("#9E3028"), r: 0.05 * h, handLen: 0.07 * h, handW: 0.04 * h };
+    const sl = { sleeve: RED, cuff: CR, hand: REDD, r: 0.05 * h, handLen: 0.07 * h, handW: 0.04 * h };
     arm(-1, { ...sl, elbow: (S) => add(S, [-0.03 * h, -0.15 * h, 0.0]), wrist: (E) => add(E, [-0.005 * h, -0.12 * h, 0.03 * h]), handDir: [0, -1, 0.1] });
     const ra = arm(1, { ...sl, elbow: (S) => add(S, [0.03 * h, -0.15 * h, 0.01]), wrist: (E) => add(E, [0.015 * h, -0.11 * h, 0.06 * h]), handDir: [0, -1, 0.25] });
     use("armR");
@@ -374,12 +389,12 @@ export function npcGeometry(type) {
     // head: big round child head, brown hair fringe, red beanie with a gold cuff and pom-pom
     const hr = head({ y0: hY(0.595), y1: hY(0.84), rx: 0.15 * h, rz: 0.138 * h, cz: 0.0, eyeX: 0.062 * h, eyeW: 0.019 * h, eyeH: 0.03 * h, nose: 0.018 * h, mouth: 0.018 * h, eyeT: 0.45 });
     use("head");
-    for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; cube(Math.sin(a) * 0.19 * h, hY(0.8), Math.cos(a) * 0.178 * h - 0.005 * h, 0.006 * h, 0.026 * h, 0.006 * h, hx("#B58533"), ALL, 0.02); } // cuff ribbing
+    for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; cube(Math.sin(a) * 0.19 * h, hY(0.8), Math.cos(a) * 0.178 * h - 0.005 * h, 0.006 * h, 0.026 * h, 0.006 * h, GOLDD, ALL, 0.02); } // cuff ribbing
     for (const s of [-1, 1]) cube(s * 0.148 * h, hY(0.73), -0.02 * h, 0.008 * h, 0.05 * h, 0.09 * h, HAIR, ALL, 0.03); // side hair
     cube(0, hY(0.755), frontZ(hr, hY(0.755)) + 0.003, 0.13 * h, 0.02 * h, 0.01, HAIR, ALL, 0.03); // fringe
     cube(-0.05 * h, hY(0.725), frontZ(hr, hY(0.725)) + 0.003, 0.055 * h, 0.014 * h, 0.01, HAIR, ALL, 0.03);
     cube(0.075 * h, hY(0.73), frontZ(hr, hY(0.73)) + 0.003, 0.04 * h, 0.012 * h, 0.01, HAIR, ALL, 0.03);
-    loft([vr(hY(0.77), 0.172 * h, 0.16 * h, 0, -0.005 * h), vr(hY(0.835), 0.182 * h, 0.17 * h, 0, -0.005 * h)], 8, GOLD, { capA: hx("#B58533"), capB: GOLD }); // cuff
+    loft([vr(hY(0.77), 0.172 * h, 0.16 * h, 0, -0.005 * h), vr(hY(0.835), 0.182 * h, 0.17 * h, 0, -0.005 * h)], 8, GOLD, { capA: GOLDD, capB: GOLD }); // cuff
     loft([vr(hY(0.835), 0.172 * h, 0.16 * h, 0, -0.005 * h), vr(hY(0.88), 0.16 * h, 0.15 * h, 0, -0.004 * h), vr(hY(0.92), 0.125 * h, 0.12 * h, 0, -0.002 * h), vr(hY(0.95), 0.07 * h, 0.068 * h, 0, 0), vr(hY(0.962), 0.03 * h, 0.03 * h, 0, 0)], 8, RED, { capA: null, capB: RED });
     loft([vr(hY(0.95), 0.014 * h, 0.014 * h, 0, 0), vr(hY(0.962), 0.04 * h, 0.04 * h, 0, 0), vr(hY(0.985), 0.038 * h, 0.038 * h, 0, 0), vr(hY(1.0), 0.014 * h, 0.014 * h, 0, 0)], 6, POM, { capA: POM, capB: POM });
     bodyTopY = hY(1.0);

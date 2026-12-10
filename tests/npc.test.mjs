@@ -129,3 +129,50 @@ test("poses: finite, within limits, legs / arms opposite, elder woman's arms ste
   assert.ok(Math.abs(npcPose("child", "nod", 5).head[0]) < 0.05, "the nod is over after a second");
   assert.ok(Math.abs(npcPose("elder_woman", "idle", 1).armL[0]) < 0.02);
 });
+
+// ---- T97: 12 villagers with colour variants (the copies of a type share ONE skinned mesh and skeleton) ----
+import { NPC_VARIANTS, npcVariantCount } from "../src/world/village/npcGeo.js";
+const COPIES = { elder_man: 1, elder_woman: 1, adult_man: 3, adult_woman: 3, child: 4 };
+
+test("T97: 12 villagers: one colour variant per copy (1 + 1 + 3 + 3 + 4)", () => {
+  assert.equal(Object.values(COPIES).reduce((a, b) => a + b, 0), 12);
+  for (const t of NPC_TYPES) assert.ok(npcVariantCount(t) >= COPIES[t], `${t} has a variant for every copy`);
+  assert.throws(() => npcGeometry("child", { variant: 9 }));
+});
+
+test("T97: variants differ in colour only (same positions, normals, indices, bones), and variant 0 is the sheet", () => {
+  for (const t of NPC_TYPES) {
+    const base = npcGeometry(t);
+    assert.deepEqual(npcGeometry(t, { variant: 0 }).opaque.colors, base.opaque.colors, t);
+    for (let v = 1; v < COPIES[t]; v++) {
+      const g = npcGeometry(t, { variant: v });
+      for (const k of ["opaque", "emissive"]) {
+        for (const a of ["positions", "normals", "indices", "bones"]) assert.deepEqual(g[k][a], base[k][a], `${t} v${v} ${k}.${a}`);
+      }
+      assert.equal(g.tris, base.tris);
+      assert.notDeepEqual(g.opaque.colors, base.opaque.colors, `${t} v${v} has other colours`);
+      const diff = g.opaque.colors.reduce((n, c, i) => n + (Math.abs(c - base.opaque.colors[i]) > 0.02 ? 1 : 0), 0);
+      assert.ok(diff / g.opaque.colors.length > 0.1, `${t} v${v}: the colour change is visible (${(diff / g.opaque.colors.length).toFixed(2)})`);
+    }
+  }
+});
+
+test("T97: variant palettes are distinct from each other and the copies do not reuse the elders' coat colours", () => {
+  for (const t of NPC_TYPES) { const p = NPC_VARIANTS[t].map((o) => JSON.stringify(o)); assert.equal(new Set(p).size, p.length, t); }
+  const elderCoat = "#2E4F59", granny = "#6B424E";
+  for (const t of NPC_TYPES) for (const v of NPC_VARIANTS[t]) for (const c of Object.values(v)) assert.ok(c !== elderCoat && c !== granny);
+});
+
+test("T97: one mesh + one skeleton per type: bones per mesh <= 28, triangles per mesh, 12 villagers total within the budget", () => {
+  let total = 0;
+  for (const t of NPC_TYPES) {
+    const bonesPerMesh = 7 * COPIES[t];
+    assert.ok(bonesPerMesh <= 28, `${t} ${bonesPerMesh} bones`);
+    let tris = 0;
+    for (let v = 0; v < COPIES[t]; v++) tris += npcGeometry(t, { variant: v }).tris;
+    assert.ok(tris <= 1400 * COPIES[t], `${t} mesh ${tris} tris`);
+    total += tris;
+  }
+  assert.ok(total <= 6500 + 6 * 1300 + 600, `12 villagers ${total} tris`); // 5 sheets (<= 6,500) + 7 copies
+  assert.ok(total <= 15000);
+});
