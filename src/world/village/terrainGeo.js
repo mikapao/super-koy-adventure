@@ -5,11 +5,12 @@
 // flat shaded (three own vertices per triangle). Deterministic (seeded), so tests can compare runs.
 
 export const SEED = 8641;
-export const FOG_COLOR = "#D8EEFF";
+import { glowAt, applyGlow } from "./glow.js"; // T91: warm light pools baked into the ground colours
+export const FOG_COLOR = "#56698F"; // T91: dusk
 export const COL = {
-  snow: "#F4F9FF", snowShade: "#E3EEF8", rock: "#6D7480", mountain: "#6B768A", peak: "#F4F9FF",
-  deep: "#3E6E7C", shallow: "#9CC9D6", skyLow: "#D8EEFF", skyHigh: "#6BB8F2",
-  slate: "#5E6C82", lilac: "#78869C", boulder: "#6D7682",
+  snow: "#8EA6CC", snowShade: "#5E7299", rock: "#485673", mountain: "#485673", peak: "#B8CBE6",
+  deep: "#24465C", shallow: "#5F88A0", skyLow: "#687CA3", skyMid: "#364970", skyHigh: "#192542",
+  slate: "#485673", lilac: "#5B6A8C", boulder: "#56607A",
 };
 export const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 1];
@@ -109,7 +110,7 @@ export function terrainHeight(x, z) {
 // A grid with 4 m cells near the village (2 m around the river), 12 m outward to r = 135; vertices are jittered outside r = 33 so the
 // banks and the outer slopes are irregular; faces are flat shaded; snow white with a very soft variation.
 export const TERRAIN_R = 135;
-export function terrainGeometry() {
+export function terrainGeometry({ pools = [] } = {}) {
   const R = TERRAIN_R + 3;
   // grid lines: 4 m up to |x| = 84, then 12 m; z: 2 m across the river band (-52..-26), 4 m round the village, 12 m outside
   const X = []; for (let v = -84; v <= 84; v += 4) X.push(v);
@@ -139,14 +140,22 @@ export function terrainGeometry() {
     const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3, z = (a[2] + b[2] + c[2]) / 3;
     if (y < WATER_Y - 0.12) return mix(deep, shallow, smooth((y - BED_Y) / 0.4));
     const t = noise2(x * 0.03 + 9, z * 0.03 + 4, SEED + 5);
-    return mix(snow, snowShade, 0.12 + 0.35 * t * t);
+    const col = mix(snow, snowShade, 0.12 + 0.35 * t * t);
+    return pools.length ? applyGlow(col, glowAt(pools, x, z)) : col;
   };
+  // T91: a flat cell near a light pool (inside r = 33, where the ground is level) is cut into ~1.4 m sub-cells, so the pool is a smooth disc, not a 4 m square
+  const near = (a, c) => pools.some((p) => a[0] - 1 < p.x + p.r && c[0] + 1 > p.x - p.r && Math.min(a[2], c[2]) - 1 < p.z + p.r && Math.max(a[2], c[2]) + 1 > p.z - p.r);
+  const emit = (a, b, c, d, flip) => { if (flip) { tri(g, a, d, c, colorOf(a, d, c), up); tri(g, a, c, b, colorOf(a, c, b), up); } else { tri(g, a, d, b, colorOf(a, d, b), up); tri(g, b, d, c, colorOf(b, d, c), up); } };
   for (let i = 0; i < nx - 1; i++) {
     for (let j = 0; j < nz - 1; j++) {
       const a = P[i * nz + j], b = P[(i + 1) * nz + j], c = P[(i + 1) * nz + j + 1], d = P[i * nz + j + 1];
       if (Math.min(Math.hypot(a[0], a[2]), Math.hypot(b[0], b[2]), Math.hypot(c[0], c[2]), Math.hypot(d[0], d[2])) > TERRAIN_R + 2) continue; // outside the round field
-      if ((i + j) % 2 === 0) { tri(g, a, d, c, colorOf(a, d, c), up); tri(g, a, c, b, colorOf(a, c, b), up); }
-      else { tri(g, a, d, b, colorOf(a, d, b), up); tri(g, b, d, c, colorOf(b, d, c), up); }
+      const flat = Math.max(Math.hypot(a[0], a[2]), Math.hypot(b[0], b[2]), Math.hypot(c[0], c[2]), Math.hypot(d[0], d[2])) <= 33;
+      if (pools.length && flat && near(a, c)) {
+        const sx = Math.max(1, Math.ceil((b[0] - a[0]) / 1.4)), sz = Math.max(1, Math.ceil((d[2] - a[2]) / 1.4));
+        const V = (u, v) => { const x = a[0] + (b[0] - a[0]) * u / sx, z = a[2] + (d[2] - a[2]) * v / sz; return [x, terrainHeight(x, z), z]; };
+        for (let u = 0; u < sx; u++) for (let v = 0; v < sz; v++) emit(V(u, v), V(u + 1, v), V(u + 1, v + 1), V(u, v + 1), (u + v + i + j) % 2 === 0);
+      } else emit(a, b, c, d, (i + j) % 2 === 0);
     }
   }
   return { snow: g, tris: trisOf(g) };
@@ -279,11 +288,11 @@ export function mountainGeometry() {
 export const SKY_R = 140;
 export function skyGeometry(slices = 20) {
   const g = newBuf();
-  const low = hex(COL.skyLow), high = hex(COL.skyHigh);
+  const low = hex(COL.skyLow), mid = hex(COL.skyMid), high = hex(COL.skyHigh); // T91: dusk: horizon #687CA3, slate-violet #364970, zenith #192542
   const elev = [-12, 0, 10, 24, 42, 64, 90].map((d) => (d * Math.PI) / 180);
   for (let r = 0; r < elev.length; r++) {
     const e = elev[r], t = clamp01(e / (Math.PI / 2));
-    const col = mix(low, high, Math.pow(t, 0.7));
+    const col = t < 0.5 ? mix(low, mid, Math.pow(t / 0.5, 0.8)) : mix(mid, high, (t - 0.5) / 0.5);
     const ring = r === elev.length - 1 ? 1 : slices;
     for (let i = 0; i < ring; i++) {
       const a = (i / slices) * Math.PI * 2;

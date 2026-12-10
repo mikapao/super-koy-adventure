@@ -35,7 +35,9 @@ export function buildStage(scene, stageJson, playerSpec) {
   if (isArea) {
     // T86: an area stage may ask for exponential fog ("fog": { "color", "density" }); rail stages and the forest keep their linear fog
     const fog = stageJson.fog && stageJson.fog.color ? { fog: stageJson.fog.color, fogMode: "exp2", fogDensity: stageJson.fog.density ?? 0.0045 } : null;
-    return buildAreaStage(scene, stage, fog ? { ...theme, ...fog } : theme, playerSpec);
+    // T91: an area stage may also override the theme's lights ("light": { sunDir, sunColor, sunIntensity, sky, ground, hemiIntensity, rimColor, rimIntensity }): the village dusk
+    const light = stageJson.light ? { light: { ...theme.light, ...stageJson.light } } : null;
+    return buildAreaStage(scene, stage, { ...theme, ...(fog || {}), ...(light || {}) }, playerSpec);
   }
 
   // Meshes are built per ~40 m chunk of rail (chunks.js); only chunks near Mikoy are enabled. Barriers and seams
@@ -181,6 +183,11 @@ export function applyTheme(theme, scene) {
     sun.direction = new Vector3(...lt.sunDir).normalize();
     if (lt.sunColor) sun.diffuse = Color3.FromHexString(lt.sunColor);
     if (lt.sunIntensity != null) sun.intensity = lt.sunIntensity;
+  }
+  const rim = scene.getLightByName("rim"); // T91: the village dusk tints / lowers the rim light (Mikoy's back); the other themes keep theirs
+  if (rim) {
+    if (lt.rimColor) rim.diffuse = Color3.FromHexString(lt.rimColor);
+    if (lt.rimIntensity != null) rim.intensity = lt.rimIntensity;
   }
   const sky = scene.getLightByName("sky");
   if (sky) {

@@ -22,9 +22,9 @@ export function createVillageMaterials(scene) {
     return m;
   };
   return {
-    opaque: make("matVillageOpaque", Color3.White(), new Color3(0.48, 0.48, 0.48)),
-    snow: make("matVillageSnow", Color3.White(), new Color3(0.58, 0.6, 0.64)),
-    emissive: make("matVillageEmissive", new Color3(0.25, 0.2, 0.1), new Color3(1.0, 0.68, 0.26)), // #FFAE42 glow
+    opaque: make("matVillageOpaque", Color3.White(), new Color3(0.4, 0.4, 0.44)),
+    snow: make("matVillageSnow", Color3.White(), new Color3(0.44, 0.47, 0.55)),
+    emissive: make("matVillageEmissive", new Color3(0.25, 0.2, 0.1), new Color3(1.6, 1.05, 0.38)), // T91: #FFB340 glow, brighter than 1 so the dusk windows, lanterns and embers burn (vertex colours dim it)
   };
 }
 

@@ -80,11 +80,11 @@ test("mountains: 28 faceted peaks (+ the hero's shoulder) at r 95..130, one tall
   // vertex colours: everything above y = 14 is the snow white, everything below is slate / lilac rock (blue channel above red, never white)
   const g = all.mountains;
   const ys = (b) => { const o = []; for (let i = 0; i < b.positions.length / 3; i++) o.push([b.positions[i * 3 + 1], b.colors.slice(i * 4, i * 4 + 3)]); return o; };
-  for (const [y, c] of ys(g.snow)) { assert.ok(y >= 13.99, `snow facet vertex at y ${y}`); assert.ok(c[0] >= 0.75 && c[2] >= 0.8, "snow colour"); }
+  for (const [y, c] of ys(g.snow)) { assert.ok(y >= 13.99, `snow facet vertex at y ${y}`); assert.ok(c[0] >= 0.45 && c[2] >= 0.7, "snow colour"); }
   for (const [y, c] of ys(g.opaque)) { assert.ok(y <= 14.01, `rock vertex at y ${y}`); assert.ok(c[0] < 0.55 && c[2] > c[0], "rock colour slate / lilac"); }
 });
 
-test("sky dome: r = 140, about 250 tris, horizon colour #D8EEFF, zenith #6BB8F2", () => {
+test("sky dome: r = 140, about 250 tris, dusk: horizon #687CA3, zenith #192542", () => {
   const g = all.sky.sky;
   assert.ok(all.sky.tris >= 150 && all.sky.tris <= 300, `${all.sky.tris}`);
   let maxY = -1e9;
@@ -92,8 +92,8 @@ test("sky dome: r = 140, about 250 tris, horizon colour #D8EEFF, zenith #6BB8F2"
   near(maxY, SKY_R, 1e-6);
   const col = (y0) => { for (let i = 0; i < g.positions.length / 3; i++) if (Math.abs(g.positions[i * 3 + 1] - y0) < 1e-6) return g.colors.slice(i * 4, i * 4 + 3); };
   const hz = col(0), top = col(SKY_R);
-  near(hz[0], 0xd8 / 255, 1e-6); near(hz[2], 1, 1e-6);
-  near(top[0], 0x6b / 255, 1e-6); near(top[1], 0xb8 / 255, 1e-6); near(top[2], 0xf2 / 255, 1e-6);
+  near(hz[0], 0x68 / 255, 1e-6); near(hz[1], 0x7c / 255, 1e-6); near(hz[2], 0xa3 / 255, 1e-6);
+  near(top[0], 0x19 / 255, 1e-6); near(top[1], 0x25 / 255, 1e-6); near(top[2], 0x42 / 255, 1e-6);
 });
 
 test("buffers: valid indices, unit normals, RGBA in 0..1, no NaN", () => {
@@ -127,5 +127,5 @@ test("terrain faces point up and are deterministic", () => {
 test("village.json: camera 8.5 / 6.2 / look-at +3.0 (Commander: horizon + peak in frame) and the exp2 fog colour and density", () => {
   const j = JSON.parse(readFileSync(new URL("../public/stages/village.json", import.meta.url), "utf8"));
   assert.equal(j.area.camera.distance, 8.5); assert.equal(j.area.camera.height, 6.2); assert.equal(j.area.camera.lookHeight, 3.0);
-  assert.deepEqual(j.fog, { color: "#D8EEFF", density: 0.0055 });
+  assert.deepEqual(j.fog, { color: "#56698F", density: 0.0052 });
 });

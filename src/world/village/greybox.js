@@ -11,6 +11,7 @@ import { buildHall } from "./hall.js"; // T85: the clock-tower town hall
 import { buildProps } from "./props.js"; // T88: well, hearth, lamps, arches, small props, ground paths
 import { bridgeGeometry } from "./bridgeGeo.js"; // T89: the arched plank bridge
 import { palisadeGeometry } from "./palisadeGeo.js"; // T87
+import { areaGlowPools } from "./glow.js"; // T91
 import { buildEnvironment } from "./environment.js"; // T86: terrain, river, bluffs, mountains, sky
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
@@ -94,8 +95,8 @@ export function buildGreybox(scene, area) {
   { const k0 = build.positions.length / 3 - pal.opaque.positions.length / 3; for (const i of pal.opaque.indices) build.indices.push(i + k0); }
 
   // -- T89: the arched plank bridge (planks, stringers, posts, rails; snow on the rails and posts) merged into the same two meshes --
-  const bg = area.bridge;
-  const bridge = bridgeGeometry({ angle: bAngle, tNear: R, ...bg });
+  const bg = area.bridge, pools = areaGlowPools(area); // T91: warm light pools (lamps, hall door, hearth, bridge arch)
+  const bridge = bridgeGeometry({ angle: bAngle, tNear: R, ...bg, pools });
   for (const [src, dst] of [[bridge.opaque, build], [bridge.snow, pal.snow]]) {
     const k0 = dst.positions.length / 3;
     for (const key of ["positions", "normals", "colors"]) for (const v of src[key]) dst[key].push(v);
@@ -109,8 +110,9 @@ export function buildGreybox(scene, area) {
   const houses = buildHouses(scene, vm, area.buildings.filter((b) => b.kind === "house").map((b) => ({ variant: b.id, x: b.x, z: b.z, yaw: b.yaw, w: b.w, d: b.d })));
   const hallB = area.buildings.find((b) => b.kind === "hall");
   const hall = hallB && hallB.model ? buildHall(scene, vm, hallB.model) : { meshes: [] };
-  const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle, clearing: area.clearing }); // T89: clearing = the walkable snow clearing (bridge frame); T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
+  const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle, clearing: area.clearing, pools }); // T89: clearing = the walkable snow clearing (bridge frame); T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
   const props = buildProps(scene, vm, area); // T88: arches, well, hearth, lamps, barrels, benches, firewood, signpost, snowmen + ground paths
+  // T91 pass 2: no village shadows (the shadow-map smudges on the snow were dropped; Mikoy keeps her blob shadow and her own caster)
   const mats = [vm.opaque, vm.snow, vm.emissive, ...env.materials];
   meshes.push(...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);

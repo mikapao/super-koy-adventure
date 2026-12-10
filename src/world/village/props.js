@@ -5,6 +5,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { shadowReceiver } from "../pieces.js";
 import { areaPropsGeometry } from "./propsGeo.js";
+import { areaGlowPools } from "./glow.js";
 
 function meshOf(scene, name, g, mat, { receive, track }) {
   const mesh = new Mesh(name, scene);
@@ -26,7 +27,7 @@ const join = (a, b) => { // append buffer b to a copy of a
 
 // area = assembleArea(...) output; mats = createVillageMaterials(scene). Returns { meshes, tris, geo }.
 export function buildProps(scene, mats, area) {
-  const geo = areaPropsGeometry(area);
+  const geo = areaPropsGeometry(area, { pools: areaGlowPools(area) }); // T91: the lamp pools tint the paths
   const meshes = [
     meshOf(scene, "village-props-opaque", geo.props.opaque, mats.opaque, { receive: false, track: false }),
     meshOf(scene, "village-props-snow", join(geo.props.snow, geo.paths.snow), mats.snow, { receive: false, track: false }),

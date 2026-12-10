@@ -34,8 +34,8 @@ function meshOf(scene, name, g, mat, { track = false } = {}) {
 }
 
 // mats = createVillageMaterials(scene) output. Returns { meshes, materials: [sky], tris, geo, dispose() }.
-export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle = 0, clearing = null } = {}) {
-  const terrain = terrainGeometry(), river = riverGeometry(), cliffs = cliffGeometry(), peaks = mountainGeometry(), sky = skyGeometry();
+export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle = 0, clearing = null, pools = [] } = {}) {
+  const terrain = terrainGeometry({ pools }), river = riverGeometry(), cliffs = cliffGeometry(), peaks = mountainGeometry(), sky = skyGeometry();
   const ground2 = groundGeometry({ bridgeAngle, clearing });
   const pines = allPinesGeometry({ bridgeAngle, gateAngle, clearing }); // T87: every pine merged: needles + trunks (opaque) and snow caps (snow); T89: + the ring of pines and the snowdrifts round the bridge clearing
   const meshes = [];

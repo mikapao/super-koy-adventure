@@ -190,3 +190,7 @@
 | 2026-12-10 | Owner: village triangle budget 55,000 -> 65,000 | ~82% | ~17% |
 | 2026-12-10 | T90 reviewed PASS; commit | ~88% | ~19% |
 | 2026-12-10 | After T90 commit: 5-hour limit reached, STOP until reset 07:40 UTC; next: owner shadow decision | 100% | 19% |
+| 2026-12-10 | Reset. V4.2 split into T91/T92; T91 Coder (Sonnet) start | 0% | 19% |
+| 2026-12-10 | Owner: 65,000 tris fine for V4.2 (54,000 in spec dropped) | ~5% | 19% |
+| 2026-12-10 | T91 review 1: back for pass 2 (dusk too light, shadow smudges) | ~12% | ~20% |
+| 2026-12-10 | T91 pass 2 PASS; commit; T92 next | ~25% | ~22% |

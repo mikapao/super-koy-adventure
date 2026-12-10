@@ -1,0 +1,70 @@
+{
+ "gfx": "low",
+ "shots": {
+  "spawn": {
+   "fps": 7,
+   "drawCalls": 46,
+   "tris": 56096,
+   "meshes": 46,
+   "materials": 19,
+   "totalTris": 57652
+  },
+  "plaza": {
+   "fps": 6,
+   "drawCalls": 46,
+   "tris": 56096,
+   "meshes": 46,
+   "materials": 19,
+   "totalTris": 57652
+  },
+  "3-mikoy-lamp": {
+   "fps": 6,
+   "drawCalls": 46,
+   "tris": 56096,
+   "meshes": 46,
+   "materials": 19,
+   "totalTris": 57652
+  },
+  "4-overview": {
+   "fps": 6,
+   "drawCalls": 46,
+   "tris": 56096,
+   "meshes": 46,
+   "materials": 19,
+   "totalTris": 57652
+  },
+  "5-birdseye": {
+   "fps": 7,
+   "drawCalls": 46,
+   "tris": 56096,
+   "meshes": 46,
+   "materials": 19,
+   "totalTris": 57652
+  },
+  "6-hall": {
+   "fps": 6,
+   "drawCalls": 17,
+   "tris": 50361,
+   "meshes": 17,
+   "materials": 19,
+   "totalTris": 57652
+  }
+ },
+ "casters": "",
+ "frameMs": {
+  "spawn": {
+   "mean": 167.1,
+   "median": 166.7,
+   "n": 36
+  },
+  "plaza": {
+   "mean": 171.4,
+   "median": 166.7,
+   "n": 35
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 15,
+ "playFrame": 18
+}
+["log: [Super Koy] t=725ms start: loading","log: [Super Koy] shaders warmed: 343 checks in 1973 ms","log: [Super Koy] t=3359ms start: ready","log: [Super Koy] t=4090ms start: fade in done"]

@@ -6,6 +6,8 @@
 // Frame: `lat` across the bridge (the same side as area.js `v`), `t` along it from the village end (t = 0 at tNear), `y` up. The world position
 // of (lat, t) is u * (tNear + t) + v * lat with u = (sin angle, cos angle), v = (cos angle, -sin angle) (area.js atT).
 
+import { glowAt, WARM } from "./glow.js"; // T91
+
 export const BRIDGE = { crest: 1.0, length: 14, width: 4, railHeight: 1.0 };
 export const deckY = (t, length = BRIDGE.length, crest = BRIDGE.crest) => {
   const s = Math.max(0, Math.min(1, t / length));
@@ -48,7 +50,7 @@ function solid(g, c8, col, skip = []) {
 const TOP = 0, BOTTOM = 1, T0 = 4, T1 = 5;
 
 // geo: { angle, tNear, length, width, crest, railHeight }. Returns { opaque, snow, tris, planks, posts }.
-export function bridgeGeometry({ angle = Math.PI, tNear = 32, length = BRIDGE.length, width = BRIDGE.width, crest = BRIDGE.crest, railHeight = BRIDGE.railHeight } = {}) {
+export function bridgeGeometry({ angle = Math.PI, tNear = 32, length = BRIDGE.length, width = BRIDGE.width, crest = BRIDGE.crest, railHeight = BRIDGE.railHeight, pools = [] } = {}) {
   const opaque = newBuf(), snow = newBuf();
   const u = [Math.sin(angle), Math.cos(angle)], v = [Math.cos(angle), -Math.sin(angle)];
   const W = (lat, t, y) => [u[0] * (tNear + t) + v[0] * lat, y, u[1] * (tNear + t) + v[1] * lat];
@@ -61,6 +63,7 @@ export function bridgeGeometry({ angle = Math.PI, tNear = 32, length = BRIDGE.le
   };
   const plank = hex(COL.plank), gap = hex(COL.gap), stringer = hex(COL.stringer), post = hex(COL.post), rail = hex(COL.rail), white = hex(COL.snow);
   const hw = width / 2;
+  const warm = hex(WARM), mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 1];
 
   // planks: ~0.3 m wide with a 5 cm dark gap, every one its own tone and a hair of height difference
   const N = Math.round(length / 0.3), pitch = length / N, tops = [];
@@ -69,7 +72,10 @@ export function bridgeGeometry({ angle = Math.PI, tNear = 32, length = BRIDGE.le
   for (let i = 0; i < N; i++) {
     const t0 = i * pitch + 0.025, t1 = (i + 1) * pitch - 0.025, lift = 0.012 * (rnd() - 0.5), k = 0.82 + 0.3 * rnd();
     const stag = 0.04 * (rnd() - 0.5); // planks end a little unevenly at the rails
-    beam(opaque, stag * 0.5, hw + 0.04 + stag * 0.5, t0, Y(t0) + lift, t1, Y(t1) + lift, 0.1, shade(plank, k), [BOTTOM]);
+    // T91: planks inside a lamp pool turn a little amber and brighter (vertex colours; the pool centre is off the deck, so it fades along t)
+    const tm = (t0 + t1) / 2, wp = W(0, tm, 0), g = pools.length ? glowAt(pools, wp[0], wp[2]) : 0;
+    const pc = g > 0 ? shade(mix3(plank, warm, 0.45 * g), 1 + 0.3 * g) : plank;
+    beam(opaque, stag * 0.5, hw + 0.04 + stag * 0.5, t0, Y(t0) + lift, t1, Y(t1) + lift, 0.1, shade(pc, k), [BOTTOM]);
     tops.push(i);
   }
   // the dark floor the gaps show (one strip in 14 pieces under the planks)

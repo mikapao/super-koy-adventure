@@ -5,11 +5,12 @@
 // vertices per triangle). Output buffers: { opaque, snow, emissive } = { positions, normals, colors (RGBA), indices }, merged by the caller
 // into the three shared village materials. Deterministic.
 import { hex, rng, SEED } from "./terrainGeo.js";
+import { glowAt, applyGlow } from "./glow.js"; // T91: warm light pools
 
 export const COL = {
   stone: "#8F8D96", stoneDark: "#6C6A76", stoneLight: "#A6A4AC", wood: "#7B5535", woodDark: "#55391F", woodLight: "#A87A4C",
   roof: "#5B4234", snow: "#F4F9FF", iron: "#3A3842", water: "#3E6E7C", glow: "#FFD27A", ember: "#FFB347",
-  carrot: "#E8762C", coal: "#26262C", scarf: "#C8403C", path: "#968B82", snowGround: "#F1F6FC",
+  carrot: "#E8762C", coal: "#26262C", scarf: "#C8403C", path: "#968B82", snowGround: "#86A0C8",
 };
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 1];
@@ -339,7 +340,7 @@ export function pathPolylines({ ring, bridge, hallDoor, doors = [], gate }) {
 
 // One path as a ribbon laid just above the ground: 5 points across (snow tone at the edges, trodden earth in the middle), soft edges
 // from the vertex colours, a little noise along the length. Returns triangle count added to `g`.
-export function addPath(g, path, { y = 0.03, width = 2.7, seed = 1 } = {}) {
+export function addPath(g, path, { y = 0.03, width = 2.7, seed = 1, pools = [] } = {}) {
   width = path.width || width; // T90: the main line is wider
   const pts = [path.pts[0]];
   for (const p of path.pts.slice(1)) { const q = pts[pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) pts.push(p); }
@@ -371,8 +372,10 @@ export function addPath(g, path, { y = 0.03, width = 2.7, seed = 1 } = {}) {
     rows.push(lat.map((t0, j) => {
       const t = j === 0 ? t0 * (1 + wob[0]) : j === 1 ? t0 * (1 + wob[0] * 0.85) : j === 3 ? t0 * (1 + wob[1] * 0.85) : j === 4 ? t0 * (1 + wob[1]) : t0;
       const m = Math.max(edgeMix[j] * fade, edgeMix[j] > 0 ? 0 : flare * 0.8);
-      const col = mix(C.snowGround, shade(C.path, jitter), Math.min(1, m));
-      return { p: [p[0] + nx * t * (width / 2), y, p[1] + nz * t * (width / 2)], col };
+      const px = p[0] + nx * t * (width / 2), pz = p[1] + nz * t * (width / 2);
+      let col = mix(C.snowGround, shade(C.path, jitter), Math.min(1, m));
+      if (pools.length) col = applyGlow(col, glowAt(pools, px, pz)); // T91: the lamp pools reach the paths too
+      return { p: [px, y, pz], col };
     }));
   });
   for (let i = 0; i < rows.length - 1; i++) {
@@ -408,7 +411,7 @@ export function areaPaths(area) {
   return pathPolylines({ ring: PLAZA_RING, bridge, hallDoor: hall.door, doors, gate });
 }
 // -> { props: { opaque, snow, emissive, tris, counts }, paths: { snow, tris }, tris }
-export function areaPropsGeometry(area) {
+export function areaPropsGeometry(area, { pools = [] } = {}) {
   const R = area.areaBounds.radius, a = area.areaBounds.angle, g = area.areaBounds.gateAngle;
   const f = area.furnishing || { well: null, hearth: null, list: [] };
   const hearth = f.hearth && { ...f.hearth, yaw: Math.atan2(-f.hearth.x, -f.hearth.z) }; // its mouth faces the plaza centre
@@ -417,6 +420,6 @@ export function areaPropsGeometry(area) {
     bridge: { x: Math.sin(a) * (R - 1), z: Math.cos(a) * (R - 1), yaw: a },
     gate: { x: 0, z: 0, yaw: g, R },
   });
-  const paths = pathGeometry(areaPaths(area));
+  const paths = pathGeometry(areaPaths(area), { pools });
   return { props, paths, tris: props.tris + paths.tris };
 }

@@ -4,7 +4,8 @@
   "version": 3,
   "kind": "area",
   "theme": "snow",
-  "fog": { "color": "#D8EEFF", "density": 0.0055 },
+  "fog": { "color": "#56698F", "density": 0.0052 },
+  "light": { "sunColor": "#9BB6E8", "sunIntensity": 0.35, "sky": "#9BB6E8", "ground": "#3B4A6B", "hemiIntensity": 0.35, "rimColor": "#C9D8F5", "rimIntensity": 0.4 },
   "area": {
     "radius": 32,
     "bridge": { "angle": 180, "length": 14, "width": 4, "railHeight": 1.0, "crest": 1.0, "landing": { "width": 14, "depth": 12 } },

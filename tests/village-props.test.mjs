@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assembleArea, rectPoly, pointPolyDist } from "../src/world/area.js";
+import { areaGlowPools } from "../src/world/village/glow.js";
 import { areaPropsGeometry, areaPaths, PLAZA_RING, propsGeometry, newAcc, addLamp, addBarrel, addBench, addFirewood, addSnowman, addSignpost, addWell, addHearth, addBridgeArch, addGateArch, trisOf } from "../src/world/village/propsGeo.js";
 import { treeGeometry } from "../src/world/village/treeGeo.js";
 
@@ -101,8 +102,8 @@ test("paths: widths about 2.5 m, vertex colours blend from snow at the edge to #
   let minY = Infinity, maxY = -Infinity;
   for (let i = 1; i < g.positions.length; i += 3) { minY = Math.min(minY, g.positions[i]); maxY = Math.max(maxY, g.positions[i]); }
   assert.ok(minY >= 0.02 && maxY <= 0.12, `y ${minY}..${maxY}`);
-  let dark = 0, light = 0;
-  for (let i = 0; i < g.colors.length; i += 4) { if (g.colors[i] < 0.66) dark++; if (g.colors[i] > 0.92) light++; }
+  let dark = 0, light = 0; // T91: dusk snow (blue ~0.78) vs trodden earth (blue ~0.5)
+  for (let i = 0; i < g.colors.length; i += 4) { if (g.colors[i + 2] < 0.6) dark++; if (g.colors[i + 2] > 0.7) light++; }
   assert.ok(dark > 100 && light > 100, `dark ${dark} light ${light}`);
   const p = propsGeometry({ list: [{ type: "bench", x: 1, z: 2, yaw: 1 }, { type: "nothing", x: 0, z: 0 }] });
   assert.ok(p.tris > 0 && Object.keys(p.counts).join() === "bench");
@@ -117,7 +118,7 @@ test("budget: the whole village (terrain, trees, palisade, props) stays under 65
   const { houseGeometry } = await import("../src/world/village/houseGeo.js");
   const pal = palisadeGeometry({ R: 32, bridgeAngle: area.areaBounds.angle, gateAngle: area.areaBounds.gateAngle });
   const houses = area.buildings.filter((b) => b.kind === "house").reduce((n, b) => n + houseGeometry({ variant: b.id, w: b.w, d: b.d }).tris, 0);
-  const total = terrainGeometry().tris + cliffGeometry().tris + mountainGeometry().tris + skyGeometry().tris + riverGeometry().tris
+  const total = terrainGeometry({ pools: areaGlowPools(area) }).tris + cliffGeometry().tris + mountainGeometry().tris + skyGeometry().tris + riverGeometry().tris
     + allPinesGeometry({ bridgeAngle: area.areaBounds.angle, gateAngle: area.areaBounds.gateAngle }).tris + pal.tris + hallGeometry().tris + houses + geo.tris;
   assert.ok(total <= 65000, `village ${total} tris`);
 });

@@ -1,0 +1,18 @@
+{
+ "gfx": "high",
+ "shots": {
+  "forest": {
+   "fps": 4,
+   "drawCalls": 105,
+   "tris": 43331,
+   "meshes": 73,
+   "materials": 63,
+   "totalTris": 123142
+  }
+ },
+ "casters": "shadows high 1024: 32 casters, 3 receivers",
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 43,
+ "playFrame": 44
+}
+["log: [Super Koy] t=874ms start: loading","log: [Super Koy] shaders warmed: 3874 checks in 6666 ms","log: [Super Koy] t=12327ms start: ready","log: [Super Koy] t=13058ms start: fade in done"]
