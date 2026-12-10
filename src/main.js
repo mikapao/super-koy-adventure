@@ -831,10 +831,12 @@ async function boot() {
 
   // T76: the stone gate. In front of it (grounded, playing; with a boss only after the end scenes) the touch button pops in and a
   // hint floats over the arch; E / Enter / pad Y / the button open it: sparkles, then the stage completes (finishStage).
-  function gateUi(on, sp = null) {
-    if (on && sp) hud.setGateHint(sp.x, sp.y); else if (gateUiOn) hud.hideGateHint();
-    if (on !== gateUiOn) setInteractButton(on);
+  let gateUiKind = "gate"; // "gate" or "talk" (T99: the talk button / hint show a speech bubble)
+  function gateUi(on, sp = null, kind = "gate") {
+    if (on && sp) hud.setGateHint(sp.x, sp.y, kind); else if (gateUiOn) hud.hideGateHint();
+    if (on !== gateUiOn || (on && kind !== gateUiKind)) setInteractButton(on, kind);
     gateUiOn = on;
+    if (on) gateUiKind = kind;
   }
   // Returns true while she stands in front of a usable gate (the button / hint are then the gate's).
   function updateGate(dt) {
@@ -860,7 +862,7 @@ async function boot() {
     if (talkIdx >= 0) return true; // a dialog is open: no button
     const near = villagers && state === "playing" && !busy && stage.world.groundedAt(pos) ? villagers.nearest(pos) : null;
     if (!near) return false;
-    gateUi(true, toScreen(villagers.headPoint(near.index)));
+    gateUi(true, toScreen(villagers.headPoint(near.index)), "talk");
     if (takeInteractPress()) openTalk(near.index);
     return true;
   }
