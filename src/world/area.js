@@ -10,9 +10,8 @@
 //
 // The spine rail (bridge start -> gate gap -> plaza centre -> hall door) is not a route: it only lets the rail-based
 // systems (respawn facing, animals, dev jumps) work unchanged.
+import { hallColliders } from "./village/hallGeo.js"; // T85: the hall's collision boxes come from its model (pure)
 const DEG = Math.PI / 180;
-const STEP_RISE = 0.14; // porch step height (collision LEDGE is 0.15)
-const STEP_DEPTH = 0.4;
 const BUILDING_CLEARANCE = 3.0;
 const PROP_CLEARANCE = 1.5;
 const MIN_SECTOR = 15; // houses stay this many degrees away from the bridge and the north gate
@@ -116,25 +115,21 @@ export function assembleArea(json) {
   gbox(0, gt + 0.3, 4.2, 0.6, 1.5, 3.0, "gate-door");
   pieces.push(...gate);
 
-  // -- the town hall --
+  // -- the town hall (T85: the clock-tower hall, colliders from hallGeo.js; entrance at the tower porch) --
   const hl = a.hall || {};
   const hallYaw = ang(num(hl.yaw, 180));
-  const hall = { id: "hall", kind: "hall", x: num(hl.x, 0), z: num(hl.z, 5), w: num(hl.w, 11), d: num(hl.d, 8), h: num(hl.h, 7.5), yaw: hallYaw };
-  const hf = frame(hall.x, hall.z, hallYaw);
-  box({ x: hall.x, z: hall.z, w: hall.w, d: hall.d, y: hall.h / 2, h: hall.h, yaw: hallYaw, tag: "hall" });
-  // Porch steps in front of the door (3 risers of STEP_RISE, outermost is the lowest), only 5 m wide so the plaza props stay free.
-  const stepsPoly = [];
-  const stepCount = 3, stepW = num(hl.stepWidth, 5);
-  for (let k = 0; k < stepCount; k++) {
-    const top = STEP_RISE * (stepCount - k); // k = 0 is against the wall (highest)
-    const lz = hall.d / 2 + STEP_DEPTH * (k + 0.5);
-    const p = hf.at(0, lz);
-    const st = { x: p.x, z: p.z, w: stepW, d: STEP_DEPTH, y: top / 2, h: top, yaw: hallYaw, tag: "step" };
-    box(st);
-    stepsPoly.push(rectPoly(st));
+  const hf = frame(num(hl.x, 0), num(hl.z, 7), hallYaw);
+  const hallBox = hallColliders();
+  const hallFoot = { x: 0, z: -0.25, w: 11.5, d: 9.5 }; // plan footprint (main + wing + tower) for the clearance checks, in the model frame
+  const hc = hf.at(hallFoot.x, hallFoot.z);
+  const hall = { id: "hall", kind: "hall", x: hc.x, z: hc.z, w: hallFoot.w, d: hallFoot.d, h: 8.5, yaw: hallYaw };
+  for (const o of hallBox) {
+    const p = hf.at(o.x, o.z);
+    box({ x: p.x, z: p.z, w: o.w, d: o.d, y: o.y, h: o.h, yaw: hallYaw, tag: o.tag });
   }
-  const door = hf.at(0, hall.d / 2 + stepCount * STEP_DEPTH + 0.3);
+  const door = hf.at(1.1, 6.1); // the foot of the stair, in line with the doors
   hall.door = { x: door.x, z: door.z };
+  hall.model = { x: num(hl.x, 0), z: num(hl.z, 7), yaw: hallYaw };
   hall.poly = rectPoly(hall);
   buildings.push(hall);
 
@@ -184,7 +179,7 @@ export function assembleArea(json) {
   };
 
   // -- spine rail --
-  const rail = [spawn, atT(0, tNear), { x: 0, z: 0 }, hf.at(0, hall.d / 2)].map((p) => ({ x: p.x, y: 0, z: p.z }));
+  const rail = [spawn, atT(0, tNear), { x: 0, z: 0 }, hf.at(1.1, 6.1)].map((p) => ({ x: p.x, y: 0, z: p.z }));
 
   const out = {
     ...json,

@@ -18,3 +18,7 @@ Open items parked by the owner, to pick up later. Newest first.
 - [x] T84: lumpier snow with drips, round logs, muted log ends, sill beams, smaller chimney.
 - [ ] Still simpler than `team/art/house-sheet.jpg`: snow facets small/regular, no log texture/knots, chimney a touch
   tall in the front view; porch awning not built (clashes with the overhang).
+
+## Town hall (T85)
+- [ ] Belfry a bit squat, bell small; snow facets simpler than `team/art/hall-sheet.jpg`; underside grey. ~100 tris left.
+- [ ] Village camera (3.4 m) cuts off the clock and spire when Mikoy stands near the hall (camera tilt/zoom-out near tall buildings?).

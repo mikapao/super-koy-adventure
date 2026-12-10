@@ -174,3 +174,6 @@
 | 2026-12-09 | T83 reviewed PASS; commit | ~45% | 10% |
 | 2026-12-10 | T84 task written; Coder (Sonnet) start (cabin polish) | 14% | 8% |
 | 2026-12-10 | T84 reviewed PASS; commit | 17% | 9% |
+| 2026-12-10 | T85 task written; Coder (Sonnet) start (town hall) | 20% | 9% |
+| 2026-12-10 | T85 review 1: back to Coder for a detail pass | 28% | 10% |
+| 2026-12-10 | T85 pass 2 reviewed PASS; commit | ~33% | ~11% |

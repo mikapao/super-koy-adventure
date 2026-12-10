@@ -8,7 +8,8 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { seeThrough, shadowReceiver } from "../pieces.js";
-import { createVillageMaterials, buildHouses } from "./houses.js"; // T83: the log cabins (3 shared village materials)
+import { createVillageMaterials, buildHouses } from "./houses.js";
+import { buildHall } from "./hall.js"; // T85: the clock-tower town hall
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
@@ -101,9 +102,9 @@ export function buildGreybox(scene, area) {
     }
     const spec = { x: p.x, y: p.y, z: p.z, w: p.w, h: p.h, d: p.d, yaw: p.yaw };
     switch (p.tag) {
-      case "hall": addBox(build, spec, hex(COLORS.hall), top); break;
+      case "hall": break; // T85: drawn as the clock-tower hall model below (collision stays these oboxes)
       case "house": break; // T83: drawn as the log cabins below (collision stays this obox)
-      case "step": addBox(build, spec, hex(COLORS.step), shade(hex(COLORS.step), 1.12)); break;
+      case "step": break; // T85: the hall's stair is part of the hall model
       case "hearth": addBox(build, spec, hex(COLORS.hearth), hex("#ff9a4a")); break;
       case "deck": case "landing": addBox(build, spec, hex(COLORS.deck), shade(hex(COLORS.deck), 1.1)); break;
       case "bridge-rail": addBox(build, spec, hex(COLORS.rail), top); break;
@@ -139,8 +140,10 @@ export function buildGreybox(scene, area) {
   // T83: the five log cabins (variants a-e = the house ids), merged into one mesh per shared material; made once, before warmShaders
   const vm = createVillageMaterials(scene);
   const houses = buildHouses(scene, vm, area.buildings.filter((b) => b.kind === "house").map((b) => ({ variant: b.id, x: b.x, z: b.z, yaw: b.yaw, w: b.w, d: b.d })));
+  const hallB = area.buildings.find((b) => b.kind === "hall");
+  const hall = hallB && hallB.model ? buildHall(scene, vm, hallB.model) : { meshes: [] };
   mats.push(vm.opaque, vm.snow, vm.emissive);
-  meshes.push(...houses.meshes);
+  meshes.push(...houses.meshes, ...hall.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
     meshes, materials: mats, tris,

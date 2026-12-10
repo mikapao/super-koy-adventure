@@ -37,7 +37,8 @@ test("assembleArea: stage shape (no goal, killY -5, spawn on the bridge landing 
 });
 
 test("buildings: hall and five houses at the specified places, sizes and facing", () => {
-  near(hallB.x, 0); near(hallB.z, 5); near(hallB.w, 11); near(hallB.d, 8); near(hallB.h, 7.5);
+  // T85: the clock-tower hall: model origin at (0, 7) facing south; the footprint (main + wing + tower) is 11.5 x 9.5, centred 0.25 m toward the back
+  near(hallB.model.x, 0); near(hallB.model.z, 7); near(hallB.x, 0); near(hallB.z, 7.25); near(hallB.w, 11.5); near(hallB.d, 9.5); near(hallB.h, 8.5);
   near(Math.cos(hallB.yaw), -1); // front faces south
   const want = { a: [45, 20, 5.6, 4.8], b: [115, 21, 6.2, 5.0], c: [245, 21, 5.0, 4.4], d: [315, 20, 5.8, 5.4], e: [78, 22, 5.4, 4.6] }; // T83: footprints of the five cabin variants
   for (const [id, [angle, dist, hw, hd]] of Object.entries(want)) {
@@ -83,17 +84,17 @@ test("clearance check rejects an overlapping layout (a house pushed against the 
 test("porch steps: each riser <= 0.15 m (LEDGE) and they stay in front of the door, x within -2.5..2.5", () => {
   const steps = area.pieces.filter((p) => p.tag === "step");
   assert.ok(steps.length >= 2 && steps.length <= 3);
-  const tops = steps.map((p) => ({ top: p.y + p.h / 2, z: p.z })).sort((a, b) => a.z - b.z); // far from the hall first (the hall front is z = 1)
+  const tops = steps.map((p) => ({ top: p.y + p.h / 2, z: p.z })).sort((a, b) => a.z - b.z); // far from the hall first (T85: the tower front is z = 7 - 4.5 = 2.5)
   let prev = 0;
   for (const s of tops) { assert.ok(s.top - prev <= 0.15 + 1e-9, `riser ${s.top - prev}`); assert.ok(s.top > prev); prev = s.top; }
-  for (const p of steps) { assert.ok(Math.abs(p.x) + p.w / 2 <= 2.5 + 1e-9); assert.ok(p.z < 1.0 + 1e-9); } // hall front is z = 1
+  for (const p of steps) { assert.ok(p.x - p.w / 2 >= -2.2 - 1e-9 && p.x + p.w / 2 <= 1e-9); assert.ok(p.z < 2.5 + 1e-9); } // T85: the stair is 2.2 m wide at x -2.2..0 (the tower is at the front-left of the model), in front of the tower (z = 2.5)
 });
 
 test("walking: she climbs the porch steps and is stopped by the hall wall", () => {
   const world = createWorld({ player: cfg.player, pieces: area.pieces });
-  const pos = { x: 0, y: 0, z: -1.5 };
-  for (let i = 0; i < 200; i++) { world.move(pos, 0, -1, 2, 0.02); }
-  assert.ok(pos.z <= 1 - PR + 1e-3 && pos.z > 0.4, `z ${pos.z}`);
+  const pos = { x: -1.1, y: 0, z: -1.5 }; // T85: straight north up the stair, in front of the tower doors
+  for (let i = 0; i < 300; i++) { world.move(pos, 0, -1, 2, 0.02); }
+  assert.ok(pos.z <= 2.5 - PR + 1e-3 && pos.z > 1.8, `z ${pos.z}`);
   assert.ok(pos.y > 0.4 && pos.y < 0.45, `y ${pos.y}`);
 });
 
@@ -185,7 +186,7 @@ test("NPC spots: the elder on the plaza, one spot 1.5 m in front of each house d
 test("spine rail: bridge start -> gate gap -> plaza centre -> hall door", () => {
   const r = area.rail;
   assert.equal(r.length, 4);
-  near(r[0].z, -46); near(r[1].z, -32); near(r[2].x, 0); near(r[2].z, 0); near(r[3].z, 1);
+  near(r[0].z, -46); near(r[1].z, -32); near(r[2].x, 0); near(r[2].z, 0); near(r[3].x, -1.1); near(r[3].z, 0.9); // T85: the foot of the hall stair in front of the doors
   const t = closestOnRail(r.map((p) => [p.x, p.y, p.z]), { x: 0, z: -40 }).tangent;
   near(t.z, 1); // along the rail = north (the spawn faces north)
 });
