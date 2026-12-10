@@ -1,0 +1,53 @@
+diff --git a/src/main.js b/src/main.js
+index 6f78e1d..01e8dc7 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -252,7 +252,7 @@ async function boot() {
+       loadInfo: async (id) => ({ checkpoints: (assembleStage(await fetchStage(id)).checkpoints || []).length }),
+       onGo: (id, spec) => {
+         if (busy) return false;
+-        startStage(id, { skipStory: true, checkpoint: spec.checkpoint ?? -1, endZone: !!spec.endZone });
++        startStage(id, { skipStory: true, checkpoint: spec.checkpoint ?? -1, endZone: !!spec.endZone, rawId: id === "snow" });
+         return true;
+       },
+       onUnlockAll: () => { unlockAll(progress); title.refresh(); },
+@@ -408,10 +408,11 @@ async function boot() {
+   // fromBlack: the screen is already black (the ?stage= direct load), so skip the fade out.
+   // checkpoint: 0-based index to start at (-1 = the stage start). endZone: start ~12 m before the goal (dev only).
+   // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
++  let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged)
+   let gemsGot = new Set(); // T80: indices of the gems collected this run
+-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0 } = {}) {
++  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false } = {}) {
+     if (busy) return;
+-    id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked
++    if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
+     busy = true;
+     if (!fromBlack) {
+       logT("start: fade out");
+@@ -435,6 +436,7 @@ async function boot() {
+       busy = false;
+       return;
+     }
++    fallFree = data.fallCostsHeart === false; // T108: the Snow Mountain falls cost no heart
+     unloadStage();
+     // Music starts loading now (silent, held) while the stage builds. Without an audio context yet (no tap so far) it
+     // would only wait for one, so it is not waited for.
+@@ -862,7 +864,7 @@ async function boot() {
+ 
+     // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
+     // (T66 dev Can't get hurt: the fall still respawns at the safe ground, but no heart is lost.)
+-    if (player.position.y < stage.killY) applyHealthResult(devOpts.invincible ? "respawn" : fall(health, gameTime));
++    if (player.position.y < stage.killY) applyHealthResult(devOpts.invincible || fallFree ? "respawn" : fall(health, gameTime));
+ 
+     // Checkpoints: light and store
+     const feetY = player.position.y - half;
+@@ -1409,7 +1411,7 @@ async function boot() {
+   const storyOnly = query.get("story"); // T59 dev option: play one script alone, then the title (&line=N starts at a line)
+   if (direct) { // straight into the stage: no intro scenes. T66: &cp=<n> (1-based) or &cp=end starts at a checkpoint / the end zone
+     const cp = parseCpParam(query.get("cp"));
+-    startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end" });
++    startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end", rawId: direct === "snow" });
+   }
+   else if (storyOnly) {
+     busy = true;
