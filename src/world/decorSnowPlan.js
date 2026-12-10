@@ -4,10 +4,12 @@
 //   1 cliff climb    big rock walls close to the path, a few pines
 //   2 pine descent   dense pine forest on both sides
 //   3 chasm bridges  rocky chasm edges (tall rocks) and wooden fences
-//   4 ice cave       tall rock walls close on both sides
+//   4 ice cave       T114: from the mouth after checkpoint 4 to the exit at checkpoint 5 a real cave (a faceted rock and ice shell: walls and a vault
+//                    over the path, glowing crystal clusters at the wall feet, icicles hanging from the roof, a rock facade round the mouth); after the
+//                    exit the dusk light again (a few rocks and pines)
 // plus the "snow bank" shoulder under every path ribbon (so nothing floats): a snow strip that falls away from the path edge.
 // snowDecorPlan({ pieces, rail, checkpoints, seed }) -> { cells: Map("cx,cz" -> { items, strips }), tris estimate, biomeAt(t) }
-// buildCell(cell) -> { opaque, snow, rock, wood, lake } buffers (T109: lake = the frozen lake plate, with uvs) ({ positions, normals, colors, indices }), rock and wood with `uvs`.
+// buildCell(cell) -> { opaque, snow, rock, wood, lake, glow } buffers (T114: glow = the cave's emissive crystal clusters) (T109: lake = the frozen lake plate, with uvs) ({ positions, normals, colors, indices }), rock and wood with `uvs`.
 import { rng, hex, noise2 } from "./village/terrainGeo.js";
 import { treeGeometry } from "./village/treeGeo.js";
 import { addBoulder, addFence, addTuft } from "./village/groundGeo.js";
@@ -16,6 +18,7 @@ import { rockUVs } from "./village/rockTex.js";
 import { woodUVs } from "./village/woodTex.js";
 import { closestOnRail } from "../logic/rail.js";
 import { ICE_SHEET_M } from "./village/rockTex.js";
+import { caveSpan, caveProfile, railAt, CAVE } from "../logic/icicles.js"; // T114: the crystal ice cave of section 5
 
 export const CELL = 120; // metres: decor is built per cell near Mikoy
 export const BIOMES = ["lake", "cliff", "forest", "chasm", "cave"];
@@ -116,10 +119,12 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
     return false;
   };
   const cells = new Map();
-  const cell = (x, z) => { const k = cellKey(x, z); return cells.get(k) || cells.set(k, { items: [], strips: [], lake: [] }).get(k); };
+  const cell = (x, z) => { const k = cellKey(x, z); return cells.get(k) || cells.set(k, { items: [], strips: [], lake: [], cave: [] }).get(k); };
   const cut0 = cuts.length ? cuts[0] : 0;
   let tris = 0;
   const put = (kind, x, y, z, extra = {}) => { cell(x, z).items.push({ kind, x, y, z, ...extra }); };
+  const span = caveSpan(rail, checkpoints); // T114: the cave (null when the stage has fewer than five checkpoints)
+  const inCave = (t) => !!span && t >= span.t0 - 1 && t <= span.t1 + 1;
 
   // T109: the lake weight of every main-path sample (the right bank sinks to the ice level where the lake lies)
   if (cut0 > 0) for (const { rb, s } of per) if (!rb.side && !rb.bridge) for (const p of s) p.lw = lakeWeight(closestOnRail(rail, p).t, cut0);
@@ -152,6 +157,79 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
         if (f < 0.55) put("pine", q.x, q.y, q.z, { scale: 1 + lrnd() * 0.8, turn: lrnd() * 6 });
         else if (f < 0.8) put("rock", q.x, q.y, q.z, { r: 1.2 + lrnd() * 1.8, h: 1.5 + lrnd() * 2.5, yaw: lrnd() * 6 });
       }
+    }
+  }
+
+  // T114: the cave shell. One ring of 9 points every 3 m along the rail from the mouth to the exit (the profile of logic/icicles.js caveProfile,
+  // widened where a nook or a side path opens out), jittered a little for facets; the cells hold the quads between neighbouring rings.
+  const caveInfo = { rings: 0, clusters: 0, drips: 0 };
+  if (span) {
+    const mains = [], sides = [];
+    for (const { rb, s } of per) { if (rb.bridge) continue; (rb.side ? sides : mains).push(...s); }
+    const chain = [];
+    for (let t = span.t0; t <= span.t1 + 1e-6; t += SAMPLE) {
+      const p = railAt(rail, t), nx = p.tz, nz = -p.tx;
+      let half = 3.5, bd = 9, rid = -1;
+      for (const q of mains) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 3) { bd = d; half = q.half; rid = q.rid; } }
+      const off = [CAVE.offset, CAVE.offset]; // wall distance beyond the path edge, [left, right]
+      for (const q of sides) {
+        const dx = q.x - p.x, dz = q.z - p.z, along = dx * p.tx + dz * p.tz, lat = dx * nx + dz * nz;
+        if (Math.abs(along) < 6 && Math.abs(lat) > half * 0.5 && Math.abs(q.y - p.y) < 3) { const i = lat < 0 ? 0 : 1; off[i] = Math.max(off[i], Math.abs(lat) + q.half + 2.2 - half); }
+      }
+      chain.push({ t, p, nx, nz, half, rid, off });
+    }
+    for (let pass = 0; pass < 2; pass++) { // smooth the wall distance: a max filter first, then averaging
+      const o0 = chain.map((c) => c.off.slice());
+      chain.forEach((c, i) => { for (let k = 0; k < 2; k++) { let m = o0[i][k]; for (let j = Math.max(0, i - 2); j <= Math.min(chain.length - 1, i + 2); j++) m = Math.max(m, o0[j][k]); c.off[k] = m; } });
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const o0 = chain.map((c) => c.off.slice());
+      chain.forEach((c, i) => { for (let k = 0; k < 2; k++) c.off[k] = (o0[Math.max(0, i - 1)][k] + o0[i][k] * 2 + o0[Math.min(chain.length - 1, i + 1)][k]) / 4; });
+    }
+    const crnd = rng(seed * 6007 + 3);
+    chain.forEach((c, i) => {
+      const { p, nx, nz } = c, prof = caveProfile(c.half, c.off[0], c.off[1]);
+      c.ring = prof.map(([lat, dy], k) => {
+        let l = lat, y = dy;
+        if (k > 0 && k < 8) {
+          const n1 = noise2(p.x * 0.23 + k * 7.3, p.z * 0.23 + k * 1.9), n2 = noise2(p.x * 0.31 - k * 3.7, p.z * 0.29 + k * 5.1);
+          const out = k <= 2 || k >= 6 ? 0.8 * n1 : 0.35 * n1; // walls bulge outward only: the path stays clear
+          l += Math.sign(lat || 1) * out; y += (n2 - 0.5) * (k === 1 || k === 7 ? 0.5 : k === 2 || k === 6 ? 0.8 : 1.0);
+        }
+        return [p.x + nx * l, p.y + y, p.z + nz * l];
+      });
+    });
+    chain.forEach((c, i) => {
+      if (i + 1 < chain.length) { cell(c.p.x, c.p.z).cave.push({ a: c.ring, b: chain[i + 1].ring, c: [c.p.x, c.p.y + 3.4, c.p.z], seed: i }); caveInfo.rings++; }
+    });
+    { // the mouth: a rock facade round the opening, facing the way she comes from
+      const c = chain[0];
+      cell(c.p.x, c.p.z).cave.push({ facade: true, ring: c.ring, p: c.p, seed: 0 });
+    }
+    // glowing crystal clusters at the wall feet, icicles on the roof (a few big ones round the mouth and the exit)
+    const put2 = (kind, x, y, z, extra) => { cell(x, z).items.push({ kind, x, y, z, ...extra }); };
+    chain.forEach((c, i) => {
+      const { p, nx, nz } = c;
+      for (const side of [-1, 1]) {
+        const k = side < 0 ? 0 : 1;
+        if (crnd() < 0.5 && i % 2 === 0) {
+          const lat = side * (c.half + 0.45 + crnd() * 0.5), x = p.x + nx * lat, z = p.z + nz * lat;
+          if (!blocked(x, p.y, z, 0.6, c.rid)) { put2("crystals", x, p.y, z, { seed: i * 2 + k, scale: 0.8 + crnd() * 0.9, dx: -nx * side, dz: -nz * side }); caveInfo.clusters++; }
+        }
+      }
+      const mouth = i < 3 || i > chain.length - 4;
+      const n = mouth ? 3 : crnd() < 0.55 ? 1 : 0;
+      for (let q = 0; q < n; q++) {
+        const kk = [1, 2, 3, 5, 6, 7][Math.floor(crnd() * 6)], r0 = c.ring[kk], r1 = c.ring[kk + 1] || r0, f = crnd();
+        const len = mouth ? 1.4 + crnd() * 1.8 : 0.5 + crnd() * 1.3;
+        put2("drip", r0[0] + (r1[0] - r0[0]) * f, r0[1] + (r1[1] - r0[1]) * f + 0.2, r0[2] + (r1[2] - r0[2]) * f, { len, r: 0.14 + len * 0.1 });
+        caveInfo.drips++;
+      }
+    });
+    for (const g of CAVE.gemsFromCp4) { // a big cluster beside each gem that is tucked against the wall
+      const p = railAt(rail, span.tCp4 + g.s), side = g.lat < 0 ? -1 : 1, lat = side * (3.5 + 0.7), nx = p.tz, nz = -p.tx;
+      put2("crystals", p.x + nx * lat, p.y, p.z + nz * lat, { seed: 900 + Math.round(g.s), scale: 1.5, dx: -nx * side, dz: -nz * side });
+      caveInfo.clusters++;
     }
   }
 
@@ -217,13 +295,16 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
           else if (roll < 0.7 && (q = spot(3, 7, 1))) put("rock", q.x, q.y, q.z, { r: 0.6 + rnd() * 0.8, h: 0.5 + rnd() * 0.5, yaw: rnd() * 6 });
         } else if (biome === 3) { // rocky chasm edges and fences
           if (roll < 0.3 && (q = spot(1.5, 4.5, 2.6))) put("rock", q.x, q.y, q.z, { r: 1.6 + rnd() * 2, h: 2.5 + rnd() * 4, yaw: rnd() * 6 });
-        } else { // ice cave walls
-          if (roll < 0.5 && (q = spot(0.9, 3, 3))) put("rock", q.x, q.y, q.z, { r: 2.4 + rnd() * 2.2, h: 5 + rnd() * 5, yaw: rnd() * 6 });
+        } else if (inCave(t)) { // T114: inside the cave the shell, the crystal clusters and the icicles (above) are the walls: only a few low boulders
+          if (roll < 0.1 && (q = spot(0.4, 1.0, 0.8))) put("rock", q.x, q.y, q.z, { r: 0.5 + rnd() * 0.5, h: 0.4 + rnd() * 0.5, yaw: rnd() * 6 });
+        } else { // after the cave exit: dusk rock and a few pines
+          if (roll < 0.3 && (q = spot(0.9, 3, 3))) put("rock", q.x, q.y, q.z, { r: 1.6 + rnd() * 1.6, h: 2.5 + rnd() * 3.5, yaw: rnd() * 6 });
+          else if (roll < 0.4 && (q = spot(4, 8, 2))) put("pine", q.x, q.y, q.z, { scale: 0.8 + rnd() * 0.5, turn: rnd() * 6 });
         }
       }
     });
   }
-  return { cells, biomeAt, strips: tris };
+  return { cells, biomeAt, strips: tris, span, cave: caveInfo };
 }
 
 // ---- geometry of one cell ----
@@ -252,9 +333,44 @@ const tri = (g, p0, p1, p2, col) => {
   g.indices.push(b, b + 1, b + 2);
 };
 
+// T114: a triangle that faces `axis` (a point inside the cave): flat normal, so every facet catches the light on its own.
+const triIn = (g, p0, p1, p2, col, axis) => {
+  const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+  let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  const len = Math.hypot(n[0], n[1], n[2]);
+  if (len < 1e-12) return;
+  const c = [(p0[0] + p1[0] + p2[0]) / 3, (p0[1] + p1[1] + p2[1]) / 3, (p0[2] + p1[2] + p2[2]) / 3];
+  if (n[0] * (axis[0] - c[0]) + n[1] * (axis[1] - c[1]) + n[2] * (axis[2] - c[2]) < 0) { const t = p1; p1 = p2; p2 = t; n = [-n[0], -n[1], -n[2]]; }
+  const b = g.positions.length / 3;
+  for (const p of [p0, p2, p1]) { g.positions.push(p[0], p[1], p[2]); g.normals.push(n[0] / len, n[1] / len, n[2] / len); g.colors.push(col[0], col[1], col[2], 1); }
+  g.indices.push(b, b + 1, b + 2);
+};
+const CAVE_ROCK = [0.5, 0.55, 0.74], CAVE_ICE = [0.62, 0.82, 1.0], CAVE_DEEP = [0.42, 0.5, 0.86];
+const CRYSTAL_HUES = [[1.0, 0.56, 0.82], [0.44, 0.72, 1.0], [0.72, 0.56, 1.0], [0.5, 0.95, 1.0]];
+// a pointed six-sided crystal spike standing at (x, y, z) leaning along (lx, lz); it goes into the glow buffer (emissive: the colour shows as it is)
+function addSpike(g, x, y, z, r, h, lx, lz, col) {
+  const n = 6, base = [], mid = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.4; base.push([x + Math.cos(a) * r, y, z + Math.sin(a) * r]); mid.push([x + Math.cos(a) * r * 0.85 + lx * h * 0.7, y + h * 0.72, z + Math.sin(a) * r * 0.85 + lz * h * 0.7]); }
+  const tip = [x + lx * h, y + h, z + lz * h], axis = [x + lx * h * 0.35, y + h * 0.4, z + lz * h * 0.35];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, sh = 0.78 + 0.22 * ((i + 1) % 3) / 2;
+    const c1 = [col[0] * sh, col[1] * sh, col[2] * sh], c2 = [col[0] * (sh + 0.12), col[1] * (sh + 0.12), col[2] * (sh + 0.12)];
+    triIn(g, base[i], base[j], mid[j], c1, axis); triIn(g, base[i], mid[j], mid[i], c1, axis);
+    triIn(g, mid[i], mid[j], tip, c2, [x + lx * h * 0.35, y + h * 0.4 + 3, z + lz * h * 0.35]);
+  }
+}
+// a hanging icicle (decor): a five-sided cone, point down, pale ice colour (snow buffer)
+function addDrip(g, x, y, z, len, r) {
+  const n = 5, ring = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + x; ring.push([x + Math.cos(a) * r, y, z + Math.sin(a) * r]); }
+  const tip = [x, y - len, z], axis = [x, y - len * 0.5, z];
+  for (let i = 0; i < n; i++) triIn(g, ring[i], ring[(i + 1) % n], tip, i % 2 ? [0.78, 0.9, 1.0] : [0.66, 0.82, 0.98], [x + (ring[i][0] - x) * 4, y - len * 0.5, z + (ring[i][2] - z) * 4]);
+  void axis;
+}
+
 // opts.lakeOnly (T110): only the frozen lake plate and its far shore (a far view from the cliff top): no banks, no items.
 export function buildCell(cell, { lakeOnly = false } = {}) {
-  const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf();
+  const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf(), glow = newBuf();
   // snow bank strips
   for (const [a, b] of lakeOnly ? [] : cell.strips) {
     for (const side of [-1, 1]) {
@@ -281,6 +397,27 @@ export function buildCell(cell, { lakeOnly = false } = {}) {
     }
   }
   lakeBuf.uvs = lakeUv;
+  // T114: the cave shell (quads between two neighbouring rings, facing the inside) and the mouth facade
+  for (const cv of lakeOnly ? [] : cell.cave || []) {
+    if (cv.facade) {
+      const { ring, p } = cv, cx = p.x, cy = p.y + 3.6, cz = p.z, k = 2.4;
+      const outer = ring.map((r, i) => (i === 0 || i === 8 ? [r[0] + (r[0] - cx) * 0.9 - p.tx * 1.4, p.y - 6, r[2] + (r[2] - cz) * 0.9 - p.tz * 1.4] : [cx + (r[0] - cx) * k - p.tx * 1.6, cy + (r[1] - cy) * k, cz + (r[2] - cz) * k - p.tz * 1.6]));
+      const axis = [p.x - p.tx * 30, p.y + 6, p.z - p.tz * 30]; // she comes from behind the mouth: the facade faces her
+      for (let i = 0; i < 8; i++) {
+        const sh = noise2(ring[i][0] * 0.5, ring[i][2] * 0.5);
+        const col = i < 2 || i > 5 ? CAVE_ROCK : [CAVE_ROCK[0] + 0.1 * sh, CAVE_ROCK[1] + 0.12 * sh, CAVE_ROCK[2] + 0.1 * sh];
+        triIn(rock, ring[i], ring[i + 1], outer[i + 1], col, axis); triIn(rock, ring[i], outer[i + 1], outer[i], col, axis);
+      }
+      continue;
+    }
+    const { a, b, c } = cv;
+    for (let k = 0; k < 8; k++) {
+      const nz = noise2(a[k][0] * 0.4 + k * 2.3, a[k][2] * 0.4), up = k === 0 || k === 7 ? CAVE_ROCK : k === 1 || k === 6 ? (nz > 0.55 ? CAVE_ICE : CAVE_ROCK) : nz > 0.45 ? CAVE_ICE : CAVE_DEEP;
+      const tone = 0.88 + 0.2 * noise2(a[k][0] * 0.9 + 5, a[k][2] * 0.9 + k), col = [up[0] * tone, up[1] * tone, up[2] * tone];
+      triIn(rock, a[k], a[k + 1], b[k + 1], col, c);
+      triIn(rock, a[k], b[k + 1], b[k], [col[0] * 0.94, col[1] * 0.94, col[2] * 0.98], c);
+    }
+  }
   const rnd = rng(Math.floor(cell.items.length * 31 + (cell.items[0] ? cell.items[0].x * 7 : 3)) >>> 0);
   for (const it of lakeOnly ? [] : cell.items) {
     if (it.kind === "pine") {
@@ -306,6 +443,17 @@ export function buildCell(cell, { lakeOnly = false } = {}) {
       k.put("snow", box(0, 3.03, 0, 0.18, 0.06, 0.18), SNOW);
       k.put("opaque", prism([[0.06, 2.95], [1.5, 2.7], [0.06, 2.4]], -0.025, 0.025), hex("#E8579A"));
       append(opaque, acc.opaque); append(snow, acc.snow);
+    } else if (it.kind === "drip") { // T114: a roof icicle of the cave
+      addDrip(snow, it.x, it.y, it.z, it.len, it.r);
+    } else if (it.kind === "crystals") { // T114: a glowing crystal cluster at the foot of a cave wall (3 to 5 spikes fanning away from the wall)
+      const cr = rng(Math.floor(it.seed * 977) + 11), cnt = 3 + Math.floor(cr() * 3);
+      for (let k = 0; k < cnt; k++) {
+        const a = (k / cnt - 0.5) * 1.6, ca = Math.cos(a), sa = Math.sin(a), lean = 0.18 + cr() * 0.3;
+        const lx = (it.dx * ca - it.dz * sa) * lean, lz = (it.dx * sa + it.dz * ca) * lean;
+        const h = (0.9 + cr() * 1.1) * it.scale, r0 = (0.14 + cr() * 0.1) * it.scale;
+        const hue = CRYSTAL_HUES[Math.floor(cr() * CRYSTAL_HUES.length)];
+        addSpike(glow, it.x - it.dz * (k - cnt / 2) * 0.28 * it.scale + (cr() - 0.5) * 0.2, it.y - 0.05, it.z + it.dx * (k - cnt / 2) * 0.28 * it.scale + (cr() - 0.5) * 0.2, r0, h, lx, lz, hue);
+      }
     } else if (it.kind === "fence") {
       const tmpS = newBuf();
       addFence(woodAcc, tmpS, [it.x - it.dx / 2, it.z - it.dz / 2], [it.x + it.dx / 2, it.z + it.dz / 2], it.y, woodAcc);
@@ -314,5 +462,5 @@ export function buildCell(cell, { lakeOnly = false } = {}) {
   }
   rock.uvs = rockUVs(rock);
   woodAcc.uvs = woodUVs(woodAcc);
-  return { opaque, snow, rock, wood: woodAcc, lake: lakeBuf, tris: [opaque, snow, rock, woodAcc, lakeBuf].reduce((n, b) => n + b.indices.length / 3, 0) };
+  return { opaque, snow, rock, wood: woodAcc, lake: lakeBuf, glow, tris: [opaque, snow, rock, woodAcc, lakeBuf, glow].reduce((n, b) => n + b.indices.length / 3, 0) };
 }

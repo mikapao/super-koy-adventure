@@ -21,9 +21,11 @@ import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCamera
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
-import { buildWindStreaks } from "./world/village/snowfall.js";
+import { buildWindStreaks, setSnowfallHidden } from "./world/village/snowfall.js";
 import { createCrystalRun, stepPuzzle, hitCrystal, solveBefore, worldPieces, worldSignature, pickCrystal, CRYSTAL } from "./logic/crystals.js"; // T113: the crystal light puzzles (ice bridges, the cave door)
 import { buildCrystalView } from "./world/crystals.js";
+import { caveSpan, caveLight, railBox, layoutIcicles, createIcicleRun, stepIcicles, knockIcicle } from "./logic/icicles.js"; // T114: the crystal ice cave and its falling icicles
+import { buildIcicleView } from "./world/icicles.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening, gatePieces } from "./logic/gate.js";
@@ -221,6 +223,7 @@ async function boot() {
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
   let fishUi = null, fishRun = null, fishOn = false, fishSpot = null, fishCatchT = 0, fishMeterKeep = 0; // T102: the fishing minigame (overlay, logic run, spot on the bridge crest, seconds left of the "Dapat ikan!" moment, meter kept between visits)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
+  let icicleRun = null, icicleView = null, caveState = null; // T114: the cave's icicles (logic/icicles.js), their mesh, and the cave light { span, base, last, box }
   let crystalRun = null, crystalView = null, crystalSig = ""; // T113: the stage's crystal puzzles (logic/crystals.js), their meshes, and the collision signature the world was built for
   let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
@@ -353,6 +356,9 @@ async function boot() {
     windZones = null; sfx.wind(0);
     if (crystalView) { crystalView.dispose(); crystalView = null; }
     crystalRun = null; crystalSig = "";
+    if (icicleView) { icicleView.dispose(); icicleView = null; }
+    if (caveState && caveState.base) applyCaveLight(caveState, 0); // T114: back to daylight (the lights outlive the stage)
+    icicleRun = null; caveState = null; setSnowfallHidden(false);
     if (bearActor) { bearActor.dispose(); bearActor = null; }
     if (villagers) { villagers.dispose(); villagers = null; }
     if (woodView) { woodView.dispose(); woodView = null; }
@@ -503,6 +509,13 @@ async function boot() {
     windZones = assembled && assembled.wind ? assembled.wind : null; // T112: wind zones; the streaks are built here too (before the shader warm-up)
     if (windZones) { windStreaks = buildWindStreaks(scene); windStreaks.enableForWarm(); }
     if (assembled && assembled.crystals) { crystalRun = createCrystalRun(assembled.crystals); crystalView = buildCrystalView(scene, crystalRun); crystalView.enableForWarm(); } // T113: before the shader warm-up
+    { // T114: the crystal ice cave of the Snow Mountain: the hazard icicles (before the shader warm-up) and the cave light's base values
+      const span = stage.kind === "area" || data.cave !== true ? null : caveSpan(stage.rail, stage.checkpoints);
+      if (span) {
+        icicleRun = createIcicleRun(layoutIcicles(stage.rail, span)); icicleView = buildIcicleView(scene, icicleRun); icicleView.enableForWarm();
+        caveState = { span, f: -1, base: null, box: railBox(stage.rail, span.t0 - 60, span.t1 + 60, 70) };
+      }
+    }
     if (sledDef) { sledRide = createRide(sledDef); sledView = createSledView(scene, sledDef); sledView.reset(padPoint(sledRide)); }
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
@@ -693,6 +706,8 @@ async function boot() {
       sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
       wind: () => (windZones ? { ...windInfo, zones: windZones, t: gameTime, streaks: windStreaks ? windStreaks.mesh.isEnabled() : false } : null), // T112
       crystals: () => (crystalRun ? crystalRun.puzzles.map((p) => ({ id: p.id, kind: p.kind, solved: p.solved, progress: p.progress, n: p.n, order: p.order, showT: +p.showT.toFixed(2), wrongT: +p.wrongT.toFixed(2), near: p.near, solvedT: p.solvedT, lit: p.crystals.map((c) => c.lit), pos: p.crystals.map((c) => ({ x: c.x, y: c.y, z: c.z })), def: p.def, meshOn: crystalView ? crystalView.meshes.map((m) => m.isEnabled()) : [] })) : null), // T113
+      icicles: () => (icicleRun ? icicleRun.icicles.map((q) => ({ id: q.id, row: q.row ?? q.def.row, state: q.state, t: +q.t.toFixed(2), early: q.early, x: q.x, y: q.y, z: q.z, ceilY: q.ceilY, len: q.len })) : null), // T114
+      cave: () => (caveState ? { f: caveState.f, span: caveState.span } : null), // T114
       facePoint: (x, z) => { yaw = Math.atan2(x - pos.x, z - pos.z); player.rotation.y = yaw; }, // T113: turn her to a point (aim at a crystal)
       sledStart: () => (sledRide ? startRide(sledRide) : false),
       sledTo: (s) => { if (sledRide && sledRide.phase === "riding") sledRide.s = s; },
@@ -726,6 +741,7 @@ async function boot() {
     return d;
   }
 
+  const caveCameraSpec = (spec) => (caveState && caveState.f > 0 ? { ...spec, lookHeight: spec.lookHeight + 1.7 * caveState.f, height: spec.height + 0.35 * caveState.f } : spec);
   function updateCamera(dt) {
     const pp = player.position;
     if (stage.kind === "area") { // T81: the fixed 3/4 camera (never turns; the see-through shader clears buildings in the way)
@@ -742,7 +758,7 @@ async function boot() {
       return;
     }
     const riding = !!sledRide && sledRide.phase === "riding"; // T111: the sled camera: behind and above the sled, the next curve visible
-    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? ridePose(sledRide).gy : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera) : climbCam ? climbCameraSpec(stage.rail, pp, config.camera) : config.camera); // T110: the climb look-up
+    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? ridePose(sledRide).gy : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, config.camera)) : config.camera); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
     const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
 
@@ -780,9 +796,10 @@ async function boot() {
     const base0 = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
     const base = () => (woodRun ? base0().concat(woodRun.trees) : base0()); // T101: the quest trees are shot targets
     const targets0 = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
-    const targets = () => (crystalRun ? targets0().concat(crystalRun.all) : targets0()); // T113: the crystals (alive = not solved yet) are shot targets too
+    const targets1 = () => (crystalRun ? targets0().concat(crystalRun.all) : targets0()); // T113: the crystals (alive = not solved yet) are shot targets too
+    const targets = () => (icicleRun ? targets1().concat(icicleRun.targets) : targets1()); // T114: the hanging cave icicles (alive = not dropped yet)
     // T113: a crystal in front of her wins over the nearest enemy: the one she faces most closely (the crystals stand in a row)
-    const lockTarget = (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM); // the target the next shot would hit
+    const lockTarget = (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM) || (icicleRun && pickTarget(feet, yaw, icicleRun.targets, AIM)) || null; // the target the next shot would hit (T114: a hanging icicle when nothing else is in front)
     lockMarker.update(lockTarget, dt);
     const sledding = !!sledRide && sledRide.phase === "riding"; // T111: on the sled: no shooting, nothing hurts
     const shootPress = takeShootPress();
@@ -805,6 +822,11 @@ async function boot() {
         else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
         if (br === "defeated" && bossEnd <= 0) bossEnd = 1.2; // T71
         return br;
+      }
+      if (e.icicle) { // T114: a magic shot knocks a hanging icicle down early (harmless: the landing event has no hit)
+        const kr = knockIcicle(e.ic);
+        if (kr === "knocked") sfx.hit();
+        return kr;
       }
       if (e.crystal) { // T113: a crystal puzzle: right = steady light + its chime, wrong = all dim (no penalty), the last right one = the happy chord
         const cr = hitCrystal(crystalRun.puzzles[e.puzzle], e.id);
@@ -1464,6 +1486,44 @@ async function boot() {
     applyCrystalWorld();
     crystalView.update(crystalRun, gameTime, pos);
   }
+  // T114: the cave, once per frame: the light tint (fog, sky, sun) fades with the rail distance, the snowfall stops under the roof, the icicles
+  // warn / drop / shatter (a shatter on top of her = -1 heart, like the bear's rocks) and their mesh follows.
+  // The cave tint: fog, sky light, sun and rim from the daylight values (cs.base) towards a blue-violet at f (0..1). Colours and intensities only: no shader change.
+  function applyCaveLight(cs, f) {
+    cs.f = f;
+    const B = cs.base, mix = (c, hex) => Color3.Lerp(c, Color3.FromHexString(hex), f);
+    scene.fogColor = mix(B.fog, "#2A2764");
+    if (B.mode === 2) scene.fogDensity = B.dens * (1 + 1.6 * f); // 2 = Scene.FOGMODE_EXP2
+    if (B.sky) { B.sky.diffuse = mix(B.skyD, "#8F88F0"); B.sky.groundColor = mix(B.skyG, "#2E3487"); B.sky.intensity = B.skyI + (0.62 - B.skyI) * f; }
+    if (B.sun) { B.sun.diffuse = mix(B.sunD, "#7A84F0"); B.sun.intensity = B.sunI * (1 - 0.55 * f); }
+    if (B.rim) { B.rim.diffuse = mix(B.rimD, "#A692FF"); B.rim.intensity = B.rimI * (1 + 0.5 * f); }
+  }
+  function updateCave(dt) {
+    const cs = caveState;
+    if (cs) {
+      const b = cs.box;
+      let f = 0;
+      if (pos.x > b.x0 && pos.x < b.x1 && pos.z > b.z0 && pos.z < b.z1) f = caveLight(closestOnRail(stage.rail, pos).t, cs.span);
+      if (Math.abs(f - cs.f) > 0.003 || (f === 0 && cs.f !== 0) || (f === 1 && cs.f !== 1)) {
+        if (!cs.base) { // the daylight values (after applyTheme), taken the first time
+          const sky = scene.getLightByName("sky"), sun = scene.getLightByName("sun"), rim = scene.getLightByName("rim");
+          cs.base = { fog: scene.fogColor.clone(), dens: scene.fogDensity, mode: scene.fogMode, sky, sun, rim, skyD: sky && sky.diffuse.clone(), skyG: sky && sky.groundColor.clone(), skyI: sky && sky.intensity, sunD: sun && sun.diffuse.clone(), sunI: sun && sun.intensity, rimD: rim && rim.diffuse.clone(), rimI: rim && rim.intensity };
+        }
+        applyCaveLight(cs, f);
+        setSnowfallHidden(f > 0.4);
+      }
+    }
+    if (!icicleRun) return;
+    const feet = { x: pos.x, y: pos.y, z: pos.z };
+    for (const ev of stepIcicles(icicleRun, dt, feet, P.radius, { invincible: devOpts.invincible })) {
+      if (ev.type === "warn") { sfx.icicleShake(); continue; }
+      const q = ev.icicle;
+      sparkles.burst(q.x, q.y + 0.3, q.z, ev.early ? 10 : 16);
+      sfx.icicleCrack();
+      if (ev.hitPlayer) { damagePlayer(); if (state !== "playing") return; }
+    }
+    icicleView.update(icicleRun, gameTime, pos);
+  }
   // The walkable world = the stage pieces + the gate + the grown ice bridge segments + the doors still shut. Rebuilt only when that changes.
   function applyCrystalWorld() {
     const sg = worldSignature(crystalRun);
@@ -1504,6 +1564,7 @@ async function boot() {
     updateCamera(Math.min(dt, 0.05));
     if (windZones) updateWind();
     if (crystalRun) updateCrystals(dt);
+    if (caveState || icicleRun) { updateCave(dt); if (state !== "playing") return; } // T114
     {
       let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
       const fl = Math.hypot(fx, fz) || 1;

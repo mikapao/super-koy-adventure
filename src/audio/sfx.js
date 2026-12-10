@@ -48,6 +48,9 @@ export const EXTRA_SOUNDS = {
   crystalC: [N(0, 88, 0.7, 0.34, "sine"), N(0, 100, 0.5, 0.09, "sine")],
   crystalD: [N(0, 91, 0.7, 0.32, "sine"), N(0, 103, 0.5, 0.08, "sine")],
   crystalWrong: [N(0, 64, 0.3, 0.26, "sine", 55), N(0.05, 52, 0.28, 0.12, "triangle", 48)],
+  // T114: the falling icicles: a tiny shaky tinkle when one starts to warn, a bright glassy crack + tinkles when it shatters (soft, short)
+  icicleShake: [N(0, 100, 0.07, 0.12, "sine", 102), N(0.05, 103, 0.07, 0.1, "sine", 99), N(0.1, 100, 0.07, 0.1, "sine", 103)],
+  icicleCrack: [N(0, 96, 0.09, 0.3, "triangle", 70), N(0, 108, 0.12, 0.12, "sine", 100), N(0.05, 103, 0.18, 0.15, "sine", 96), N(0.09, 108, 0.2, 0.1, "sine", 103), N(0.13, 100, 0.25, 0.1, "sine", 108)],
   crystalDone: [N(0, 72, 0.9, 0.3, "sine"), N(0.07, 76, 0.9, 0.3, "sine"), N(0.14, 79, 0.9, 0.3, "sine"), N(0.21, 84, 1.1, 0.32, "sine"), N(0.21, 96, 0.8, 0.1, "sine")],
 };
 

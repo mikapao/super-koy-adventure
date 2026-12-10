@@ -1,6 +1,6 @@
 // T108: Babylon side of the Snow Mountain biomes (plan and geometry: decorSnowPlan.js, pure). Built per ~120 m cell near Mikoy and
 // dropped when she is far (the same idea as the forest decor), four meshes a cell: opaque (pines, reeds), snow (snow banks, caps, drifts),
-// painted rock and painted wood. No collision, not pickable, no shadows.
+// painted rock and painted wood (T114: a fifth, the cave's glowing crystals, only in the cave cells). No collision, not pickable, no shadows.
 // Render rules (T48 / T49): the materials are made ONCE here (never cloned), each with the light plugin at creation, and one hidden
 // sample mesh per material is registered with warmSample() so warmShaders compiles them before play. The village materials (opaque,
 // snow, painted wood) are reused through createVillageMaterials; the painted rock material is new (rockTex.js).
@@ -51,7 +51,12 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
   const laneMat = iceMaterial(scene);
   const sun = scene.getLightByName("sun"), sunSpec = sun ? sun.specular.clone() : null;
   if (sun) sun.specular = Color3.FromHexString("#B8D4F5"); // a cool sheen on the ice (only the ice materials and the gems have a specular colour); restored on dispose
-  const mats = { opaque: vm.opaque, snow: vm.snow, rock: rockMat, wood: vm.wood, lake: lakeMat };
+  // T114: the cave's crystal clusters: white emissive, so their vertex colours show as they are (same recipe as matCrystal in world/crystals.js)
+  const glowMat = new StandardMaterial("matCaveGlow", scene);
+  glowMat.diffuseColor = new Color3(0.3, 0.3, 0.32); glowMat.emissiveColor = new Color3(1, 1, 1);
+  glowMat.specularColor = new Color3(0.9, 0.95, 1); glowMat.specularPower = 48;
+  seeThrough(glowMat);
+  const mats = { opaque: vm.opaque, snow: vm.snow, rock: rockMat, wood: vm.wood, lake: lakeMat, glow: glowMat };
   // one hidden triangle per material so the shader warm-up compiles all four (cells far away are not built yet)
   const tinyBuf = () => ({ positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2], uvs: [0, 0, 1, 0, 0, 1] });
   for (const k of Object.keys(mats)) { const m = meshOf(scene, `snow-decor-warm-${k}`, tinyBuf(), mats[k]); m.setEnabled(false); warmSample(m); }
@@ -67,7 +72,7 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
     const cell = plan.cells.get(key);
     if (!cell) { built.set(key, { meshes: [], tris: 0 }); return; }
     const g = buildCell(cell), meshes = [];
-    for (const k of ["opaque", "snow", "rock", "wood", "lake"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood" || k === "lake"));
+    for (const k of ["opaque", "snow", "rock", "wood", "lake", "glow"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood" || k === "lake"));
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
@@ -100,7 +105,7 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
       for (const ms of builtLake.values()) ms.forEach((m) => m.dispose());
       builtLake.clear();
       for (const m of scene.meshes.filter((q) => q.name.startsWith("snow-decor-warm-"))) m.dispose();
-      rockMat.dispose(); tex.dispose(); lakeMat.dispose(); sheetTex.dispose();
+      rockMat.dispose(); tex.dispose(); lakeMat.dispose(); sheetTex.dispose(); glowMat.dispose();
       if (sun && sunSpec) sun.specular = sunSpec;
       if (vm.wood.diffuseTexture) vm.wood.diffuseTexture.dispose();
       [vm.opaque, vm.snow, vm.wood, vm.emissive].forEach((m) => m.dispose());

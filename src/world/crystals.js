@@ -79,7 +79,7 @@ function crystalShape(buf, g, rgb, seed) {
 export function buildCrystalView(scene, run) {
   const gem = newBuf(false), ice = newBuf(true), PUZ = [];
   run.puzzles.forEach((p, pi) => {
-    const def = p.def, rec = { crystalGroups: [], segGroups: [], iceSegGroups: [], doorFrame: null, doorDia: null, iceDoor: null };
+    const def = p.def, rec = { crystalGroups: [], segGroups: [], iceSegGroups: [], doorFrame: null, doorWall: null, doorDia: null, iceDoor: null };
     p.crystals.forEach((c, i) => {
       const g = newGroup(gem, { x: c.x, y: c.y, z: c.z, yaw: 0 });
       crystalShape(gem, g, hexRgb(CRYSTAL_COLORS[c.color]), i + pi * 3);
@@ -110,9 +110,13 @@ export function buildCrystalView(scene, run) {
       box(ice, gi, -D.t / 2, D.t / 2, -D.w / 2, D.w / 2, 0, D.h, [1, 1, 1], { shade: false, vScale: 0.25 });
       rec.iceDoor = gi;
       const gg = newGroup(gem, at), pale = [0.66, 0.92, 1.0];
-      for (const side of [-1, 1]) box(gem, gg, -D.t / 2 - 0.12, D.t / 2 + 0.12, side < 0 ? -D.w / 2 : D.w / 2 - 0.55, side < 0 ? -D.w / 2 + 0.55 : D.w / 2, 0, D.h + 0.35, pale); // the frame's posts
-      box(gem, gg, -D.t / 2 - 0.12, D.t / 2 + 0.12, -D.w / 2, D.w / 2, D.h, D.h + 0.35, pale); // the lintel
+      // T114: the frame fills the gap to the cave walls: wide posts out to the wall, a lintel, and a dim blue ice wall above up to the roof
+      for (const side of [-1, 1]) box(gem, gg, -D.t / 2 - 0.3, D.t / 2 + 0.3, side < 0 ? -D.w / 2 - 1.6 : D.w / 2 - 0.55, side < 0 ? -D.w / 2 + 0.55 : D.w / 2 + 1.6, 0, D.h + 0.35, pale); // the frame's posts
+      box(gem, gg, -D.t / 2 - 0.3, D.t / 2 + 0.3, -D.w / 2, D.w / 2, D.h, D.h + 0.35, pale); // the lintel
       rec.doorFrame = gg;
+      const gwall = newGroup(gem, at);
+      box(gem, gwall, -D.t / 2 - 0.2, D.t / 2 + 0.2, -D.w / 2 - 1.6, D.w / 2 + 1.6, D.h + 0.35, D.h + 5.4, [0.3, 0.46, 1.0], { shade: false }); // the wall over the door
+      rec.doorWall = gwall;
       const gd = newGroup(gem, at); // the diamonds sink with the slab
       for (let k = 0; k < 4; k++) { // four little diamonds across the door in the crystals' colours (the door's own hint)
         const dl = (k - 1.5) * 2.2, rgb = hexRgb(CRYSTAL_COLORS[k]), h = 0.5;
@@ -194,8 +198,9 @@ export function buildCrystalView(scene, run) {
         } else {
           const o = doorOpen(p), D = p.def.door, sink = -(D.h + 0.25) * o;
           if (set(ice, rec.iceDoor, { off: sink, mul: 1 })) dirtyI = true;
-          const glow = p.solved ? 1 : 0.75 + 0.15 * Math.sin(t * 1.6);
+          const glow = p.solved ? 1.05 : 0.95 + 0.12 * Math.sin(t * 1.6);
           if (set(gem, rec.doorFrame, { mul: glow, add: 0.05 })) dirtyG = true;
+          if (set(gem, rec.doorWall, { mul: 0.85 + 0.1 * Math.sin(t * 1.1), add: 0.02 })) dirtyG = true;
           const lv = [0, 1, 2, 3].map((i) => crystalLevel(p, i, t));
           if (set(gem, rec.doorDia, { off: sink, mul: 0.4 + 0.6 * Math.max(...lv), add: 0.1 })) dirtyG = true;
         }

@@ -8,6 +8,10 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { seeThrough, LIGHT_FX } from "../pieces.js";
 import { snowMeshData, snowOffset } from "./snowGeo.js";
 
+// T114: inside the ice cave there is no snowfall: main.js switches the flakes off with setSnowfallHidden (stage.js owns the instance)
+const HIDDEN = { on: false };
+export function setSnowfallHidden(on) { HIDDEN.on = !!on; }
+
 export function buildSnowfall(scene) {
   const mat = new StandardMaterial("matVillageSnowfall", scene);
   mat.diffuseColor = Color3.Black();
@@ -36,7 +40,8 @@ export function buildSnowfall(scene) {
     const f = cam.getForwardRay ? cam.getForwardRay(1).direction : { x: 0, z: 1 };
     const o = snowOffset(t, { x: cam.position.x, y: cam.position.y, z: cam.position.z, heading: Math.atan2(f.x, f.z) });
     for (const m of meshes) m.position.set(o.x, o.y, o.z);
-    meshes[1].setEnabled(!!LIGHT_FX.on); // Graphics Low: half the flakes
+    meshes[0].setEnabled(!HIDDEN.on);
+    meshes[1].setEnabled(!HIDDEN.on && !!LIGHT_FX.on); // Graphics Low: half the flakes
   };
   place();
   for (const m of meshes) m.computeWorldMatrix(true);

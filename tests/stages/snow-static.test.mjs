@@ -68,6 +68,7 @@ test("biomes: every biome gets its items, nothing stands on the path, the painte
     for (const it of c.items) {
       per[plan.biomeAt(closestOnRail(rail, it).t)]++;
       const near = closestOnRail(rail, it);
+      if (it.kind === "drip") continue; // T114: a roof icicle of the cave hangs high over the path (it stands on nothing)
       assert.ok(Math.hypot(near.point.x - it.x, near.point.z - it.z) > 2.5, "an item on the path");
     }
     const g = buildCell(c);
