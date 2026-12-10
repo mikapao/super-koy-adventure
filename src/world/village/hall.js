@@ -12,7 +12,7 @@ export function buildHall(scene, mats, placement, { parent = null, name = "villa
   const g = hallGeometry();
   const yaw = placement.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), ox = placement.x || 0, oz = placement.z || 0;
   const meshes = [];
-  for (const [key, receive, track] of [["opaque", true, true], ["snow", true, true], ["emissive", false, false]]) {
+  for (const [key, receive, track] of [["opaque", true, true], ["snow", false, true], ["emissive", false, false]]) {
     const m = g[key];
     const pos = [], nor = [];
     for (let i = 0; i < m.positions.length; i += 3) {

@@ -9,6 +9,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { seeThrough } from "../pieces.js";
 import { allPinesGeometry } from "./treeGeo.js"; // T87: the snow pines
+import { groundGeometry } from "./groundGeo.js"; // T90: river boulders, clearing boulders / fences / tufts
 import { riverGeometry, terrainGeometry, cliffGeometry, mountainGeometry, skyGeometry } from "./terrainGeo.js";
 
 function merge(parts) {
@@ -35,6 +36,7 @@ function meshOf(scene, name, g, mat, { track = false } = {}) {
 // mats = createVillageMaterials(scene) output. Returns { meshes, materials: [sky], tris, geo, dispose() }.
 export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle = 0, clearing = null } = {}) {
   const terrain = terrainGeometry(), river = riverGeometry(), cliffs = cliffGeometry(), peaks = mountainGeometry(), sky = skyGeometry();
+  const ground2 = groundGeometry({ bridgeAngle, clearing });
   const pines = allPinesGeometry({ bridgeAngle, gateAngle, clearing }); // T87: every pine merged: needles + trunks (opaque) and snow caps (snow); T89: + the ring of pines and the snowdrifts round the bridge clearing
   const meshes = [];
 
@@ -48,8 +50,8 @@ export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle
   seeThrough(skyMat); // the light plugin at creation (never cloned)
 
   const ground = meshOf(scene, "village-terrain", terrain.snow, mats.snow, { track: true });
-  const rockMesh = meshOf(scene, "village-env-rock", merge([river.opaque, cliffs.opaque, peaks.opaque]), mats.opaque);
-  const snowMesh = meshOf(scene, "village-env-snow", merge([cliffs.snow, peaks.snow]), mats.snow);
+  const rockMesh = meshOf(scene, "village-env-rock", merge([river.opaque, cliffs.opaque, peaks.opaque, ground2.rock]), mats.opaque);
+  const snowMesh = meshOf(scene, "village-env-snow", merge([cliffs.snow, peaks.snow, ground2.snow]), mats.snow);
   const skyMesh = meshOf(scene, "village-sky", sky.sky, skyMat);
   skyMesh.infiniteDistance = true; // the dome follows the camera, so it never clips and the horizon never moves
   skyMesh.alwaysSelectAsActiveMesh = true;
@@ -59,10 +61,10 @@ export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle
   for (const m of [ground, rockMesh, snowMesh, pineMesh, pineSnow]) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
   meshes.push(ground, rockMesh, snowMesh, pineMesh, pineSnow, skyMesh);
 
-  const tris = terrain.tris + river.tris + cliffs.tris + peaks.tris + sky.tris + pines.tris;
+  const tris = terrain.tris + river.tris + cliffs.tris + peaks.tris + sky.tris + pines.tris + ground2.tris;
   return {
     meshes, materials: [skyMat], tris,
-    geo: { terrain: terrain.tris, river: river.tris, cliffs: cliffs.tris, mountains: peaks.tris, sky: sky.tris, pines: pines.tris, pineCount: pines.count },
+    geo: { terrain: terrain.tris, river: river.tris, cliffs: cliffs.tris, mountains: peaks.tris, ground: ground2.tris, sky: sky.tris, pines: pines.tris, pineCount: pines.count },
     dispose() { meshes.forEach((m) => m.dispose()); skyMat.dispose(); },
   };
 }

@@ -5,10 +5,11 @@
 // flat shaded (three own vertices per triangle). Deterministic (seeded), so tests can compare runs.
 
 export const SEED = 8641;
-export const FOG_COLOR = "#DDF2FF";
+export const FOG_COLOR = "#D8EEFF";
 export const COL = {
   snow: "#F4F9FF", snowShade: "#E3EEF8", rock: "#6D7480", mountain: "#6B768A", peak: "#F4F9FF",
-  deep: "#3E6E7C", shallow: "#9CC9D6", skyLow: "#DDF2FF", skyHigh: "#7AC5F8",
+  deep: "#3E6E7C", shallow: "#9CC9D6", skyLow: "#D8EEFF", skyHigh: "#6BB8F2",
+  slate: "#5E6C82", lilac: "#78869C", boulder: "#6D7682",
 };
 export const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 1];
@@ -47,10 +48,10 @@ function tri(g, p0, p1, p2, col, hint) {
 const quad = (g, a, b, c, d, col, hint) => { tri(g, a, b, c, col, hint); tri(g, a, c, d, col, hint); };
 
 // ---- the river ----
-// z(x) = -40 + 4.5 sin(0.09 x) + 2 cos(0.21 x) (z(0) = -38), blended to the straight line z = -38 for |x| <= 8 so it crosses square under the bridge.
-export const RIVER_X = 95; // the water runs from -95 to +95 m
+// T90: z(x) = -40.2 + 4.8 sin(0.085 x) + 2.2 cos(0.19 x) (z(0) = -38), blended to the straight line z = -38 for |x| <= 8 so it crosses square under the bridge.
+export const RIVER_X = 95, RIVER_STEP = 1.2; // the water runs from -95 to +95 m
 export function riverZ(x) {
-  const raw = -40 + 4.5 * Math.sin(x * 0.09) + 2.0 * Math.cos(x * 0.21);
+  const raw = -40.2 + 4.8 * Math.sin(x * 0.085) + 2.2 * Math.cos(x * 0.19);
   return -38 + (raw + 38) * smooth((Math.abs(x) - 8) / 8);
 }
 // Half the water width (m): 4 (8 m wide) under the bridge, 3.5..5.5 (7..11 m) beyond, narrowing to nothing past x = +-95..105 (hidden by the mountains).
@@ -63,13 +64,13 @@ export function riverHalf(x) {
 const riverStrength = (x) => 1 - smooth((Math.abs(x) - RIVER_X) / 10);
 export const WATER_Y = -0.35, BANK_Y = -0.18, BED_Y = -0.75;
 
-// The water ribbon: x -95..95 in 3 m steps, 5 points across (deep teal in the middle, frosted cyan toward the shallow edges).
+// The water ribbon: x -95..95 in 1.2 m steps (T90), 5 points across (deep teal in the middle, frosted cyan toward the shallow edges).
 export function riverGeometry() {
   const g = newBuf(), up = [0, 1, 0];
   const deep = hex(COL.deep), shallow = hex(COL.shallow);
   const lat = [-1, -0.5, 0, 0.5, 1];
   const rows = [];
-  for (let x = -RIVER_X; x <= RIVER_X + 1e-6; x += 3) {
+  for (let x = -RIVER_X; x <= RIVER_X + 1e-6; x += RIVER_STEP) {
     const zc = riverZ(x), h = Math.max(0.2, riverHalf(x));
     rows.push(lat.map((t) => [x, WATER_Y, zc + t * h * 1.04]));
   }
@@ -206,8 +207,10 @@ export function cliffGeometry() {
 }
 
 // ---- the mountain ring ----
-// 28 faceted peaks round r = 95..125 (height 18..38 m), slate-blue rock below, a snow cap on the upper 45 %; the tall one at angle 0 (north).
-export const PEAKS = 28;
+// T90: 29 faceted peaks round r = 95..130 (the tall asymmetric hero at angle 0 plus a shoulder beside it). Each peak is 8-sided: a slate /
+// lilac skirt (vertex colours by facet and by sun side) up to a ring at y = 14 m, bright snow above it with crisp ridge lines (the rings
+// are offset by half a facet, so every ridge is a hard edge). The rock part goes to the opaque buffer, the snow part to the snow buffer.
+export const PEAKS = 28, SNOW_LINE = 14;
 export function mountainPeaks() {
   const rnd = rng(SEED + 31), out = [];
   for (let i = 0; i < PEAKS; i++) {
@@ -216,38 +219,56 @@ export function mountainPeaks() {
     out.push({
       tall, angle: ang,
       dist: tall ? 118 : 95 + 30 * rnd(),
-      height: tall ? 54 : 18 + 20 * rnd(),
+      height: tall ? 54 : 20 + 18 * rnd(),
       base: tall ? 44 : 22 + 12 * rnd(),
       twist: rnd() * Math.PI,
       jit: Array.from({ length: 12 }, () => 0.8 + 0.4 * rnd()),
     });
   }
+  // the hero's shoulder: a lower second summit to the east of it, so the silhouette is lopsided (long gentle west ridge, steep east side)
+  out.push({ tall: false, shoulder: true, angle: 0.11, dist: 112, height: 33, base: 26, twist: 0.4, jit: Array.from({ length: 12 }, () => 0.8 + 0.4 * rnd()) });
   return out;
 }
 export function mountainGeometry() {
   const rock = newBuf(), snow = newBuf();
-  const rockC = hex(COL.mountain), snowC = hex(COL.peak);
+  const slate = hex(COL.slate), lilac = hex(COL.lilac), snowC = hex(COL.peak);
   const rnd = rng(SEED + 32);
+  const sun = [0.45, 0.6, 0.66]; // facets facing the sun are lilac-lit, the shadow side slate
+  const sunLen = Math.hypot(...sun);
   for (const pk of mountainPeaks()) {
     const cx = Math.sin(pk.angle) * pk.dist, cz = Math.cos(pk.angle) * pk.dist;
-    const N = 6, yMid = pk.height * 0.55;
-    const ring = (r0, y, off) => Array.from({ length: N }, (_, i) => {
+    const N = 8, H = pk.height;
+    const lean = pk.tall ? 0.22 * pk.base : 0.08 * pk.base; // the apex sits off-centre (the hero leans east)
+    const apex = [cx + lean + (rnd() - 0.5) * pk.base * 0.1, H, cz + (rnd() - 0.5) * pk.base * 0.1];
+    const ring = (r0, y, off, wob) => Array.from({ length: N }, (_, i) => {
       const a = pk.twist + (i / N) * Math.PI * 2 + off;
-      const j = pk.jit[(i + (off ? 6 : 0)) % 12];
-      return [cx + Math.sin(a) * r0 * j, y, cz + Math.cos(a) * r0 * j];
+      const j = pk.jit[(i + (off ? 4 : 0)) % 12] * (1 + wob * (rnd() - 0.5));
+      // the hero: a long west shoulder (west side stretched out) and a steep east face
+      const west = pk.tall ? 1 + 0.5 * Math.max(0, -Math.sin(a)) - 0.25 * Math.max(0, Math.sin(a)) : 1;
+      return [cx + Math.sin(a) * r0 * j * west, y, cz + Math.cos(a) * r0 * j];
     });
-    const base = ring(pk.base, -2, 0), mid = ring(pk.base * 0.45, yMid, 0.3);
-    const apex = [cx + (rnd() - 0.5) * pk.base * 0.2, pk.height, cz + (rnd() - 0.5) * pk.base * 0.2];
-    const tint = mix(rockC, hex("#7d7596"), 0.25 * rnd()); // a little lilac
-    const outward = (p) => [p[0] - cx, 0.15, p[2] - cz];
-    for (let i = 0; i < N; i++) {
-      const k = (i + 1) % N, kk = 0.86 + 0.28 * rnd();
-      const c = shade(tint, kk);
-      const m = [(base[i][0] + base[k][0] + mid[i][0] + mid[k][0]) / 4, 0, (base[i][2] + base[k][2] + mid[i][2] + mid[k][2]) / 4];
-      tri(rock, base[i], mid[i], mid[k], c, outward(m));
-      tri(rock, base[i], mid[k], base[k], shade(c, 0.95), outward(m));
-      tri(snow, mid[i], apex, mid[k], shade(snowC, 0.97 + 0.03 * kk), outward(m));
-    }
+    const sl = SNOW_LINE;
+    const kSl = (H - sl) / H; // the radius shrinks linearly toward the apex
+    const half = Math.PI / N;
+    const base = ring(pk.base, -2, 0, 0.1), low = ring(pk.base * 0.72, sl * 0.5, half, 0.25), line = ring(pk.base * (1 - (sl + 2) / (H + 2)) * 0.9 + 1, sl, 0, 0.25);
+    const upper = ring(pk.base * kSl * 0.45, sl + (H - sl) * 0.55, half, 0.3);
+    const facet = (a, b, c, buf, mixSnow) => { // colour by the facet normal against the sun (lit = lilac, shade = slate), snow stays white with a faint blue shade
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const m = [(a[0] + b[0] + c[0]) / 3 - cx, 0.1, (a[2] + b[2] + c[2]) / 3 - cz];
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) n = n.map((v) => -v);
+      const l = Math.hypot(...n) || 1;
+      const lit = Math.max(0, Math.min(1, (n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2]) / (l * sunLen) * 1.3 + 0.15));
+      const col0 = mixSnow ? mix(shade(snowC, 0.9), snowC, lit) : mix(slate, lilac, lit);
+      tri(buf, a, b, c, shade(col0, 0.93 + 0.14 * rnd()), m);
+    };
+    // zigzag between two rings that are half a facet apart: each triangle's tip sits between two vertices of the other ring (hard ridges)
+    const zigLowerFirst = (A, B, buf, sn) => { for (let i = 0; i < N; i++) { const k = (i + 1) % N; facet(A[i], B[i], A[k], buf, sn); facet(B[i], B[k], A[k], buf, sn); } }; // B[i] sits between A[i] and A[i+1]
+    const zigUpperFirst = (A, B, buf, sn) => { for (let i = 0; i < N; i++) { const k = (i + 1) % N, k2 = (i + 2) % N; facet(A[i], B[k], A[k], buf, sn); facet(B[k], B[k2], A[k], buf, sn); } }; // A[i] sits between B[i-1+..]
+    zigLowerFirst(base, low, rock, false);
+    zigUpperFirst(low, line, rock, false);
+    zigLowerFirst(line, upper, snow, true);
+    for (let i = 0; i < N; i++) facet(upper[i], apex, upper[(i + 1) % N], snow, true);
   }
   return { opaque: rock, snow, tris: trisOf(rock) + trisOf(snow) };
 }

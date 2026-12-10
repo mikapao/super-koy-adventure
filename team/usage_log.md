@@ -186,3 +186,6 @@
 | 2026-12-10 | T89 Coder (Sonnet) start (snowfield clearing + arched bridge) | 66% | 15% |
 | 2026-12-10 | Owner: keep going past 80% (stop only near the limit, 95%) | 66% | 15% |
 | 2026-12-10 | T89 reviewed PASS; commit | ~75% | ~17% |
+| 2026-12-10 | T90 task written; Coder (Sonnet) start (owner said continue past 80%) | 80% | 16% |
+| 2026-12-10 | Owner: village triangle budget 55,000 -> 65,000 | ~82% | ~17% |
+| 2026-12-10 | T90 reviewed PASS; commit | ~88% | ~19% |

@@ -53,7 +53,7 @@ export function buildHouses(scene, mats, placements, { parent = null, name = "vi
     houses.push({ variant: g.variant, bounds: g.bounds, tris: g.tris });
   }
   const meshes = [];
-  for (const [key, matKey, receive, track] of [["opaque", "opaque", true, true], ["snow", "snow", true, true], ["emissive", "emissive", false, false]]) {
+  for (const [key, matKey, receive, track] of [["opaque", "opaque", true, true], ["snow", "snow", false, true], ["emissive", "emissive", false, false]]) {
     const a = acc[key];
     if (!a.indices.length) continue;
     const mesh = new Mesh(`${name}-${key}`, scene);

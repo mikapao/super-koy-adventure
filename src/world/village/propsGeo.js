@@ -9,7 +9,7 @@ import { hex, rng, SEED } from "./terrainGeo.js";
 export const COL = {
   stone: "#8F8D96", stoneDark: "#6C6A76", stoneLight: "#A6A4AC", wood: "#7B5535", woodDark: "#55391F", woodLight: "#A87A4C",
   roof: "#5B4234", snow: "#F4F9FF", iron: "#3A3842", water: "#3E6E7C", glow: "#FFD27A", ember: "#FFB347",
-  carrot: "#E8762C", coal: "#26262C", scarf: "#C8403C", path: "#9E958E", snowGround: "#F1F6FC",
+  carrot: "#E8762C", coal: "#26262C", scarf: "#C8403C", path: "#968B82", snowGround: "#F1F6FC",
 };
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 1];
@@ -85,9 +85,9 @@ export function sphere(cx, cy, cz, r, seg = 8, stk = 4, sy = 1) {
 }
 
 // A placing context: put(key, solid, col, { top, cap }) adds a solid to acc[key] at the prop's frame.
-function ctxFor(acc, { x = 0, z = 0, yaw = 0, y = 0 } = {}) {
+function ctxFor(acc, { x = 0, z = 0, yaw = 0, y = 0, scale = 1 } = {}) { // T90: scale = the prop's size factor (well, hearth 1.15)
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const P = (p) => [x + p[0] * c + p[2] * s, y + p[1], z - p[0] * s + p[2] * c];
+  const P = (p) => [x + (p[0] * c + p[2] * s) * scale, y + p[1] * scale, z + (-p[0] * s + p[2] * c) * scale];
   return {
     put(key, solid, col, { top = null, cap = null } = {}) {
       const g = acc[key], pts = solid.pts.map(P), ctr = P(solid.centre);
@@ -107,8 +107,9 @@ function ctxFor(acc, { x = 0, z = 0, yaw = 0, y = 0 } = {}) {
 }
 
 // ---- props (each: at the ground, local origin = the centre of its footprint, front = +z) ----
+export const LANDMARK_SCALE = 1.15; // T90: the well and the hearth
 export function addWell(acc, at) {
-  const k = ctxFor(acc, at);
+  const k = ctxFor(acc, { scale: LANDMARK_SCALE, ...at });
   k.put("opaque", frustum(0, 0, 0, 1.05, 1.0, 0.85, 10), C.stone, { top: C.stoneLight });
   k.put("opaque", frustum(0, 0.85, 0, 1.1, 1.1, 0.12, 10, { bottom: false }), C.stoneDark, { top: C.stoneLight });
   k.put("opaque", frustum(0, 0.965, 0, 0.72, 0.72, 0.02, 10, { bottom: false }), C.water, { top: C.water });
@@ -122,11 +123,17 @@ export function addWell(acc, at) {
 }
 
 export function addHearth(acc, at) {
-  const k = ctxFor(acc, at);
+  const k = ctxFor(acc, { scale: LANDMARK_SCALE, ...at });
   k.put("opaque", box(0, 0.08, -0.2, 1.85, 0.16, 1.45), C.stoneDark);
   k.put("opaque", box(0, 0.66, -0.2, 1.6, 1.0, 1.2), C.stone, { top: C.stoneLight });
   k.put("opaque", box(0, 0.5, 0.405, 0.74, 0.54, 0.04), C.iron);                                      // the mouth
   k.put("emissive", box(0, 0.46, 0.43, 0.56, 0.34, 0.03), C.ember);                                  // embers
+  // T90: a fire pit in front of the mouth: a ring of stones round a bed of glowing embers with three flame tongues
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.put("opaque", box(Math.sin(a) * 0.5, 0.11, 1.1 + Math.cos(a) * 0.5, 0.3, 0.22, 0.26, a), i % 2 ? C.stoneDark : C.stone, { top: C.stoneLight }); }
+  k.put("emissive", frustum(0, 0.06, 1.1, 0.42, 0.28, 0.16, 8), C.ember);
+  k.put("emissive", frustum(0.06, 0.2, 1.1, 0.22, 0.02, 0.62, 5), C.glow);
+  k.put("emissive", frustum(-0.2, 0.2, 1.17, 0.15, 0.02, 0.4, 5), C.ember);
+  k.put("emissive", frustum(0.22, 0.2, 1.0, 0.14, 0.02, 0.34, 5), C.ember);
   // tapered chimney in three courses (alternating stone tones), then a cap
   const ch = [[1.16, 0.5, 0.42, 0.8, C.stone], [1.96, 0.42, 0.35, 0.05, C.stoneDark], [2.01, 0.38, 0.3, 0.75, C.stoneLight]];
   for (const [y0, r0, r1, h, c] of ch) k.put("opaque", frustum(0, y0, -0.35, r0, r1, h, 4, { phase: Math.PI / 4 }), c);
@@ -176,6 +183,24 @@ export function addFirewood(acc, at) {
   for (const [y, zs] of rows) for (const z of zs) k.put("opaque", frustum(0, y, z, 0.12, 0.12, 1.0, 6, { axis: "x" }), C.wood, { cap: C.woodLight });
   k.put("snow", box(0, 0.76, 0, 0.95, 0.05, 0.4), C.snow);
   k.put("snow", box(0, 0.4, 0.2, 0.9, 0.04, 0.24), C.snow);
+}
+
+// T90: a small wooden handcart: a plank bed with side boards, two spoked-look wheels, two handles resting on the ground, a little snow on the load.
+// Front = +z (the handles point toward -z); about 1.5 m x 0.9 m on the ground.
+export function addHandcart(acc, at) {
+  const k = ctxFor(acc, at);
+  k.put("opaque", box(0, 0.62, 0.15, 1.1, 0.07, 1.0), C.woodLight);
+  for (const sx of [-1, 1]) k.put("opaque", box(sx * 0.52, 0.82, 0.15, 0.06, 0.36, 1.0), C.wood);
+  k.put("opaque", box(0, 0.82, 0.63, 1.1, 0.36, 0.06), C.wood);
+  k.put("opaque", box(0, 0.82, -0.33, 1.1, 0.36, 0.06), C.wood);
+  for (const sx of [-1, 1]) {
+    k.put("opaque", frustum(sx * 0.66, 0.36, 0.15, 0.36, 0.36, 0.08, 10, { axis: "x" }), C.woodDark, { cap: C.woodLight });
+    k.put("opaque", box(sx * 0.4, 0.34, -0.95, 0.07, 0.07, 1.25, sx * 0.04), C.woodDark);   // handles, resting on the ground
+  }
+  k.put("opaque", box(0, 0.36, 0.15, 1.3, 0.05, 0.05), C.iron);                                 // axle
+  k.put("opaque", box(-0.15, 1.05, 0.2, 0.55, 0.3, 0.45, 0.3), C.woodLight, { top: C.wood });   // a crate on the load
+  k.put("snow", box(0, 1.01, 0.15, 1.0, 0.07, 0.9), C.snow);
+  k.put("snow", box(-0.15, 1.22, 0.2, 0.5, 0.05, 0.4, 0.3), C.snow);
 }
 
 export function addSnowman(acc, at) {
@@ -264,7 +289,7 @@ export function propsGeometry({ well = null, hearth = null, list = [], bridge = 
   if (hearth) run("hearth", () => addHearth(acc, { x: hearth.x, z: hearth.z, yaw: hearth.yaw || 0 }));
   if (bridge) run("bridgeArch", () => addBridgeArch(acc, bridge));
   if (gate) run("gateArch", () => addGateArch(acc, gate, gate.R || 32));
-  const fns = { lamp: addLamp, barrel: addBarrel, bench: addBench, firewood: addFirewood, snowman: addSnowman };
+  const fns = { lamp: addLamp, handcart: addHandcart, barrel: addBarrel, bench: addBench, firewood: addFirewood, snowman: addSnowman };
   for (const p of list) {
     const at = { x: p.x, z: p.z, yaw: p.yaw || 0 };
     if (p.type === "signpost") run("signpost", () => addSignpost(acc, at, p.boards || []));
@@ -297,8 +322,8 @@ export function pathPolylines({ ring, bridge, hallDoor, doors = [], gate }) {
   for (let i = 0; i <= steps; i++) arc.push(onRing(from + ((to - from) * i) / steps));
   paths.push({ name: "ring", pts: arc, join: { start: false, end: false } });
   const bottom = [cx, cz - r];
-  paths.push({ name: "bridge", pts: spline([[bridge.x, bridge.z], [bridge.x * 0.6, bridge.z * 0.6 + bottom[1] * 0.4], [bottom[0] * 0.6, bridge.z * 0.2 + bottom[1] * 0.8], bottom], 6), join: { start: false, end: true } });
-  paths.push({ name: "hall", pts: [[hallDoor.x, hallDoor.z], [hallDoor.x, hallDoor.z - 1.5], [hallDoor.x * 0.8, cz + 1], [hallDoor.x * 0.6, cz]], join: { start: false, end: false } });
+  paths.push({ name: "bridge", width: 3.5, pts: spline([[bridge.x, bridge.z], [bridge.x * 0.6, bridge.z * 0.6 + bottom[1] * 0.4], [bottom[0] * 0.6, bridge.z * 0.2 + bottom[1] * 0.8], bottom], 6), join: { start: false, end: true } });
+  paths.push({ name: "hall", width: 3.3, pts: [[hallDoor.x, hallDoor.z], [hallDoor.x, hallDoor.z - 1.5], [hallDoor.x * 0.8, cz + 1], [hallDoor.x * 0.6, cz]], join: { start: false, end: false } });
   // the gate path forks off at the north end of the ring (with the path to house a), swings round the hall and the east houses and comes back to the gate
   paths.push({ name: "gate", pts: spline([onRing(from + 2), [7.6, 6.5], [8.0, 13], [5.6, 21], [2.0, 27.5], [gate.x, gate.z]], 7), join: { start: true, end: false } });
   doors.forEach((d, i) => {
@@ -315,6 +340,7 @@ export function pathPolylines({ ring, bridge, hallDoor, doors = [], gate }) {
 // One path as a ribbon laid just above the ground: 5 points across (snow tone at the edges, trodden earth in the middle), soft edges
 // from the vertex colours, a little noise along the length. Returns triangle count added to `g`.
 export function addPath(g, path, { y = 0.03, width = 2.7, seed = 1 } = {}) {
+  width = path.width || width; // T90: the main line is wider
   const pts = [path.pts[0]];
   for (const p of path.pts.slice(1)) { const q = pts[pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) pts.push(p); }
   if (pts.length < 2) return 0;
@@ -325,7 +351,8 @@ export function addPath(g, path, { y = 0.03, width = 2.7, seed = 1 } = {}) {
     for (let s = 1; s <= n; s++) dense.push([a[0] + ((b[0] - a[0]) * s) / n, a[1] + ((b[1] - a[1]) * s) / n]);
   }
   const rnd = rng(SEED + 880 + seed);
-  const lat = [-1, -0.7, 0, 0.7, 1], edgeMix = [0, 1, 1, 1, 0];
+  // T90: a narrow soft edge (the last ~12 % of the half width blends to snow) that wobbles along the path, so the trodden earth reads clearly
+  const lat = [-1, -0.88, 0, 0.88, 1], edgeMix = [0, 1, 1, 1, 0];
   const total = dense.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - dense[i - 1][0], p[1] - dense[i - 1][1]) : 0), 0);
   const rows = [];
   let run = 0;
@@ -340,7 +367,9 @@ export function addPath(g, path, { y = 0.03, width = 2.7, seed = 1 } = {}) {
     const fade = Math.min(1, Math.max(0.05, fadeS === 0 && path.join.start ? 1 : fadeS), Math.max(0.05, fadeE === 0 && path.join.end ? 1 : fadeE));
     const flareS = path.join.start ? Math.max(0, 1 - run / 2.2) : 0, flareE = path.join.end ? Math.max(0, 1 - (total - run) / 2.2) : 0;
     const flare = Math.max(flareS, flareE);
-    rows.push(lat.map((t, j) => {
+    const wob = [0.1 * Math.sin(run * 0.9 + seed) + 0.07 * (rnd() - 0.5), 0.1 * Math.sin(run * 0.8 + seed * 2.3 + 2) + 0.07 * (rnd() - 0.5)]; // left, right edge wobble
+    rows.push(lat.map((t0, j) => {
+      const t = j === 0 ? t0 * (1 + wob[0]) : j === 1 ? t0 * (1 + wob[0] * 0.85) : j === 3 ? t0 * (1 + wob[1] * 0.85) : j === 4 ? t0 * (1 + wob[1]) : t0;
       const m = Math.max(edgeMix[j] * fade, edgeMix[j] > 0 ? 0 : flare * 0.8);
       const col = mix(C.snowGround, shade(C.path, jitter), Math.min(1, m));
       return { p: [p[0] + nx * t * (width / 2), y, p[1] + nz * t * (width / 2)], col };

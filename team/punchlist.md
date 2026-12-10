@@ -32,3 +32,7 @@ Open items parked by the owner, to pick up later. Newest first.
 - [ ] Hearth reads as a plain grey stone pillar (embers hardly visible); paths plain (no cobbles/fountain); snowmen small and away from doors (3 m rule).
 - [ ] V4 done: owner phone check of the whole village (fps on a real phone; ~51k tris, 73 draw calls).
 - [ ] T89: scene at 54.3k / 55k active tris at spawn; next village art must trim elsewhere first (e.g. far pines, terrain).
+
+## Village V4.1 (T90)
+- [ ] Shadows: the 28 casters are Mikoy's parts; village buildings cast none. Owner to decide (proxy / building shadows).
+- [ ] Hearth chimney a plain stone block; fire-pit ring collider square; hero peak less sharp than the art.

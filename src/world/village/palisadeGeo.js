@@ -6,7 +6,7 @@ import { SEED, rng, hex } from "./terrainGeo.js";
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
 export const GAP = 0.13; // half width (radians) of the bridge and gate openings (about 4.2 m each side)
-export const TIMBER = ["#7a5c40", "#6e5238", "#85674a", "#5f4731"], STONE = ["#7a7f8a", "#6D7480", "#868b96"], SNOW = "#F4F9FF";
+export const TIMBER = ["#7a5c40", "#6e5238", "#85674a", "#5f4731"], STONE = ["#7a7f8a", "#6D7480", "#868b96"], SNOW = "#F4F9FF", CURB = "#7A828C";
 
 function tri(g, p0, p1, p2, col, hint) { // flat triangle, normal toward hint, left-handed front-face order (as terrainGeo.js)
   const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
@@ -107,16 +107,24 @@ export function palisadeGeometry({ R = 32, bridgeAngle = Math.PI, gateAngle = 0 
       stones++;
     }
   }
+  // -- T90: a continuous low stone curb (0.45 m, #7A828C) under the stakes, open only at the bridge mouth and the north gate arch --
+  const curbC = hex(CURB);
+  let curb = 0;
+  for (let aa = 0; aa < Math.PI * 2; aa += 1.15 / rr) {
+    if (open(aa)) continue;
+    block(opaque, aa, rr - 0.05, 1.3, 1.0, 0.55, shade(curbC, 0.88 + 0.24 * rnd()), -0.1);
+    curb++;
+  }
   // -- snowdrifts along the base, outside and inside; a few higher ones, never in the gaps --
   const doRing = (r0, hMax, gapAng, jit) => {
-    for (let aa = rnd() * 0.05; aa < Math.PI * 2; aa += (3.0 + 1.2 * rnd()) / r0) {
+    for (let aa = rnd() * 0.05; aa < Math.PI * 2; aa += (2.1 + 1.0 * rnd()) / r0) {
       if (angDist(aa, bridgeAngle) < gapAng || angDist(aa, gateAngle) < gapAng) continue;
-      const h = (0.3 + 0.6 * rnd()) * hMax;
+      const h = (0.3 + 0.7 * rnd()) * hMax;
       mound(snow, aa, r0 + (rnd() - 0.5) * jit, 1.4 + 1.2 * rnd(), 0.7 + 0.5 * rnd(), h, white);
       drifts++;
     }
   };
-  doRing(R + 1.7, 1.0, GAP + 0.04, 0.5);   // outside, over the stone wall's foot
-  doRing(R - 0.55, 0.62, GAP + 0.04, 0.3); // inside, low: Mikoy walks beside it
-  return { opaque, snow, tris: (opaque.indices.length + snow.indices.length) / 3, stakes, stones, drifts };
+  doRing(R + 1.7, 0.85, GAP + 0.04, 0.5);   // outside, over the stone wall's foot
+  doRing(R - 0.6, 0.5, GAP + 0.04, 0.3); // inside, low: Mikoy walks beside it
+  return { opaque, snow, tris: (opaque.indices.length + snow.indices.length) / 3, stakes, stones, drifts, curb };
 }

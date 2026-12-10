@@ -1,0 +1,86 @@
+{
+ "gfx": "high",
+ "shots": {
+  "spawn": {
+   "fps": 7,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "plaza": {
+   "fps": 6,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "behindHall": {
+   "fps": 7,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "5-bridge-side": {
+   "fps": 7,
+   "drawCalls": 39,
+   "tris": 34620,
+   "meshes": 11,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "6-birdseye": {
+   "fps": 8,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "7-reference": {
+   "fps": 7,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "8-mountains": {
+   "fps": 7,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "9-bank-close": {
+   "fps": 6,
+   "drawCalls": 74,
+   "tris": 54261,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  }
+ },
+ "casters": "shadows high 1024: 28 casters, 2 receivers",
+ "frameMs": {
+  "spawn": {
+   "mean": 161.3,
+   "median": 150,
+   "n": 37
+  },
+  "plaza": {
+   "mean": 180.8,
+   "median": 166.7,
+   "n": 33
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 15,
+ "playFrame": 17
+}
+["log: [Super Koy] t=801ms start: loading","log: [Super Koy] shaders warmed: 342 checks in 1910 ms","log: [Super Koy] t=3254ms start: ready","log: [Super Koy] t=3985ms start: fade in done"]

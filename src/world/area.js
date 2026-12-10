@@ -16,7 +16,7 @@ const DEG = Math.PI / 180;
 const BUILDING_CLEARANCE = 3.0;
 const PROP_CLEARANCE = 1.5;
 const WALKWAY = 3.0; // T88: small props with a collider (lamps, signpost, snowmen) keep this much walkway to buildings, plaza props and NPC spots
-const SMALL_PROP = { lamp: { r: 0.3, h: 2.6 }, signpost: { r: 0.3, h: 2.4 }, snowman: { r: 0.5, h: 1.9 } }; // collider cylinders
+const SMALL_PROP = { lamp: { r: 0.3, h: 2.6 }, signpost: { r: 0.3, h: 2.4 }, snowman: { r: 0.5, h: 1.9 }, handcart: { r: 0.85, h: 1.1 } }; // T90: handcart // collider cylinders
 const MIN_SECTOR = 15; // houses stay this many degrees away from the bridge and the north gate
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
@@ -161,12 +161,12 @@ export function assembleArea(json) {
   // -- plaza landmarks --
   const props = [];
   if (a.well !== null) {
-    const w = { x: -3.5, z: -3, r: 1.1, ...(a.well || {}) };
+    const w = { x: -3.5, z: -3, r: 1.265, ...(a.well || {}) };
     pieces.push({ type: "disc", x: w.x, z: w.z, r: w.r, y: 0.55, h: 1.1, tag: "well" });
     props.push({ id: "well", circle: { x: w.x, z: w.z, r: w.r } });
   }
   if (a.hearth !== null) {
-    const hr = { x: 5.5, z: -2, w: 2.2, d: 2.2, ...(a.hearth || {}) };
+    const hr = { x: 5.5, z: -2, w: 2.53, d: 2.53, ...(a.hearth || {}) };
     box({ x: hr.x, z: hr.z, w: hr.w, d: hr.d, y: 0.45, h: 0.9, yaw: 0, tag: "hearth" });
     props.push({ id: "hearth", poly: rectPoly({ x: hr.x, z: hr.z, w: hr.w, d: hr.d, yaw: 0 }) });
   }
@@ -180,7 +180,7 @@ export function assembleArea(json) {
     pieces.push({ type: "disc", x: p.x, z: p.z, r: sp.r, y: sp.h / 2, h: sp.h, tag: p.type });
     props.push({ id: `${p.type}${i}`, circle: { x: p.x, z: p.z, r: sp.r }, small: true });
   });
-  const furnishing = { well: a.well === null ? null : { x: -3.5, z: -3, r: 1.1, ...(a.well || {}) }, hearth: a.hearth === null ? null : { x: 5.5, z: -2, w: 2.2, d: 2.2, ...(a.hearth || {}) }, list };
+  const furnishing = { well: a.well === null ? null : { x: -3.5, z: -3, r: 1.265, ...(a.well || {}) }, hearth: a.hearth === null ? null : { x: 5.5, z: -2, w: 2.53, d: 2.53, ...(a.hearth || {}) }, list };
 
   // -- NPC spots (V1 reserves them): the elder on the plaza, one at each house door facing out of it --
   for (const n of Array.isArray(a.npcs) ? a.npcs : [{ id: "elder", x: 0, z: -1 }]) {

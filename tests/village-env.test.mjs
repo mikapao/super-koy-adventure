@@ -16,7 +16,7 @@ test("river: z(0) = -38, straight under the bridge, inside z -33..-45 and at mos
     assert.ok(riverHalf(x) * 2 <= 10 + 1e-9);
     assert.ok(riverZ(x) - riverHalf(x) >= -45 && riverZ(x) + riverHalf(x) <= -33);
   }
-  near(riverZ(30), -40 + 4.5 * Math.sin(2.7) + 2 * Math.cos(6.3), 1e-9); // the owner's curve beyond the blend
+  near(riverZ(30), -40.2 + 4.8 * Math.sin(30 * 0.085) + 2.2 * Math.cos(30 * 0.19), 1e-9); // T90: the owner's multi-frequency curve beyond the blend (-40.2 so that z(0) = -38)
 });
 
 test("river: width 7..11 m beyond the bridge zone, never inside the village disc (r < 33)", () => {
@@ -27,9 +27,9 @@ test("river: width 7..11 m beyond the bridge zone, never inside the village disc
   }
 });
 
-test("river ribbon: x -95..95 in 3 m steps, flat at y = -0.35, 3 m rows of 4 quads", () => {
+test("river ribbon: x -95..95 in 1.2 m steps (T90), flat at y = -0.35, rows of 4 quads", () => {
   const g = all.river.opaque;
-  assert.equal(all.river.tris, 63 * 4 * 2);
+  assert.equal(all.river.tris, 158 * 4 * 2);
   for (let i = 1; i < g.positions.length; i += 3) near(g.positions[i], WATER_Y);
 });
 
@@ -68,18 +68,23 @@ test("bluffs: both sides of the north gate, outside r >= 38, snow caps, rock sid
   assert.ok(g.snow.indices.length > 0 && g.opaque.indices.length > 0);
 });
 
-test("mountains: 28 peaks at r 95..125, height 18..38, one tall peak straight north", () => {
+test("mountains: 28 faceted peaks (+ the hero's shoulder) at r 95..130, one tall asymmetric peak straight north, snow above 14 m", () => {
   const pk = mountainPeaks();
-  assert.equal(pk.length, PEAKS);
+  assert.equal(pk.length, PEAKS + 1);
   const tall = pk.filter((p) => p.tall);
   assert.equal(tall.length, 1);
   near(tall[0].angle, 0);
   assert.ok(tall[0].height > Math.max(...pk.filter((p) => !p.tall).map((p) => p.height)));
-  for (const p of pk.filter((q) => !q.tall)) { assert.ok(p.dist >= 95 && p.dist <= 125); assert.ok(p.height >= 18 && p.height <= 38); }
-  assert.ok(all.mountains.tris <= 800, `${all.mountains.tris} mountain tris`);
+  for (const p of pk.filter((q) => !q.tall)) { assert.ok(p.dist >= 95 && p.dist <= 130); assert.ok(p.height >= 18 && p.height <= 38); }
+  assert.ok(all.mountains.tris <= 2200, `${all.mountains.tris} mountain tris`);
+  // vertex colours: everything above y = 14 is the snow white, everything below is slate / lilac rock (blue channel above red, never white)
+  const g = all.mountains;
+  const ys = (b) => { const o = []; for (let i = 0; i < b.positions.length / 3; i++) o.push([b.positions[i * 3 + 1], b.colors.slice(i * 4, i * 4 + 3)]); return o; };
+  for (const [y, c] of ys(g.snow)) { assert.ok(y >= 13.99, `snow facet vertex at y ${y}`); assert.ok(c[0] >= 0.75 && c[2] >= 0.8, "snow colour"); }
+  for (const [y, c] of ys(g.opaque)) { assert.ok(y <= 14.01, `rock vertex at y ${y}`); assert.ok(c[0] < 0.55 && c[2] > c[0], "rock colour slate / lilac"); }
 });
 
-test("sky dome: r = 140, about 250 tris, horizon colour #DDF2FF, zenith #7AC5F8", () => {
+test("sky dome: r = 140, about 250 tris, horizon colour #D8EEFF, zenith #6BB8F2", () => {
   const g = all.sky.sky;
   assert.ok(all.sky.tris >= 150 && all.sky.tris <= 300, `${all.sky.tris}`);
   let maxY = -1e9;
@@ -87,8 +92,8 @@ test("sky dome: r = 140, about 250 tris, horizon colour #DDF2FF, zenith #7AC5F8"
   near(maxY, SKY_R, 1e-6);
   const col = (y0) => { for (let i = 0; i < g.positions.length / 3; i++) if (Math.abs(g.positions[i * 3 + 1] - y0) < 1e-6) return g.colors.slice(i * 4, i * 4 + 3); };
   const hz = col(0), top = col(SKY_R);
-  near(hz[0], 0xdd / 255, 1e-6); near(hz[2], 1, 1e-6);
-  near(top[0], 0x7a / 255, 1e-6); near(top[1], 0xc5 / 255, 1e-6); near(top[2], 0xf8 / 255, 1e-6);
+  near(hz[0], 0xd8 / 255, 1e-6); near(hz[2], 1, 1e-6);
+  near(top[0], 0x6b / 255, 1e-6); near(top[1], 0xb8 / 255, 1e-6); near(top[2], 0xf2 / 255, 1e-6);
 });
 
 test("buffers: valid indices, unit normals, RGBA in 0..1, no NaN", () => {
@@ -105,9 +110,9 @@ test("buffers: valid indices, unit normals, RGBA in 0..1, no NaN", () => {
   }
 });
 
-test("triangle budget: the whole environment <= 8,000 (the village total stays <= 55,000)", () => {
+test("triangle budget: the whole environment <= 11,000 (the village total stays <= 65,000)", () => {
   const sum = Object.values(all).reduce((n, r) => n + r.tris, 0);
-  assert.ok(sum <= 8000, `${sum} tris`);
+  assert.ok(sum <= 11000, `${sum} tris`);
 });
 
 test("terrain faces point up and are deterministic", () => {
@@ -122,5 +127,5 @@ test("terrain faces point up and are deterministic", () => {
 test("village.json: camera 8.5 / 6.2 / look-at +3.0 (Commander: horizon + peak in frame) and the exp2 fog colour and density", () => {
   const j = JSON.parse(readFileSync(new URL("../public/stages/village.json", import.meta.url), "utf8"));
   assert.equal(j.area.camera.distance, 8.5); assert.equal(j.area.camera.height, 6.2); assert.equal(j.area.camera.lookHeight, 3.0);
-  assert.deepEqual(j.fog, { color: "#DDF2FF", density: 0.0045 });
+  assert.deepEqual(j.fog, { color: "#D8EEFF", density: 0.0055 });
 });

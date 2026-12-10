@@ -28,7 +28,7 @@ const join = (a, b) => { // append buffer b to a copy of a
 export function buildProps(scene, mats, area) {
   const geo = areaPropsGeometry(area);
   const meshes = [
-    meshOf(scene, "village-props-opaque", geo.props.opaque, mats.opaque, { receive: true, track: false }),
+    meshOf(scene, "village-props-opaque", geo.props.opaque, mats.opaque, { receive: false, track: false }),
     meshOf(scene, "village-props-snow", join(geo.props.snow, geo.paths.snow), mats.snow, { receive: false, track: false }),
     meshOf(scene, "village-props-emissive", geo.props.emissive, mats.emissive, { receive: false, track: false }),
   ];

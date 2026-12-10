@@ -4,7 +4,7 @@
   "version": 3,
   "kind": "area",
   "theme": "snow",
-  "fog": { "color": "#DDF2FF", "density": 0.0045 },
+  "fog": { "color": "#D8EEFF", "density": 0.0055 },
   "area": {
     "radius": 32,
     "bridge": { "angle": 180, "length": 14, "width": 4, "railHeight": 1.0, "crest": 1.0, "landing": { "width": 14, "depth": 12 } },
@@ -18,8 +18,8 @@
       { "id": "d", "angle": 315, "dist": 20, "w": 5.8, "d": 5.4 },
       { "id": "e", "angle": 78, "dist": 22, "w": 5.4, "d": 4.6 }
     ],
-    "well": { "x": -3.5, "z": -3, "r": 1.1 },
-    "hearth": { "x": 5.5, "z": -2, "w": 2.2, "d": 2.2 },
+    "well": { "x": -3.5, "z": -3, "r": 1.265 },
+    "hearth": { "x": 5.5, "z": -2, "w": 2.53, "d": 2.53 },
     "npcs": [ { "id": "elder", "x": 0, "z": -1 } ],
     "props": [
       {"type":"lamp","x":-4.8,"z":-29,"yaw":0},
@@ -46,6 +46,10 @@
       {"type":"barrel","x":19.27,"z":1.69,"yaw":-2.78},
       {"type":"barrel","x":-17.49,"z":-5.79,"yaw":0.13},
       {"type":"barrel","x":-17.13,"z":-6.56,"yaw":0.13},
+      {"type":"handcart","x":-10.5,"z":1.0,"yaw":1.2},
+      {"type":"barrel","x":-12.4,"z":2.6,"yaw":0.3},
+      {"type":"barrel","x":-13.1,"z":1.7,"yaw":1.1},
+      {"type":"barrel","x":-12.0,"z":3.5,"yaw":2.0},
       {"type":"bench","x":9.13,"z":-6.47,"yaw":-1.26},
       {"type":"bench","x":-9.13,"z":-6.47,"yaw":1.26},
       {"type":"bench","x":-8.53,"z":-0.05,"yaw":1.95}
