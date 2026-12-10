@@ -27,10 +27,10 @@ test("river: width 7..11 m beyond the bridge zone, never inside the village disc
   }
 });
 
-test("river ribbon (T92): x -135..135 in 1.5 m steps, 6 strips across, height jitter +-0.04 m around y = -0.35, deep teal centre to frosted banks", () => {
+test("river ribbon (T92, T101: 3.375 m steps): x -135..135 in 3.375 m steps, 6 strips across, height jitter +-0.04 m around y = -0.35, deep teal centre to frosted banks", () => {
   const g = all.river.opaque;
   assert.equal(RIVER_X, 135);
-  assert.equal(all.river.tris, 180 * 6 * 2);
+  assert.equal(all.river.tris, 80 * 6 * 2); // T101: 3.375 m steps (was 180 strips)
   let minX = 1e9, maxX = -1e9;
   for (let i = 0; i < g.positions.length; i += 3) { minX = Math.min(minX, g.positions[i]); maxX = Math.max(maxX, g.positions[i]); assert.ok(Math.abs(g.positions[i + 1] - WATER_Y) <= WATER_JIT + 1e-9); }
   near(minX, -135, 1e-6); near(maxX, 135, 1e-6);

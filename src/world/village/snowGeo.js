@@ -5,7 +5,7 @@
 // Nothing is moved per flake on the CPU: snowOffset(t, cam) gives the one position of the mesh.
 export const SNOW = {
   size: [30, 14, 30],   // metres (x, y, z) of the volume
-  grid: [12, 5, 12],    // cells = flakes per copy (720); one flake per cell, jittered
+  grid: [12, 5, 10],    // T101: 600 flakes per copy (was 12 x 5 x 12 = 720); one flake per cell, jittered
   fall: 0.8,            // m/s, straight down
   swayX: 0.7, swayZ: 0.45, // metres of gentle sideways drift (sine), periods ~20 s and ~30 s
   ahead: 6,             // the volume's centre is this far in front of the camera (along its heading), so the near field is not crowded

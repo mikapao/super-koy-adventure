@@ -14,6 +14,8 @@
 #ui .gemcount { position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 58px); align-items: center; gap: 10px; padding: 4px 18px 4px 12px; border-radius: 28px; background: color-mix(in srgb, var(--ui-deep, #300076) 65%, transparent); color: #fff; font-size: 34px; font-weight: bold; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,.35); transform-origin: left center; }
 #ui .bossbar { position: absolute; width: 150px; height: 18px; margin: -9px 0 0 -75px; box-sizing: border-box; border-radius: 10px; border: 3px solid #e8b53a; background: rgba(48, 0, 90, .6); box-shadow: 0 0 0 2px #9a5b0a, 0 2px 6px rgba(0,0,0,.4); overflow: hidden; pointer-events: none; }
 #ui .bossbar .bossfill { height: 100%; background: linear-gradient(#ffe27a, #f5a623); transition: width .15s linear; }
+#ui .treebar { position: absolute; width: 64px; height: 11px; margin: -6px 0 0 -32px; box-sizing: border-box; border-radius: 7px; border: 2px solid #e8b53a; background: rgba(48, 0, 90, .6); box-shadow: 0 0 0 1px #9a5b0a, 0 1px 4px rgba(0,0,0,.4); overflow: hidden; pointer-events: none; } /* T101 */
+#ui .treebar .treefill { height: 100%; background: linear-gradient(#ffe27a, #f5a623); transition: width .15s linear; }
 #ui .gatehint { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; box-sizing: border-box; border: 3px solid #fff; background: radial-gradient(#fff3c0, #f5c542); box-shadow: 0 0 16px rgba(255,214,90,.95), 0 2px 6px rgba(0,0,0,.35); align-items: center; justify-content: center; pointer-events: none; animation: gate-bob 1.2s ease-in-out infinite; }
 #ui .gatehint .ico-talk, #ui .gatehint.talk .ico-gate { display: none; }
 #ui .gatehint.talk .ico-talk { display: inline; }

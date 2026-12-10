@@ -209,3 +209,5 @@
 | 2026-12-10 | T98 reviewed PASS; commit | ~80% | ~42% |
 | 2026-12-10 | Quest plan written (team/plans/village-quests.md); T99 talk icon done; T100 Coder (Sonnet) start | 8% | 30% |
 | 2026-12-10 | T100 reviewed PASS; commit; T101 next | ~15% | ~32% |
+| 2026-12-10 | T101 Coder (Sonnet) start (wood trees) | ~16% | ~32% |
+| 2026-12-10 | T101 pass 2 PASS; commit; T102 next | ~25% | ~35% |

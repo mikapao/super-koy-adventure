@@ -32,7 +32,7 @@ import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests } from "./logic/progress.js";
-import { routeTalk, startQuests, acceptQuest, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS } from "./logic/quests.js"; // T100: the village quests
+import { routeTalk, startQuests, acceptQuest, addProgress, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
@@ -40,7 +40,9 @@ import { createFader } from "./ui/fade.js";
 import { createStory, loadStory } from "./ui/story.js";
 import { createVillagers } from "./world/village/villagers.js"; // T96: the walking villagers
 import { setGateDoors } from "./world/village/gateDoors.js"; // T100: the north gate swings open
-import { inGateway } from "./world/area.js";
+import { inGateway, woodTreePiece } from "./world/area.js";
+import { woodTreeSpots, createWoodRun, hitTree, stepWood, collectBundles, solidTrees, barTrees, treeFrac } from "./logic/woodQuest.js"; // T101: the woodcutter's trees
+import { buildWoodTrees } from "./world/village/woodTrees.js";
 import { createWorld } from "./world/collision.js";
 import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
@@ -203,6 +205,7 @@ async function boot() {
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
   let gateOpenNow = false, gateDoorT = 0, gateWalked = false; // T100: the north gate (collision rebuilt without the door slab, leaves swung to gateDoorT 0..1), gateWalked = she already walked through
+  let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
@@ -329,6 +332,8 @@ async function boot() {
     if (arena) { arena.dispose(); arena = null; }
     if (bearActor) { bearActor.dispose(); bearActor = null; }
     if (villagers) { villagers.dispose(); villagers = null; }
+    if (woodView) { woodView.dispose(); woodView = null; }
+    woodRun = null; woodSpots = null; hud.setTreeBars([]);
     talkIdx = -1;
     gateOpenNow = false; gateDoorT = 0; gateWalked = false;
     hud.setQuests(null);
@@ -441,7 +446,12 @@ async function boot() {
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
-    if (stage.kind === "area") { gateWalked = false; refreshQuestHud(); applyGate(false); } // T100: quest list + the gate as saved
+    if (stage.kind === "area") { // T101: the quest trees + bundles (2 meshes, hidden) are built here, before the shader warm-up
+      const land = stage.areaBounds.rects.find((r) => r.name === "landing");
+      const mat = scene.getMaterialByName("matVillageOpaque");
+      if (land && mat) { woodSpots = woodTreeSpots(land, stage.areaBounds.angle); woodView = buildWoodTrees(scene, mat, woodSpots); }
+    }
+    if (stage.kind === "area") { gateWalked = false; refreshQuestHud(); applyGate(false); refreshWood(); } // T100: quest list + the gate as saved
     let preGems = preCollect && startCp >= 0 && stage.checkpoints[startCp] ? gemsBeforeCheckpoint(stage.gemDefs, stage.rail, stage.checkpoints[startCp]) : []; // T79
     // T80: Continue restores the gems saved with the checkpoint (ignored when the stage's gem count changed).
     if (savedGems && startCp >= 0 && stage.checkpoints[startCp] && savedGemTotal === stage.gemDefs.length) preGems = savedGems;
@@ -625,6 +635,8 @@ async function boot() {
       goal: () => (stage ? stage.goal : null),
       villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
       talkIndex: () => talkIdx,
+      wood: () => (woodRun ? { trees: woodRun.trees.map((t) => ({ id: t.id, x: t.x, z: t.z, hp: t.hp, state: t.state })), bundles: woodRun.bundles.map((b) => ({ x: b.x, z: b.z, state: b.state })), meshes: woodView ? woodView.meshes.map((m) => ({ name: m.name, on: m.isEnabled(), tris: m.getTotalIndices() / 3 })) : [] } : null), // T101
+      woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
       scene: () => scene, // bird's-eye map shots
@@ -706,7 +718,8 @@ async function boot() {
   function updateCombat(dt) {
     const feet = { x: pos.x, y: pos.y, z: pos.z };
     // Shot targets: enemies and rolling logs.
-    const base = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
+    const base0 = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
+    const base = () => (woodRun ? base0().concat(woodRun.trees) : base0()); // T101: the quest trees are shot targets
     const targets = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
     const lockTarget = pickTarget(feet, yaw, targets(), AIM); // the enemy the next shot would hit
     lockMarker.update(lockTarget, dt);
@@ -729,6 +742,13 @@ async function boot() {
         else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
         if (br === "defeated" && bossEnd <= 0) bossEnd = 1.2; // T71
         return br;
+      }
+      if (e.tree) { // T101: a quest tree: shake + chips, falls at 0 HP and drops a bundle
+        const wr = hitTree(woodRun, e);
+        // the bolt's own star burst (instanced, no extra draw call) is the chip sparkle: pooled sparkle spheres cost a draw call each
+        if (wr === "hit") sfx.hit();
+        else if (wr === "felled") { sfx.poof(); rebuildWorld(); }
+        return wr;
       }
       const r = e.roller ? rollers.damage(e) : enemies.damage(e, 1);
       if (r === "defeated") sfx.poof(); else sfx.hit();
@@ -925,6 +945,7 @@ async function boot() {
     if (!changed) return;
     saveVillageQuests(progress);
     refreshQuestHud();
+    refreshWood(); // T101: the woodcutter's explanation (offered -> active) makes the trees appear
     if (after === "openGate") applyGate(true);
   }
   // The quest list shows in the village after the elder's first talk.
@@ -940,9 +961,41 @@ async function boot() {
     if (open !== gateOpenNow) {
       gateOpenNow = open;
       stage.areaBounds.gateOpen = open;
-      stage.world = createWorld({ player: config.player, pieces: open ? stage.pieces.filter((p) => p.tag !== "gate-door") : stage.pieces, movers: [] });
+      rebuildWorld();
     }
     if (!animate) { gateDoorT = open ? 1 : 0; setGateDoors(scene, gateDoorT); }
+  }
+  // The walkable world = the stage pieces (without the gate's door slab once open) + the standing quest trees. T101.
+  function rebuildWorld() {
+    const base = gateOpenNow ? stage.pieces.filter((p) => p.tag !== "gate-door") : stage.pieces;
+    stage.world = createWorld({ player: config.player, pieces: woodRun ? base.concat(solidTrees(woodRun).map(woodTreePiece)) : base, movers: [] });
+  }
+  // T101: the woodcutter's trees stand while the wood quest is active (explained, not yet full). A run starts from the saved counter
+  // (trees left = 5 - counter) and keeps its chopped trees until the quest stops being active; refreshWood() is safe to call any time.
+  function refreshWood() {
+    if (!stage || stage.kind !== "area" || !woodView) return;
+    const q = getVillageQuests(progress), w = q.quests.wood;
+    const active = q.stage === "questsActive" && w.state === "active";
+    if (active && !woodRun) { woodRun = createWoodRun(woodSpots, w.count); woodView.setVisible(true); rebuildWorld(); }
+    else if (!active && woodRun) { woodRun = null; woodView.setVisible(false); hud.setTreeBars([]); rebuildWorld(); }
+  }
+  // Per frame while playing: chop timers, bundle pickups, the HP bars, the meshes.
+  function updateWood(dt) {
+    if (!woodRun) return;
+    woodTime += dt;
+    const before = solidTrees(woodRun).length;
+    stepWood(woodRun, dt);
+    const got = collectBundles(woodRun, pos);
+    for (let i = 0; i < got; i++) {
+      addProgress(getVillageQuests(progress), "wood", 1);
+      sfx.gem();
+      saveVillageQuests(progress);
+      refreshQuestHud();
+    }
+    if (solidTrees(woodRun).length !== before) rebuildWorld();
+    woodView.update(woodRun, woodTime);
+    hud.setTreeBars(barTrees(woodRun).map((t) => { const sp = toScreen({ x: t.x, y: 3.9, z: t.z }); return sp ? { frac: treeFrac(t), x: sp.x, y: sp.y } : null; }).filter(Boolean));
+    if (getVillageQuests(progress).quests.wood.state !== "active") refreshWood(); // 5/5: the trees go away
   }
   function stepGateDoors(dt) {
     const target = gateOpenNow ? 1 : 0;
@@ -964,12 +1017,13 @@ async function boot() {
   // T100 dev panel: quest actions ("start", a quest id, "all", "reset"). Returns a short status text for the panel.
   function devQuest(action) {
     let q = getVillageQuests(progress);
-    if (action === "reset") { resetVillageQuests(progress); applyGate(false); refreshQuestHud(); return "Quests reset"; }
+    if (action === "reset") { resetVillageQuests(progress); applyGate(false); refreshQuestHud(); refreshWood(); return "Quests reset"; }
     if (q.stage === "notStarted") startQuests(q);
     if (action !== "start") for (const id of QUEST_IDS) if (action === "all" || action === id) completeQuest(q, id);
     saveVillageQuests(progress);
     applyGate(false);
     refreshQuestHud();
+    refreshWood();
     q = getVillageQuests(progress);
     return `Quests: ${q.stage} (${QUEST_IDS.map((id) => `${id} ${q.quests[id].state}`).join(", ")})`;
   }
@@ -1091,6 +1145,7 @@ async function boot() {
     if (state !== "playing") return;
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
     else if (!updateGate(dt) && !updateTalk()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager
+    if (stage.kind === "area") updateWood(dt); // T101
     if (stage.kind === "area") { // T100: the north gate swings open; walking into the open arch unlocks the Snow Mountain map
       stepGateDoors(dt);
       if (gateOpenNow && !gateWalked && !busy && talkIdx < 0 && inGateway(pos, stage.areaBounds)) { enterNorthGate(); return; }

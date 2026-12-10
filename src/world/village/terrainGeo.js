@@ -50,7 +50,7 @@ const quad = (g, a, b, c, d, col, hint) => { tri(g, a, b, c, col, hint); tri(g, 
 
 // ---- the river ----
 // T90: z(x) = -40.2 + 4.8 sin(0.085 x) + 2.2 cos(0.19 x) (z(0) = -38), blended to the straight line z = -38 for |x| <= 8 so it crosses square under the bridge.
-export const RIVER_X = 135, RIVER_STEP = 1.5; // T92: the water runs across the whole valley, -135 to +135 m
+export const RIVER_X = 135, RIVER_STEP = 3.375; // T101: 3.375 m steps = 80 strips (was 1.5 m, 180 strips: -1,200 tris, the smooth bends still read) // T92: the water runs across the whole valley, -135 to +135 m
 export function riverZ(x) {
   const raw = -40.2 + 4.8 * Math.sin(x * 0.085) + 2.2 * Math.cos(x * 0.19);
   return -38 + (raw + 38) * smooth((Math.abs(x) - 8) / 8);
@@ -65,7 +65,7 @@ export function riverHalf(x) {
 const riverStrength = (x) => 1 - smooth((Math.abs(x) - RIVER_X) / 10);
 export const WATER_Y = -0.35, BANK_Y = -0.18, BED_Y = -0.75;
 
-// T92: the water ribbon: x -135..135 in 1.5 m steps, 6 strips across (7 points), +-0.04 m vertex height jitter and flat shaded facets;
+// T92: the water ribbon: x -135..135 in 3.375 m steps (T101; 1.5 m before), 6 strips across (7 points), +-0.04 m vertex height jitter and flat shaded facets;
 // each facet takes a smooth colour from its distance to the centre: deep #24465C -> mid glacial #3A6A82 -> frosted #7FA6BD at the banks.
 export const WATER_JIT = 0.04;
 export function riverGeometry() {

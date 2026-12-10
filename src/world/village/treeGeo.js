@@ -133,7 +133,7 @@ export const nearClearing = (x, z, clearing, bridgeAngle, margin) => {
 };
 
 // T94: the hillside keeps its 27 nearest pines (was 35): the 8 farthest were dropped (about 800 tris) to pay for the snow mounds
-const HILL_PINES = 8; // T96: 8 (was 27, T94; 35 before): the far hillside is thinned to pay for the village NPCs
+const HILL_PINES = 6; // T101: 6 (T96: 8; T94: 27; 35 before): the far hillside is thinned again to pay for the quest trees (460 tris)
 const MID_PINES = 18; // T96: 18 mid-valley pines (was 51)
 export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing = null } = {}) {
   const rnd = rng(SEED + 41), out = [];

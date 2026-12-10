@@ -352,6 +352,10 @@ export function clampToArea(pos, bounds, r = 0) {
   return true;
 }
 
+// T101: the collision of one standing wood-quest tree (a solid upright cylinder; main.js adds it to the world's pieces while the tree stands
+// and takes it out when the tree falls). `t` = { x, z } (logic/woodQuest.js).
+export const woodTreePiece = (t) => ({ type: "disc", x: t.x, z: t.z, r: 0.35, y: 1.5, h: 3, tag: "wood-tree" });
+
 // T100: true while she stands inside the open gate's arch (feet centre past the pillars' front, between them): the walk-through that
 // unlocks the Snow Mountain map. Always false while the gate is closed.
 export function inGateway(pos, bounds) {
