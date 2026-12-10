@@ -239,4 +239,4 @@
 | 2026-12-11 | T113 Coder (Sonnet) start (crystal puzzles) | ~56% | ~8% |
 | 2026-12-11 | T113 PASS; commit; T114 next | ~65% | ~10% |
 | 2026-12-11 | T114 Coder (Sonnet) start (ice cave + icicles) | ~66% | ~10% |
-| 2026-12-11 | T114 PASS; commit | ~75% | ~12% |
+| 2026-12-11 | T114 PASS; commit. Pausing before T115 (80%, a coder run ~10-15%) | 80% | 11% |
