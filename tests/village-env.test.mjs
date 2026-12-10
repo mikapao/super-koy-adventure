@@ -53,7 +53,7 @@ test("terrain: flat 0 inside r = 33, banks below the village, 0.5..6.5 m outside
 test("terrain: the river bed lies under the water, the approach behind the landing stays flat", () => {
   for (let x = -90; x <= 90; x += 10) assert.ok(terrainHeight(x, riverZ(x)) < WATER_Y - 0.2, `x=${x}`);
   for (let z = -60; z >= -75; z -= 3) assert.ok(Math.abs(terrainHeight(0, z)) < 0.2, `z=${z}`);
-  assert.ok(terrainHeight(0, -50) < 0 && terrainHeight(0, -50) > -0.1, "just below the landing deck"); // landing top is y = 0
+  for (const x of [-7, 0, 7]) for (const z of [-46, -52, -58]) assert.ok(Math.abs(terrainHeight(x, z)) < 0.02, `the clearing is flat at ${x},${z}`); // T89: the snow clearing
 });
 
 test("bluffs: both sides of the north gate, outside r >= 38, snow caps, rock sides", () => {

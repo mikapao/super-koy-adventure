@@ -9,6 +9,7 @@ import { shadowReceiver } from "../pieces.js";
 import { createVillageMaterials, buildHouses } from "./houses.js";
 import { buildHall } from "./hall.js"; // T85: the clock-tower town hall
 import { buildProps } from "./props.js"; // T88: well, hearth, lamps, arches, small props, ground paths
+import { bridgeGeometry } from "./bridgeGeo.js"; // T89: the arched plank bridge
 import { palisadeGeometry } from "./palisadeGeo.js"; // T87
 import { buildEnvironment } from "./environment.js"; // T86: terrain, river, bluffs, mountains, sky
 
@@ -81,9 +82,7 @@ export function buildGreybox(scene, area) {
       case "house": break; // T83: drawn as the log cabins below (collision stays this obox)
       case "step": break; // T85: the hall's stair is part of the hall model
       case "hearth": case "arch-post": break; // T88: drawn by props.js
-      case "deck": case "landing": addBox(build, spec, hex(COLORS.deck), shade(hex(COLORS.deck), 1.1)); break;
-      case "bridge-rail": addBox(build, spec, hex(COLORS.rail), top); break;
-      case "landing-wall": addBox(build, spec, hex(COLORS.bank), top); break; // T82: pale snow bank
+      case "deck": case "clearing": case "bridge-rail": break; // T89: the arched bridge is drawn by bridgeGeo.js; the clearing is the terrain (collision only)
       case "gate-door": case "gate-pillar": case "gate-lintel": break; // T88: the gate arch is drawn by props.js (the boxes stay as collision)
       default: addBox(build, spec, hex(COLORS.gate), top);
     }
@@ -94,6 +93,15 @@ export function buildGreybox(scene, area) {
   for (const key of ["positions", "normals", "colors"]) for (const v of pal.opaque[key]) build[key].push(v);
   { const k0 = build.positions.length / 3 - pal.opaque.positions.length / 3; for (const i of pal.opaque.indices) build.indices.push(i + k0); }
 
+  // -- T89: the arched plank bridge (planks, stringers, posts, rails; snow on the rails and posts) merged into the same two meshes --
+  const bg = area.bridge;
+  const bridge = bridgeGeometry({ angle: bAngle, tNear: R, ...bg });
+  for (const [src, dst] of [[bridge.opaque, build], [bridge.snow, pal.snow]]) {
+    const k0 = dst.positions.length / 3;
+    for (const key of ["positions", "normals", "colors"]) for (const v of src[key]) dst[key].push(v);
+    for (const i of src.indices) dst.indices.push(i + k0);
+  }
+
   // T83: the shared village materials; T86: the greybox pieces draw with the opaque one (no extra materials)
   const vm = createVillageMaterials(scene);
   const meshes = [meshOf(scene, "village-build", build, vm.opaque), meshOf(scene, "village-palisade-snow", pal.snow, vm.snow, false)];
@@ -101,7 +109,7 @@ export function buildGreybox(scene, area) {
   const houses = buildHouses(scene, vm, area.buildings.filter((b) => b.kind === "house").map((b) => ({ variant: b.id, x: b.x, z: b.z, yaw: b.yaw, w: b.w, d: b.d })));
   const hallB = area.buildings.find((b) => b.kind === "hall");
   const hall = hallB && hallB.model ? buildHall(scene, vm, hallB.model) : { meshes: [] };
-  const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle }); // T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
+  const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle, clearing: area.clearing }); // T89: clearing = the walkable snow clearing (bridge frame); T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
   const props = buildProps(scene, vm, area); // T88: arches, well, hearth, lamps, barrels, benches, firewood, signpost, snowmen + ground paths
   const mats = [vm.opaque, vm.snow, vm.emissive, ...env.materials];
   meshes.push(...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes);

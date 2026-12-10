@@ -74,16 +74,73 @@ function freeSpot(x, z, { gateAngle = 0, bridgeAngle = Math.PI, near = false } =
 }
 
 // Perimeter pines (r 32.5..34, never inside r 32): 20 spaced round the wall. Outer pines (r 38..85): 50, 5 m apart at least.
-export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI } = {}) {
+// T89: `clearing` = { lat0, lat1, t0, t1 } (the snow clearing before the bridge in the bridge frame, area.js areaBounds "landing" rect):
+// a ring of pines stands just outside its edge (ring "clearing": west, south and east sides and the two corners at the river bank, open
+// toward the bridge), and no other pine stands in or beside it.
+const CLEAR_OFF = 2.1; // trunk this far beyond the clamp edge (the lowest tier, 1.45 m * scale <= 1.2, then stays off the walkable ground)
+export function clearingFrame(bridgeAngle) { return { u: [Math.sin(bridgeAngle), Math.cos(bridgeAngle)], v: [Math.cos(bridgeAngle), -Math.sin(bridgeAngle)] }; }
+export function clearingPines(clearing, bridgeAngle, rnd) {
+  const { u, v } = clearingFrame(bridgeAngle), out = [];
+  const spot = (lat, t) => ({ x: u[0] * t + v[0] * lat, z: u[1] * t + v[1] * lat });
+  const add = (lat, t) => {
+    const o = spot(lat, t);
+    out.push({ ...o, y: terrainHeight(o.x, o.z) - 0.1, scale: 0.95 + 0.25 * rnd(), turn: rnd() * Math.PI, ring: "clearing" });
+  };
+  const { lat0, lat1, t0, t1 } = clearing;
+  const sides = Math.max(3, Math.round((t1 - t0) / 3)), across = Math.max(3, Math.round((lat1 - lat0) / 3.2));
+  for (const lat of [lat0 - CLEAR_OFF, lat1 + CLEAR_OFF]) for (let i = 0; i < sides; i++) add(lat + (lat < 0 ? -1 : 1) * 0.3 * rnd(), t0 + 1.2 + ((t1 - t0 - 1.2) * i) / (sides - 1));
+  const n = across + 1, w = lat1 - lat0 + 2 * CLEAR_OFF;
+  for (let i = 1; i <= n; i++) add(lat0 - CLEAR_OFF + (w * i) / (n + 1) + 0.3 * (rnd() - 0.5), t1 + CLEAR_OFF + 0.3 * rnd());
+  return out;
+}
+
+// Low snowdrifts along the clearing edge (just outside it, between the trees; toward the bridge only on the river bank either side of
+// the mouth): { x, z, y, rx, rz, h, yaw } in world space. rx runs along the edge.
+export function clearingDrifts(clearing, bridgeAngle) {
+  const { u, v } = clearingFrame(bridgeAngle), rnd = rng(SEED + 97), out = [];
+  const { lat0, lat1, t0, t1 } = clearing, off = 0.8;
+  const add = (lat, t, along) => { // along: 0 = the edge runs along t (west/east sides), 1 = along lat (south and north ends)
+    const x = u[0] * t + v[0] * lat, z = u[1] * t + v[1] * lat;
+    const d = along ? v : u; // the edge direction in the world; the drift's local x (rx) follows it
+    out.push({ x, z, y: terrainHeight(x, z) - 0.05, rx: 1.3 + 0.5 * rnd(), rz: 0.7 + 0.2 * rnd(), h: 0.32 + 0.16 * rnd(), yaw: Math.atan2(-d[1], d[0]) });
+  };
+  for (const lat of [lat0 - off, lat1 + off]) for (let t = t0 + 3; t < t1; t += 3.1) add(lat, t, 0);
+  for (let lat = lat0 + 1.5; lat <= lat1 - 1; lat += 3.2) add(lat, t1 + off, 1);
+  for (const lat of [lat0 + 1.4, lat0 + 3.7, lat1 - 3.7, lat1 - 1.4]) add(lat, t0 - 0.35, 1); // the river bank either side of the bridge mouth
+  return out;
+}
+// One drift: a flattened six-sided dome (18 triangles), white, flat shaded. Returns a snow buffer at the origin turned by yaw.
+export function driftGeometry({ rx = 1.5, rz = 0.8, h = 0.4, yaw = 0 } = {}) {
+  const g = newBuf(), N = 6, c = Math.cos(yaw), s = Math.sin(yaw), white = hex(PINE.snow);
+  const P = (r, y, a) => { const lx = Math.sin(a) * rx * r, lz = Math.cos(a) * rz * r; return [lx * c + lz * s, y, -lx * s + lz * c]; };
+  const ang = (i) => (i / N) * Math.PI * 2 + 0.3;
+  const top = P(0, h, 0);
+  for (let i = 0; i < N; i++) {
+    const a0 = ang(i), a1 = ang(i + 1), k = 0.94 + 0.06 * (i % 2);
+    const a = P(1, 0, a0), b = P(1, 0, a1), m0 = P(0.68, h * 0.72, a0), m1 = P(0.68, h * 0.72, a1);
+    const out = [Math.sin((a0 + a1) / 2), 0.5, Math.cos((a0 + a1) / 2)];
+    tri(g, a, m0, m1, shade(white, k), out); tri(g, a, m1, b, shade(white, k), out);
+    tri(g, m0, top, m1, shade(white, 1.0), [0, 1, 0]);
+  }
+  return g;
+}
+export const nearClearing = (x, z, clearing, bridgeAngle, margin) => {
+  const { u, v } = clearingFrame(bridgeAngle), t = x * u[0] + z * u[1], lat = x * v[0] + z * v[1];
+  return lat > clearing.lat0 - margin && lat < clearing.lat1 + margin && t > clearing.t0 - margin && t < clearing.t1 + margin;
+};
+
+export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing = null } = {}) {
   const rnd = rng(SEED + 41), out = [];
   const opt = { gateAngle, bridgeAngle };
+  const ring = clearing ? clearingPines(clearing, bridgeAngle, rng(SEED + 89)) : [];
+  const blocked = (x, z) => ring.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5) || (clearing && nearClearing(x, z, clearing, bridgeAngle, 3.5));
   // perimeter: start from 24 even slots and keep the free ones (jittered), so the ring is broken up but never a fence of trees
   let slot = 0;
   while (out.length < 20 && slot < 400) {
     const a = ((slot * 0.618033988 + rnd() * 0.02) % 1) * Math.PI * 2; // golden-ratio walk: well spread whatever the gaps
     slot++;
     const r = 32.6 + 1.2 * rnd(), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (!freeSpot(x, z, { ...opt, near: true })) continue;
+    if (!freeSpot(x, z, { ...opt, near: true }) || blocked(x, z)) continue;
     if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 6)) continue;
     out.push({ x, z, y: terrainHeight(x, z) - 0.1, scale: 1.0 + 0.45 * rnd(), turn: rnd() * Math.PI, ring: "perimeter" });
   }
@@ -91,11 +148,12 @@ export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI } = {}) {
   while (outer < 50 && tries < 4000) {
     tries++;
     const a = rnd() * Math.PI * 2, r = 38 + 47 * Math.sqrt(rnd()), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (!freeSpot(x, z, opt)) continue;
+    if (!freeSpot(x, z, opt) || blocked(x, z)) continue;
     if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 5)) continue;
     out.push({ x, z, y: terrainHeight(x, z) - 0.1, scale: 1.1 + 0.7 * rnd(), turn: rnd() * Math.PI, ring: "outer" });
     outer++;
   }
+  out.push(...ring);
   return out;
 }
 
@@ -104,6 +162,15 @@ export function allPinesGeometry(opts) {
   const spots = pinePlacements(opts);
   const opaque = newBuf(), snow = newBuf();
   let tris = 0;
+  const addTo = (src, dst, x, y, z) => {
+    const k0 = dst.positions.length / 3;
+    for (let i = 0; i < src.positions.length; i += 3) dst.positions.push(src.positions[i] + x, src.positions[i + 1] + y, src.positions[i + 2] + z);
+    for (let i = 0; i < src.normals.length; i++) dst.normals.push(src.normals[i]);
+    for (let i = 0; i < src.colors.length; i++) dst.colors.push(src.colors[i]);
+    for (let i = 0; i < src.indices.length; i++) dst.indices.push(src.indices[i] + k0);
+  };
+  const drifts = opts && opts.clearing ? clearingDrifts(opts.clearing, opts.bridgeAngle) : [];
+  for (const d of drifts) { const g = driftGeometry(d); addTo(g, snow, d.x, d.y, d.z); tris += g.indices.length / 3; }
   for (const s of spots) {
     const g = treeGeometry({ scale: s.scale, turn: s.turn, tone: 0.92 + 0.16 * ((Math.abs(s.x * 7 + s.z * 13) % 10) / 10) });
     for (const [src, dst] of [[g.opaque, opaque], [g.snow, snow]]) {
@@ -115,5 +182,5 @@ export function allPinesGeometry(opts) {
     }
     tris += g.tris;
   }
-  return { opaque, snow, tris, count: spots.length, placements: spots };
+  return { opaque, snow, tris, count: spots.length, placements: spots, drifts };
 }

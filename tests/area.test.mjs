@@ -101,7 +101,7 @@ test("walking: she climbs the porch steps and is stopped by the hall wall", () =
 
 test("collision: houses, hall, hearth and well are solid; the bridge rails hold her on the deck", () => {
   const world = createWorld({ player: cfg.player, pieces: area.pieces });
-  const walk = (x, z, vx, vz, steps = 400) => { const pos = { x, y: 0, z }; for (let i = 0; i < steps; i++) world.move(pos, vx, -1, vz, 0.02); return pos; };
+  const walk = (x, z, vx, vz, steps = 400, y = 0) => { const pos = { x, y, z }; for (let i = 0; i < steps; i++) world.move(pos, vx, -1, vz, 0.02); return pos; };
   assert.ok(walk(-9, 5, 4, 0).x <= -5.5 - PR + 1e-3); // into the hall's west wall
   const h = houses.find((q) => q.id === "a");
   { // walks into house a's turned wall: never inside it (slides along)
@@ -113,9 +113,9 @@ test("collision: houses, hall, hearth and well are solid; the bridge rails hold 
   const hearth = walk(9, -2, -4, 0);
   assert.ok(hearth.x >= 5.5 + 1.1 + PR - 1e-3, `hearth ${hearth.x}`);
   for (const dir of [-1, 1]) { // no clamp here: the rails alone keep her on the deck
-    const q = walk(0, -39, dir * 4, 0);
+    const q = walk(0, -39, dir * 4, 0, 400, 1.0); // T89: the crest of the arch (z -39) is 1.0 m up
     assert.ok(Math.abs(q.x) <= 2.0 - PR + 1e-3, `rail ${q.x}`);
-    assert.ok(q.y > -0.01, "still on the deck");
+    assert.ok(q.y > 0.95, "still on the deck");
   }
 });
 
@@ -125,7 +125,7 @@ test("clampToArea: inside points stay, outside points land inside the shape (cir
     if (Math.hypot(x, z) <= 32 - PR + 1e-9) return true;
     const t = -z, lat = -x; // bridge at 180 deg: t = -z, lat = -x
     if (Math.abs(lat) <= 2 - PR + 1e-9 && t >= 29 && t <= 47) return true;
-    return Math.abs(lat) <= 5 - PR + 1e-9 && t >= 46 + PR - 1e-9 && t <= 54 - PR + 1e-9;
+    return Math.abs(lat) <= 7 - PR + 1e-9 && t >= 46 + PR - 1e-9 && t <= 58 - PR + 1e-9; // T89: the clearing is 14 x 12
   };
   let seed = 12345;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
@@ -146,13 +146,13 @@ test("clamp: the bridge corridor is open end to end, the sides and the circle ar
   const B = area.areaBounds;
   const at = (x, z) => { const p = { x, z }; clampToArea(p, B, PR); return p; };
   // walking up the bridge: nothing moves her
-  for (let z = -53; z <= 31; z += 0.5) { const p = at(0, z); near(p.x, 0); near(p.z, z); }
+  for (let z = -57; z <= 31; z += 0.5) { const p = at(0, z); near(p.x, 0); near(p.z, z); }
   assert.ok(Math.abs(at(5, -40).x) <= 1.65 + 1e-9); // off the bridge side
   near(at(5, -40).z, -40);
   near(Math.hypot(at(40, 0).x, at(40, 0).z), 32 - PR, 1e-9);
   near(Math.hypot(at(-30, 30).x, at(-30, 30).z), 32 - PR, 1e-9);
-  assert.ok(at(0, -60).z >= -54 + PR - 1e-9); // beyond the landing's end
-  assert.ok(at(8, -50).x <= 5 - PR + 1e-9);
+  assert.ok(at(0, -62).z >= -58 + PR - 1e-9); // beyond the clearing's end
+  assert.ok(at(9, -50).x <= 7 - PR + 1e-9);
 });
 
 test("bot walk: she tries to leave the circle in 36 directions (with collision and the clamp) and stays in", () => {

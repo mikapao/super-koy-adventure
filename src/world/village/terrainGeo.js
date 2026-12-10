@@ -100,8 +100,7 @@ export function terrainHeight(x, z) {
   const bed = BED_Y + (BANK_Y - BED_Y) * smooth((d - (half - 1.2)) / 2.4);
   const w = 1 - smooth((d - half - 1.5) / 2.0); // how much the river shapes the ground here
   let y = base + (bed - base) * w * carve;
-  // under the landing (and the ground round its end) the snow sits just below the deck so the two never share a plane
-  if (z < -44 && z > -58) y = Math.min(y, -0.06 * (1 - smooth((Math.abs(x) - 6.5) / 2.5)) + y * smooth((Math.abs(x) - 6.5) / 2.5));
+  // T89: the snow clearing before the bridge (x +-7, z -46..-58) is flat at y 0 like the village; the invisible collision slab shares its plane
   return y;
 }
 

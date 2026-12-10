@@ -11,6 +11,7 @@
 // The spine rail (bridge start -> gate gap -> plaza centre -> hall door) is not a route: it only lets the rail-based
 // systems (respawn facing, animals, dev jumps) work unchanged.
 import { hallColliders } from "./village/hallGeo.js"; // T85: the hall's collision boxes come from its model (pure)
+import { deckY } from "./village/bridgeGeo.js"; // T89: the arch of the bridge deck (pure)
 const DEG = Math.PI / 180;
 const BUILDING_CLEARANCE = 3.0;
 const PROP_CLEARANCE = 1.5;
@@ -85,24 +86,27 @@ export function assembleArea(json) {
   const bAngle = num(bg.angle, 180) * DEG;
   const bLen = num(bg.length, 14), bWidth = num(bg.width, 4), railH = num(bg.railHeight, 1.0);
   const land = bg.landing || {};
-  const landW = num(land.width, 10), landD = num(land.depth, 8);
+  const landW = num(land.width, 14), landD = num(land.depth, 12); // T89: the snow clearing before the bridge
   const u = { x: Math.sin(bAngle), z: Math.cos(bAngle) }, v = { x: Math.cos(bAngle), z: -Math.sin(bAngle) };
   const atT = (lat, t) => ({ x: u.x * t + v.x * lat, z: u.z * t + v.z * lat }); // bridge frame: t outward, lat sideways
   const tNear = R, tFar = R + bLen, tEnd = tFar + landD;
   const deckLo = { y: -0.15, h: 0.3 };
   const put = (lat, t, w, d, y, h, tag) => box({ ...atT(lat, t), w, d, y, h, yaw: bAngle, tag });
-  put(0, (tNear + tFar) / 2, bWidth, bLen, deckLo.y, deckLo.h, "deck");
-  put(0, (tFar + tEnd) / 2, landW, landD, deckLo.y, deckLo.h, "landing");
-  const railT = 0.3, railX = bWidth / 2 + railT / 2;
-  for (const side of [-1, 1]) put(side * railX, (tNear + tFar) / 2, railT, bLen, railH / 2, railH, "bridge-rail");
-  // The landing is walled in: a wall along each side and at the far end, and along the bridge mouth either side of the deck.
-  const wallH = 1.0, wallT = 0.6; // T82: low snow banks (were 2.0)
-  for (const side of [-1, 1]) {
-    put(side * (landW / 2 + wallT / 2), (tFar - wallT + tEnd + wallT) / 2, wallT, landD + wallT * 2, wallH / 2, wallH, "landing-wall");
-    const lat0 = bWidth / 2 + railT, lat1 = landW / 2 + wallT; // from the rail's outer side to the side wall's outer side
-    put(side * (lat0 + lat1) / 2, tFar - wallT / 2, lat1 - lat0, wallT, wallH / 2, wallH, "landing-wall");
+  // T89: the deck is an arch: 14 short ramps (1 m runs, each reaching 5 cm into the next so there is no seam) following deckY(t), so
+  // there is never a step; the crest is `bg.crest` (1.0 m). The side rails are 2 m obox pieces, 1 m above the deck at their highest end.
+  const crest = num(bg.crest, 1.0), nRamp = Math.max(1, Math.round(bLen));
+  for (let i = 0; i < nRamp; i++) {
+    const t0 = Math.max(0, (i * bLen) / nRamp - 0.05), t1 = Math.min(bLen, ((i + 1) * bLen) / nRamp + 0.05);
+    const p0 = atT(0, tNear + t0), p1 = atT(0, tNear + t1);
+    pieces.push({ type: "ramp", from: { x: p0.x, y: deckY(t0, bLen, crest), z: p0.z }, to: { x: p1.x, y: deckY(t1, bLen, crest), z: p1.z }, w: bWidth, tag: "deck" });
   }
-  put(0, tEnd + wallT / 2, landW + wallT * 2, wallT, wallH / 2, wallH, "landing-wall");
+  // the clearing in front of the bridge: invisible flat ground (the snow terrain is drawn there), its edge is the clamp "landing" region
+  put(0, (tFar - 0.5 + tEnd) / 2, landW, landD + 0.5, deckLo.y, deckLo.h, "clearing");
+  const railT = 0.3, railX = bWidth / 2 + railT / 2, nRail = Math.max(1, Math.round(bLen / 2));
+  for (const side of [-1, 1]) for (let i = 0; i < nRail; i++) {
+    const t0 = (i * bLen) / nRail, t1 = ((i + 1) * bLen) / nRail, top = Math.max(deckY(t0, bLen, crest), deckY(t1, bLen, crest), deckY((t0 + t1) / 2, bLen, crest)) + railH;
+    put(side * railX, tNear + (t0 + t1) / 2, railT, t1 - t0 + 0.05, (top - 0.6) / 2, top + 0.6, "bridge-rail");
+  }
   const sp = atT(0, tFar);
   const spawn = { x: sp.x, y: 0, z: sp.z, yaw: bAngle + Math.PI };
 
@@ -205,6 +209,8 @@ export function assembleArea(json) {
     pieces, rail, spawn, killY: num(json.killY, -5), checkpoints: [], goal: null,
     enemies: [], gems: [], movers: [], rollers: [],
     npcSpots, buildings, areaBounds, props, gate, furnishing,
+    bridge: { length: bLen, width: bWidth, crest, railHeight: railH }, // T89: the arched bridge (drawn by village/bridgeGeo.js)
+    clearing: { lat0: -landW / 2, lat1: landW / 2, t0: tFar, t1: tEnd }, // T89: the snow clearing before the bridge (bridge frame)
     camera: a.camera || null,
   };
   const problems = areaProblems(out, houseDefs, [bAngle / DEG, gAngle / DEG]);

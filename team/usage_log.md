@@ -183,3 +183,6 @@
 | 2026-12-10 | T87 reviewed PASS; commit | ~47% | ~13% |
 | 2026-12-10 | T88 Coder (Sonnet) start (paths, arches, props) | ~47% | ~13% |
 | 2026-12-10 | T88 reviewed PASS; commit | ~55% | ~15% |
+| 2026-12-10 | T89 Coder (Sonnet) start (snowfield clearing + arched bridge) | 66% | 15% |
+| 2026-12-10 | Owner: keep going past 80% (stop only near the limit, 95%) | 66% | 15% |
+| 2026-12-10 | T89 reviewed PASS; commit | ~75% | ~17% |

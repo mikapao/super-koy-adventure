@@ -1,0 +1,73 @@
+{
+ "gfx": "low",
+ "shots": {
+  "spawn": {
+   "fps": 7,
+   "drawCalls": 46,
+   "tris": 48546,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "crest": {
+   "fps": 6,
+   "drawCalls": 46,
+   "tris": 48546,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "4-bridge-side": {
+   "fps": 7,
+   "drawCalls": 40,
+   "tris": 34640,
+   "meshes": 40,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "5-bridge-side-low": {
+   "fps": 7,
+   "drawCalls": 17,
+   "tris": 42811,
+   "meshes": 17,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "6-planks-close": {
+   "fps": 6,
+   "drawCalls": 17,
+   "tris": 42811,
+   "meshes": 17,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "7-clearing-birdseye": {
+   "fps": 6,
+   "drawCalls": 39,
+   "tris": 34488,
+   "meshes": 39,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "8-clearing-from-bridge": {
+   "fps": 7,
+   "drawCalls": 39,
+   "tris": 34488,
+   "meshes": 39,
+   "materials": 18,
+   "totalTris": 48546
+  },
+  "9-overview": {
+   "fps": 6,
+   "drawCalls": 46,
+   "tris": 48546,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 48546
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 15,
+ "playFrame": 16
+}
+["log: [Super Koy] t=693ms start: loading","log: [Super Koy] shaders warmed: 342 checks in 1684 ms","log: [Super Koy] t=2915ms start: ready","log: [Super Koy] t=3650ms start: fade in done"]
