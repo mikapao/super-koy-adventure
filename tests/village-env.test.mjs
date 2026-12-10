@@ -139,6 +139,6 @@ test("terrain faces point up and are deterministic", () => {
 
 test("village.json: camera 8.5 / 6.2 / look-at +3.0 (Commander: horizon + peak in frame) and the exp2 fog colour and density", () => {
   const j = JSON.parse(readFileSync(new URL("../public/stages/village.json", import.meta.url), "utf8"));
-  assert.equal(j.area.camera.distance, 8.5); assert.equal(j.area.camera.height, 6.2); assert.equal(j.area.camera.lookHeight, 3.0);
+  assert.equal(j.area.camera.distance, 6.8); assert.equal(j.area.camera.height, 5.56); assert.equal(j.area.camera.lookHeight, 3.0);
   assert.deepEqual(j.fog, { color: "#56698F", density: 0.0052 });
 });

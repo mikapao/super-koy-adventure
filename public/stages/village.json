@@ -67,7 +67,7 @@
       {"type":"mound","x":1,"z":-7,"yaw":2.82,"w":2.2,"d":1.7,"h":0.85,"seed":11,"rock":false,"twig":false},
       {"type":"mound","x":-24.5,"z":-13.5,"yaw":0.73,"w":2.5,"d":1.8,"h":0.9,"seed":12,"rock":false,"twig":false}
     ],
-    "camera": { "yaw": 0, "distance": 8.5, "height": 6.2, "lookHeight": 3.0, "fov": 55, "deadzone": 1.2, "damping": 6, "turnDamping": 8 }
+    "camera": { "yaw": 0, "distance": 6.8, "height": 5.56, "lookHeight": 3.0, "fov": 55, "deadzone": 1.2, "damping": 6, "turnDamping": 8 }
   },
   "npcRoutes": {
     "elder_man": { "speed": 0.9, "closed": true, "isKeyStoryNpc": true, "points": [ {"x":1.0,"z":-0.7}, {"x":2.2,"z":-0.9,"pause":2.5}, {"x":2.2,"z":-3.9}, {"x":0.9,"z":-3.9} ] },

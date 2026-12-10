@@ -219,3 +219,4 @@
 | 2026-12-10 | T104 PASS; commit; quests complete | ~48% | ~42% |
 | 2026-12-10 | T105 Coder (Sonnet) start (quest fine tuning) | ~50% | ~43% |
 | 2026-12-10 | T105 PASS; commit | ~57% | ~45% |
+| 2026-12-10 | T106 Commander fixes (Lanjut tap, smaller quest list, camera 20% closer); commit | ~62% | ~46% |
