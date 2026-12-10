@@ -1,4 +1,4 @@
-# Snow Mountain stage - plan (GATE 1: waiting for the owner's approval)
+# Snow Mountain stage - plan (approved by the owner 2026-12-10)
 Owner request 2026-12-10: "plan the snow mountain stage map. I want a different challenge from the magic forest."
 Owner picked ideas **1 slippery ice, 3 climbing, 2 sled ride, 5 wind gusts, 8 crystal light puzzles, 9 falling icicles**
 (in that order). Not picked: melting ice blocks, thin cracking ice, bouncy drifts, bunny rescue.
@@ -82,8 +82,10 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
 9. **T116 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
 10. Later, own plan: the Snow Mountain boss and the snow-outro.
 
-## 6. Questions for the owner (before T108)
-See the chat batch (falling rule, sled bumps, boss timing, music, stage length).
+## 6. Owner answers (2026-12-10)
+- Falling anywhere (incl. blown off a bridge): back to the last safe spot, **no heart lost**.
+- Sled bumps (snowman / rock): **slow down + poof only**, no heart lost.
+- Boss: planned **after the stage works** (like the bear).
 
 ## Approval
-(waiting)
+**Approved by the owner 2026-12-10** ("Approve, start T108").

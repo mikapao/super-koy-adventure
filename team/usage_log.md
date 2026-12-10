@@ -223,3 +223,4 @@
 | 2026-12-10 | Camera 20% closer again (5.44/5.05); T107 Coder (Sonnet) start (north path + cave) | ~64% | ~47% |
 | 2026-12-10 | T107 PASS; commit | ~72% | ~50% |
 | 2026-12-10 | Snow Mountain plan written (team/plans/snow-mountain.md), Gate 1 pending | ~75% | ~51% |
+| 2026-12-10 | Gate 1 approved (Snow Mountain); T108 Coder (Sonnet) start (greybox) | 65% | 37% |
