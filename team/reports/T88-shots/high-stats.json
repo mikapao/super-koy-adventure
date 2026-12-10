@@ -1,0 +1,81 @@
+{
+ "gfx": "high",
+ "shots": {
+  "spawn": {
+   "fps": 5,
+   "drawCalls": 73,
+   "tris": 51443,
+   "meshes": 45,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "plaza": {
+   "fps": 4,
+   "drawCalls": 74,
+   "tris": 51463,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 45748
+  },
+  "hall": {
+   "fps": 4,
+   "drawCalls": 73,
+   "tris": 51443,
+   "meshes": 45,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "7-reference-angle": {
+   "fps": 7,
+   "drawCalls": 73,
+   "tris": 51443,
+   "meshes": 45,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "8-closeup-well-hearth": {
+   "fps": 5,
+   "drawCalls": 73,
+   "tris": 51443,
+   "meshes": 45,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "9-closeup-bridge-arch": {
+   "fps": 5,
+   "drawCalls": 42,
+   "tris": 42330,
+   "meshes": 14,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "10-closeup-gate-arch": {
+   "fps": 7,
+   "drawCalls": 42,
+   "tris": 42330,
+   "meshes": 14,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "11-houses-east": {
+   "fps": 6,
+   "drawCalls": 45,
+   "tris": 45728,
+   "meshes": 17,
+   "materials": 18,
+   "totalTris": 45728
+  },
+  "behind": {
+   "fps": 5,
+   "drawCalls": 74,
+   "tris": 51463,
+   "meshes": 46,
+   "materials": 18,
+   "totalTris": 45748
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 15,
+ "playFrame": 17
+}
+["log: [Super Koy] t=859ms start: loading","log: [Super Koy] shaders warmed: 342 checks in 2598 ms","log: [Super Koy] t=4100ms start: ready","log: [Super Koy] t=4831ms start: fade in done"]

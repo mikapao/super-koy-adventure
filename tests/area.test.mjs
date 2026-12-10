@@ -8,6 +8,7 @@ import { assembleArea, areaProblems, clampToArea, polyDist, rectPoly, pointPolyD
 import { createWorld } from "../src/world/collision.js";
 import { assembleStage } from "../src/world/assemble.js";
 import { closestOnRail } from "../src/logic/rail.js";
+import { areaPaths } from "../src/world/village/propsGeo.js"; // T88
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -199,4 +200,51 @@ test("north gate: pillars and the door slab are solid and sit beyond the walkabl
   const pos = { x: 0, y: 0, z: 28 };
   for (let i = 0; i < 300; i++) { world.move(pos, 0, -1, 4, 0.02); }
   assert.ok(pos.z <= 32.4 - PR + 1e-3, `door stops her at ${pos.z}`);
+});
+
+// ---- T88: props (lamps, signpost, snowmen, arch posts) ----
+test("props: every small prop keeps >= 3.0 m of walkway to buildings and the plaza props, and the NPC spots stay free (>= 1.5 m)", () => {
+  assert.deepEqual(areaProblems(area), []);
+  const small = area.props.filter((p) => p.small);
+  assert.ok(small.length >= 10, `${small.length} small props`);
+  for (const p of small) {
+    for (const n of area.npcSpots) assert.ok(Math.hypot(p.circle.x - n.x, p.circle.z - n.z) - p.circle.r >= 1.5, `${p.id} / ${n.id}`);
+    for (const q of area.props) if (q !== p) {
+      const d = q.circle ? Math.hypot(p.circle.x - q.circle.x, p.circle.z - q.circle.z) - p.circle.r - q.circle.r : polyDist([[p.circle.x - p.circle.r, p.circle.z], [p.circle.x + p.circle.r, p.circle.z], [p.circle.x, p.circle.z + p.circle.r], [p.circle.x, p.circle.z - p.circle.r]], q.poly);
+      assert.ok(d >= 3.0 - 1e-9, `${p.id} / ${q.id} ${d}`);
+    }
+  }
+});
+
+test("walk check: along the paths (bridge -> plaza ring -> hall steps -> north gate -> each house stoop) nothing snags on a prop", () => {
+  const world = createWorld({ player: cfg.player, pieces: area.pieces });
+  const bridge = { x: 0, y: 0, z: -46 };
+  for (let i = 0; i < 900 && bridge.z < -33; i++) world.move(bridge, 0, -1, 4, 0.02); // the bridge from the spawn, through the arch gap, to the village
+  assert.ok(bridge.z >= -33 && Math.abs(bridge.x) < 0.01, `bridge end ${bridge.x},${bridge.z}`);
+  for (const path of areaPaths(area)) {
+    const pos = { x: path.pts[0][0], y: 0, z: path.pts[0][1] };
+    for (const [tx, tz] of path.pts.slice(1)) {
+      for (let i = 0; i < 400; i++) {
+        const dx = tx - pos.x, dz = tz - pos.z, l = Math.hypot(dx, dz);
+        if (l < 0.25) break;
+        world.move(pos, (dx / l) * 4, -1, (dz / l) * 4, 0.02);
+      }
+      assert.ok(Math.hypot(tx - pos.x, tz - pos.z) < 0.5, `${path.name}: stuck at ${pos.x.toFixed(2)},${pos.z.toFixed(2)} on the way to ${tx.toFixed(2)},${tz.toFixed(2)}`);
+    }
+  }
+});
+
+test("collision: lamps, the signpost, snowmen and the bridge-arch posts are solid", () => {
+  const world = createWorld({ player: cfg.player, pieces: area.pieces });
+  const lamp = area.pieces.find((p) => p.tag === "lamp");
+  const pos = { x: lamp.x - 3, y: 0, z: lamp.z };
+  for (let i = 0; i < 300; i++) world.move(pos, 4, -1, 0, 0.02);
+  assert.ok(pos.x <= lamp.x - lamp.r - PR + 1e-3, `lamp ${pos.x}`);
+  const post = area.pieces.find((p) => p.tag === "arch-post" && p.x > 0);
+  const q = { x: post.x + 2, y: 0, z: post.z };
+  for (let i = 0; i < 300; i++) world.move(q, -4, -1, 0, 0.02);
+  assert.ok(q.x >= post.x + post.w / 2 + PR - 1e-3, `post ${q.x}`);
+  const through = { x: 0, y: 0, z: -29 }; // the gap between the posts stays open
+  for (let i = 0; i < 300; i++) world.move(through, 0, -1, -2, 0.02);
+  assert.ok(through.z < -31.5, `through the arch ${through.z}`);
 });

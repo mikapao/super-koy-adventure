@@ -14,6 +14,8 @@ import { hallColliders } from "./village/hallGeo.js"; // T85: the hall's collisi
 const DEG = Math.PI / 180;
 const BUILDING_CLEARANCE = 3.0;
 const PROP_CLEARANCE = 1.5;
+const WALKWAY = 3.0; // T88: small props with a collider (lamps, signpost, snowmen) keep this much walkway to buildings, plaza props and NPC spots
+const SMALL_PROP = { lamp: { r: 0.3, h: 2.6 }, signpost: { r: 0.3, h: 2.4 }, snowman: { r: 0.5, h: 1.9 } }; // collider cylinders
 const MIN_SECTOR = 15; // houses stay this many degrees away from the bridge and the north gate
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
@@ -115,6 +117,10 @@ export function assembleArea(json) {
   gbox(0, gt + 0.3, 4.2, 0.6, 1.5, 3.0, "gate-door");
   pieces.push(...gate);
 
+  // T88: the entrance arch over the bridge mouth (village end of the deck, t = R - 1): its two posts stand outside the 4 m deck
+  const archT = R - 1, archHalf = 2.65;
+  for (const side of [-1, 1]) put(side * archHalf, archT, 0.5, 0.5, 1.85, 3.7, "arch-post");
+
   // -- the town hall (T85: the clock-tower hall, colliders from hallGeo.js; entrance at the tower porch) --
   const hl = a.hall || {};
   const hallYaw = ang(num(hl.yaw, 180));
@@ -161,6 +167,17 @@ export function assembleArea(json) {
     props.push({ id: "hearth", poly: rectPoly({ x: hr.x, z: hr.z, w: hr.w, d: hr.d, yaw: 0 }) });
   }
 
+  // T88: furnishing = what the village models draw (props.js): the well and hearth above, plus a list from the stage file. Lamps, the
+  // signpost and snowmen get a small round collider and the walkway check; barrels, benches and firewood are visual only.
+  const list = (Array.isArray(a.props) ? a.props : []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z));
+  list.forEach((p, i) => {
+    const sp = SMALL_PROP[p.type];
+    if (!sp) return;
+    pieces.push({ type: "disc", x: p.x, z: p.z, r: sp.r, y: sp.h / 2, h: sp.h, tag: p.type });
+    props.push({ id: `${p.type}${i}`, circle: { x: p.x, z: p.z, r: sp.r }, small: true });
+  });
+  const furnishing = { well: a.well === null ? null : { x: -3.5, z: -3, r: 1.1, ...(a.well || {}) }, hearth: a.hearth === null ? null : { x: 5.5, z: -2, w: 2.2, d: 2.2, ...(a.hearth || {}) }, list };
+
   // -- NPC spots (V1 reserves them): the elder on the plaza, one at each house door facing out of it --
   for (const n of Array.isArray(a.npcs) ? a.npcs : [{ id: "elder", x: 0, z: -1 }]) {
     npcSpots.push({ id: n.id, x: n.x, z: n.z, yaw: Math.PI });
@@ -187,7 +204,7 @@ export function assembleArea(json) {
     decor: json.decor === undefined ? false : json.decor,
     pieces, rail, spawn, killY: num(json.killY, -5), checkpoints: [], goal: null,
     enemies: [], gems: [], movers: [], rollers: [],
-    npcSpots, buildings, areaBounds, props, gate,
+    npcSpots, buildings, areaBounds, props, gate, furnishing,
     camera: a.camera || null,
   };
   const problems = areaProblems(out, houseDefs, [bAngle / DEG, gAngle / DEG]);
@@ -222,12 +239,18 @@ export function areaProblems(area, houseDefs = [], sectors = []) {
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     for (const s of solid) {
+      const lim = p.small ? WALKWAY : PROP_CLEARANCE;
       const d = toProp(p, s.poly);
-      if (d < PROP_CLEARANCE) out.push(`${p.id} is ${d.toFixed(2)} m from ${s.id} (< ${PROP_CLEARANCE})`);
+      if (d < lim) out.push(`${p.id} is ${d.toFixed(2)} m from ${s.id} (< ${lim})`);
     }
     for (let j = i + 1; j < props.length; j++) {
+      const lim = p.small || props[j].small ? WALKWAY : PROP_CLEARANCE;
       const d = between(p, props[j]);
-      if (d < PROP_CLEARANCE) out.push(`${p.id} is ${d.toFixed(2)} m from ${props[j].id} (< ${PROP_CLEARANCE})`);
+      if (d < lim) out.push(`${p.id} is ${d.toFixed(2)} m from ${props[j].id} (< ${lim})`);
+    }
+    if (p.small) for (const n of area.npcSpots) { // T88: the elder and the door spots stay free
+      const d = Math.hypot(p.circle.x - n.x, p.circle.z - n.z) - p.circle.r;
+      if (d < PROP_CLEARANCE) out.push(`${p.id} is ${d.toFixed(2)} m from NPC spot ${n.id} (< ${PROP_CLEARANCE})`);
     }
     const far = p.circle ? Math.hypot(p.circle.x, p.circle.z) + p.circle.r : Math.max(...p.poly.map((q) => Math.hypot(q[0], q[1])));
     if (R - far < PROP_CLEARANCE) out.push(`${p.id} is too close to the edge`);

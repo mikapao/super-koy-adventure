@@ -27,3 +27,7 @@ Open items parked by the owner, to pick up later. Newest first.
 - [ ] Bluffs by the north gate read as thin grey ledges from above (white tops blend into the snowfield); mountain rock a bit dark.
 - [ ] Camera: spire tip is cut when Mikoy is within ~12 m of the hall (lookHeight 3.0 already); owner phone check of height 6.2.
 - [ ] T87: snowdrifts at the fence read only as soft white bumps; stone wall sections are short grey blocks; no pines on the bluff tops.
+
+## Village props (T88)
+- [ ] Hearth reads as a plain grey stone pillar (embers hardly visible); paths plain (no cobbles/fountain); snowmen small and away from doors (3 m rule).
+- [ ] V4 done: owner phone check of the whole village (fps on a real phone; ~51k tris, 73 draw calls).

@@ -8,6 +8,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { shadowReceiver } from "../pieces.js";
 import { createVillageMaterials, buildHouses } from "./houses.js";
 import { buildHall } from "./hall.js"; // T85: the clock-tower town hall
+import { buildProps } from "./props.js"; // T88: well, hearth, lamps, arches, small props, ground paths
 import { palisadeGeometry } from "./palisadeGeo.js"; // T87
 import { buildEnvironment } from "./environment.js"; // T86: terrain, river, bluffs, mountains, sky
 
@@ -73,21 +74,18 @@ export function buildGreybox(scene, area) {
 
   // -- everything that has collision, from the pieces --
   for (const p of area.pieces) {
-    if (p.type === "disc") {
-      if (p.tag === "well") addCylinder(build, { x: p.x, y: p.y, z: p.z, r: p.r, h: p.h }, hex(COLORS.well), top);
-      continue; // the ground disc is drawn below
-    }
+    if (p.type === "disc") continue; // the ground disc is terrain; the well and the small props are drawn by props.js (T88)
     const spec = { x: p.x, y: p.y, z: p.z, w: p.w, h: p.h, d: p.d, yaw: p.yaw };
     switch (p.tag) {
       case "hall": break; // T85: drawn as the clock-tower hall model below (collision stays these oboxes)
       case "house": break; // T83: drawn as the log cabins below (collision stays this obox)
       case "step": break; // T85: the hall's stair is part of the hall model
-      case "hearth": addBox(build, spec, hex(COLORS.hearth), hex("#ff9a4a")); break;
+      case "hearth": case "arch-post": break; // T88: drawn by props.js
       case "deck": case "landing": addBox(build, spec, hex(COLORS.deck), shade(hex(COLORS.deck), 1.1)); break;
       case "bridge-rail": addBox(build, spec, hex(COLORS.rail), top); break;
       case "landing-wall": addBox(build, spec, hex(COLORS.bank), top); break; // T82: pale snow bank
-      case "gate-door": addBox(build, spec, hex(COLORS.gateDoor)); break;
-      default: addBox(build, spec, hex(COLORS.gate), top); // gate pillars and lintel
+      case "gate-door": case "gate-pillar": case "gate-lintel": break; // T88: the gate arch is drawn by props.js (the boxes stay as collision)
+      default: addBox(build, spec, hex(COLORS.gate), top);
     }
   }
 
@@ -104,11 +102,12 @@ export function buildGreybox(scene, area) {
   const hallB = area.buildings.find((b) => b.kind === "hall");
   const hall = hallB && hallB.model ? buildHall(scene, vm, hallB.model) : { meshes: [] };
   const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle }); // T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
+  const props = buildProps(scene, vm, area); // T88: arches, well, hearth, lamps, barrels, benches, firewood, signpost, snowmen + ground paths
   const mats = [vm.opaque, vm.snow, vm.emissive, ...env.materials];
-  meshes.push(...houses.meshes, ...hall.meshes, ...env.meshes);
+  meshes.push(...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
-    meshes, materials: mats, tris, env,
+    meshes, materials: mats, tris, env, props,
     dispose() { meshes.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); },
   };
 }
