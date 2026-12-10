@@ -10,6 +10,7 @@ import { gemSidePath } from "./sidepaths.js";
 import * as natural from "./natural.js";
 import { ledgeRun, switchback } from "./climb.js"; // T110
 import { sledRun } from "./sled.js"; // T111
+import { windBridge } from "./wind.js"; // T112
 
 export const SETPIECES = {
   straight, gapRun, steppingStones, stepsUp, stepsDown, bend, rampUp, rampDown, bridge,
@@ -33,4 +34,5 @@ export const SETPIECES_V2 = {
   rollingLane: natural.rollingLane, gemSidePath: natural.gemSidePath,
   ledgeRun, switchback, // T110: the Snow Mountain cliff climb
   sledRun, // T111: the Snow Mountain sled run (one winding downhill lane, logic/sled.js rides it)
+  windBridge, // T112: a plank bridge with landings, wind-break walls and a wind zone (logic/wind.js)
 };

@@ -20,6 +20,8 @@ import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCameraSpec } from "./logic/camera.js";
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
+import { windPush, windLook } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
+import { buildWindStreaks } from "./world/village/snowfall.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
 import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening } from "./logic/gate.js";
@@ -217,6 +219,7 @@ async function boot() {
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
   let fishUi = null, fishRun = null, fishOn = false, fishSpot = null, fishCatchT = 0, fishMeterKeep = 0; // T102: the fishing minigame (overlay, logic run, spot on the bridge crest, seconds left of the "Dapat ikan!" moment, meter kept between visits)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
+  let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
@@ -343,6 +346,8 @@ async function boot() {
     if (arena) { arena.dispose(); arena = null; }
     if (sledView) { sledView.dispose(); sledView = null; }
     sledRide = null;
+    if (windStreaks) { windStreaks.dispose(); windStreaks = null; }
+    windZones = null; sfx.wind(0);
     if (bearActor) { bearActor.dispose(); bearActor = null; }
     if (villagers) { villagers.dispose(); villagers = null; }
     if (woodView) { woodView.dispose(); woodView = null; }
@@ -488,7 +493,10 @@ async function boot() {
     if (preCollect && startCp >= 0 && stage.checkpoints[startCp]) saveCheckpoint(progress, id, startCp, preGems, stage.gemDefs.length); // T79 jump: saved for Continue
     gems = createGems(scene, stage.gemDefs, stage.theme, (g, y) => { const gi = stage.gemDefs.indexOf(g); if (gi >= 0) gemsGot.add(gi); sparkles.burst(g.x, y, g.z, 10); sfx.gem(); }, preGems);
     // T111: the sled of the Snow Mountain (built here, before the shader warm-up below): at its pad, obstacles standing
-    const sledDef = Array.isArray(data.sections) && data.version === 2 ? assembleStage(data).sled : null;
+    const assembled = Array.isArray(data.sections) && data.version === 2 ? assembleStage(data) : null;
+    const sledDef = assembled ? assembled.sled : null;
+    windZones = assembled && assembled.wind ? assembled.wind : null; // T112: wind zones; the streaks are built here too (before the shader warm-up)
+    if (windZones) { windStreaks = buildWindStreaks(scene); windStreaks.enableForWarm(); }
     if (sledDef) { sledRide = createRide(sledDef); sledView = createSledView(scene, sledDef); sledView.reset(padPoint(sledRide)); }
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
@@ -676,6 +684,7 @@ async function boot() {
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
       sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
+      wind: () => (windZones ? { ...windInfo, zones: windZones, t: gameTime, streaks: windStreaks ? windStreaks.mesh.isEnabled() : false } : null), // T112
       sledStart: () => (sledRide ? startRide(sledRide) : false),
       sledTo: (s) => { if (sledRide && sledRide.phase === "riding") sledRide.s = s; },
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
@@ -890,7 +899,7 @@ async function boot() {
     stage.world.update(gameTime, pos);
     const grounded = stage.world.groundedAt(pos);
     airTime = grounded ? 0 : airTime + dt;
-    const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded, grounded && iceMap && iceMap.count ? iceMap.at(pos) : null); // T109: ice under the feet
+    const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded, grounded && iceMap && iceMap.count ? iceMap.at(pos) : null, windZones ? windPush(windZones, pos, gameTime) : null); // T109: ice under the feet; T112: the wind's push (null = none)
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     if (villagers) pushOut(pos, P.radius, villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her
     if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing
@@ -1421,6 +1430,15 @@ async function boot() {
     busy = false;
   }
 
+  // T112: once per frame in a stage with wind: the streaks and the whoosh follow the strongest zone near Mikoy (a lee does not hide the
+  // streaks, it only halves the whoosh); `windInfo` is for the ?stats debug read-out.
+  function updateWind() {
+    const t = gameTime, lk = windLook(windZones, pos, t), wp = windPush(windZones, pos, t);
+    windInfo = { look: lk.look, push: Math.hypot(wp.x, wp.z), sheltered: wp.sheltered, zone: lk.zone, phase: lk.phase };
+    if (windStreaks) windStreaks.setLook(lk.look, lk.dirX, lk.dirZ, t);
+    sfx.wind(lk.look * (wp.sheltered ? 0.5 : 1));
+  }
+
   let fpsFrames = 0, fpsTime = 0; // auto-Low watch (T44), counted only while playing
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.25);
@@ -1428,7 +1446,7 @@ async function boot() {
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
     if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
-    if (state !== "playing" || !stage) { if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
+    if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
     { const turned = takeCamTurn(); if (stage.kind === "area") camTurnIn += turned; } // T82: rail stages drop it
     if (state !== "playing") return;
@@ -1451,6 +1469,7 @@ async function boot() {
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
     updateShadow(dt);
     updateCamera(Math.min(dt, 0.05));
+    if (windZones) updateWind();
     {
       let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
       const fl = Math.hypot(fx, fz) || 1;

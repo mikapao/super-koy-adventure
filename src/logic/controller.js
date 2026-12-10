@@ -20,7 +20,9 @@ function approach(v, target, rate) {
 }
 
 // `surface` (T109, optional): "ice" = slippery floor under the feet (logic/ice.js); anything else is the normal floor.
-export function step(state, input, dt, grounded, surface = null) {
+// `push` (T112, optional): { x, z } m/s of wind (logic/wind.js) added to the returned horizontal velocity only; the stored velocity is
+// her own, so she keeps her control and the push ends the moment the gust does.
+export function step(state, input, dt, grounded, surface = null, push = null) {
   const p = state.p;
 
   // Horizontal: accelerate toward target velocity, decelerate when no input.
@@ -71,5 +73,5 @@ export function step(state, input, dt, grounded, surface = null) {
     state.cut = true;
   }
 
-  return { vx: state.vx, vy: state.vy, vz: state.vz, jumped };
+  return { vx: state.vx + (push ? push.x : 0), vy: state.vy, vz: state.vz + (push ? push.z : 0), jumped };
 }

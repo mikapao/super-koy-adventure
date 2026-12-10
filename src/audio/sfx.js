@@ -64,6 +64,9 @@ export const BOSS_SOUNDS = {
   },
 };
 
+// T112: the wind whoosh (continuous, see createSfx().wind): band-pass noise, soft.
+export const WIND_SOUND = { gain: 0.45, hzLow: 320, hzHigh: 900 };
+
 // Mute state kept in a Storage-like object ({ getItem, setItem }); null storage = not remembered.
 export function loadMuted(storage) {
   try { return !!storage && storage.getItem(MUTE_KEY) === "1"; } catch (e) { return false; }
@@ -208,8 +211,28 @@ export function createSfx(storage = null) {
     for (const c of def.clicks) blip("square", c.hz, c.hz * 0.6, now + c.at, 0.018, 0.08, master);
   }
 
+  // T112: the wind's whoosh: looped noise through a band-pass filter, its loudness and pitch follow `level` (0..1, set every frame by
+  // main.js). Soft (WIND_GAIN at most), silent at 0, and muted with everything else (the master gain). Made on the first level > 0.
+  let windNodes = null;
+  function wind(level) {
+    const l = Math.min(1, Math.max(0, +level || 0));
+    if (!ctx || (!windNodes && l <= 0.01)) return;
+    if (!windNodes) {
+      const src = noise(1), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = "bandpass"; f.Q.value = 0.7; f.frequency.value = WIND_SOUND.hzLow;
+      g.gain.value = 0;
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start();
+      windNodes = { f, g };
+    }
+    const now = ctx.currentTime;
+    windNodes.g.gain.setTargetAtTime(l * WIND_SOUND.gain, now, 0.08);
+    windNodes.f.frequency.setTargetAtTime(WIND_SOUND.hzLow + (WIND_SOUND.hzHigh - WIND_SOUND.hzLow) * l, now, 0.12);
+  }
+
   const api = {
     unlock,
+    wind,
     play,
     getContext: () => ctx, // for the music module (T55); null until the first tap
     getOutput: () => master,
