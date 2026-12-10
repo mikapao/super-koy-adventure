@@ -1,10 +1,11 @@
 // T87: pure geometry (no Babylon, no DOM) of the snow pines and where they stand (V4b). One pine = a short trunk and three stacked
-// octagonal cone tiers, dark pine green below, each with a white drooping snow cap (a zigzag skirt). About 110 triangles a tree, flat shaded.
+// cone tiers (T92: 6 sides, lean: 72 triangles a tree), dark pine green below, each with a dusk blue-white drooping snow cap (a zigzag skirt), flat shaded.
+// T92: about 128 pines in four groups: palisade huggers ("perimeter"), mid-valley and riverbank woods ("mid"), hillside pines ("hill") and the bridge clearing ring.
 // treeGeometry() builds one tree at the origin; pinePlacements() lists the tree spots; allPinesGeometry() merges every pine into
 // { opaque, snow } buffers (opaque = trunk + needles, snow = the caps) so the whole forest is two draw calls.
 import { SEED, rng, hex, terrainHeight, riverZ, riverHalf, BLUFFS } from "./terrainGeo.js";
 
-export const PINE = { dark: "#2E4F4F", snow: "#F4F9FF", trunk: "#5a4030" };
+export const PINE = { dark: "#2E4F4F", snow: "#B8CBE6", trunk: "#5a4030" }; // T92: the caps are dusk blue-white (#B8CBE6), not glowing white
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
 
@@ -25,10 +26,10 @@ const TIERS = [[0.55, 1.45, 1.55], [1.55, 1.1, 1.45], [2.5, 0.75, 1.5]];
 // A tree at (0,0,0), `scale` bigger or smaller, `turn` radians. Returns { opaque, snow, tris, height, radius }.
 export function treeGeometry({ scale = 1, turn = 0, tone = 1 } = {}) {
   const opaque = newBuf(), snow = newBuf();
-  const N = 8, dark = hex(PINE.dark), white = hex(PINE.snow), trunk = hex(PINE.trunk);
+  const N = 6, dark = hex(PINE.dark), white = hex(PINE.snow), trunk = hex(PINE.trunk);
   const ang = (i) => turn + (i / N) * Math.PI * 2;
   const pt = (r, y, a) => [Math.sin(a) * r * scale, y * scale, Math.cos(a) * r * scale];
-  // trunk: 8 sides, short and thin (mostly hidden by the first tier)
+  // trunk: 6 sides, short and thin (mostly hidden by the first tier)
   for (let i = 0; i < N; i++) {
     const a0 = ang(i), a1 = ang(i + 1), am = (a0 + a1) / 2, o = [Math.sin(am), 0, Math.cos(am)];
     const c = shade(trunk, 0.85 + 0.3 * (i % 2));
@@ -44,7 +45,7 @@ export function treeGeometry({ scale = 1, turn = 0, tone = 1 } = {}) {
       const k = tone * (0.82 + 0.26 * ((i + t) % 3) / 2);
       const c = shade(dark, k);
       tri(opaque, pt(r0, y0, a0), apex, pt(r0, y0, a1), c, o);                  // needle side
-      tri(opaque, pt(r0, y0, a0), pt(r0, y0, a1), under, shade(dark, 0.55), [0, -1, 0]); // underside
+      if (t === 0) tri(opaque, pt(r0, y0, a0), pt(r0, y0, a1), under, shade(dark, 0.55), [0, -1, 0]); // underside (only the lowest tier: the upper ones are never seen, the camera looks down)
       // snow cap: the upper 62 % of the cone, with a zigzag hem that droops between the octagon corners
       const fy = 0.38, fr = 1 - fy;
       const ringR = r0 * fr * 1.06, ringY = y0 + h * fy;
@@ -61,14 +62,15 @@ export function treeGeometry({ scale = 1, turn = 0, tone = 1 } = {}) {
 // ---- where the pines stand ----
 const DEG = Math.PI / 180;
 const angDist = (a, b) => Math.abs((((a - b) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
-const inBluff = (ang, r) => r > 36 && r < 70 && BLUFFS.some(([a0, a1]) => { const d = ((ang / DEG) % 360 + 360) % 360; return d >= a0 - 4 && d <= a1 + 4; });
-// A spot is free when it is in neither the bridge approach (|x| < 9 south), nor the river (plus a 2.5 m bank), nor the north gate approach.
-function freeSpot(x, z, { gateAngle = 0, bridgeAngle = Math.PI, near = false } = {}) {
+const inBluff = (ang, r) => r > 36 && r < 70 && BLUFFS.some(([a0, a1]) => { const d = ((ang / DEG) % 360 + 360) % 360; return d >= a0 - 4 && d <= a1 + 4; }); // T92: BLUFFS is empty now
+// A spot is free when it is in neither the bridge approach (|x| < 10 south), nor the river (plus a 3.5 m bank), nor the north gate approach.
+// `hug` (the palisade huggers): the gaps are exactly the bridge 180 +- 12 deg and the north gate 0 +- 10 deg.
+function freeSpot(x, z, { gateAngle = 0, bridgeAngle = Math.PI, hug = false } = {}) {
   const r = Math.hypot(x, z), ang = Math.atan2(x, z);
-  if (angDist(ang, bridgeAngle) < (near ? 0.3 : 0.12) && true) return false;       // the bridge mouth and the approach
+  if (angDist(ang, bridgeAngle) < (hug ? 12 * DEG : 0.12)) return false;           // the bridge mouth and the approach
   if (z < -26 && Math.abs(x) < 10) return false;                                   // the south approach road
-  if (angDist(ang, gateAngle) < (near ? 0.4 : 0.28) && r < 60) return false;        // the north gate (arch, path)
-  if (Math.abs(x) < 100 && Math.abs(z - riverZ(x)) < riverHalf(x) + 3.5) return false; // river and banks
+  if (angDist(ang, gateAngle) < (hug ? 10 * DEG : 0.28) && r < 60) return false;    // the north gate (arch, path)
+  if (Math.abs(z - riverZ(x)) < riverHalf(x) + 3.5) return false;                  // river and banks (T92: the river runs the whole valley)
   if (inBluff(ang, r)) return false;
   return true;
 }
@@ -134,24 +136,47 @@ export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing 
   const opt = { gateAngle, bridgeAngle };
   const ring = clearing ? clearingPines(clearing, bridgeAngle, rng(SEED + 89)) : [];
   const blocked = (x, z) => ring.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5) || (clearing && nearClearing(x, z, clearing, bridgeAngle, 3.5));
-  // perimeter: start from 24 even slots and keep the free ones (jittered), so the ring is broken up but never a fence of trees
+  const apart = (x, z, d) => out.some((p) => Math.hypot(p.x - x, p.z - z) < d);
+  const put = (x, z, scale, ringName) => out.push({ x, z, y: terrainHeight(x, z) - 0.1, scale, turn: rnd() * Math.PI, ring: ringName });
+  // zone 1, palisade huggers: 30 at r 32.6..34.4 (never inside the clamp edge), golden-ratio walk so they spread round the wall whatever the gaps
   let slot = 0;
-  while (out.length < 20 && slot < 400) {
-    const a = ((slot * 0.618033988 + rnd() * 0.02) % 1) * Math.PI * 2; // golden-ratio walk: well spread whatever the gaps
+  while (out.length < 30 && slot < 800) {
+    const a = ((slot * 0.618033988 + rnd() * 0.02) % 1) * Math.PI * 2;
     slot++;
-    const r = 32.6 + 1.2 * rnd(), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (!freeSpot(x, z, { ...opt, near: true }) || blocked(x, z)) continue;
-    if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 6)) continue;
-    out.push({ x, z, y: terrainHeight(x, z) - 0.1, scale: 1.0 + 0.45 * rnd(), turn: rnd() * Math.PI, ring: "perimeter" });
+    const r = 32.6 + 1.8 * rnd(), x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (!freeSpot(x, z, { ...opt, hug: true }) || blocked(x, z) || apart(x, z, 4.6)) continue;
+    put(x, z, 0.85 + 0.35 * rnd(), "perimeter");
   }
-  let tries = 0, outer = 0;
-  while (outer < 50 && tries < 4000) {
+  // zone 2, mid-valley and riverbank woods: 52 at r 36..75 in clusters of 3..5 (scale 0.85..1.35), half of the clusters beside the river
+  const centers = [];
+  for (let i = 0; i < 16; i++) {
+    for (let t = 0; t < 60; t++) {
+      let x, z;
+      if (i % 2 === 0) { x = (rnd() * 2 - 1) * 74; z = riverZ(x) + (rnd() < 0.5 ? -1 : 1) * (riverHalf(x) + 6 + 9 * rnd()); }
+      else { const a = rnd() * Math.PI * 2, r = 38 + 34 * Math.sqrt(rnd()); x = Math.sin(a) * r; z = Math.cos(a) * r; }
+      const r = Math.hypot(x, z);
+      if (r < 38 || r > 73 || !freeSpot(x, z, opt) || blocked(x, z) || centers.some((c) => Math.hypot(c[0] - x, c[1] - z) < 9)) continue;
+      centers.push([x, z]); break;
+    }
+  }
+  let mid = 0;
+  for (let pass = 0; pass < 12 && mid < 51; pass++) {
+    for (const [cx, cz] of centers) {
+      if (mid >= 51) break;
+      for (let t = 0; t < 14; t++) { // one more tree round this cluster centre
+        const a = rnd() * Math.PI * 2, d = 1.5 + 5 * Math.sqrt(rnd()), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, r = Math.hypot(x, z);
+        if (r < 36 || r > 75 || !freeSpot(x, z, opt) || blocked(x, z) || apart(x, z, 3.4)) continue;
+        put(x, z, 0.85 + 0.5 * rnd(), "mid"); mid++; break;
+      }
+    }
+  }
+  // zone 3, hillside and cliff-base pines: 36 at r 75..105 in front of the mountain ring
+  let hill = 0, tries = 0;
+  while (hill < 35 && tries < 4000) {
     tries++;
-    const a = rnd() * Math.PI * 2, r = 38 + 47 * Math.sqrt(rnd()), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (!freeSpot(x, z, opt) || blocked(x, z)) continue;
-    if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 5)) continue;
-    out.push({ x, z, y: terrainHeight(x, z) - 0.1, scale: 1.1 + 0.7 * rnd(), turn: rnd() * Math.PI, ring: "outer" });
-    outer++;
+    const a = rnd() * Math.PI * 2, r = 75 + 30 * rnd(), x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (!freeSpot(x, z, opt) || apart(x, z, 4.5)) continue;
+    put(x, z, 1.1 + 0.6 * rnd(), "hill"); hill++;
   }
   out.push(...ring);
   return out;

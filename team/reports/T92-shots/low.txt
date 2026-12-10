@@ -1,0 +1,81 @@
+{
+ "gfx": "low",
+ "shots": {
+  "spawn": {
+   "fps": 6,
+   "drawCalls": 47,
+   "tris": 57834,
+   "meshes": 47,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "plaza": {
+   "fps": 5,
+   "drawCalls": 47,
+   "tris": 57834,
+   "meshes": 47,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "3-reference": {
+   "fps": 5,
+   "drawCalls": 47,
+   "tris": 57834,
+   "meshes": 47,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "3b-reference2": {
+   "fps": 6,
+   "drawCalls": 47,
+   "tris": 57834,
+   "meshes": 47,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "5-river-close": {
+   "fps": 6,
+   "drawCalls": 47,
+   "tris": 57834,
+   "meshes": 47,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "5b-river-far": {
+   "fps": 7,
+   "drawCalls": 7,
+   "tris": 21748,
+   "meshes": 7,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "6-birdseye": {
+   "fps": 8,
+   "drawCalls": 18,
+   "tris": 52099,
+   "meshes": 18,
+   "materials": 19,
+   "totalTris": 57834
+  },
+  "7-north": {
+   "fps": 7,
+   "drawCalls": 47,
+   "tris": 57834,
+   "meshes": 47,
+   "materials": 19,
+   "totalTris": 57834
+  }
+ },
+ "casters": "",
+ "frameMs": {
+  "spawn": {
+   "mean": 198.3,
+   "median": 200,
+   "n": 30
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "shaderCompilesTotal": 15,
+ "playFrame": 15
+}
+["log: [Super Koy] t=683ms start: loading","log: [Super Koy] shaders warmed: 343 checks in 1381 ms","log: [Super Koy] t=2730ms start: ready","log: [Super Koy] t=3461ms start: fade in done"]

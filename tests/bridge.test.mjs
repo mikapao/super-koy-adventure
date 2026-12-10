@@ -84,7 +84,9 @@ test("pines: a ring of 10..14 just outside the clearing, none inside it or in th
   const opts = { bridgeAngle: B.angle, gateAngle: B.gateAngle, clearing: C };
   const spots = pinePlacements(opts), ring = spots.filter((p) => p.ring === "clearing");
   assert.ok(ring.length >= 10 && ring.length <= 14, `ring ${ring.length}`);
-  assert.equal(spots.filter((p) => p.ring === "perimeter").length >= 18, true);
+  const per = spots.filter((p) => p.ring === "perimeter").length;
+  assert.ok(per >= 27 && per <= 32, `huggers ${per}`); // T92: spec 28..32 (the clearing ring blocks a spot or two)
+  assert.ok(spots.length >= 120 && spots.length <= 135, `trees ${spots.length}`); // T92: 120..135 including the ring
   for (const p of spots) {
     const lat = latOf(p.x, p.z), t = tOf(p.x, p.z);
     // distance from the trunk to the walkable rectangle (the clamp region, in the bridge frame)

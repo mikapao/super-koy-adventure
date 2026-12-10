@@ -16,7 +16,7 @@ export const deckY = (t, length = BRIDGE.length, crest = BRIDGE.crest) => {
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
-const COL = { plank: "#b98a5e", gap: "#3b281c", stringer: "#7a5236", post: "#8a603f", rail: "#a87a50", snow: "#F4F9FF" };
+const COL = { plank: "#b98a5e", gap: "#3b281c", stringer: "#7a5236", post: "#8a603f", rail: "#a87a50", snow: "#B8CBE6" };
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
 
 function tri(g, p0, p1, p2, col, hint) { // same winding rule as terrainGeo.js tri(): the normal points toward `hint`

@@ -4,6 +4,7 @@
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { shadowReceiver } from "../pieces.js";
+import { duskSnow } from "./houses.js"; // T92
 import { hallGeometry } from "./hallGeo.js";
 
 // placement: { x, z, yaw } (yaw = Babylon rotation.y: the entrance faces (sin yaw, cos yaw)). With `parent` (dev viewer) the meshes
@@ -23,7 +24,7 @@ export function buildHall(scene, mats, placement, { parent = null, name = "villa
     }
     const mesh = new Mesh(`${name}-${key}`, scene);
     const vd = new VertexData();
-    vd.positions = pos; vd.normals = nor; vd.colors = m.colors; vd.indices = m.indices;
+    vd.positions = pos; vd.normals = nor; vd.colors = key === "snow" ? duskSnow(m.colors) : m.colors; vd.indices = m.indices; // T92: dusk blue-white roof snow
     vd.applyToMesh(mesh);
     mesh.material = mats[key];
     if (track) mesh.metadata = { track: true }; // Mikoy's blob shadow ray / the camera hit it

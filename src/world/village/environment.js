@@ -2,7 +2,7 @@
 // the rock bluffs, the mountain ring and the sky dome.
 // Render rules (T48 / T49): the terrain, water, rock and snow caps use the shared village materials (houses.js
 // createVillageMaterials: opaque + snow), so only ONE new material exists, the unlit sky (made here with the light plugin at
-// creation, never cloned). Everything is built before warmShaders. Draw calls: terrain, rock + water, snow caps, sky = 4; T87: the pines add 2 (opaque, snow).
+// creation, never cloned). Everything is built before warmShaders. Draw calls: terrain, rock, snow caps, river (T92: own material), sky = 5; T87: the pines add 2 (opaque, snow).
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -49,22 +49,31 @@ export function buildEnvironment(scene, mats, { bridgeAngle = Math.PI, gateAngle
   skyMat.backFaceCulling = false;
   seeThrough(skyMat); // the light plugin at creation (never cloned)
 
+  // T92: the river has its own material (the only one with a specular glint, #88B8E0 / 32), made once with the light plugin, before warmShaders
+  const waterMat = new StandardMaterial("matVillageWater", scene);
+  waterMat.diffuseColor = Color3.White();
+  waterMat.emissiveColor = new Color3(0.3, 0.32, 0.38); // darker than the snow: the river is never the brightest thing in the dusk frame
+  waterMat.specularColor = Color3.FromHexString("#88B8E0");
+  waterMat.specularPower = 32;
+  seeThrough(waterMat);
+
   const ground = meshOf(scene, "village-terrain", terrain.snow, mats.snow, { track: true });
-  const rockMesh = meshOf(scene, "village-env-rock", merge([river.opaque, cliffs.opaque, peaks.opaque, ground2.rock]), mats.opaque);
+  const rockMesh = meshOf(scene, "village-env-rock", merge([cliffs.opaque, peaks.opaque, ground2.rock]), mats.opaque);
   const snowMesh = meshOf(scene, "village-env-snow", merge([cliffs.snow, peaks.snow, ground2.snow]), mats.snow);
+  const riverMesh = meshOf(scene, "village-river", river.opaque, waterMat);
   const skyMesh = meshOf(scene, "village-sky", sky.sky, skyMat);
   skyMesh.infiniteDistance = true; // the dome follows the camera, so it never clips and the horizon never moves
   skyMesh.alwaysSelectAsActiveMesh = true;
   skyMesh.applyFog = false;
   const pineMesh = meshOf(scene, "village-pines", pines.opaque, mats.opaque);
   const pineSnow = meshOf(scene, "village-pines-snow", pines.snow, mats.snow);
-  for (const m of [ground, rockMesh, snowMesh, pineMesh, pineSnow]) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
-  meshes.push(ground, rockMesh, snowMesh, pineMesh, pineSnow, skyMesh);
+  for (const m of [ground, rockMesh, snowMesh, pineMesh, pineSnow, riverMesh]) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
+  meshes.push(ground, rockMesh, snowMesh, riverMesh, pineMesh, pineSnow, skyMesh);
 
   const tris = terrain.tris + river.tris + cliffs.tris + peaks.tris + sky.tris + pines.tris + ground2.tris;
   return {
-    meshes, materials: [skyMat], tris,
+    meshes, materials: [skyMat, waterMat], tris,
     geo: { terrain: terrain.tris, river: river.tris, cliffs: cliffs.tris, mountains: peaks.tris, ground: ground2.tris, sky: sky.tris, pines: pines.tris, pineCount: pines.count },
-    dispose() { meshes.forEach((m) => m.dispose()); skyMat.dispose(); },
+    dispose() { meshes.forEach((m) => m.dispose()); skyMat.dispose(); waterMat.dispose(); },
   };
 }

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { riverZ, riverHalf, riverGeometry, terrainHeight, terrainGeometry, cliffGeometry, mountainGeometry, mountainPeaks, skyGeometry, BLUFFS, WATER_Y, SKY_R, PEAKS } from "../src/world/village/terrainGeo.js";
+import { riverZ, riverHalf, riverGeometry, RIVER_X, WATER_JIT, terrainHeight, terrainGeometry, cliffGeometry, mountainGeometry, mountainPeaks, skyGeometry, BLUFFS, WATER_Y, SKY_R, PEAKS, COL, hex } from "../src/world/village/terrainGeo.js";
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
 const all = { river: riverGeometry(), terrain: terrainGeometry(), cliffs: cliffGeometry(), mountains: mountainGeometry(), sky: skyGeometry() };
@@ -20,17 +20,31 @@ test("river: z(0) = -38, straight under the bridge, inside z -33..-45 and at mos
 });
 
 test("river: width 7..11 m beyond the bridge zone, never inside the village disc (r < 33)", () => {
-  for (let x = -95; x <= 95; x += 1) {
+  for (let x = -135; x <= 135; x += 1) {
     const w = riverHalf(x) * 2;
     assert.ok(w >= 7 - 1e-9 && w <= 11 + 1e-9, `x=${x} width ${w}`);
     assert.ok(Math.hypot(x, riverZ(x) + riverHalf(x)) >= 33, `x=${x} water edge inside the village`);
   }
 });
 
-test("river ribbon: x -95..95 in 1.2 m steps (T90), flat at y = -0.35, rows of 4 quads", () => {
+test("river ribbon (T92): x -135..135 in 1.5 m steps, 6 strips across, height jitter +-0.04 m around y = -0.35, deep teal centre to frosted banks", () => {
   const g = all.river.opaque;
-  assert.equal(all.river.tris, 158 * 4 * 2);
-  for (let i = 1; i < g.positions.length; i += 3) near(g.positions[i], WATER_Y);
+  assert.equal(RIVER_X, 135);
+  assert.equal(all.river.tris, 180 * 6 * 2);
+  let minX = 1e9, maxX = -1e9;
+  for (let i = 0; i < g.positions.length; i += 3) { minX = Math.min(minX, g.positions[i]); maxX = Math.max(maxX, g.positions[i]); assert.ok(Math.abs(g.positions[i + 1] - WATER_Y) <= WATER_JIT + 1e-9); }
+  near(minX, -135, 1e-6); near(maxX, 135, 1e-6);
+  // flat shaded: every triangle has its own three vertices
+  assert.equal(g.positions.length / 3, g.indices.length);
+  // colours blend smoothly: more than 12 distinct tones across the width, the darkest near #24465C and the lightest near #7FA6BD (not brighter)
+  const lums = new Set(); let lo = 9, hi = 0;
+  for (let i = 0; i < g.colors.length; i += 4) { const l = g.colors[i] + g.colors[i + 1] + g.colors[i + 2]; lums.add(l.toFixed(2)); lo = Math.min(lo, l); hi = Math.max(hi, l); }
+  const L = (h) => { const c = hex(h); return c[0] + c[1] + c[2]; };
+  assert.ok(lums.size > 12, `${lums.size} tones`);
+  assert.ok(lo >= L(COL.deep) * 0.9 && lo < L(COL.shallow), `darkest ${lo}`);
+  assert.ok(hi <= L(COL.ice) * 1.06 && hi > L(COL.shallow), `lightest ${hi}`);
+  // the ends do not taper to a point inside the valley: the width at x = +-135 is the full 7..11 m
+  assert.ok(riverHalf(135) * 2 >= 7 && riverHalf(-135) * 2 >= 7);
 });
 
 test("terrain: flat 0 inside r = 33, banks below the village, 0.5..6.5 m outside, no NaN", () => {
@@ -51,37 +65,35 @@ test("terrain: flat 0 inside r = 33, banks below the village, 0.5..6.5 m outside
 });
 
 test("terrain: the river bed lies under the water, the approach behind the landing stays flat", () => {
-  for (let x = -90; x <= 90; x += 10) assert.ok(terrainHeight(x, riverZ(x)) < WATER_Y - 0.2, `x=${x}`);
+  for (let x = -130; x <= 130; x += 10) assert.ok(terrainHeight(x, riverZ(x)) < WATER_Y - 0.2, `x=${x}`);
   for (let z = -60; z >= -75; z -= 3) assert.ok(Math.abs(terrainHeight(0, z)) < 0.2, `z=${z}`);
   for (const x of [-7, 0, 7]) for (const z of [-46, -52, -58]) assert.ok(Math.abs(terrainHeight(x, z)) < 0.02, `the clearing is flat at ${x},${z}`); // T89: the snow clearing
 });
 
-test("bluffs: both sides of the north gate, outside r >= 38, snow caps, rock sides", () => {
-  const g = all.cliffs;
-  const angOf = (x, z) => ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
-  for (const part of [g.opaque, g.snow]) for (let i = 0; i < part.positions.length; i += 3) {
-    const x = part.positions[i], z = part.positions[i + 2];
-    assert.ok(Math.hypot(x, z) >= 38, "bluff inside the walkway ring");
-    const a = angOf(x, z);
-    assert.ok(BLUFFS.some(([lo, hi]) => a >= lo - 0.01 && a <= hi + 0.01), `angle ${a}`);
-  }
-  assert.ok(g.snow.indices.length > 0 && g.opaque.indices.length > 0);
+test("bluffs (T92): the stepped bluffs and their snow terraces are gone", () => {
+  assert.deepEqual(BLUFFS, []);
+  assert.equal(all.cliffs.tris, 0);
 });
 
-test("mountains: 28 faceted peaks (+ the hero's shoulder) at r 95..130, one tall asymmetric peak straight north, snow above 14 m", () => {
+test("mountains (T92): 29 irregular ridge peaks (+ the hero's shoulder) at r 100..135, 20..42 m, one tall asymmetric peak straight north; jagged snow line", () => {
   const pk = mountainPeaks();
   assert.equal(pk.length, PEAKS + 1);
   const tall = pk.filter((p) => p.tall);
   assert.equal(tall.length, 1);
   near(tall[0].angle, 0);
   assert.ok(tall[0].height > Math.max(...pk.filter((p) => !p.tall).map((p) => p.height)));
-  for (const p of pk.filter((q) => !q.tall)) { assert.ok(p.dist >= 95 && p.dist <= 130); assert.ok(p.height >= 18 && p.height <= 38); }
-  assert.ok(all.mountains.tris <= 2200, `${all.mountains.tris} mountain tris`);
-  // vertex colours: everything above y = 14 is the snow white, everything below is slate / lilac rock (blue channel above red, never white)
-  const g = all.mountains;
-  const ys = (b) => { const o = []; for (let i = 0; i < b.positions.length / 3; i++) o.push([b.positions[i * 3 + 1], b.colors.slice(i * 4, i * 4 + 3)]); return o; };
-  for (const [y, c] of ys(g.snow)) { assert.ok(y >= 13.99, `snow facet vertex at y ${y}`); assert.ok(c[0] >= 0.45 && c[2] >= 0.7, "snow colour"); }
-  for (const [y, c] of ys(g.opaque)) { assert.ok(y <= 14.01, `rock vertex at y ${y}`); assert.ok(c[0] < 0.55 && c[2] > c[0], "rock colour slate / lilac"); }
+  for (const p of pk.filter((q) => !q.tall && !q.shoulder)) { assert.ok(p.dist >= 100 && p.dist <= 135, `r ${p.dist}`); assert.ok(p.height >= 20 && p.height <= 42, `h ${p.height}`); }
+  assert.ok(all.mountains.tris <= 2400, `${all.mountains.tris} mountain tris`);
+  // one buffer, rock #485673 and snow #B8CBE6 by facet: both appear, nothing is brighter than the snow, and the snow line is not one flat ring
+  const g = all.mountains.opaque, rockL = hex(COL.slate)[2], snowL = hex(COL.peak)[2];
+  let rockN = 0, snowN = 0, lowSnow = 1e9, highRock = -1e9;
+  for (let i = 0; i < g.positions.length / 3; i++) {
+    const y = g.positions[i * 3 + 1], b = g.colors[i * 4 + 2];
+    assert.ok(g.colors[i * 4] <= hex(COL.peak)[0] * 1.2 && b <= snowL * 1.2, "nothing glows white");
+    if (b > (rockL + snowL) / 2 + 0.1) { snowN++; lowSnow = Math.min(lowSnow, y); } else if (b < (rockL + snowL) / 2 - 0.1) { rockN++; highRock = Math.max(highRock, y); }
+  }
+  assert.ok(rockN > 200 && snowN > 200, `rock ${rockN} snow ${snowN}`);
+  assert.ok(highRock > lowSnow + 3, `snow line overlaps in height (${lowSnow.toFixed(1)} .. ${highRock.toFixed(1)}): jagged, not a flat ring`);
 });
 
 test("sky dome: r = 140, about 250 tris, dusk: horizon #687CA3, zenith #192542", () => {
@@ -99,6 +111,7 @@ test("sky dome: r = 140, about 250 tris, dusk: horizon #687CA3, zenith #192542",
 test("buffers: valid indices, unit normals, RGBA in 0..1, no NaN", () => {
   for (const [name, res] of Object.entries(all)) for (const [k, m] of bufs(res)) {
     const n = m.positions.length / 3;
+    if (name === "cliffs" || (name === "mountains" && k === "snow")) continue; // T92: no bluffs any more; the mountains are one buffer (rock + snow facets)
     assert.ok(n > 0, `${name}.${k} empty`);
     assert.equal(m.normals.length, m.positions.length);
     assert.equal(m.colors.length, n * 4);

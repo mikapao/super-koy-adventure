@@ -77,12 +77,12 @@ export function addTuft(g, x, y, z, rnd) {
 }
 
 // Everything: { rock, snow, tris, boulders, fences, tufts, items } for the bridge frame (bridgeAngle) and the clearing rect.
-export function groundGeometry({ bridgeAngle = Math.PI, clearing = null, riverX = 88 } = {}) {
+export function groundGeometry({ bridgeAngle = Math.PI, clearing = null, riverX = 133 } = {}) {
   const rock = newBuf(), snow = newBuf(), rnd = rng(SEED + 301);
   const items = { boulders: [], fences: [], tufts: [] };
   // -- river boulders on both banks (never within 9 m of the bridge line) --
   for (const side of [-1, 1]) {
-    for (let x = -riverX + rnd() * 3; x < riverX; x += 4 + 3 * rnd()) {
+    for (let x = -riverX + rnd() * 3; x < riverX; x += 5 + 4 * rnd()) {
       if (Math.abs(x) < 9) continue;
       const half = riverHalf(x), z = riverZ(x) + side * (half + 1.0 + 1.4 * rnd());
       const r = 0.35 + 0.5 * rnd() * rnd() + 0.2 * rnd(), h = 0.35 + 0.25 * rnd(); // top <= -0.25 + 0.6 = 0.35

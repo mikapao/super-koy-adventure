@@ -13,42 +13,47 @@ const bufOk = (g) => {
 };
 const angDist = (a, b) => Math.abs((((a - b) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
 
-test("tree: about 100..200 triangles, valid buffers, a few metres tall", () => {
+test("tree (T92): lean 6-sided, 70..130 triangles, valid buffers, a few metres tall", () => {
   const t = treeGeometry();
-  assert.ok(t.tris >= 100 && t.tris <= 200, `tris ${t.tris}`);
+  assert.ok(t.tris >= 70 && t.tris <= 130, `tris ${t.tris}`);
   bufOk(t.opaque); bufOk(t.snow);
   assert.ok(t.snow.indices.length > 0 && t.opaque.indices.length > 0);
   const maxY = Math.max(...t.opaque.positions.filter((_, i) => i % 3 === 1));
   assert.ok(maxY > 3.5 && maxY < 5.5, `height ${maxY}`);
 });
 
-test("pines: 18..22 on the wall (r 32.5..34) and 45..55 outside (r 38..85); deterministic", () => {
+test("pines (T92): huggers 28..32 at r 32.6..34.4, mid woods 50..55 at r 36..75, hillside 34..38 at r 75..105; deterministic; about 117 without the clearing ring (see bridge.test.mjs)", () => {
   const a = pinePlacements(), b = pinePlacements();
   assert.deepEqual(a, b);
-  const per = a.filter((p) => p.ring === "perimeter"), out = a.filter((p) => p.ring === "outer");
-  assert.ok(per.length >= 18 && per.length <= 22, `perimeter ${per.length}`);
-  assert.ok(out.length >= 45 && out.length <= 55, `outer ${out.length}`);
-  for (const p of per) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 32.5 && r <= 34, `r ${r}`); }
-  for (const p of out) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 38 && r <= 85, `r ${r}`); }
+  const per = a.filter((p) => p.ring === "perimeter"), mid = a.filter((p) => p.ring === "mid"), hill = a.filter((p) => p.ring === "hill");
+  assert.ok(per.length >= 28 && per.length <= 32, `perimeter ${per.length}`);
+  assert.ok(mid.length >= 50 && mid.length <= 55, `mid ${mid.length}`);
+  assert.ok(hill.length >= 34 && hill.length <= 38, `hill ${hill.length}`);
+  for (const p of per) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 32.5 && r <= 34.5, `r ${r}`); }
+  for (const p of mid) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 36 && r <= 75, `r ${r}`); assert.ok(p.scale >= 0.85 && p.scale <= 1.35 + 1e-9); }
+  for (const p of hill) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 75 && r <= 105, `r ${r}`); }
 });
 
-test("pines: never inside r 32, not in the river, the bridge approach or in front of the gate; seated on the terrain", () => {
-  for (const p of pinePlacements()) {
+test("pines: never inside r 32, not in the river channel, the bridge approach or the north gate; seated on the terrain", () => {
+  const spots = pinePlacements();
+  for (const p of spots) {
     const r = Math.hypot(p.x, p.z), ang = Math.atan2(p.x, p.z);
     assert.ok(r >= 32.5);
-    assert.ok(angDist(ang, Math.PI) > 0.12 && !(p.z < -26 && Math.abs(p.x) < 10), "bridge gap");
-    assert.ok(angDist(ang, 0) > 0.28 || r >= 60, "gate gap");
-    assert.ok(Math.abs(p.z - riverZ(p.x)) > riverHalf(p.x) + 3, "river");
+    const hug = p.ring === "perimeter";
+    assert.ok(angDist(ang, Math.PI) > (hug ? 12 : 6.8) * Math.PI / 180 && !(p.z < -26 && Math.abs(p.x) < 10), "bridge gap");
+    assert.ok(angDist(ang, 0) > (hug ? 10 : 16) * Math.PI / 180 || r >= 60, "gate gap");
+    assert.ok(Math.abs(p.z - riverZ(p.x)) > Math.max(5.5, riverHalf(x0(p)) + 3), "river channel +-5.5 m");
     assert.ok(Math.abs(p.y - (terrainHeight(p.x, p.z) - 0.1)) < 1e-9);
   }
 });
+const x0 = (p) => p.x;
 
-test("pines: all merged, two buffers, about 12k triangles or less", () => {
+test("pines: all merged, two buffers, about 11k triangles", () => {
   const all = allPinesGeometry();
   bufOk(all.opaque); bufOk(all.snow);
   assert.equal(all.tris, (all.opaque.indices.length + all.snow.indices.length) / 3);
   assert.ok(all.tris <= 15000, `pine tris ${all.tris}`);
-  assert.ok(all.count >= 63 && all.count <= 77);
+  assert.ok(all.count >= 115 && all.count <= 123, `count ${all.count}`);
 });
 
 test("palisade: pointed stakes 1.8..2.4 m, open at the bridge and the gate, stays outside r 30, valid buffers", () => {

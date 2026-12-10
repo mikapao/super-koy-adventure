@@ -12,6 +12,11 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { seeThrough, shadowReceiver } from "../pieces.js";
 import { houseGeometry } from "./houseGeo.js";
 
+// T92: the cabin / hall roof snow is modelled white (#F4F9FF); at dusk it is dusk blue-white (#B8CBE6 lit), so its vertex colours are scaled by
+// #B8CBE6 / #F4F9FF when a mesh is built (the geometry and its tests stay as they were).
+export const DUSK_SNOW = [0.75, 0.82, 0.9];
+export const duskSnow = (colors) => { const o = new Array(colors.length); for (let i = 0; i < colors.length; i += 4) { o[i] = colors[i] * DUSK_SNOW[0]; o[i + 1] = colors[i + 1] * DUSK_SNOW[1]; o[i + 2] = colors[i + 2] * DUSK_SNOW[2]; o[i + 3] = colors[i + 3]; } return o; };
+
 export function createVillageMaterials(scene) {
   const make = (name, diffuse, emissive) => {
     const m = new StandardMaterial(name, scene);
@@ -46,7 +51,8 @@ export function buildHouses(scene, mats, placements, { parent = null, name = "vi
         const nx = m.normals[i], nz = m.normals[i + 2];
         a.normals.push(nx * c + nz * s, m.normals[i + 1], -nx * s + nz * c);
       }
-      for (let i = 0; i < m.colors.length; i++) a.colors.push(m.colors[i]);
+      const cols = key === "snow" ? duskSnow(m.colors) : m.colors;
+      for (let i = 0; i < cols.length; i++) a.colors.push(cols[i]);
       for (let i = 0; i < m.indices.length; i++) a.indices.push(m.indices[i] + k0);
     }
     tris += g.tris;

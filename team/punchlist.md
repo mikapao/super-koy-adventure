@@ -36,3 +36,7 @@ Open items parked by the owner, to pick up later. Newest first.
 ## Village V4.1 (T90)
 - [ ] Shadows: the 28 casters are Mikoy's parts; village buildings cast none. Owner to decide (proxy / building shadows).
 - [ ] Hearth chimney a plain stone block; fire-pit ring collider square; hero peak less sharp than the art.
+
+## Village dusk (T91-T92)
+- [ ] Forest sparser than `team/art/village-dusk-ref.jpg` south of the river; river slightly saturated; glow pools faceted.
+- [ ] V4.2 done: owner phone check (fps; 57.8k mesh / 63.5k active tris, 75 draw calls on High).

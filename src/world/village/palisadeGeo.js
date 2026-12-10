@@ -6,7 +6,7 @@ import { SEED, rng, hex } from "./terrainGeo.js";
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
 export const GAP = 0.13; // half width (radians) of the bridge and gate openings (about 4.2 m each side)
-export const TIMBER = ["#7a5c40", "#6e5238", "#85674a", "#5f4731"], STONE = ["#7a7f8a", "#6D7480", "#868b96"], SNOW = "#F4F9FF", CURB = "#7A828C";
+export const TIMBER = ["#7a5c40", "#6e5238", "#85674a", "#5f4731"], STONE = ["#7a7f8a", "#6D7480", "#868b96"], SNOW = "#B8CBE6", CURB = "#7A828C";
 
 function tri(g, p0, p1, p2, col, hint) { // flat triangle, normal toward hint, left-handed front-face order (as terrainGeo.js)
   const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];

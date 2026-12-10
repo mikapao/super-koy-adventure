@@ -9,7 +9,7 @@ import { glowAt, applyGlow } from "./glow.js"; // T91: warm light pools
 
 export const COL = {
   stone: "#8F8D96", stoneDark: "#6C6A76", stoneLight: "#A6A4AC", wood: "#7B5535", woodDark: "#55391F", woodLight: "#A87A4C",
-  roof: "#5B4234", snow: "#F4F9FF", iron: "#3A3842", water: "#3E6E7C", glow: "#FFD27A", ember: "#FFB347",
+  roof: "#5B4234", snow: "#B8CBE6", iron: "#3A3842", water: "#3E6E7C", glow: "#FFD27A", ember: "#FFB347",
   carrot: "#E8762C", coal: "#26262C", scarf: "#C8403C", path: "#968B82", snowGround: "#86A0C8",
 };
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];

@@ -4,6 +4,7 @@
 // once with the light plugin (seeThrough) at creation and never cloned; every mesh is built here, before warmShaders (main.js), so
 // nothing compiles during play. Each material is one merged mesh (flat shading and colours come from the vertices).
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { shadowReceiver } from "../pieces.js";
 import { createVillageMaterials, buildHouses } from "./houses.js";
@@ -52,7 +53,7 @@ export function addCylinder(g, { x, y, z, r, h }, side, top = side) {
 const COLORS = {
   hall: "#9fb4d8",
   step: "#cfd6e6", well: "#a9a4c8", hearth: "#6a5e78", deck: "#b0805a", rail: "#7d5638", wall: "#8a6a4a", palisade: "#9a7452",
-  bank: "#e4edf8", gate: "#9a96b8", gateDoor: "#6c4b3a", snowTop: "#ffffff", 
+  bank: "#e4edf8", gate: "#9a96b8", gateDoor: "#6c4b3a", snowTop: "#B8CBE6", 
 };
 
 function meshOf(scene, name, g, mat, receive = true) {
@@ -113,11 +114,14 @@ export function buildGreybox(scene, area) {
   const env = buildEnvironment(scene, vm, { bridgeAngle: bAngle, gateAngle: area.areaBounds.gateAngle, clearing: area.clearing, pools }); // T89: clearing = the walkable snow clearing (bridge frame); T86: snowfield + river + bluffs + mountains + sky dome (one sky material)
   const props = buildProps(scene, vm, area); // T88: arches, well, hearth, lamps, barrels, benches, firewood, signpost, snowmen + ground paths
   // T91 pass 2: no village shadows (the shadow-map smudges on the snow were dropped; Mikoy keeps her blob shadow and her own caster)
+  // T92: the sun gets a cool specular (#88B8E0) for the river glint; only the water material has a specular colour in the village. Restored on dispose.
+  const sun = scene.getLightByName("sun"), sunSpec = sun ? sun.specular.clone() : null;
+  if (sun) sun.specular = Color3.FromHexString("#88B8E0");
   const mats = [vm.opaque, vm.snow, vm.emissive, ...env.materials];
   meshes.push(...houses.meshes, ...hall.meshes, ...props.meshes, ...env.meshes);
   const tris = meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0);
   return {
     meshes, materials: mats, tris, env, props,
-    dispose() { meshes.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); },
+    dispose() { if (sun && sunSpec) sun.specular = sunSpec; meshes.forEach((m) => m.dispose()); mats.forEach((m) => m.dispose()); },
   };
 }

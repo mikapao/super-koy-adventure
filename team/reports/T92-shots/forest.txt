@@ -1,0 +1,28 @@
+{
+ "label": "forest",
+ "gfx": "high",
+ "loadMs": 8921,
+ "totalLinks": 43,
+ "linksUpToFirstFrame": 43,
+ "afterFirstFrame": 0,
+ "after": [],
+ "walked": 100,
+ "maxFrameGapMs": 533,
+ "gapsOver100": 41,
+ "frames": 47,
+ "samples": [
+  {
+   "at": 0,
+   "stats": "draw calls 103; meshes 76; triangles 42029; chunks 3/145 (built 3); decor 3D 9995 / ground 3706 tris; billboards 104; shadows high 1024: 30 casters, 3 receivers"
+  }
+ ],
+ "logs": [
+  "debug: [vite] connecting...",
+  "debug: [vite] connected.",
+  "log: BJS - [16:07:13]: Babylon.js v7.54.3 - WebGL2",
+  "log: [Super Koy] t=681ms start: loading",
+  "log: [Super Koy] shaders warmed: 3874 checks in 4544 ms",
+  "log: [Super Koy] t=8987ms start: ready",
+  "log: [Super Koy] t=9718ms start: fade in done"
+ ]
+}
