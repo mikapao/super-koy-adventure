@@ -50,7 +50,7 @@ const quad = (g, a, b, c, d, col, hint) => { tri(g, a, b, c, col, hint); tri(g, 
 
 // ---- the river ----
 // T90: z(x) = -40.2 + 4.8 sin(0.085 x) + 2.2 cos(0.19 x) (z(0) = -38), blended to the straight line z = -38 for |x| <= 8 so it crosses square under the bridge.
-export const RIVER_X = 135, RIVER_STEP = 3.375; // T101: 3.375 m steps = 80 strips (was 1.5 m, 180 strips: -1,200 tris, the smooth bends still read) // T92: the water runs across the whole valley, -135 to +135 m
+export const RIVER_X = 135, RIVER_STEP = 4.5; // T107: 4.5 m steps = 60 strips (T101: 3.375 m = 80 strips (was 1.5 m, 180 strips: -1,200 tris, the smooth bends still read) // T92: the water runs across the whole valley, -135 to +135 m
 export function riverZ(x) {
   const raw = -40.2 + 4.8 * Math.sin(x * 0.085) + 2.2 * Math.cos(x * 0.19);
   return -38 + (raw + 38) * smooth((Math.abs(x) - 8) / 8);
@@ -96,6 +96,12 @@ export function riverGeometry() {
 // ---- the corridor south of the landing and the height field ----
 // Terrain height at (x, z): flat (0) inside r = 34; outside it rises with seeded noise (0.5 .. 6.5 m, fully by r = 60), except along
 // the river (flat bank at -0.18 m, bed below the water) and the valley behind the landing at the south approach.
+// T107: the way from the north gate to the cave (world frame, the gate at angle 0 = straight north): z 34..70 and |x| <= 7 is level, blending
+// back to the hills by |x| 16 and z 82, so the path, the cave mouth and the walk have no slope (the cave outcrop stands on it).
+export const CAVE_T = 58; // the plane of the cave mouth (z); area.js areaBounds.cave.t
+export function corridorLevel(x, z) {
+  return (1 - smooth((Math.abs(x) - 7) / 9)) * (1 - smooth((z - 70) / 12)) * smooth((z - 30) / 4);
+}
 export function terrainHeight(x, z) {
   const r = Math.hypot(x, z);
   const zr = riverZ(x), half = riverHalf(x), st = riverStrength(x);
@@ -104,7 +110,7 @@ export function terrainHeight(x, z) {
   const n = noise2(x * 0.045, z * 0.045) * 0.7 + noise2(x * 0.13 + 40, z * 0.13 + 17) * 0.3;
   const nearRiver = 1 - st * (1 - smooth((d - half - 2) / 8)); // 0 beside the river .. 1 away from it
   const valley = Math.max(smooth((Math.abs(x) - 9) / 14), smooth((-z - 78) / 30), z > -44 ? 1 : 0); // the approach south of the river stays flat
-  const base = ramp * (0.5 + 6 * Math.min(1, n * 1.15)) * nearRiver * valley;
+  const base = ramp * (0.5 + 6 * Math.min(1, n * 1.15)) * nearRiver * valley * (1 - corridorLevel(x, z)); // T107: level along the way to the cave
   const carve = smooth((r - 33) / 2.5) * st;
   const bed = BED_Y + (BANK_Y - BED_Y) * smooth((d - (half - 1.2)) / 2.4);
   const w = 1 - smooth((d - half - 1.5) / 2.0); // how much the river shapes the ground here

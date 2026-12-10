@@ -98,7 +98,7 @@ export function palisadeGeometry({ R = 32, bridgeAngle = Math.PI, gateAngle = 0 
     if (!open(a0) && !open(a)) for (const y of [0.7, 1.45]) block(wood, am, rr - 0.3, (a - a0) * rr, 0.12, 0.16, shade(col, 0.7), y);
   }
   // -- low stone wall sections along the outside foot (about 6 sections of 5..8 blocks) --
-  const sections = 9;
+  const sections = 5; // T107: 5 (was 9): the cave took the triangles; the wall foot is behind the stakes from the camera
   for (let s = 0; s < sections; s++) {
     const a0 = ((s + 0.15 + 0.5 * rnd()) / sections) * Math.PI * 2, cnt = 5 + Math.floor(rnd() * 4);
     for (let i = 0; i < cnt; i++) {

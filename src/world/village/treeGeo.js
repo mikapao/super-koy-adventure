@@ -5,6 +5,9 @@
 // { opaque, snow } buffers (opaque = trunk + needles, snow = the caps) so the whole forest is two draw calls.
 import { SEED, rng, hex, terrainHeight, riverZ, riverHalf, BLUFFS } from "./terrainGeo.js";
 
+// T107: the pines either side of the way from the north gate to the cave: [lateral, along] in the gate frame (the way runs level, 3 m wide)
+export const CAVE_PINES = [[-7.5, 37.5], [7.8, 41], [-8.2, 46], [8.4, 50], [-12.5, 56], [12.5, 57]];
+
 export const PINE = { dark: "#2E4F4F", snow: "#B8CBE6", trunk: "#5a4030" }; // T92: the caps are dusk blue-white (#B8CBE6), not glowing white
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), 1];
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
@@ -133,8 +136,8 @@ export const nearClearing = (x, z, clearing, bridgeAngle, margin) => {
 };
 
 // T94: the hillside keeps its 27 nearest pines (was 35): the 8 farthest were dropped (about 800 tris) to pay for the snow mounds
-const HILL_PINES = 6; // T101: 6 (T96: 8; T94: 27; 35 before): the far hillside is thinned again to pay for the quest trees (460 tris)
-const MID_PINES = 18; // T96: 18 mid-valley pines (was 51)
+const HILL_PINES = 2; // T107: 2 (T101: 6 (T96: 8; T94: 27; 35 before): the far hillside is thinned again to pay for the quest trees (460 tris)
+const MID_PINES = 13; // T107: 13 (T96: 18; was 51): the cave and its path took the triangles
 export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing = null } = {}) {
   const rnd = rng(SEED + 41), out = [];
   const opt = { gateAngle, bridgeAngle };
@@ -185,6 +188,11 @@ export function pinePlacements({ gateAngle = 0, bridgeAngle = Math.PI, clearing 
   const hills = out.filter((p) => p.ring === "hill").sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z)).slice(0, 35 - HILL_PINES);
   const kept = out.filter((p) => !hills.includes(p));
   kept.push(...ring);
+  const gc = Math.cos(gateAngle), gs = Math.sin(gateAngle), cr = rng(SEED + 1071);
+  for (const [lat, t] of CAVE_PINES) { // T107
+    const x = lat * gc + t * gs, z = -lat * gs + t * gc;
+    kept.push({ x, z, y: terrainHeight(x, z) - 0.1, scale: 0.95 + 0.25 * cr(), turn: cr() * Math.PI, ring: "cave" });
+  }
   return kept;
 }
 

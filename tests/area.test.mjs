@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assembleArea, areaProblems, clampToArea, inGateway, polyDist, rectPoly, pointPolyDist } from "../src/world/area.js";
+import { assembleArea, areaProblems, clampToArea, inGateway, inCave, caveDestination, polyDist, rectPoly, pointPolyDist } from "../src/world/area.js";
 import { createWorld } from "../src/world/collision.js";
 import { assembleStage } from "../src/world/assemble.js";
 import { closestOnRail } from "../src/logic/rail.js";
@@ -219,7 +219,7 @@ test("T100 gate open: she walks through the arch between the pillars, not throug
   const pos = { x: 0, y: 0, z: 28 };
   for (let i = 0; i < 400; i++) { world.move(pos, 0, -1, 4, 0.02); clampToArea(pos, bounds, PR); }
   assert.ok(pos.z > 33.2, `walked through the doorway to z ${pos.z}`);
-  assert.ok(pos.z <= 32 + 2.2 - PR + 1e-6, `stops at the end of the arch region (${pos.z})`);
+  assert.ok(pos.z <= bounds.cave.t + 2 - PR + 1e-6, `stops at the end of the cave corridor (${pos.z})`); // T107: the gate region continues to the cave
   assert.ok(Math.abs(pos.y) < 0.05, `stays on the ground under the arch (y ${pos.y})`);
   assert.equal(inGateway(pos, bounds), true);
   // beside the arch (outside the pillars) she is pushed back to the circle
@@ -349,4 +349,56 @@ test("mounds (T94): every path is still walkable end to end with the mounds in p
     for (let i = 0; i < 600; i++) { const dx = tx - pos.x, dz = tz - pos.z, l = Math.hypot(dx, dz); if (l < 0.3) break; world.move(pos, (dx / l) * 4, -1, (dz / l) * 4, 0.02); }
     assert.ok(Math.hypot(tx - pos.x, tz - pos.z) < 0.8, `stuck at ${pos.x.toFixed(2)},${pos.z.toFixed(2)} on the way to ${tx},${tz}`);
   }
+});
+
+// ---- T107: the way from the north gate to the cave ----
+const wayWorld = (open) => createWorld({ player: cfg.player, pieces: open ? area.pieces.filter((q) => q.tag !== "gate-door") : area.pieces });
+const walkNorth = (world, bounds, x0, z0, steps = 1500) => {
+  const pos = { x: x0, y: 0, z: z0 }, ys = [0];
+  for (let i = 0; i < steps; i++) { world.move(pos, 0, -1, 4, 0.02); clampToArea(pos, bounds, PR); ys.push(pos.y); }
+  return { pos, ys };
+};
+test("T107 cave: the mouth stands 26 m beyond the village edge, straight north of the gate", () => {
+  const c = area.areaBounds.cave;
+  assert.equal(c.t, 58);
+  assert.ok(c.trigger > c.t && c.trigger < c.t + 1.5);
+  assert.ok(area.areaBounds.gateRect.t1 >= c.trigger + 1, "the corridor reaches past the trigger line");
+});
+test("T107 corridor closed: before the gate opens she stays in the circle and never reaches the cave", () => {
+  const b = { ...area.areaBounds, gateOpen: false };
+  const { pos } = walkNorth(wayWorld(false), b, 0, 28);
+  assert.ok(Math.hypot(pos.x, pos.z) <= 32 - PR + 1e-6, `stopped at ${pos.z}`);
+  assert.equal(inCave({ x: 0, y: 0, z: 59 }, b), false, "closed gate: never in the cave");
+  const far = { x: 0, z: 50 };
+  assert.equal(clampToArea(far, b, PR), true);
+  assert.ok(Math.hypot(far.x, far.z) <= 32 + 1e-6);
+});
+test("T107 corridor open: from under the gate she walks level (no step > 0.15 m) along the path into the cave mouth", () => {
+  const b = { ...area.areaBounds, gateOpen: true };
+  const { pos, ys } = walkNorth(wayWorld(true), b, 0, 28);
+  assert.ok(pos.z > b.cave.trigger, `reached z ${pos.z}`);
+  assert.ok(Math.abs(pos.x) < 0.01, "straight north");
+  let worst = 0;
+  for (let i = 1; i < ys.length; i++) worst = Math.max(worst, Math.abs(ys[i] - ys[i - 1]));
+  assert.ok(worst <= 0.15, `largest height step ${worst}`);
+  assert.ok(ys.every((y) => Math.abs(y) < 0.05), "level ground");
+  assert.equal(inCave(pos, b), true);
+  // the corridor walls: beside the path she is pushed back in, never off the way
+  for (const z of [38, 46, 54]) { const q = { x: 4, z }; assert.equal(clampToArea(q, b, PR), true); assert.ok(Math.abs(q.x) <= 2.1 - PR + 1e-6, `x ${q.x}`); }
+  // not through the gate sides, and the path is walkable all the way between the pillars and the mouth
+  for (let z = 33; z <= 59; z += 0.5) assert.ok(wayWorld(true).groundHeight(0, z, 1) <= 0.05 && wayWorld(true).groundHeight(0, z, 1) >= -0.05, `ground at z ${z}`);
+});
+test("T107 cave trigger: only inside the mouth, past the trigger line and between the walls", () => {
+  const b = { ...area.areaBounds, gateOpen: true };
+  assert.equal(inCave({ x: 0, y: 0, z: 40 }, b), false);
+  assert.equal(inCave({ x: 0, y: 0, z: b.cave.t - 0.5 }, b), false);
+  assert.equal(inCave({ x: 0, y: 0, z: b.cave.trigger + 0.1 }, b), true);
+  assert.equal(inCave({ x: 3, y: 0, z: b.cave.trigger + 0.1 }, b), false);
+  assert.equal(inGateway({ x: 0, y: 0, z: 33.6 }, b), true, "the arch itself is still a gateway but no longer the trigger");
+});
+test("T107 stage switch decision: the real map (file + flag) goes to Snow Mountain, otherwise coming soon", () => {
+  assert.equal(caveDestination(true, true), "snow");
+  assert.equal(caveDestination(true, false), "soon");
+  assert.equal(caveDestination(false, true), "soon");
+  assert.equal(caveDestination(undefined, undefined), "soon");
 });

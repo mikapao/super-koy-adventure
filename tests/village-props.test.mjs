@@ -7,6 +7,7 @@ import { assembleArea, rectPoly, pointPolyDist } from "../src/world/area.js";
 import { areaGlowPools } from "../src/world/village/glow.js";
 import { areaPropsGeometry, areaPaths, PLAZA_RING, propsGeometry, newAcc, addLamp, addBarrel, addBench, addFirewood, addSnowman, addSignpost, addWell, addHearth, addBridgeArch, addGateArch, trisOf } from "../src/world/village/propsGeo.js";
 import { treeGeometry } from "../src/world/village/treeGeo.js";
+import { areaPropsWithCave, caveGeometry, MOUTH } from "../src/world/village/caveGeo.js"; // T107
 
 const json = JSON.parse(readFileSync(new URL("../public/stages/village.json", import.meta.url), "utf8"));
 const area = assembleArea(json);
@@ -119,6 +120,32 @@ test("budget: the whole village (terrain, trees, palisade, props) stays under 74
   const pal = palisadeGeometry({ R: 32, bridgeAngle: area.areaBounds.angle, gateAngle: area.areaBounds.gateAngle });
   const houses = area.buildings.filter((b) => b.kind === "house").reduce((n, b) => n + houseGeometry({ variant: b.id, w: b.w, d: b.d }).tris, 0);
   const total = terrainGeometry({ pools: areaGlowPools(area) }).tris + cliffGeometry().tris + mountainGeometry().tris + skyGeometry().tris + riverGeometry().tris
-    + allPinesGeometry({ bridgeAngle: area.areaBounds.angle, gateAngle: area.areaBounds.gateAngle }).tris + pal.tris + hallGeometry().tris + houses + geo.tris;
+    + allPinesGeometry({ bridgeAngle: area.areaBounds.angle, gateAngle: area.areaBounds.gateAngle }).tris + pal.tris + hallGeometry().tris + houses + areaPropsWithCave(area).tris; // T107: props + the cave and its path
   assert.ok(total <= 74000, `village ${total} tris`);
+});
+
+// ---- T107: the cave and the way to it ----
+test("cave: valid buffers merged into the shared groups, a small budget, dark mouth 3.5 x 3.6 m, no extra mesh groups", () => {
+  const cave = caveGeometry(area), merged = areaPropsWithCave(area);
+  for (const k of ["opaque", "snow", "emissive", "wood"]) validBuf(cave.acc[k]);
+  validBuf(cave.path.snow);
+  assert.ok(cave.tris > 300 && cave.tris <= 1000, `cave ${cave.tris} tris`);
+  assert.equal(merged.tris, geo.tris + cave.tris);
+  const xs = MOUTH.map((p) => p[0]), ys = MOUTH.map((p) => p[1]);
+  assert.ok(Math.max(...xs) - Math.min(...xs) >= 3.4 && Math.max(...xs) - Math.min(...xs) <= 3.7);
+  assert.ok(Math.max(...ys) >= 3.5 && Math.max(...ys) <= 3.7);
+  assert.deepEqual(Object.keys(merged.props).filter((k) => ["opaque", "snow", "emissive", "wood"].includes(k)).sort(), ["emissive", "opaque", "snow", "wood"]);
+  assert.deepEqual(caveGeometry(area).acc.opaque.positions, cave.acc.opaque.positions, "deterministic");
+});
+test("cave: no boulder or pine stands on the 3 m path (centre line x = 0, from the gate to the mouth)", async () => {
+  const cave = caveGeometry(area), { pinePlacements } = await import("../src/world/village/treeGeo.js");
+  for (const b of cave.items.boulders) assert.ok(Math.abs(b.x) - b.r * 1.25 >= 1.6, `boulder at ${b.x.toFixed(1)},${b.z.toFixed(1)} r ${b.r}`);
+  for (const p of pinePlacements()) if (p.z > 33 && Math.abs(p.x) < 14 && p.z < 70) assert.ok(Math.abs(p.x) >= 7.4, `pine at ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
+  const lowest = Math.min(...cave.path.snow.positions.filter((_, i) => i % 3 === 1));
+  assert.ok(lowest > 0 && Math.max(...cave.path.snow.positions.filter((_, i) => i % 3 === 0).map(Math.abs)) <= 1.9, "the path ribbon is 3 m wide, just above the level ground");
+});
+test("terrain: level along the way to the cave (z 34..70, |x| <= 7) and unchanged beside the village", async () => {
+  const { terrainHeight } = await import("../src/world/village/terrainGeo.js");
+  for (let z = 30; z <= 70; z += 2) for (let x = -7; x <= 7; x += 1.75) assert.ok(Math.abs(terrainHeight(x, z)) < 0.02, `height at ${x},${z}: ${terrainHeight(x, z)}`);
+  assert.ok(terrainHeight(40, 40) > 0.3, "the hills are still there");
 });

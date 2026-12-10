@@ -271,3 +271,6 @@
   #ui .memory .mc-pot { font-size: 56px; }
   #ui .memory .mc-done-text { font-size: 24px; }
 }
+
+/* T107: the stage clear menu's line when Snow Mountain is not built yet (entering the cave) */
+.screen.clear .clear-soon { margin: 0; font-size: 28px; font-weight: bold; text-align: center; color: var(--ui-stage, #cd0076); }

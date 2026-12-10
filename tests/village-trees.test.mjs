@@ -27,8 +27,8 @@ test("pines (T96): huggers 28..32 at r 32.6..34.4, mid woods 16..20 at r 36..75,
   assert.deepEqual(a, b);
   const per = a.filter((p) => p.ring === "perimeter"), mid = a.filter((p) => p.ring === "mid"), hill = a.filter((p) => p.ring === "hill");
   assert.ok(per.length >= 28 && per.length <= 32, `perimeter ${per.length}`);
-  assert.ok(mid.length >= 16 && mid.length <= 20, `mid ${mid.length}`);
-  assert.ok(hill.length >= 6 && hill.length <= 10, `hill ${hill.length}`);
+  assert.ok(mid.length >= 8 && mid.length <= 20, `mid ${mid.length}`); // T107: 13 (thinned for the cave)
+  assert.ok(hill.length >= 2 && hill.length <= 10, `hill ${hill.length}`); // T107: 2
   for (const p of per) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 32.5 && r <= 34.5, `r ${r}`); }
   for (const p of mid) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 36 && r <= 75, `r ${r}`); assert.ok(p.scale >= 0.85 && p.scale <= 1.35 + 1e-9); }
   for (const p of hill) { const r = Math.hypot(p.x, p.z); assert.ok(r >= 75 && r <= 105, `r ${r}`); }
@@ -40,6 +40,7 @@ test("pines: never inside r 32, not in the river channel, the bridge approach or
     const r = Math.hypot(p.x, p.z), ang = Math.atan2(p.x, p.z);
     assert.ok(r >= 32.5);
     const hug = p.ring === "perimeter";
+    if (p.ring === "cave") { assert.ok(Math.abs(p.x) >= 7.4 && p.z > 36, "T107: the cave pines stand beside the way, 7 m+ from the path"); continue; }
     assert.ok(angDist(ang, Math.PI) > (hug ? 12 : 6.8) * Math.PI / 180 && !(p.z < -26 && Math.abs(p.x) < 10), "bridge gap");
     assert.ok(angDist(ang, 0) > (hug ? 10 : 16) * Math.PI / 180 || r >= 60, "gate gap");
     assert.ok(Math.abs(p.z - riverZ(p.x)) > Math.max(5.5, riverHalf(x0(p)) + 3), "river channel +-5.5 m");
@@ -53,7 +54,7 @@ test("pines: all merged, two buffers, about 4k triangles (T96)", () => {
   bufOk(all.opaque); bufOk(all.snow);
   assert.equal(all.tris, (all.opaque.indices.length + all.snow.indices.length) / 3);
   assert.ok(all.tris <= 7000, `pine tris ${all.tris}`);
-  assert.ok(all.count >= 52 && all.count <= 58, `count ${all.count}`);
+  assert.ok(all.count >= 48 && all.count <= 58, `count ${all.count}`); // T107: 30 + 13 + 2 + 6 cave pines
 });
 
 test("palisade: pointed stakes 1.8..2.4 m, open at the bridge and the gate, stays outside r 30, valid buffers", () => {

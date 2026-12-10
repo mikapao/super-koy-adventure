@@ -21,7 +21,7 @@ export const newAcc = () => ({ opaque: newBuf(), snow: newBuf(), emissive: newBu
 export const trisOf = (a) => (a.opaque.indices.length + a.snow.indices.length + a.emissive.indices.length + a.wood.indices.length) / 3;
 
 // One flat triangle, its normal toward `hint` (Babylon is left-handed: front faces go out as p0, p2, p1, as in terrainGeo.js).
-function tri(g, p0, p1, p2, col, hint) {
+export function tri(g, p0, p1, p2, col, hint) {
   const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
   let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
   const len = Math.hypot(n[0], n[1], n[2]);
@@ -86,7 +86,7 @@ export function sphere(cx, cy, cz, r, seg = 8, stk = 4, sy = 1) {
 }
 
 // A placing context: put(key, solid, col, { top, cap }) adds a solid to acc[key] at the prop's frame.
-function ctxFor(acc, { x = 0, z = 0, yaw = 0, y = 0, scale = 1 } = {}) { // T90: scale = the prop's size factor (well, hearth 1.15)
+export function ctxFor(acc, { x = 0, z = 0, yaw = 0, y = 0, scale = 1 } = {}) { // T90: scale = the prop's size factor (well, hearth 1.15)
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const P = (p) => [x + (p[0] * c + p[2] * s) * scale, y + p[1] * scale, z + (-p[0] * s + p[2] * c) * scale];
   return {

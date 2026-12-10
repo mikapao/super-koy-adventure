@@ -40,7 +40,7 @@ import { createFader } from "./ui/fade.js";
 import { createStory, loadStory } from "./ui/story.js";
 import { createVillagers } from "./world/village/villagers.js"; // T96: the walking villagers
 import { setGateDoors } from "./world/village/gateDoors.js"; // T100: the north gate swings open
-import { inGateway, woodTreePiece } from "./world/area.js";
+import { inCave, caveDestination, woodTreePiece } from "./world/area.js";
 import { woodTreeSpots, createWoodRun, hitTree, stepWood, collectBundles, solidTrees, barTrees, treeFrac } from "./logic/woodQuest.js"; // T101: the woodcutter's trees
 import { buildWoodTrees } from "./world/village/woodTrees.js";
 import { createWorld } from "./world/collision.js";
@@ -1219,16 +1219,18 @@ async function boot() {
     gateDoorT = target > gateDoorT ? Math.min(target, gateDoorT + dt / 1.6) : Math.max(target, gateDoorT - dt / 1.6);
     setGateDoors(scene, gateDoorT);
   }
-  // T100: she walked into the open arch: Snow Mountain's map is unlocked and the stage clear menu shows (no Next while the map is not built).
-  function enterNorthGate() {
+  // T107: she walked into the cave mouth beyond the open north gate (T100 had the gate itself as the trigger): the Snow Mountain map is unlocked,
+  // then the real Snow Mountain loads if its stage file exists, else the stage clear menu shows with the coming-soon line (no Next).
+  function enterCave() {
     gateWalked = true;
     setSnowMapUnlocked(progress, true);
     sparkles.burst(pos.x, pos.y + 1.2, pos.z, 18);
     sfx.checkpoint();
+    gateUi(false);
+    if (caveDestination(progress.snowMapUnlocked, snowFile) === "snow") { setState("paused"); startStage("snow"); return; }
     music.fadeOut(1.2);
     setState("clear");
-    gateUi(false);
-    showClear(stage.id, 0, 0, true);
+    showClear(stage.id, 0, 0, true, true);
   }
   // T100 dev panel: quest actions ("start", a quest id, "all", "reset"). Returns a short status text for the panel.
   function devQuest(action) {
@@ -1326,8 +1328,8 @@ async function boot() {
 
   // T59: the outro scenes (if any) play before the stage-clear screen: fade to black -> scenes -> clear screen -> fade in.
   // T71/T76: fromBoss: the scenes were already played after the fight: fade to black, clear screen, fade in.
-  async function showClear(id, found, total, fromBoss = false) {
-    const reveal = () => { sfx.clear(); clearScreen.show({ hasNext: !!nextStage(id), gemsFound: found, gemsTotal: total }); };
+  async function showClear(id, found, total, fromBoss = false, soon = false) {
+    const reveal = () => { sfx.clear(); clearScreen.show({ hasNext: !!nextStage(id) && !soon, gemsFound: found, gemsTotal: total, soon }); }; // T107: soon = the Snow Mountain coming-soon line
     busy = true;
     let script = null;
     if (!devOpts.skipStory && !fromBoss) { // T66 dev: Skip story
@@ -1363,9 +1365,9 @@ async function boot() {
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
     else if (!updateGate(dt) && !updateTalk() && !updateFish()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") updateWood(dt); // T101
-    if (stage.kind === "area") { // T100: the north gate swings open; walking into the open arch unlocks the Snow Mountain map
+    if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);
-      if (gateOpenNow && !gateWalked && !busy && talkIdx < 0 && inGateway(pos, stage.areaBounds)) { enterNorthGate(); return; }
+      if (gateOpenNow && !gateWalked && !busy && talkIdx < 0 && inCave(pos, stage.areaBounds)) { enterCave(); return; }
     }
     if (villagers) villagers.update(dt, { player: pos, talkIndex: talkIdx, pr: P.radius });
     updateQuestMarks(); // T105

@@ -13,6 +13,7 @@
 import { hallColliders } from "./village/hallGeo.js"; // T85: the hall's collision boxes come from its model (pure)
 import { deckY } from "./village/bridgeGeo.js"; // T89: the arch of the bridge deck (pure)
 import { areaPaths } from "./village/propsGeo.js"; // T94: the mounds keep off the painted paths (pure)
+import { CAVE_T } from "./village/terrainGeo.js"; // T107: where the cave mouth stands (north of the gate)
 const DEG = Math.PI / 180;
 const BUILDING_CLEARANCE = 3.0;
 const PROP_CLEARANCE = 1.5;
@@ -130,6 +131,11 @@ export function assembleArea(json) {
   // only collision that closes the way; main.js rebuilds the world without it when the gate opens.
   const gateHalf = 2.1; // the opening between the pillars' inner faces
   { const p = gf.at(0, gt + 1.35); pieces.push({ type: "obox", x: p.x, z: p.z, w: gateHalf * 2, d: 2.5, y: -0.15, h: 0.3, yaw: gAngle, tag: "pass-floor" }); }
+  // T107: beyond the gate the trodden way runs straight north to the cave (the terrain is level there, terrainGeo.js corridorLevel): invisible
+  // ground along it, the clamp region (gateRect, see below) ends 2 m past the mouth, and walking in past the mouth (t >= mouth + 0.5) is the
+  // trigger (inCave). The cave itself (rock, dark mouth, frame, lanterns) is drawn by village/caveGeo.js and has no collision: the corridor walls are the clamp.
+  const caveT = num(a.cave && a.cave.t, CAVE_T), caveEnd = caveT + 2.0;
+  { const t0 = gt + 2.4, p = gf.at(0, (t0 + caveEnd) / 2); pieces.push({ type: "obox", x: p.x, z: p.z, w: gateHalf * 2 + 0.4, d: caveEnd - t0, y: -0.15, h: 0.3, yaw: gAngle, tag: "pass-floor" }); }
 
   // T88: the entrance arch over the bridge mouth (village end of the deck, t = R - 1): its two posts stand outside the 4 m deck
   const archT = R - 1, archHalf = 2.65;
@@ -214,7 +220,8 @@ export function assembleArea(json) {
     radius: R,
     angle: bAngle, gateAngle: gAngle,
     gateOpen: false, // T100: true = the clamp also lets her through the arch (gateRect)
-    gateRect: { name: "gate", angle: gAngle, lat0: -gateHalf, lat1: gateHalf, t0: R - 3, t1: gt + 1.8, open0: true },
+    gateRect: { name: "gate", angle: gAngle, lat0: -gateHalf, lat1: gateHalf, t0: R - 3, t1: caveEnd, open0: true }, // T107: the open gate continues as the corridor to the cave
+    cave: { t: caveT, trigger: caveT + 0.5 }, // T107: the mouth plane and the line she crosses to go in
     rects: [
       // the bridge corridor reaches into the circle and into the landing (open ends: no shrink, the neighbours cover them)
       { name: "bridge", lat0: -bWidth / 2, lat1: bWidth / 2, t0: tNear - 3, t1: tFar + 1, open0: true, open1: true },
@@ -363,3 +370,15 @@ export function inGateway(pos, bounds) {
   const a = bounds.gateAngle, t = pos.x * Math.sin(a) + pos.z * Math.cos(a), lat = pos.x * Math.cos(a) - pos.z * Math.sin(a);
   return t >= bounds.radius + 1.5 && Math.abs(lat) < bounds.gateRect.lat1 - 0.1;
 }
+
+// T107: true while she stands inside the cave mouth of the open gate's way (feet centre past the mouth plane by 0.5 m, between the corridor walls).
+// This, not the gate, is what switches to Snow Mountain. Always false while the gate is closed.
+export function inCave(pos, bounds) {
+  if (!bounds.gateOpen || !bounds.gateRect || !bounds.cave) return false;
+  const a = bounds.gateAngle, t = pos.x * Math.sin(a) + pos.z * Math.cos(a), lat = pos.x * Math.cos(a) - pos.z * Math.sin(a);
+  return t >= bounds.cave.trigger && Math.abs(lat) < bounds.gateRect.lat1;
+}
+
+// T107: what entering the cave does: "snow" = fade out and load the real Snow Mountain (its stage file exists and the map flag is set), else
+// "soon" = the clear menu with the coming-soon line. `snowMapUnlocked` is the flag AFTER entering (entering sets it).
+export const caveDestination = (snowMapUnlocked, snowFileExists) => (snowMapUnlocked === true && snowFileExists === true ? "snow" : "soon");

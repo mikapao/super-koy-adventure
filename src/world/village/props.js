@@ -4,7 +4,7 @@
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { shadowReceiver } from "../pieces.js";
-import { areaPropsGeometry } from "./propsGeo.js";
+import { areaPropsWithCave as areaPropsGeometry } from "./caveGeo.js"; // T107: the props + the cave and its path
 import { areaGlowPools } from "./glow.js";
 
 function meshOf(scene, name, g, mat, { receive, track }) {
