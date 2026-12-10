@@ -15,6 +15,7 @@ import { createLoop } from "./core/loop.js";
 import { readInput, takeShootPress, takeInteractPress, takeCamTurn, setInteractButton, setDirCapture, takeDirPresses, takeConfirmPress } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
+import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { areaCameraTarget, stepAreaYaw, AREA_CAMERA } from "./logic/camera.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
@@ -408,6 +409,7 @@ async function boot() {
   // fromBlack: the screen is already black (the ?stage= direct load), so skip the fade out.
   // checkpoint: 0-based index to start at (-1 = the stage start). endZone: start ~12 m before the goal (dev only).
   // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
+  let iceMap = null; // T109: surface lookup of the stage's ice ribbons (logic/ice.js), null when it has none
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged)
   let gemsGot = new Set(); // T80: indices of the gems collected this run
   async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false } = {}) {
@@ -447,6 +449,7 @@ async function boot() {
     clearScreen.hide();
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
+    iceMap = stage.kind === "area" ? null : createSurfaceMap(stage.pieces); // T109: slippery ice ribbons (null = none)
     areaYaw = { yaw: 0, target: 0 }; camTurnIn = 0; // T82: a stage starts looking north
     renderInfo.setStage(stage);
     cam.fov = (((stage.kind === "area" && stage.camera && stage.camera.fov) || (stage.kind === "area" ? AREA_CAMERA.fov : config.camera.fov)) * Math.PI) / 180; // T81: area stages have their own field of view
@@ -832,7 +835,7 @@ async function boot() {
     stage.world.update(gameTime, pos);
     const grounded = stage.world.groundedAt(pos);
     airTime = grounded ? 0 : airTime + dt;
-    const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded);
+    const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded, grounded && iceMap && iceMap.count ? iceMap.at(pos) : null); // T109: ice under the feet
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     if (villagers) pushOut(pos, P.radius, villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her
     if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing

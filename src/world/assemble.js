@@ -108,7 +108,7 @@ export function assembleStage(json) {
 // T56: gapRun `brooks` (stream crossings, decor only) are collected into the stage's `brooks` (absent when none); a
 // ribbon end cut at an angle (endCut) travels with the ribbon it is merged into.
 const PATROL_SECTIONS = new Set(["straight", "bend", "curve"]);
-const LOOK_KEYS = ["color", "role", "bridge", "clearing", "side"];
+const LOOK_KEYS = ["color", "role", "bridge", "clearing", "side", "surface"]; // T109: ice and snow ribbons never merge
 const sameLook = (a, b) => LOOK_KEYS.every((k) => a[k] === b[k]);
 const near = (a, b) => Math.abs(a - b) < 1e-4;
 

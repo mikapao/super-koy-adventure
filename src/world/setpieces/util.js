@@ -84,5 +84,6 @@ export function look(params, role) {
   const extra = {};
   if (params.color) extra.color = params.color;
   else if (role) extra.role = role;
+  if (params.ice) extra.surface = "ice"; // T109: a slippery ice floor (logic/ice.js; pieces.js draws it with the ice material)
   return extra;
 }

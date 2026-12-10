@@ -19,6 +19,7 @@ import { buildWoodTexture } from "./textures/wood.js";
 import { buildFoliageTexture } from "./textures/foliage.js";
 import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
 import { edgingGeometry, EDGING_COLORS } from "./decor/edging.js";
+import { buildIceLane } from "./village/rockTex.js";
 
 const matCache = new Map();
 export function flatMaterial(scene, hex) {
@@ -410,6 +411,27 @@ function texMaterial(scene, key, make, tint) {
 export const trailMaterial = (scene, theme, tint) => texMaterial(scene, "trail" + JSON.stringify(theme.trail || null), () => buildTrailTexture(theme.trail), tint);
 export const stoneMaterial = (scene, theme, tint) => texMaterial(scene, "stone" + JSON.stringify(theme.trail || null), () => buildStoneTexture(theme.trail), tint);
 
+// T109: the slippery ice lane (ribbons with surface "ice"): the painted ice texture on the trail UVs, a cool specular sheen (the stage lights it
+// through the sun's specular, see decorSnow.js), pulled a little toward the camera (zOffset) so where an ice ribbon overlaps its snow
+// neighbour (the assembler's 1 m join overlap) the ice wins. ONE shared material per scene, light plugin at creation; decorSnow.js warms it.
+export function iceMaterial(scene) {
+  const k = scene.uid + "ice-lane";
+  if (matCache.has(k)) return matCache.get(k);
+  const img = buildIceLane();
+  const tex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = Texture.CLAMP_ADDRESSMODE; tex.wrapV = Texture.WRAP_ADDRESSMODE; tex.anisotropicFilteringLevel = 4;
+  const m = new StandardMaterial("matIceLane", scene);
+  m.diffuseTexture = tex;
+  m.diffuseColor = Color3.White();
+  m.emissiveColor = new Color3(0.44, 0.46, 0.5);
+  m.specularColor = new Color3(0.9, 0.95, 1);
+  m.specularPower = 24;
+  m.zOffset = -2;
+  seeThrough(m);
+  matCache.set(k, m);
+  return m;
+}
+
 // Vertex-coloured, flat-shaded material for the path edging (colours and shading come from the vertices, as decor).
 // T53: they carry the shared wood texture too (logs, stumps, planks); everything else on them points at the texture's flat
 // mean block (decor/edging.js), and buildRibbonPart divides the vertex colours by the mean, so colours stay as designed.
@@ -458,7 +480,8 @@ export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
   const walkable = ctx.walkable || null, shade = ctx.shade || null;
   if (!part.bridge) {
     const g = trailGeometry(part, { walkable, shade });
-    if (g.indices.length) out.push(meshFrom(scene, `piece${index}`, g, trailMaterial(scene, theme, part.color), true));
+    const ice = !!(part.rb && part.rb.def && part.rb.def.surface === "ice"); // T109: slippery ice lane
+    if (g.indices.length) out.push(meshFrom(scene, `piece${index}`, g, ice ? iceMaterial(scene) : trailMaterial(scene, theme, part.color), true));
   }
   const saved = theme && theme.edging ? { ...EDGING_COLORS } : null; // T108: a theme may swap the edging palette while this part is built (synchronous)
   if (saved) Object.assign(EDGING_COLORS, theme.edging);

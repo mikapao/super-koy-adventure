@@ -1,4 +1,5 @@
 // Pure player movement logic. No Babylon imports.
+import { horizontalRate } from "./ice.js";
 // Axes: moveX is world x, moveY is world z (camera-relative input already resolved by the caller).
 
 export function createController(spec) {
@@ -18,7 +19,8 @@ function approach(v, target, rate) {
   return Math.max(v - rate, target);
 }
 
-export function step(state, input, dt, grounded) {
+// `surface` (T109, optional): "ice" = slippery floor under the feet (logic/ice.js); anything else is the normal floor.
+export function step(state, input, dt, grounded, surface = null) {
   const p = state.p;
 
   // Horizontal: accelerate toward target velocity, decelerate when no input.
@@ -27,7 +29,7 @@ export function step(state, input, dt, grounded) {
   if (len > 1) { mx /= len; mz /= len; }
   const speed = input.sprint ? p.sprintSpeed : p.walkSpeed;
   const tx = mx * speed, tz = mz * speed;
-  const rate = (len > 0 ? p.accel : p.decel) * dt;
+  const rate = horizontalRate(p, surface, len > 0, state.vx, state.vz, mx, mz) * dt;
   const dvx = tx - state.vx, dvz = tz - state.vz;
   const dist = Math.hypot(dvx, dvz);
   if (dist <= rate || dist === 0) {

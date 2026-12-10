@@ -11,9 +11,9 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
-import { seeThrough, warmSample } from "./pieces.js";
+import { seeThrough, warmSample, iceMaterial, shadowReceiver } from "./pieces.js";
 import { createVillageMaterials } from "./village/houses.js";
-import { buildPaintedRock } from "./village/rockTex.js";
+import { buildPaintedRock, buildIceSheet } from "./village/rockTex.js";
 import { snowDecorPlan, buildCell, CELL } from "./decorSnowPlan.js";
 
 const BUILD_R = 150, KEEP_R = 230; // metres from Mikoy: build inside, drop outside
@@ -40,10 +40,22 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
   rockMat.diffuseColor = Color3.White(); rockMat.emissiveColor = new Color3(0.4, 0.4, 0.44); rockMat.specularColor = Color3.Black();
   rockMat.diffuseTexture = tex;
   seeThrough(rockMat);
-  const mats = { opaque: vm.opaque, snow: vm.snow, rock: rockMat, wood: vm.wood };
+  // T109: the frozen lake (the ice sheet tiles over the plate) and the ice lane material (pieces.js, made here so it exists before the shader warm-up)
+  const sheet = buildIceSheet(), sheetTex = RawTexture.CreateRGBATexture(sheet.data, sheet.size, sheet.size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  sheetTex.name = "snowIceSheet"; sheetTex.wrapU = sheetTex.wrapV = Texture.WRAP_ADDRESSMODE; sheetTex.anisotropicFilteringLevel = 4;
+  const lakeMat = new StandardMaterial("matSnowLake", scene);
+  lakeMat.diffuseColor = Color3.White(); lakeMat.emissiveColor = new Color3(0.44, 0.46, 0.5); lakeMat.diffuseTexture = sheetTex;
+  lakeMat.specularColor = new Color3(0.9, 0.95, 1); lakeMat.specularPower = 24;
+  seeThrough(lakeMat);
+  const laneMat = iceMaterial(scene);
+  const sun = scene.getLightByName("sun"), sunSpec = sun ? sun.specular.clone() : null;
+  if (sun) sun.specular = Color3.FromHexString("#B8D4F5"); // a cool sheen on the ice (only the ice materials and the gems have a specular colour); restored on dispose
+  const mats = { opaque: vm.opaque, snow: vm.snow, rock: rockMat, wood: vm.wood, lake: lakeMat };
   // one hidden triangle per material so the shader warm-up compiles all four (cells far away are not built yet)
   const tinyBuf = () => ({ positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2], uvs: [0, 0, 1, 0, 0, 1] });
   for (const k of Object.keys(mats)) { const m = meshOf(scene, `snow-decor-warm-${k}`, tinyBuf(), mats[k]); m.setEnabled(false); warmSample(m); }
+  const laneWarm = meshOf(scene, "snow-decor-warm-lane", tinyBuf(), laneMat); // the trail-shaped ice ribbon parts (chunks) compile this variant
+  laneWarm.setEnabled(false); shadowReceiver(laneWarm); warmSample(laneWarm);
   const built = new Map(); // cell key -> { meshes, tris }
   const stats = { tris: 0 };
   function ensure(key) {
@@ -51,7 +63,7 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
     const cell = plan.cells.get(key);
     if (!cell) { built.set(key, { meshes: [], tris: 0 }); return; }
     const g = buildCell(cell), meshes = [];
-    for (const k of ["opaque", "snow", "rock", "wood"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood"));
+    for (const k of ["opaque", "snow", "rock", "wood", "lake"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood" || k === "lake"));
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
@@ -73,7 +85,8 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
       for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
       built.clear();
       for (const m of scene.meshes.filter((q) => q.name.startsWith("snow-decor-warm-"))) m.dispose();
-      rockMat.dispose(); tex.dispose();
+      rockMat.dispose(); tex.dispose(); lakeMat.dispose(); sheetTex.dispose();
+      if (sun && sunSpec) sun.specular = sunSpec;
       if (vm.wood.diffuseTexture) vm.wood.diffuseTexture.dispose();
       [vm.opaque, vm.snow, vm.wood, vm.emissive].forEach((m) => m.dispose());
     },
