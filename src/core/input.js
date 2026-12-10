@@ -14,12 +14,16 @@ export function takeInteractPress() { const p = interactLatched; interactLatched
 // T102: while the fishing minigame is open (setDirCapture(true)) arrow / WASD key presses, d-pad presses and stick flicks are queued as
 // "up" | "down" | "left" | "right" and main.js takes them with takeDirPresses(). Off the rest of the time (no queue growth while walking).
 let dirCapture = false, dirQueue = [];
-export function setDirCapture(on) { dirCapture = !!on; dirQueue = []; }
+export function setDirCapture(on) { dirCapture = !!on; dirQueue = []; confirmLatched = false; }
 export function takeDirPresses() { const q = dirQueue; dirQueue = []; return q; }
+// T104: while an overlay captures directions, Enter / Space / E and pad A / Y are a "confirm" press (the memory cards), latched until taken.
+let confirmLatched = false;
+export function takeConfirmPress() { const p = confirmLatched; confirmLatched = false; return p; }
 const KEY_DIR = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
 
 window.addEventListener("keydown", (e) => {
   if (dirCapture && KEY_DIR[e.code] && !keys.has(e.code)) dirQueue.push(KEY_DIR[e.code]);
+  if (dirCapture && (e.code === "Enter" || e.code === "Space" || e.code === "KeyE") && !keys.has(e.code)) confirmLatched = true;
   if (e.code === "Space" && !keys.has("Space")) kbJumpQueued = true;
   if (e.code === "KeyJ" && !keys.has("KeyJ")) shootPressLatched = true;
   if ((e.code === "KeyE" || e.code === "Enter") && !keys.has(e.code)) interactLatched = true;
@@ -170,6 +174,7 @@ function readPad() {
     const jump = b(0);
     const shoot = b(1);
     const interact = b(3);
+    if (dirCapture && ((b(0) && !pad.jumpWas) || (b(3) && !pad.interactWas))) confirmLatched = true; // T104: A / Y confirm
     if (dirCapture) { // T102: d-pad or the left stick flicked past 0.6 = one press (edge)
       const now = [b(12) || y > 0.6, b(13) || y < -0.6, b(14) || x < -0.6, b(15) || x > 0.6];
       now.forEach((v, i) => { if (v && !pad.dirsWas[i]) dirQueue.push(PAD_DIR_NAME[i]); });

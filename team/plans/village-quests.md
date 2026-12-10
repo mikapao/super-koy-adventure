@@ -1,5 +1,5 @@
 # Village quests: the elder's 4 tasks that open the north gate to Snow Mountain
-Owner design 2026-12-10 (answers in chat, recorded here). Status: T99 done (talk icon); T100 next.
+Owner design 2026-12-10 (answers in chat, recorded here). Status (2026-12-10): T99-T104 done - quest core, wood trees, fishing, maths quiz, memory cards; full ending checked headless. Open: owner key art + real dialog lines; phone check.
 
 ## Flow
 1. Mikha talks to the **Village Elder** (elder_man) the first time -> fade to black -> **key-art scene**

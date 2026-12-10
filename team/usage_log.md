@@ -215,3 +215,5 @@
 | 2026-12-10 | T102 PASS; commit; T103 next | ~32% | ~37% |
 | 2026-12-10 | T103 Coder (Sonnet) start (maths quiz) | ~33% | ~37% |
 | 2026-12-10 | T103 PASS; commit; T104 next | ~40% | ~40% |
+| 2026-12-10 | T104 Coder (Sonnet) start (memory cards) | ~41% | ~40% |
+| 2026-12-10 | T104 PASS; commit; quests complete | ~48% | ~42% |

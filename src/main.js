@@ -12,7 +12,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import config from "./config.json";
 import { createEngine } from "./core/engine.js";
 import { createLoop } from "./core/loop.js";
-import { readInput, takeShootPress, takeInteractPress, takeCamTurn, setInteractButton, setDirCapture, takeDirPresses } from "./core/input.js";
+import { readInput, takeShootPress, takeInteractPress, takeCamTurn, setInteractButton, setDirCapture, takeDirPresses, takeConfirmPress } from "./core/input.js";
 import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
@@ -47,6 +47,8 @@ import { createWorld } from "./world/collision.js";
 import { pushOut } from "./logic/npcPatrol.js";
 import { createHud } from "./ui/hud.js";
 import { createFishingUi } from "./ui/fishing.js"; // T102: the fishing minigame
+import { createMemoryUi } from "./ui/memoryCards.js"; // T104: the cooking memory game
+import { createMemory, flipCard, hideMismatch, isDone as memoryDone, moveCursor } from "./logic/memoryCards.js";
 import { createQuiz, answerQuiz, QUIZ_QUESTIONS } from "./logic/mathsQuiz.js"; // T103: the children's maths quiz
 import { createFishing, stepFishing, tapFishing, nextFish } from "./logic/fishing.js";
 import { UI_ROOT } from "./ui/util.js";
@@ -928,6 +930,7 @@ async function boot() {
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
     if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script);
     else if (scene && hasLines) { /* dev Skip story: straight to the result */ }
+    else if (hasLines && route.kind === "giver-progress" && route.quest === "cook") { try { await runCooking(); } catch (e) { console.error("[Super Koy] cooking failed", e); } } // T104
     else if (hasLines && route.kind === "giver-progress" && route.quest === "maths") { try { await runMathsQuiz(script.cast); } catch (e) { console.error("[Super Koy] quiz failed", e); } } // T103
     else if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }
     else { if (script && script.errors.length) await story.talk(script); await new Promise((r) => setTimeout(r, 1200)); } // no (or a broken) script: only the greeting nod
@@ -960,6 +963,66 @@ async function boot() {
           await note({ who: "child", text: "Hmm, coba lagi ya!", cast });
         }
       }
+    });
+  }
+  // T104: the cooking memory game (adult woman #1). A DOM overlay over the frozen game (she is in a dialog: talkIdx >= 0, no pause). 12 cards,
+  // tap / click, arrows + Enter / Space / E, pad d-pad + A / Y; Selesai / Esc closes. A match = quest counter +1 (saved at once); a mismatch
+  // flips back after ~1 s. The cards already found (the counter) start open. 6 / 6 = "Supnya siap!" then the overlay closes by itself.
+  let memUi = null, memCur = null; // memCur = { flip(i), finish() } of the run that is open now (the overlay is built once)
+  function runCooking() {
+    return new Promise((resolve) => {
+      if (!memUi) memUi = createMemoryUi(UI_ROOT(), { onFlip: (i) => { if (memCur) memCur.flip(i); }, onClose: () => { if (memCur) memCur.finish(); } });
+      const goal = QUEST_DEFS.cook.goal;
+      const cnt = () => getVillageQuests(progress).quests.cook.count;
+      let memOn = true, hideT = 0, doneT = 0, cursor = 0, poll = 0;
+      const run = createMemory({ seed: 1 + Math.floor(Math.random() * 100000), found: cnt() });
+      const onKey = (e) => { if (e.code === "Escape") { e.preventDefault(); e.stopPropagation(); finish(); } };
+      function finish() {
+        if (!memOn && !memUi.isOpen()) return;
+        memOn = false; memCur = null;
+        clearTimeout(hideT); clearTimeout(doneT); clearInterval(poll);
+        window.removeEventListener("keydown", onKey, true);
+        setDirCapture(false);
+        memUi.close();
+        refreshQuestHud();
+        takeInteractPress(); takeShootPress();
+        resolve();
+      }
+      function memFlip(i) {
+        if (!memOn) return;
+        const r = flipCard(run, i);
+        if (r.result === "none") return;
+        cursor = i; memUi.setCursor(i); // a tap moves the key cursor too
+        if (r.result === "flip") sfx.button();
+        else if (r.result === "match") {
+          addProgress(getVillageQuests(progress), "cook", 1);
+          saveVillageQuests(progress);
+          refreshQuestHud();
+          sfx.gem();
+          memUi.sparkle(r.a, r.b);
+          memUi.setCount(run.found, goal);
+          if (memoryDone(run)) { memOn = false; memUi.showDone(); sfx.checkpoint(); doneT = setTimeout(finish, 2400); }
+        } else if (r.result === "mismatch") {
+          hideT = setTimeout(() => { hideMismatch(run); memUi.render(run); }, 1000);
+        }
+        memUi.render(run);
+      }
+      memCur = { flip: memFlip, finish };
+      refreshQuestHud(); // hides the list while the overlay is open
+      memUi.open(run.found, goal);
+      memUi.render(run);
+      cursor = Math.max(0, run.cards.findIndex((c) => c.state === "down"));
+      memUi.setCursor(cursor);
+      setDirCapture(true);
+      takeInteractPress(); takeShootPress();
+      window.addEventListener("keydown", onKey, true);
+      poll = setInterval(() => { // keys / pad: the cursor and the confirm press (the world is frozen meanwhile)
+        takeInteractPress(); takeShootPress();
+        if (!memOn) { takeDirPresses(); takeConfirmPress(); return; }
+        for (const d of takeDirPresses()) { cursor = moveCursor(cursor, d, memUi.cols()); memUi.setCursor(cursor); }
+        if (takeConfirmPress()) memFlip(cursor);
+      }, 40);
+      if (memoryDone(run)) { memOn = false; memUi.showDone(); doneT = setTimeout(finish, 1800); }
     });
   }
   // The key-art scene of a talk (T100): same fades as the boss scenes. The world stands still ("paused", no menu) meanwhile.
@@ -1059,7 +1122,7 @@ async function boot() {
   // The quest list shows in the village after the elder's first talk.
   function refreshQuestHud() {
     const q = getVillageQuests(progress);
-    hud.setQuests(stage && stage.kind === "area" && showsList(q) && !fishOn ? questRows(q) : null);
+    hud.setQuests(stage && stage.kind === "area" && showsList(q) && !fishOn && !memCur ? questRows(q) : null);
   }
   // The north gate follows the saved quests: open = no door slab in the collision, the arch region in the clamp, the leaves swung out.
   // animate: the leaves swing over ~1.6 s (frame loop); otherwise they jump to their place.
