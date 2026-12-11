@@ -17,7 +17,7 @@ import { surfaceNetsHalf, decimate } from "./mesher.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(here, "../../src/actors/boss/wolf-mesh.js");
 const CELL = Number(process.env.CELL || 0.045);
-const BODY_HALF = Number(process.env.BODY_HALF || 390);
+const BODY_HALF = Number(process.env.BODY_HALF || 420);
 const log = (...a) => console.log(...a);
 
 // ---------- vector helpers ----------
@@ -97,8 +97,8 @@ const bodyPrims = [
   P("meta", roundCone(HL.hk, HL.meta, 0.22, 0.21), 0.08),
   P("hpaw", ellipsoid(HL.paw, [0.32, 0.19, 0.4]), 0.1),
   P("tail1", squashed(roundCone([0, 3.65, -1.95], [0, 2.95, -2.5], 0.3, 0.4), [0, 3.3, -2.2], [0.9, 1, 1]), 0.15),
-  P("tail2", squashed(roundCone([0, 2.95, -2.5], [0, 2.15, -3.12], 0.44, 0.48), [0, 2.55, -2.8], [0.85, 1, 1]), 0.12),
-  P("tail3", squashed(roundCone([0, 2.15, -3.12], [0, 1.78, -3.45], 0.48, 0.15), [0, 1.95, -3.3], [0.85, 1, 1]), 0.12),
+  P("tail2", squashed(roundCone([0, 2.95, -2.5], [0, 2.15, -3.12], 0.44, 0.48), [0, 2.55, -2.8], [1, 1, 1]), 0.12),
+  P("tail3", squashed(roundCone([0, 2.15, -3.12], [0, 1.78, -3.45], 0.48, 0.15), [0, 1.95, -3.3], [1, 1, 1]), 0.12),
 ];
 const body = makeShape(bodyPrims, [], [(x, y) => -y]); // flat soles at y = 0
 const BONE_OF_LABEL = {
@@ -167,8 +167,9 @@ function bodyKey(lab, n, c) {
   if (n[1] < (head ? -0.8 : -0.45)) return "slate";
   if (head && n[1] < -0.2) return "ice";
   if (legs && c[1] < 2.6 && n[0] * Math.sign(c[0] || 1) < -0.45) return "slate"; // inner leg
-  if (n[1] > 0.5 && c[1] > 2.4) return "frost";
-  if (["cranium", "cheek", "snout", "ruff", "neck", "scap"].includes(lab) && n[1] > 0.05) return "frost";
+  if (head) return n[1] > 0.72 || (lab === "cranium" && n[1] > 0.35 && n[2] > 0.3) ? "frost" : "ice"; // ice face, frost highlights
+  if (n[1] > 0.66 && c[1] > 2.4) return "frost";
+  if (["ruff", "neck", "scap"].includes(lab) && n[1] > 0.5) return "frost";
   return "ice";
 }
 for (const f of bodyFaces) {
@@ -177,69 +178,88 @@ for (const f of bodyFaces) {
   half.push({ v: f.v, key: bodyKey(lab, n, c), bone: null, lab });
 }
 
-// ---- mane: tiers of jagged, downward-pointing ice-fur shards (closed tetrahedra lying on the surface) ----
-// A shard grows at the surface point p (found by a ray toward the body), flows along `flow` (projected onto the surface)
-// for L metres, is w wide at the root and raised h at its ridge; `lift` tilts the tip off the surface.
-function shard(list, p, flow, L, w, h, bone, { lift = 0.5, seam = false } = {}) {
+// ---- mane (T124 pass 2): neat tiers of big triangular ice-fur plates that hug the neck, cheeks and chest like shingles ----
+// A plate is a closed tetrahedron: two root corners sunk into the body, a raised ridge point and a tip. Every point is
+// first projected onto the body surface (so a wide plate follows the curvature instead of spanning it) and then lifted
+// along the surface normal: the ridge by h, the tip by `tipOff` (small: the outline stays a smooth ruff). Plates point
+// along `flow` (down and back), projected onto the surface. Nothing of a plate stands more than MAX_OFF off the body.
+const MAX_OFF = 0.35;
+const project = (q) => { // the nearest body surface point (Newton steps along the field gradient)
+  let p = q.slice();
+  for (let it = 0; it < 8; it++) { const d = body.field(...p); if (Math.abs(d) < 1e-4) break; p = sub(p, mul(gradient(body.field, p), d)); }
+  return p;
+};
+const onSurf = (q, off) => { const p = project(q); return add(p, mul(gradient(body.field, p), off)); };
+function shard(list, p, flow, L, w, h, bone, { tipOff = 0.07, seam = false, hang = null } = {}) {
   const n = gradient(body.field, p);
   let f = norm(sub(flow, mul(n, dot(flow, n))));
   if (seam) f = norm([0, f[1], f[2]]);
   const s = seam ? [1, 0, 0] : norm(cross(n, f));
-  const root = sub(sub(p, mul(f, 0.2 * L)), mul(n, 0.07));
-  const Lr = add(root, mul(s, w / 2)), Rr = add(root, mul(s, -w / 2));
-  const Hr = add(add(p, mul(n, h)), mul(f, 0.12 * L));
-  const T = add(add(p, mul(f, L)), mul(n, h * lift));
+  const root = sub(p, mul(f, 0.15 * L));
+  let Lr = onSurf(add(root, mul(s, w / 2)), -0.05), Rr = onSurf(add(root, mul(s, -w / 2)), -0.05);
+  if (seam) Rr = [-Lr[0], Lr[1], Lr[2]];
+  const Hr = onSurf(add(p, mul(f, 0.22 * L)), h);
+  const T = hang ? add(p, mul(norm(hang), L)) : onSurf(add(p, mul(f, L)), tipOff);
+  if (seam) { Hr[0] = 0; T[0] = 0; }
+  if (!hang) for (const q of [Hr, T]) if (body.field(...q) > MAX_OFF) throw new Error("plate sticks out " + body.field(...q).toFixed(2) + " m at " + q);
   const inside = mul(add(add(Lr, Rr), add(Hr, T)), 0.25);
   const e = piece(list, bone);
-  e(Lr, Hr, T, "frost", inside);
-  e(Hr, Rr, T, seam ? "frost" : "ice", inside);
+  // colour by facing: the upper faces frost where they face the sky, else ice; the underside slate
+  const top = (a, b, c) => { const nn = faceNormal([a, b, c]); return nn[1] > 0.6 ? "frost" : "ice"; };
+  e(Lr, Hr, T, top(Lr, Hr, T), inside);
+  e(Hr, Rr, T, top(Rr, Hr, T), inside);
   e(Lr, T, Rr, "slate", inside);
   e(Lr, Rr, Hr, "ice", inside);
-  if (seam) { // the two upper faces of a seam shard: both frost (symmetric)
-    list[list.length - 3].key = "frost";
-  }
 }
-// shards on the +x half: [centre, outward direction to cast from, flow, L, w, h, bone]
+// plates on the +x half: [centre, outward direction to cast from, flow, L, w, h, bone, tipOff]
 const MANE = [];
 const DOWN = [0, -1, 0];
 {
-  // cheek ruff (head): broad jagged plates sweeping back and out behind the cheeks
-  for (const [y, z, dy, L, w] of [[4.98, 2.5, 0.25, 0.5, 0.6], [4.72, 2.58, 0.0, 0.56, 0.66], [4.46, 2.52, -0.25, 0.56, 0.64], [4.22, 2.38, -0.5, 0.52, 0.6]]) {
-    MANE.push([H([0, y, z]), [1, dy, -0.05], norm([0.9, -0.42, -0.3]), L * HS, w * HS, 0.2, "Head", 1.9]);
+  // cheek ruff (head): three plates per side at jaw level, sweeping back and a little out
+  for (const [y, z, dy, L, w, off] of [[4.8, 2.55, 0.1, 0.52, 0.62, 0.2], [4.52, 2.5, -0.15, 0.6, 0.68, 0.3], [4.26, 2.36, -0.45, 0.56, 0.64, 0.28]]) {
+    MANE.push([H([0, y, z]), [1, dy, 0.1], norm([0.35, -0.75, -0.55]), L * HS, w * HS, 0.2, "Head", off]);
   }
-  // neck ruff: tiers round the neck, each shard pointing down and back (the lower tiers further round the throat)
+  // neck ruff: four tiers round the neck in a brick pattern (each tier's plates sit between the ones above), the top
+  // plates flow back along the neck, the side ones down and back, the throat ones straight down
   const A = [0, 3.75, 1.3], B = [0, 4.55, 2.2];
   const axis = norm(sub(B, A));
   const up = norm(sub([0, 1, 0], mul(axis, dot([0, 1, 0], axis))));
-  for (const [t, phis, L, w] of [[0.85, [30, 62, 95], 0.62, 0.66], [0.6, [18, 48, 78, 108, 138], 0.68, 0.7], [0.33, [30, 60, 90, 120, 150], 0.7, 0.72], [0.05, [18, 46, 76, 106, 136], 0.72, 0.72]]) {
+  for (const [t, phis, L, w] of [[0.88, [28, 64, 100], 0.66, 0.74], [0.62, [42, 78, 114, 150], 0.72, 0.78], [0.36, [24, 60, 96, 132, 166], 0.74, 0.8], [0.1, [42, 78, 114, 150], 0.76, 0.82]]) {
     for (const phi of phis) {
       const a = (phi * Math.PI) / 180;
       const out = norm(add(mul(up, Math.cos(a)), mul([1, 0, 0], Math.sin(a))));
-      const wb = phi < 60 ? 1 : phi < 110 ? 0.75 : 0.35, wd = phi < 60 ? 0.3 : phi < 110 ? 0.7 : 1; // the top flows back, the throat down
-      const flow = norm(add(add(mul(axis, -wb), mul(DOWN, wd)), mul(out, 0.2)));
-      MANE.push([lerp(A, B, t), out, flow, L, w, 0.21, t > 0.7 ? "Head" : t > 0.2 ? "Neck" : "Spine2", 0.35]);
+      const wb = 1 - phi / 200, wd = 0.25 + phi / 160;
+      const flow = add(mul(axis, -wb), mul(DOWN, wd));
+      MANE.push([lerp(A, B, t), out, flow, L, w, 0.22, t > 0.75 ? "Head" : t > 0.3 ? "Neck" : "Spine2", 0.2]);
     }
   }
-  // shoulder shards (over the shoulder blades and the top of the front legs), pointing back and down
-  for (const [c, out, L] of [[[0.3, 3.5, 0.75], [0.55, 0.8, 0.1], 0.66], [[0.5, 3.2, 1.0], [1, 0.1, 0.1], 0.7], [[0.45, 2.8, 1.3], [1, -0.2, 0.45], 0.66]]) {
-    MANE.push([c, out, norm([0.15, -0.7, -0.6]), L, 0.68, 0.2, "Spine2", 0.35]);
+  // lowest tier over the shoulders and the chest sides (the chest V)
+  for (const [c, out, flow, L] of [[[0.3, 3.55, 0.7], [0.5, 0.85, 0], [0.1, -0.6, -0.8], 0.72], [[0.55, 3.1, 1.05], [1, 0, 0.15], [0, -0.8, -0.6], 0.74],
+    [[0.4, 3.55, 1.6], [0.55, 0, 1], [-0.45, -1, 0], 0.72], [[0.4, 3.0, 1.6], [0.6, 0, 1], [-0.45, -1, 0], 0.72]]) {
+    MANE.push([c, out, flow, L, 0.8, 0.22, c[1] > 3.3 ? "Neck" : "Spine2", 0.18]);
   }
-  // chest: side shards of the chest V, pointing down and in
-  for (const [y, L] of [[3.75, 0.7], [3.25, 0.7], [2.75, 0.68]]) MANE.push([[0, y, 1.5], [0.6, 0, 1], norm([-0.6, -1, 0.1]), L, 0.78, 0.2, y > 3.6 ? "Neck" : "Spine2", 0.3]);
 }
-for (const [c, out, flow, L, w, h, bone, lift] of MANE) {
+for (const [c, out, flow, L, w, h, bone, tipOff] of MANE) {
   const p = surf(add(c, mul(norm(out), 3)), mul(out, -1));
-  shard(half, p, flow, L, w, h, BONE_INDEX[sided(bone, 1)], { lift: lift ?? 0.5 });
+  shard(half, p, flow, L, w, h, BONE_INDEX[sided(bone, 1)], { tipOff });
 }
-// seam shards (built whole across x = 0): the chest V hanging down to a long point between the front legs, and the
-// dorsal crest down the back of the neck
-for (const [y, L, w, bone] of [[3.95, 0.66, 0.8, "Neck"], [3.45, 0.72, 0.84, "Neck"], [2.95, 0.8, 0.8, "Spine2"], [2.45, 1.2, 0.7, "Spine2"]]) {
+// seam plates (built whole across x = 0): the chest V, its last plate hanging as the bib between the front legs, and
+// the dorsal crest down the back of the neck
+for (const [y, L, w, bone] of [[3.95, 0.7, 0.84, "Neck"], [3.4, 0.74, 0.86, "Neck"], [2.85, 0.76, 0.82, "Spine2"]]) {
   const p = surf([0, y, 4], [0, 0, -1]);
-  shard(whole, p, [0, -1, 0.05], L, w, 0.2, BONE_INDEX[bone], { seam: true, lift: 0.2 });
+  shard(whole, p, [0, -1, 0], L, w, 0.22, BONE_INDEX[bone], { seam: true, tipOff: 0.18 });
 }
-for (const [y, z, L, bone] of [[5.3, 2.1, 0.6, "Head"], [4.85, 1.7, 0.7, "Neck"], [4.4, 1.25, 0.72, "Neck"], [4.05, 0.8, 0.7, "Spine2"]]) {
+{ // the bib: a rigid plate (no projection) from the front of the chest, hanging to about 1.2 m between the front legs
+  const p = surf([0, 2.6, 4], [0, 0, -1]), n = gradient(body.field, p);
+  const Lr = add(sub(p, mul(n, 0.06)), [0.36, 0.1, 0]), Rr = [-Lr[0], Lr[1], Lr[2]];
+  const Hr = add(add(p, mul(n, 0.16)), [0, -0.3, 0]); Hr[0] = 0;
+  const T = add(p, mul(norm([0, -1, -0.12]), 1.42)); T[0] = 0;
+  const inside = mul(add(add(Lr, Rr), add(Hr, T)), 0.25), e = piece(whole, BONE_INDEX.Spine2);
+  e(Lr, Hr, T, "ice", inside); e(Hr, Rr, T, "ice", inside); e(Lr, T, Rr, "slate", inside); e(Lr, Rr, Hr, "frost", inside);
+}
+for (const [y, z, L, bone] of [[5.25, 2.1, 0.62, "Head"], [4.8, 1.65, 0.7, "Neck"], [4.35, 1.2, 0.72, "Neck"]]) {
   const p = surf([0, y + 2, z], [0, -1, 0]);
-  shard(whole, p, [0, -0.4, -1], L, 0.62, 0.22, BONE_INDEX[bone], { seam: true, lift: 0.6 });
+  shard(whole, p, [0, -0.35, -1], L, 0.7, 0.24, BONE_INDEX[bone], { seam: true, tipOff: 0.22 });
 }
 
 // ---- ears: tall sharp triangles with a hollow (darker) inner face ----
