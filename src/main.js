@@ -970,7 +970,8 @@ async function boot() {
 
     // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
     // (T66 dev Can't get hurt: the fall still respawns at the safe ground, but no heart is lost.)
-    if (player.position.y < stage.killY) applyHealthResult(devOpts.invincible || fallFree ? "respawn" : fall(health, gameTime));
+    // T115: on the snow stage the drawn ground (visual only) can lie far above killY: reset as soon as she sinks 1.5 m into it.
+    if (player.position.y < stage.killY || (stage.groundAt && player.position.y < stage.groundAt(player.position.x, player.position.z) - 1.5)) applyHealthResult(devOpts.invincible || fallFree ? "respawn" : fall(health, gameTime));
 
     // Checkpoints: light and store
     const feetY = player.position.y - half;

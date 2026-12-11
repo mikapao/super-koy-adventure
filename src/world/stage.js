@@ -57,7 +57,7 @@ export function buildStage(scene, stageJson, playerSpec) {
   // forest floor and the treeline backdrop (T31b). Stage `decor`: { density?, seed? } or false; forest-themed stages
   // get it by default (density 1).
   const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
-  const snowBiomes = !decorSpec && stageJson.biomes ? createSnowDecor(scene, { rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, checkpoints: stage.checkpoints, seed: stageJson.biomes.seed ?? 5 }) : null; // T108: snow biomes
+  const snowBiomes = !decorSpec && stageJson.biomes ? createSnowDecor(scene, { rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, checkpoints: stage.checkpoints, crystals: stage.crystals || [], seed: stageJson.biomes.seed ?? 5 }) : null; // T108: snow biomes
   const snowfall = stageJson.snowfall ? buildSnowfall(scene) : null; // T108: the village snowfall (material made here, before the shader warm-up)
   const decor = snowBiomes || (decorSpec ? createDecor(scene, {
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
@@ -107,6 +107,7 @@ export function buildStage(scene, stageJson, playerSpec) {
     rollerDefs: stage.rollers || [],
     // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
     update(x, z) { chunks.update(x, z); if (decor) decor.update(x, z); },
+    groundAt: snowBiomes ? snowBiomes.groundAt : null, // T115: the drawn ground's height (snow stage only; visual, no collision)
     chunkCounts: () => chunks.counts(),
     decorCounts: () => (decor ? decor.counts() : null), // { items, chunks, built, active, triangles, ground, billboards, meshes }
     dispose() {

@@ -15,6 +15,7 @@ import { seeThrough, warmSample, iceMaterial, shadowReceiver } from "./pieces.js
 import { createVillageMaterials } from "./village/houses.js";
 import { buildPaintedRock, buildIceSheet } from "./village/rockTex.js";
 import { snowDecorPlan, buildCell, CELL } from "./decorSnowPlan.js";
+import { createSnowGround } from "./snowGround.js"; // T115: the solid ground, the valley and the horizon mountains
 
 const BUILD_R = 150, KEEP_R = 230; // metres from Mikoy: build inside, drop outside
 const LAKE_R = 380; // T110: the frozen lake alone (plate + far shore, a few triangles) is built this far, so the cliff top looks down on it
@@ -31,7 +32,7 @@ function meshOf(scene, name, g, mat, uvs = true) {
   return m;
 }
 
-export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) {
+export function createSnowDecor(scene, { rail, pieces, checkpoints, crystals = [], seed = 5 }) {
   const plan = snowDecorPlan({ pieces, rail, checkpoints, seed });
   const vm = createVillageMaterials(scene);
   const img = buildPaintedRock(256);
@@ -62,6 +63,8 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
   for (const k of Object.keys(mats)) { const m = meshOf(scene, `snow-decor-warm-${k}`, tinyBuf(), mats[k]); m.setEnabled(false); warmSample(m); }
   const laneWarm = meshOf(scene, "snow-decor-warm-lane", tinyBuf(), laneMat); // the trail-shaped ice ribbon parts (chunks) compile this variant
   laneWarm.setEnabled(false); shadowReceiver(laneWarm); warmSample(laneWarm);
+  // T115: the solid mountain under the paths (2 meshes: snow + painted rock), the valley haze and the far mountain ring (1 mesh, own unlit material): all shared materials but matSnowFar
+  const ground = createSnowGround(scene, { rail, pieces, checkpoints, crystals, snowMat: vm.snow, rockMat });
   const built = new Map(); // cell key -> { meshes, tris }
   const stats = { tris: 0 };
   const lakeKeys = [...plan.cells].filter(([, c]) => c.lake.length).map(([k]) => k);
@@ -76,6 +79,7 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
+    ground.update(x, z);
     const c0x = Math.floor((x - BUILD_R) / CELL), c1x = Math.floor((x + BUILD_R) / CELL), c0z = Math.floor((z - BUILD_R) / CELL), c1z = Math.floor((z + BUILD_R) / CELL);
     for (let i = c0x; i <= c1x; i++) for (let j = c0z; j <= c1z; j++) ensure(`${i},${j}`);
     for (const [key, b] of built) {
@@ -97,9 +101,12 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, seed = 5 }) 
   return {
     shade: null,
     plan,
+    ground,
+    groundAt: ground.groundAt,
     update,
-    counts: () => ({ cells: built.size, triangles: stats.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
+    counts: () => ({ cells: built.size, triangles: stats.tris + ground.tris(), ground: ground.tris(), billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
     dispose() {
+      ground.dispose();
       for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
       built.clear();
       for (const ms of builtLake.values()) ms.forEach((m) => m.dispose());

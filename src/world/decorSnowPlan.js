@@ -22,20 +22,20 @@ import { caveSpan, caveProfile, railAt, CAVE } from "../logic/icicles.js"; // T1
 
 export const CELL = 120; // metres: decor is built per cell near Mikoy
 export const BIOMES = ["lake", "cliff", "forest", "chasm", "cave"];
-const SAMPLE = 3; // metres between ribbon samples
+export const SAMPLE = 3; // metres between ribbon samples
 const SNOW = hex("#B8CBE6"), SNOW_SHADE = hex("#8EA6CC");
-const BANK = [[-0.6, -0.3], [1.4, -0.8], [4, -2.1], [11, -5.4]]; // [metres beyond the path edge, height under the path]
+export const BANK = [[-0.6, -0.3], [1.4, -0.8], [4, -2.1], [11, -5.4]]; // [metres beyond the path edge, height under the path]
 // T110: the cliff climb has its own shoulder profiles (same 4 knots): the wall side rises like a rock face, the drop side falls away steeply
-const WALL = [[-0.6, -0.3], [1, 0.3], [3, 2.2], [8, 7]];
-const DROP = [[-0.6, -0.3], [0.9, -0.6], [3, -6], [10, -14]];
-const profY = (prof, d) => {
+export const WALL = [[-0.6, -0.3], [1, 0.3], [3, 2.2], [8, 7]];
+export const DROP = [[-0.6, -0.3], [0.9, -0.6], [3, -6], [10, -14]];
+export const profY = (prof, d) => {
   if (d <= prof[0][0]) return prof[0][1];
   for (let i = 1; i < prof.length; i++) if (d <= prof[i][0]) { const [d0, y0] = prof[i - 1], [d1, y1] = prof[i]; return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0); }
   return prof[prof.length - 1][1];
 };
 export const bankY = (d) => profY(BANK, d);
 // the shoulder profile of ribbon sample p on side (-1 left, 1 right): p.wall = the cliff wall side of a climb ledge (0 / undefined = a normal bank)
-const profileOf = (p, side) => (!p.wall ? BANK : side === p.wall ? WALL : DROP);
+export const profileOf = (p, side) => (!p.wall ? BANK : side === p.wall ? WALL : DROP);
 // T109: the frozen lake beside the first section. Bank profile on the lake side (blended in by the lake weight lw, 0 = the normal bank).
 const LAKE_BANK = [[-0.6, -0.3], [1.4, -0.5], [4, -0.85], [7, -1.0]];
 export const LAKE_DY = -1.0;     // the ice surface lies this far under the path (the lake bank reaches it 7 m beyond the path edge)
@@ -47,9 +47,9 @@ const lakeBankY = (d) => {
 export const bankYLake = (d, lw) => (lw > 0 ? bankY(d) + (lakeBankY(d) - bankY(d)) * lw : bankY(d)); // d beyond the path edge, lw 0..1
 // Lake cross-section rings, metres from the path centre line (outward, to the right): the plate and the far shore. [offset, height rel. to the path]
 const LAKE_RINGS = [[13, LAKE_DY], [30, LAKE_DY], [60, LAKE_DY], [90, LAKE_DY], [100, -0.4], [118, 3.2], [145, -4]];
-const LAKE_PLATE = 3; // rings 0..3 are the ice plate (quads 0..2); the rest is the far shore (snow)
+export const LAKE_PLATE = 3; // rings 0..3 are the ice plate (quads 0..2); the rest is the far shore (snow)
 const sm01 = (u) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
-const lakeWeight = (t, cut) => sm01((t + 8) / 26) * sm01((cut - t) / 70);
+export const lakeWeight = (t, cut) => sm01((t + 8) / 26) * sm01((cut - t) / 70);
 const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
 
 // Samples of a ribbon piece every ~SAMPLE metres: { x, y, z, tx, tz, half }.

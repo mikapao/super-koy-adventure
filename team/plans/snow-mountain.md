@@ -78,9 +78,11 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
 5. **T112 Wind gusts** (wind zones, streak effect, shelters, section 4 bridges).
 6. **T113 Crystal puzzles** (crystals, order show, ice bridge / door, sections 4-5).
 7. **T114 Ice cave + icicles** (cave look, icicle hazard, section 5).
-8. **T115 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
-9. **T116 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
-10. Later, own plan: the Snow Mountain boss and the snow-outro.
+8. **T115 Solid ground** (added 2026-12-11 after the owner's phone check: the climb ledges looked like floating islands;
+   owner picked option A, one solid mountain with a valley floor, plus horizon mountains and mist; see `team/tasks/T115.md`).
+9. **T116 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
+10. **T117 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
+11. Later, own plan: the Snow Mountain boss and the snow-outro.
 
 ## 6. Owner answers (2026-12-10)
 - Falling anywhere (incl. blown off a bridge): back to the last safe spot, **no heart lost**.
