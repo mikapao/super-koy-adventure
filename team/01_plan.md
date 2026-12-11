@@ -269,3 +269,33 @@ No new libraries; the village reuses the game's existing stack and patterns.
   (2) free camera inside the existing camera code vs. a separate camera module; (3) scenario dialog as extra commands in
   the story format (e.g. `[if step 2]`, `[set step 3]`) vs. a separate small JSON per key NPC; (4) performance budget on
   phones for 5-6 buildings + decor in one view.
+
+## Snow Mountain boss: Ice Wolf Guardian trial (owner decisions 2026-12-12)
+- **Model:** T124 (`src/actors/boss/wolf.js`, 1,128 tris, 6 m, rigged), owner kept pass 3.
+- **Idea:** a trial of patience and creativity, not a shoot-fest; the wolf is a benevolent guardian testing Mikha.
+- **Owner answers 2026-12-12:**
+  - Phases: **2 x "matador on the ice"** and **2 x "moonlight mirrors"**.
+    - Matador: big ice pillars on a frozen lake; a glowing lane shows the wolf's charge; Mikha stands in front of a
+      pillar, steps aside at the last moment, the wolf slides into the pillar and is dizzy; she shoots its forehead
+      frost crystal. Moving too early makes it re-aim; broken pillars are gone.
+    - Mirrors: the wolf wears ice armour (shots bounce off); crystal mirrors around the arena turn a step per shot; she
+      guides the moonbeam from mirror to mirror onto the wolf to melt the armour; frost breath sometimes frosts a mirror
+      (a shot clears it).
+  - Getting hit: **-1 heart, like the bear** (losing all hearts: restart rule to confirm).
+  - Ending: **fade to black -> owner key art of Mikha and the friendly wolf -> stage clear at the gate**, like the forest.
+  - Arena: **frozen lake on the summit** under the moon (open round ice field).
+- **Owner answers 2026-12-12 (second batch):**
+  - Order: **matador, matador, mirrors, mirrors**.
+  - **3 crashes per matador phase** (6 in all): about 6 pillars on the lake (broken ones are gone; Commander default:
+    they grow back between the two matador phases).
+  - Mirror phases: **light, telegraphed attacks**: a slow frost breath with a red warning zone (-1 heart) now and then,
+    and it frosts one mirror (a shot clears it). The second mirror phase has one more mirror in the light path.
+  - All hearts lost: **restart from phase 1** at the arena entrance (no story replay), like the bear.
+- **Commander defaults (owner may change):** a small progress bar over the wolf like the bear's; a boss story before the
+  fight (`snow-boss.txt`) and the friend key art in `snow-outro.txt` (owner pictures; placeholders until then); boss
+  music `public/audio/story/snow-boss.mp3` if the owner gives one, else the forest boss music.
+- **Build order (proposed):** T125 fight rules (pure logic `src/logic/wolfBoss.js` + Node tests: phases, charge aim/lane,
+  pillar hits, dizzy window, crystal shots, mirror rotation + beam path, frost breath, restart) -> T126 summit arena on
+  the frozen lake (snow.json end section, pillars, mirrors, moonbeam, fence/hidden until the fight) + wolf poses (crouch,
+  charge, slide, dizzy, breath, friendly sit) -> T127 wiring in main.js (story, music, bar, hearts, restart, outro,
+  gate) -> owner phone check.
