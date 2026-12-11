@@ -83,7 +83,7 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
 9. **T116 Owner fixes** (2026-12-11: rolling snowballs on the climb, wind bridges without rails/walls, slower crystal show 2 s / 4 s, two sign posts with dialog; see `team/tasks/T116.md`).
 10. **T117 Sled run** (2026-12-11: sled only past a barrier, 4 pits with jump ramps, air gems; see `team/tasks/T117.md`).
 11. **T118 Organic pit edges** (2026-12-11: broken rock lips + snow cornices at every gap; see `team/tasks/T118.md`).
-12. **T119 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
+12. **T119 Snow enemies, penguins, seals** (2026-12-11 owner: puff + frost enemies at double density (~36), decorative penguins, seals on the lake; music folder public/audio/snow/ prepared, the owner sends the BGMs later; see `team/tasks/T119.md`).
 13. **T120 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
 14. Later, own plan: the Snow Mountain boss and the snow-outro.
 
