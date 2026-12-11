@@ -118,6 +118,7 @@ function assembleV2(json) {
   const F0 = frame2(cursor);
   const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [], brooks = [], wind = [], crystals = [], snowballs = [], signs = [];
   let sled = null; // T111: the sled run's ride data (setpieces/sled.js), at most one per stage
+  let wolfLake = null; // T127: the summit lake of the Ice Wolf trial (setpieces/wolfLake.js), at most one per stage
   let openNext = false; // the previous section ended with a break: the next ribbon's start is open
   const density = json.enemyDensity === undefined ? 1 : num(json.enemyDensity, 1); // roadside patrols (0 = none)
 
@@ -175,6 +176,7 @@ function assembleV2(json) {
     if (out.rollers) rollers.push(...out.rollers);
     if (out.brooks) brooks.push(...out.brooks);
     if (out.sled && !sled) sled = out.sled;
+    if (out.wolfLake && !wolfLake) wolfLake = out.wolfLake; // T127
     if (out.wind) wind.push(...out.wind); // T112: wind zones (logic/wind.js)
     if (out.crystals) crystals.push(...out.crystals); // T113: crystal puzzle defs (logic/crystals.js)
     if (out.snowballs) snowballs.push(...out.snowballs); // T116: rolling snowballs on the cliff climb (logic/snowballs.js)
@@ -230,6 +232,7 @@ function assembleV2(json) {
     rail, pieces, checkpoints, enemies, gems, movers, rollers, goal,
     ...(brooks.length ? { brooks } : {}), // T56: stream crossings at gapRun gaps (decor only)
     ...(sled ? { sled } : {}), // T111: the sled ride (logic/sled.js)
+    ...(wolfLake ? { wolfLake } : {}), // T127: the Ice Wolf summit lake (setpieces/wolfLake.js; wolfArenaLayout turns it and the file's `wolfArena` into the fight def)
     ...(wind.length ? { wind } : {}), // T112: wind zones of the windy bridges
     ...(snowballs.length ? { snowballs } : {}), // T116
     ...(signs.length ? { signs } : {}), // T116: the pieces of the posts (invisible disc colliders) are in `pieces`

@@ -1,0 +1,312 @@
+{
+ "gfx": "low",
+ "spots": {
+  "arrival (player camera)": {
+   "tris": 20397,
+   "draws": 41,
+   "meshes": 41
+  },
+  "arrival, wide (the moon over the far side)": {
+   "tris": 20775,
+   "draws": 44,
+   "meshes": 44
+  },
+  "from above": {
+   "tris": 20335,
+   "draws": 43,
+   "meshes": 43
+  },
+  "straight down": {
+   "tris": 20335,
+   "draws": 43,
+   "meshes": 43
+  },
+  "from the gate side (looking back)": {
+   "tris": 24819,
+   "draws": 48,
+   "meshes": 48
+  },
+  "crouch with the lane": {
+   "tris": 20159,
+   "draws": 50,
+   "meshes": 50
+  },
+  "charge": {
+   "tris": 20159,
+   "draws": 50,
+   "meshes": 50
+  },
+  "crash into a pillar (break)": {
+   "tris": 21871,
+   "draws": 51,
+   "meshes": 51
+  },
+  "dizzy + crystal (2 cracks)": {
+   "tris": 21186,
+   "draws": 40,
+   "meshes": 40
+  },
+  "mirrors: the beam reaches the wolf": {
+   "tris": 23082,
+   "draws": 67,
+   "meshes": 67
+  },
+  "armour melting (close)": {
+   "tris": 17254,
+   "draws": 26,
+   "meshes": 26
+  },
+  "the breath zone (windup)": {
+   "tris": 21925,
+   "draws": 60,
+   "meshes": 60
+  },
+  "the breath (cone into the zone)": {
+   "tris": 21357,
+   "draws": 64,
+   "meshes": 62
+  },
+  "a frosted mirror (the beam stops at it)": {
+   "tris": 22012,
+   "draws": 62,
+   "meshes": 60
+  },
+  "round 4: armour almost gone": {
+   "tris": 18274,
+   "draws": 30,
+   "meshes": 30
+  },
+  "the friendly sit": {
+   "tris": 16063,
+   "draws": 20,
+   "meshes": 20
+  }
+ },
+ "notes": {
+  "compilesLakeOnly": 0,
+  "crouch with the lane": {
+   "phase": "matador",
+   "round": 1,
+   "state": "crouch",
+   "t": 1.14,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 6,
+   "beam": {
+    "n": 0,
+    "hitsWolf": false
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 12,
+    "tris": 1766,
+    "materials": 6
+   }
+  },
+  "charge": {
+   "phase": "matador",
+   "round": 1,
+   "state": "charge",
+   "t": 0.2,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 6,
+   "beam": {
+    "n": 0,
+    "hitsWolf": false
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 12,
+    "tris": 1766,
+    "materials": 6
+   }
+  },
+  "crash into a pillar (break)": {
+   "phase": "matador",
+   "round": 1,
+   "state": "crash",
+   "t": 0.1,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 5,
+   "beam": {
+    "n": 0,
+    "hitsWolf": false
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 11,
+    "tris": 1914,
+    "materials": 6
+   }
+  },
+  "dizzy + crystal (2 cracks)": {
+   "phase": "matador",
+   "round": 1,
+   "state": "dizzy",
+   "t": 1.84,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 2,
+   "pillars": 5,
+   "beam": {
+    "n": 0,
+    "hitsWolf": false
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 15,
+    "tris": 1698,
+    "materials": 6
+   }
+  },
+  "mirrors: the beam reaches the wolf": {
+   "phase": "mirrors",
+   "round": 3,
+   "state": "armoured",
+   "t": 4.33,
+   "melt": 0.9,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 4,
+    "hitsWolf": true
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 19,
+    "tris": 1973,
+    "materials": 6
+   }
+  },
+  "armour melting (close)": {
+   "phase": "mirrors",
+   "round": 3,
+   "state": "armoured",
+   "t": 4.33,
+   "melt": 0.9,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 4,
+    "hitsWolf": true
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 19,
+    "tris": 1973,
+    "materials": 6
+   }
+  },
+  "the breath zone (windup)": {
+   "phase": "mirrors",
+   "round": 4,
+   "state": "breathWindup",
+   "t": 1.07,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 4,
+    "hitsWolf": false
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 22,
+    "tris": 2074,
+    "materials": 6
+   }
+  },
+  "the breath (cone into the zone)": {
+   "phase": "mirrors",
+   "round": 4,
+   "state": "breath",
+   "t": 0.3,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 2,
+    "hitsWolf": false
+   },
+   "frosted": 1,
+   "counts": {
+    "meshes": 22,
+    "tris": 2070,
+    "materials": 6
+   }
+  },
+  "a frosted mirror (the beam stops at it)": {
+   "phase": "mirrors",
+   "round": 4,
+   "state": "armoured",
+   "t": 0,
+   "melt": 0,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 2,
+    "hitsWolf": false
+   },
+   "frosted": 1,
+   "counts": {
+    "meshes": 20,
+    "tris": 2014,
+    "materials": 6
+   }
+  },
+  "round 4: armour almost gone": {
+   "phase": "mirrors",
+   "round": 4,
+   "state": "armoured",
+   "t": 5.22,
+   "melt": 2.76,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 5,
+    "hitsWolf": true
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 23,
+    "tris": 2086,
+    "materials": 6
+   }
+  },
+  "the friendly sit": {
+   "phase": "defeated",
+   "round": 4,
+   "state": "defeated",
+   "t": 0,
+   "melt": 4,
+   "cracks": 0,
+   "hits": 0,
+   "pillars": 0,
+   "beam": {
+    "n": 0,
+    "hitsWolf": false
+   },
+   "frosted": 0,
+   "counts": {
+    "meshes": 5,
+    "tris": 1246,
+    "materials": 6
+   }
+  },
+  "events": "crouch charge slide crouch charge crash pillarBreak dizzy crack wake crouch charge crash pillarBreak dizzy crack wake crouch charge crash pillarBreak dizzy crack phaseDone phase crouch charge crash pillarBreak dizzy crack wake crouch charge crash pillarBreak dizzy crack wake crouch charge crash pillarBreak dizzy crack phaseDone phase breathWindup armourMelt phaseDone phase breathWindup breath frost breathWindup breath frost breathWindup armourMelt phaseDone defeated",
+  "compilesAfterPlay": 0,
+  "links": 42
+ },
+ "logs": []
+}

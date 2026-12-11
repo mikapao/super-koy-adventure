@@ -15,7 +15,7 @@
 //   1. The bot reaches the goal with no falls.
 //   2. Every checkpoint segment (spawn -> cp1, cp1 -> cp2, ..., cpN -> goal) takes at least MIN_SEGMENT_S seconds.
 //      Each segment time is printed. T70: in a stage with an "arena" entry the last segment (arena checkpoint -> goal,
-//      about 39 m) is exempt; the other segments keep the rule.
+//      about 39 m) is exempt; the other segments keep the rule. T127: a "wolfArena" entry (the snow summit lake) counts the same.
 //
 // Parameter: STAGE_FILES, a comma-separated list of stage JSON paths relative to the project root.
 // T46: this file is the logic. The runs are in tests/stages/stage-length-m2a.test.mjs and
@@ -180,7 +180,7 @@ function speedRun(file) {
     const time = marks[i] === null || marks[i - 1] === null ? null : marks[i] - marks[i - 1];
     segments.push({ name: `${names[i - 1]}->${names[i]}`, time, sled: sledAt !== null && marks[i - 1] !== null && marks[i - 1] <= sledAt && (marks[i] === null || sledAt < marks[i]) }); // T117: this segment has the sled ride in it
   }
-  return { file, outcome, falls, jumps, simT, note, segments, sledTime, sledPitfalls, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length, arena: !!stage.arena };
+  return { file, outcome, falls, jumps, simT, note, segments, sledTime, sledPitfalls, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length, arena: !!(stage.arena || stage.wolfArena) }; // T127: the snow summit (wolfArena) is an arena too
 }
 
 const cache = new Map();

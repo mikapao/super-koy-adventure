@@ -263,3 +263,6 @@
 | 2026-12-11 | T124 pass 3 reviewed; commit | - | - |
 | 2026-12-12 | T125 written (Ice Wolf fight rules); T125 Coder (Opus) start | 10% | 47% |
 | 2026-12-12 | T125 PASS; commit | - | - |
+| 2026-12-12 | T126 written (owner fixes: path shadows, quest auto-thank, shoot after Next); T126 Coder (Opus) start | 21% | 49% |
+| 2026-12-12 | T126 PASS; commit; T127 Coder (Opus) start | 32% | 50% |
+| 2026-12-12 | T127 PASS; commit; T128 Coder (Opus) start | - | - |

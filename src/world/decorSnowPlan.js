@@ -24,6 +24,7 @@ import { createWalkTest } from "./decor/edging.js";
 import { continues } from "./decor/trail.js"; // T118: the same "does the path carry on beyond this end" test the trail uses for its end face
 import { ICE_SHEET_M } from "./village/rockTex.js";
 import { caveSpan, caveProfile, railAt, CAVE } from "../logic/icicles.js"; // T114: the crystal ice cave of section 5
+import { WOLF_ARENA_DEFAULT } from "./setpieces/wolfLake.js"; // T127: the summit lake's sky moon spot
 
 export const CELL = 120; // metres: decor is built per cell near Mikoy
 export const BIOMES = ["lake", "cliff", "forest", "chasm", "cave"];
@@ -141,7 +142,7 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
     return false;
   };
   const cells = new Map();
-  const cell = (x, z) => { const k = cellKey(x, z); return cells.get(k) || cells.set(k, { items: [], strips: [], lake: [], cave: [], lips: [], stones: [] }).get(k); };
+  const cell = (x, z) => { const k = cellKey(x, z); return cells.get(k) || cells.set(k, { items: [], strips: [], lake: [], cave: [], lips: [], stones: [], summit: [] }).get(k); };
   const cut0 = cuts.length ? cuts[0] : 0;
   let tris = 0;
   { // T118: the open ribbon ends and the stepping stones (the same end test as the trail's flat end face, which the snow theme leaves out)
@@ -276,6 +277,7 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
       for (let i = 0; i + 1 < s.length; i++) cell(s[i].x, s[i].z).strips.push([s[i], s[i + 1]]);
       tris += (s.length - 1) * 6 * 2;
     }
+    if (rb.summit) { tris += summitPlan(rb.summit, cell, put, seed); continue; } // T127: the summit lake has its own ice, bank ring, rocks and pines (no roadside decor)
     if (rb.viewpoint && s.length > 4) { // T110: the lookout ledge: two benches and a flag on the drop side, looking out over the valley
       const m = s[Math.floor(s.length / 2)], w = m.wall || 1, side = -w, nx = m.tz * side, nz = -m.tx * side, off = m.half - 1.6;
       const yaw = Math.atan2(nx, nz); // the bench faces out over the drop
@@ -342,7 +344,101 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
   }
   let surf = null; // T121: built on the first call (only the Babylon side and the fit tests ask)
   const surfaceAt = (x, z, y0 = -1e9, y1 = 1e9) => (surf || (surf = surfaceIndex(per, lake))).at(x, z, y0, y1);
-  return { cells, biomeAt, strips: tris, span, cave: caveInfo, surfaceAt };
+  const sm = per.find((q) => q.rb.summit);
+  const summit = sm ? { ...sm.rb.summit, moon: summitMoon(sm.rb.summit) } : null; // T127
+  return { cells, biomeAt, strips: tris, span, cave: caveInfo, surfaceAt, summit };
+}
+
+// ---- T127: the summit frozen lake of the Ice Wolf trial (the ribbon's `summit` field, setpieces/wolfLake.js) ----
+// The ice disc (its own buffer: the ice lane material, so the near shadows land on it), a soft snow bank ring round it (flattened in the two
+// openings) that also covers the square plateau ribbon out to its edges, and a few rocks and pines round the rim. Lake-local frame: a = angle
+// from the forward heading towards the right, r = metres from the centre.
+export const SUMMIT = {
+  segs: 64, iceRings: [0.34, 0.67, 1], // ice disc rings (fractions of r)
+  bank: [[-0.35, 0.02], [0.15, 0.3], [0.7, 0.62], [1.5, 0.72], [2.4, 0.45], [3.4, 0.14], [4.4, 0.04]], // [metres beyond r, height over the ice]
+  outerLift: 0.03, edgeIn: 0.3, // the flat snow out to 0.3 m inside the plateau's square edge
+};
+const sstep = (u) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
+/** 0 in the middle of an opening .. 1 away from both (lake-local angle a). */
+export function summitOpen(sm, a) {
+  let k = 1;
+  for (const g of sm.gaps || []) {
+    const d = Math.abs(Math.atan2(Math.sin(sm.yaw + a - g.heading), Math.cos(sm.yaw + a - g.heading))) * sm.r;
+    k = Math.min(k, sstep((d - g.half + 0.6) / 2.6));
+  }
+  return k;
+}
+/** The rim's height over the ice at lake-local angle a and radius r (0 on the ice; null beyond the plateau). */
+export function summitRimY(sm, a, r) {
+  const B = SUMMIT.bank, k = summitOpen(sm, a), d = r - sm.r;
+  if (d <= B[0][0]) return 0;
+  for (let i = 1; i < B.length; i++) if (d <= B[i][0]) { const [d0, y0] = B[i - 1], [d1, y1] = B[i]; return Math.max(SUMMIT.outerLift, (y0 + ((y1 - y0) * (d - d0)) / (d1 - d0)) * k); }
+  return SUMMIT.outerLift;
+}
+const squareR = (P, a) => P / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); // the plateau's edge (a square of half size P) at angle a
+function summitPoint(sm, a, r, dy) {
+  const h = sm.yaw + a;
+  return { x: sm.x + Math.sin(h) * r, y: sm.y + dy, z: sm.z + Math.cos(h) * r };
+}
+function summitPlan(sm, cell, put, seed) {
+  const c = cell(sm.x, sm.z);
+  c.summit.push({ sm });
+  // rocks on the bank and pines between the bank and the plateau edge (not in the openings, nothing in the lake)
+  const rnd = rng(seed * 4241 + 77);
+  const free = (a, w) => summitOpen(sm, a) > 0.999 && summitOpen(sm, a + w / sm.r) > 0.999 && summitOpen(sm, a - w / sm.r) > 0.999;
+  for (let i = 0; i < 11; i++) {
+    const a = ((i + 0.3 + rnd() * 0.4) / 11) * Math.PI * 2, r = sm.r + 2.6 + rnd() * 1.4;
+    if (!free(a, 2.5)) continue;
+    const q = summitPoint(sm, a, r, 0);
+    put("rock", q.x, q.y, q.z, { r: 0.6 + rnd() * 0.8, h: 0.5 + rnd() * 0.7, yaw: rnd() * 6 });
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = ((i + 0.5 + (rnd() - 0.5) * 0.6) / 16) * Math.PI * 2, rMax = squareR(sm.plateau, a) - 1.6, r = Math.min(rMax, sm.r + 5 + rnd() * (rMax - sm.r - 5));
+    if (r < sm.r + 4.5 || !free(a, 5)) continue;
+    const q = summitPoint(sm, a, r, 0);
+    put("pine", q.x, q.y, q.z, { scale: 0.9 + rnd() * 0.7, turn: rnd() * 6 });
+  }
+  const n = SUMMIT.segs;
+  return n * (SUMMIT.iceRings.length * 2 - 1) + n * (SUMMIT.bank.length) * 2;
+}
+/** Where the big moon hangs (over the far side of the lake, high up). */
+export function summitMoon(sm) {
+  const k = WOLF_ARENA_DEFAULT.sky;
+  return { x: sm.x + Math.sin(sm.yaw) * k.ahead, y: sm.y + k.up, z: sm.z + Math.cos(sm.yaw) * k.ahead, r: k.r };
+}
+// the ice disc (uvs: radial, on the ice lane texture: u from its glassy middle at the centre toward the edge, v round the lake) and the bank ring
+function summitGeometry(sm, snow, ice) {
+  const n = SUMMIT.segs, R = sm.r, rings = SUMMIT.iceRings.map((f) => f * R);
+  const P = (a, r, dy) => { const q = summitPoint(sm, a, r, dy); return [q.x, q.y, q.z]; };
+  const iv = (a, r) => { // planar uvs on the lake frame: u across (the lane texture's ice band, 0.33..0.67, its glassy middle along the lake's axis), v along
+    const q = summitPoint(sm, a, r, 0), lx = Math.sin(a) * r, lz = Math.cos(a) * r, tone = 0.86 + 0.06 * (r / R);
+    ice.positions.push(q.x, q.y, q.z); ice.normals.push(0, 1, 0); ice.colors.push(tone, tone, Math.min(1, tone + 0.06), 1); ice.uvs.push(0.5 + 0.17 * (lx / R), lz / 9);
+    return ice.positions.length / 3 - 1;
+  };
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+    for (let k = 0; k < rings.length; k++) {
+      const r0 = k ? rings[k - 1] : 0, r1 = rings[k];
+      // Babylon winding for an up-facing face (seen from above, clockwise in x / z: the same as tri() above emits)
+      if (k === 0) { const c0 = iv(a0, 0), b = iv(a0, r1), cc = iv(a1, r1); ice.indices.push(c0, cc, b); continue; }
+      const A = iv(a0, r0), B = iv(a0, r1), C = iv(a1, r1), D = iv(a1, r0);
+      ice.indices.push(A, C, B, A, D, C);
+    }
+  }
+  // the snow bank ring: the bank knots, then flat snow out to the plateau's square edge
+  const col = (d, up) => (up ? [SNOW[0], SNOW[1], SNOW[2]] : [SNOW[0] * 0.93 + SNOW_SHADE[0] * 0.07, SNOW[1] * 0.93 + SNOW_SHADE[1] * 0.07, SNOW[2]]);
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+    const ds = SUMMIT.bank.map((b) => b[0]);
+    const rowAt = (a) => [...ds.map((d) => R + d), squareR(sm.plateau, a) - SUMMIT.edgeIn];
+    const ra = rowAt(a0), rb = rowAt(a1);
+    for (let k = 0; k + 1 < ra.length; k++) {
+      const p00 = P(a0, ra[k], summitRimY(sm, a0, ra[k])), p01 = P(a0, ra[k + 1], summitRimY(sm, a0, ra[k + 1]));
+      const p10 = P(a1, rb[k], summitRimY(sm, a1, rb[k])), p11 = P(a1, rb[k + 1], summitRimY(sm, a1, rb[k + 1]));
+      const c = col(k, k >= 3);
+      tri(snow, p00, p10, p11, c); tri(snow, p00, p11, p01, c);
+    }
+  }
 }
 
 // T121: the drawn terrain near the paths as triangles in an 8 m grid: every path top (edge to edge), the bank strips without the ground continuation
@@ -803,7 +899,8 @@ export function sinkFoot(P, isFoot, cx, cz, S, cap = Infinity, widen = false) {
 // T121: surfaceAt (snowDecorPlan(...).surfaceAt) and / or groundAt given: the pines, boulders and drifts are fitted into the surface under them.
 export function buildCell(cell, { lakeOnly = false, groundAt = null, surfaceAt = null } = {}) {
   const fit = !!(groundAt || surfaceAt);
-  const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf(), glow = newBuf();
+  const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf(), glow = newBuf(), summitIce = { ...newBuf(), uvs: [] };
+  for (const { sm } of lakeOnly ? [] : cell.summit || []) summitGeometry(sm, snow, summitIce); // T127: the summit lake (ice disc + snow bank ring)
   // snow bank strips
   for (const [a, b] of lakeOnly ? [] : cell.strips) for (const side of [-1, 1]) stripGeometry(a, b, side, snow, rock, groundAt);
   // T118: the broken rock lips and snow cornices at the open path ends, the snow rims of the stepping stones
@@ -923,5 +1020,29 @@ export function buildCell(cell, { lakeOnly = false, groundAt = null, surfaceAt =
   }
   rock.uvs = rockUVs(rock);
   woodAcc.uvs = woodUVs(woodAcc);
-  return { opaque, snow, rock, wood: woodAcc, lake: lakeBuf, glow, tris: [opaque, snow, rock, woodAcc, lakeBuf, glow].reduce((n, b) => n + b.indices.length / 3, 0) };
+  return { opaque, snow, rock, wood: woodAcc, lake: lakeBuf, glow, summitIce, tris: [opaque, snow, rock, woodAcc, lakeBuf, glow, summitIce].reduce((n, b) => n + b.indices.length / 3, 0) };
+}
+
+// T127: the moon disc at plan.summit.moon ({ x, y, z, r }), facing the lake's middle (a little above the ice). Pure buffers (positions, normals,
+// colours: the unlit material shows the vertex colours as they are).
+export function moonGeometry(sm) {
+  const M = sm.moon, n = 40, g = { positions: [], normals: [], colors: [], indices: [] };
+  let fx = sm.x - M.x, fy = sm.y + 2 - M.y, fz = sm.z - M.z; // the disc faces the lake
+  const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+  let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy; // "up" in the disc's plane
+  const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const rx = uy * fz - uz * fy, ry = uz * fx - ux * fz, rz = ux * fy - uy * fx; // right = up x facing
+  const at = (a, r) => [M.x + (rx * Math.cos(a) + ux * Math.sin(a)) * r, M.y + (ry * Math.cos(a) + uy * Math.sin(a)) * r, M.z + (rz * Math.cos(a) + uz * Math.sin(a)) * r];
+  const v = (p, c) => { g.positions.push(p[0], p[1], p[2]); g.normals.push(fx, fy, fz); g.colors.push(c[0], c[1], c[2], 1); return g.positions.length / 3 - 1; };
+  const CORE = [0.97, 0.95, 0.86], PATCH = [0.84, 0.84, 0.82], RIM = [0.92, 0.92, 0.88], HALO0 = [0.62, 0.69, 0.86], HALO1 = [0.36, 0.44, 0.62];
+  const patch = (a, r) => { const p = [[0.3, 0.35, 0.22], [-0.35, 0.1, 0.18], [0.05, -0.4, 0.26], [-0.2, 0.5, 0.12]]; let k = 0; for (const [px, py, pr] of p) { const dx = Math.cos(a) * r - px, dy = Math.sin(a) * r - py; k = Math.max(k, 1 - Math.hypot(dx, dy) / pr); } return k; };
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const rings = [0, 0.35, 0.7, 0.92, 1.0, 1.12, 1.4];
+  const colAt = (a, f) => (f <= 0.92 ? mixc(CORE, PATCH, Math.min(1, patch(a, f) * 1.6)) : f <= 1.0 ? RIM : f <= 1.12 ? HALO0 : HALO1);
+  const idx = rings.map((f) => Array.from({ length: f === 0 ? 1 : n }, (_, i) => { const a = (i / n) * Math.PI * 2; return v(at(a, f * M.r), colAt(a, f)); }));
+  for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, A = idx[k - 1][k === 1 ? 0 : i], B = idx[k - 1][k === 1 ? 0 : j], C = idx[k][j], D = idx[k][i];
+    if (k === 1) g.indices.push(A, D, C); else g.indices.push(A, D, C, A, C, B);
+  }
+  return g;
 }

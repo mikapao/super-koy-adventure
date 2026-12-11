@@ -15,8 +15,8 @@ test("snow.json: v2 sections, snow theme, falls cost no heart, no decor, uses on
   assert.ok(stage.rail.length > 100 && stage.goal && stage.spawn);
 });
 
-test("snow.json: 5 checkpoints, 60-140 gems (T117: 12 air gems over the pits, 2 bonus; T112: the 3 windy bridges add 18; T110: the climb has corner gems, T111: the sled lane has 4 gem lines, T116 tunes the total), T119: 30-40 puff / frost enemies, 30-45 penguins and seals", () => {
-  assert.equal(stage.checkpoints.length, 5);
+test("snow.json: 6 checkpoints (T127: the 6th is the summit lake's, before the Ice Wolf trial), 60-140 gems (T117: 12 air gems over the pits, 2 bonus; T112: the 3 windy bridges add 18; T110: the climb has corner gems, T111: the sled lane has 4 gem lines, T116 tunes the total), T119: 30-40 puff / frost enemies, 30-45 penguins and seals", () => {
+  assert.equal(stage.checkpoints.length, 6);
   assert.ok(stage.gems.length >= 60 && stage.gems.length <= 140, `gems ${stage.gems.length}`);
   assert.ok(stage.enemies.length >= 30 && stage.enemies.length <= 40, `enemies ${stage.enemies.length}`);
   assert.ok(stage.enemies.every((e) => e.kind === "puff" || e.kind === "frost"), "every snow enemy is a puff or a frost block");
@@ -46,9 +46,11 @@ test("snow.json: the cliff climb gains 40-60 m, the sled run drops, and the path
 test("snow.json: organic layout, straights are short (ramps and the start / pads excepted), no run of 45 m or more without a turn; ramps are split into short pieces", () => {
   for (const s of json.sections) if (s.type === "straight") assert.ok(s.length <= 12, `straight ${s.length}`);
   for (const s of json.sections) if (s.type === "rampUp" || s.type === "rampDown") assert.ok(s.length <= 16, `ramp ${s.length}`);
-  const R = stage.rail;
+  const R = stage.rail, L = stage.wolfLake; // T127: the summit lake (an open round arena) and the goal pad beyond it are exempt
+  const inArena = (p) => L && Math.hypot(p.x - L.x, p.z - L.z) < L.plateau + 12 && Math.abs(p.y - L.y) < 0.5;
   let run = 0, worst = 0, prev = null;
   for (let i = 1; i < R.length; i++) {
+    if (inArena(R[i]) && inArena(R[i - 1])) { prev = null; run = 0; continue; }
     const h = Math.atan2(R[i].x - R[i - 1].x, R[i].z - R[i - 1].z);
     if (prev !== null && Math.abs(Math.atan2(Math.sin(h - prev), Math.cos(h - prev))) > 0.002) { worst = Math.max(worst, run); run = 0; }
     run += Math.hypot(R[i].x - R[i - 1].x, R[i].z - R[i - 1].z);

@@ -12,6 +12,7 @@ import { ledgeRun, switchback } from "./climb.js"; // T110
 import { sledRun } from "./sled.js"; // T111
 import { windBridge } from "./wind.js"; // T112
 import { crystalBridge, crystalDoor } from "./crystal.js"; // T113
+import { wolfLake } from "./wolfLake.js"; // T127
 
 export const SETPIECES = {
   straight, gapRun, steppingStones, stepsUp, stepsDown, bend, rampUp, rampDown, bridge,
@@ -37,4 +38,5 @@ export const SETPIECES_V2 = {
   sledRun, // T111: the Snow Mountain sled run (one winding downhill lane, logic/sled.js rides it)
   windBridge, // T112: a plank bridge with landings, wind-break walls and a wind zone (logic/wind.js)
   crystalBridge, crystalDoor, // T113: crystal light puzzles: an ice bridge over a chasm / the sealed cave door (logic/crystals.js)
+  wolfLake, // T127: the summit frozen lake of the Ice Wolf trial (one wide plateau ribbon + an invisible bank ring; decorSnowPlan draws the lake)
 };

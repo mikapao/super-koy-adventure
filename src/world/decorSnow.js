@@ -14,7 +14,7 @@ import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { seeThrough, warmSample, iceMaterial, shadowReceiver } from "./pieces.js";
 import { createVillageMaterials } from "./village/houses.js";
 import { buildPaintedRock, buildIceSheet } from "./village/rockTex.js";
-import { snowDecorPlan, buildCell, CELL } from "./decorSnowPlan.js";
+import { snowDecorPlan, buildCell, CELL, moonGeometry } from "./decorSnowPlan.js";
 import { createSnowGround } from "./snowGround.js"; // T115: the solid ground, the valley and the horizon mountains
 
 const BUILD_R = 150, KEEP_R = 230; // metres from Mikoy: build inside, drop outside
@@ -65,6 +65,9 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, crystals = [
   laneWarm.setEnabled(false); shadowReceiver(laneWarm); warmSample(laneWarm);
   // T115: the solid mountain under the paths (2 meshes: snow + painted rock), the valley haze and the far mountain ring (1 mesh, own unlit material): all shared materials but matSnowFar
   const ground = createSnowGround(scene, { rail, pieces, checkpoints, crystals, snowMat: vm.snow, rockMat });
+  // T127: the big moon over the summit lake (the Ice Wolf trial): ONE small mesh on the backdrop's unlit, fog-free material (matSnowFar: no new
+  // shader), a cream disc with soft grey patches and a pale halo ring, facing the lake. Only when the stage has the summit lake.
+  const moon = plan.summit ? meshOf(scene, "snow-summit-moon", moonGeometry(plan.summit), ground.material, false) : null;
   const built = new Map(); // cell key -> { meshes, tris }
   const stats = { tris: 0 };
   const lakeKeys = [...plan.cells].filter(([, c]) => c.lake.length).map(([k]) => k);
@@ -76,6 +79,7 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, crystals = [
     if (!cell) { built.set(key, { meshes: [], tris: 0 }); return; }
     const g = buildCell(cell, { groundAt: ground.groundAt, surfaceAt: plan.surfaceAt }), meshes = []; // T121: surfaceAt: the decor items fit into the banks under them
     for (const k of ["opaque", "snow", "rock", "wood", "lake", "glow"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood" || k === "lake"));
+    if (g.summitIce && g.summitIce.indices.length) { const m = meshOf(scene, `snow-decor-${key}-summit-ice`, g.summitIce, laneMat); shadowReceiver(m); meshes.push(m); } // T127: the summit lake's ice (the ice lane material + shadows: the variant laneWarm compiles)
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
@@ -104,8 +108,10 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, crystals = [
     ground,
     groundAt: ground.groundAt,
     update,
+    moon,
     counts: () => ({ cells: built.size, triangles: stats.tris + ground.tris(), ground: ground.tris(), billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
     dispose() {
+      if (moon) moon.dispose();
       ground.dispose();
       for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
       built.clear();
@@ -119,3 +125,4 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, crystals = [
     },
   };
 }
+
