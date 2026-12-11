@@ -24,7 +24,7 @@ each edit. `&line=12` starts at line 12. Typos are shown on screen with the line
 
 ## New pictures
 Put the original in `public/keyarts/` (named like `snow_scene01.jpeg`), then run
-`powershell -File scripts/story-art.ps1` from the repo root: it makes the smaller `snow_scene01-1920.jpg` the game uses.
+`powershell -File scripts/story-art.ps1` (Windows) or `python3 scripts/story-art.py` (Ubuntu) from the repo root: it makes the smaller `snow_scene01-1920.jpg` the game uses.
 
 ## Characters
 `cast.txt`: `key = Name | Alias | #colour`.
