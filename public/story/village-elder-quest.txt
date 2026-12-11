@@ -1,16 +1,34 @@
-# T100 PLACEHOLDER: the Village Elder gives Mikha the four tasks (first talk). Key-art scene with fades, then back to the village.
-# The pictures are placeholders (forest art). When the owner sends the new key art, copy it to public/keyarts as village_elder01..03
-# (scripts/story-art.ps1) and change the three [scene ...] names below to village_elder01, village_elder02, village_elder03.
-# Keep each dialog line under 140 characters.
-[scene forest_scene01]
-narrator: Mikha tiba di Desa Salju. Salju turun pelan-pelan, dan lampu-lampu desa bersinar hangat.
-elder_man: Selamat datang, Mikha! Kami sudah lama menunggumu.
-mikha: Halo, Tetua! Aku mau menyeberangi gunung salju. Bolehkah aku lewat gerbang utara?
-[scene forest_scene02]
-elder_man: Gerbang itu masih tertutup rapat. Desa kami perlu bantuan dulu, supaya aman untuk pergi.
-elder_man: Ada empat tugas kecil. Penebang kayu, Nenek, anak-anak, dan ibu di dapur, masing-masing butuh bantuanmu.
-mikha: Siap! Aku pasti bantu semuanya!
-[scene forest_scene03]
-elder_man: Terima kasih, Mikha. Bicaralah dengan mereka satu per satu. Daftar tugasmu ada di pojok layar.
-elder_man: Kalau semuanya selesai, datanglah lagi padaku. Aku akan membuka gerbangnya.
-narrator: Mikha mengangguk mantap. Petualangan kecil di desa pun dimulai!
+# The Village Elder's first talk (T100): a key-art scene with fades, then back to the village and the four quests start
+# (the quest list shows in the corner). Pictures: the owner's snow-scene06..10 (2026-12-11). The dialog lines are Commander
+# DRAFTS to match the pictures and the story so far: the owner fine-tunes them.
+# Keep each dialog line under 140 characters. New pictures: put them in public/keyarts and run  python3 scripts/story-art.py
+
+# 6: Mikha walks up to the elder in front of the clock tower (his little white dog beside him)
+[scene snow-scene06]
+narrator: Mikha tiba di Desa Salju. Lampu-lampu rumah bersinar hangat di bawah bulan sabit.
+elder_man: Wah, ada tamu kecil! Selamat datang di Desa Salju, Nak. Siapa namamu?
+mikha: Halo, Kakek! Namaku Mikha. Aku sedang mencari istana penyihir Akamin.
+
+# 7: the elder tells about the ice wolf of the mountain
+[scene snow-scene07]
+elder_man: Istana Akamin? Jalannya ada di balik Gunung Salju, lewat gerbang utara desa ini.
+elder_man: Tapi hati-hati, Nak. Gunung itu dijaga oleh Serigala Es yang sangat kuat.
+mikha: Aku tidak takut! Akamin menculik Mama dan Papaku. Aku harus menyelamatkan mereka!
+
+# 8: Mikha sneezes in the cold
+[scene snow-scene08]
+mikha: Ha... ha... HACHIII!
+elder_man: Hohoho! Lihat dirimu, kamu kedinginan. Gunung Salju jauh lebih dingin dari desa ini.
+
+# 9: the elder gives Mikha a warm pink jacket
+[scene snow-scene09]
+elder_man: Ini, pakailah jaket hangat ini. Supaya kamu tidak kedinginan di perjalanan.
+mikha: Wah, hangat sekali! Terima kasih banyak, Kakek!
+
+# 10: the villagers gather round: they need help before the north gate can be opened
+[scene snow-scene10]
+elder_man: Tapi gerbang utara masih tertutup. Badai kemarin merusak desa kami, dan warga butuh bantuan.
+elder_man: Penebang kayu, Nenek, anak-anak, dan ibu di dapur, masing-masing punya tugas untukmu.
+mikha: Siap, Kakek! Aku akan membantu semuanya!
+elder_man: Bicaralah dengan mereka satu per satu. Kalau semua selesai, datanglah lagi padaku. Aku akan membuka gerbangnya.
+narrator: Mikha mengangguk mantap. Petualangan di Desa Salju pun dimulai!
