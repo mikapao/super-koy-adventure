@@ -168,13 +168,19 @@ test("unknown pose name is ignored: the character is not frozen", async () => {
 
 // ---- Budgets and build ----
 
-test("triangle count is at most 6000 (T12/T13 budget)", async () => {
+// T123 note: `meshes` now lists both outfits (dress + winter jacket, only one is enabled), so the 6000 budget is
+// checked per outfit on the enabled meshes (was: all meshes). The jacket must stay within +1500 of the dress.
+const enabledTris = (mikoy) => mikoy.meshes.filter((m) => m.isEnabled()).reduce((t, m) => t + m.getTotalIndices() / 3, 0);
+test("triangle count is at most 6000 (T12/T13 budget), per outfit (T123)", async () => {
   const { mikoy } = await makeMikoy();
-  let tris = 0;
-  for (const m of mikoy.meshes) tris += m.getTotalIndices() / 3;
-  console.log(`  Mikoy: ${mikoy.meshes.length} meshes, ${tris} triangles`);
-  assert.ok(tris > 0);
-  assert.ok(tris <= 6000, `${tris} triangles is over 6000`);
+  const dress = enabledTris(mikoy);
+  mikoy.setOutfit("winter");
+  const winter = enabledTris(mikoy);
+  console.log(`  Mikoy: ${mikoy.meshes.length} meshes; dress ${dress} triangles, winter ${winter} triangles`);
+  assert.ok(dress > 0 && winter > 0);
+  assert.ok(dress <= 6000, `dress: ${dress} triangles is over 6000`);
+  assert.ok(winter <= 6000, `winter: ${winter} triangles is over 6000`);
+  assert.ok(winter <= dress + 1500, `winter ${winter} is more than dress ${dress} + 1500`);
 });
 
 test("at most 8 materials (T12/T13 budget), every mesh has one", async () => {

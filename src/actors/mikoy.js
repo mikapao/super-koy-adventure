@@ -6,12 +6,14 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 
 // Mikoy: an original chibi magical girl, rebuilt from the owner's turnaround (team/art/mikoy-turnaround.jpg).
 // Low-poly, flat-shaded facets, coloured per face (vertex colours), with code animation.
-// createMikoy(scene, { pose }?) -> { root, setState(name), update(dt, speed01), meshes }
+// createMikoy(scene, { pose, outfit }?) -> { root, setState(name), update(dt, speed01), meshes, setOutfit(name), outfit() }
 //   root     TransformNode at her feet, facing +Z. The caller positions it and sets rotation.y (yaw).
 //   setState idle | run | sprint | jump | fall | shoot | hurt | sit (T111: on the sled) (unknown names are ignored).
 //   update   dt in seconds; speed01 = horizontal speed / sprint speed (0..1), scales the run cycle.
 //            Non-finite or negative dt / speed are treated as 0.
 //   pose     optional state name: freezes that pose (for screenshots, ?pose=<state>); setState is ignored.
+//   outfit   T123: "dress" (default) | "winter" (pink puffer jacket). Both are built up front with the same 4 materials;
+//            setOutfit(name) only enables / disables meshes (no new shaders). `meshes` lists both outfits.
 // About 1.15 m to the top of the hair (1.3 m to the bunny-ear tips), 4 materials, ~5.7k triangles.
 
 export const MIKOY_STATES = ["idle", "run", "sprint", "jump", "fall", "shoot", "hurt"];
@@ -40,6 +42,11 @@ const C = {
   noseUnder: "#c58f74", // underside of the nose
   white: "#ffffff",   // glow meshes: the colour comes from the material
   gold: "#e0b340",
+  // T123 winter outfit: the pink quilted puffer jacket (vertex colours on the cloth material, no new material)
+  jacket: "#eca9c7",
+  jacketLight: "#f4c0d8", // hem band, collar rim
+  jacketDark: "#d690b3",  // quilt seams, zip placket, pocket flap edges, cuffs
+  frill: "#d68fb3",       // the short skirt frill below the jacket
 };
 const HEAD_SCALE = 1; // owner 2026-12-02: match the reference exactly
 
@@ -390,7 +397,8 @@ export function createMikoy(scene, opts = {}) {
     onBodice(colAt(0.92), 0.003),
     onBodice(colAt(0.4), 0.003),
   ], { sides: 32, n: 2.4, loop: true, c: "cape" });
-  build("bodyCloth", bodyCloth, body, mat.cloth);
+  const dressOnly = [build("bodyCloth", bodyCloth, body, mat.cloth)]; // T123: meshes shown only in the dress
+  const winterOnly = [];  // T123: meshes shown only in the winter jacket
   build("neck", lathe(geo(), [{ y: 0.81, r: 0.038 }, { y: 0.73, r: 0.042 }], { sides: 6, c: "skin" }), body, mat.skin);
 
 
@@ -441,7 +449,7 @@ export function createMikoy(scene, opts = {}) {
       }
     }
   }
-  build("cape", capeG, cape, mat.cloth, -CAPE_PIVOT[0], -CAPE_PIVOT[1], -CAPE_PIVOT[2]);
+  dressOnly.push(build("cape", capeG, cape, mat.cloth, -CAPE_PIVOT[0], -CAPE_PIVOT[1], -CAPE_PIVOT[2]));
 
   // ---- Legs: leggings, ankle, Mary-Jane shoe with a strap ----
   for (const leg of [legL, legR]) {
@@ -467,7 +475,7 @@ export function createMikoy(scene, opts = {}) {
   // reference), so more of the collar shows between the sleeves; the frilled cuff flares out slightly.
   const hands = [];
   for (const [arm, s] of [[armL, -1], [armR, 1]]) {
-    build("sleeve", lathe(geo(), [
+    dressOnly.push(build("sleeve", lathe(geo(), [
       { y: 0.045, r: 0.03 },
       { y: 0.036, r: pleat(0.049, 0.03, 7) },
       { y: 0.019, r: pleat(0.061, 0.045, 7) },
@@ -475,13 +483,117 @@ export function createMikoy(scene, opts = {}) {
       { y: -0.047, r: pleat(0.06, 0.035, 7) },
       { y: -0.062, r: 0.053, c: "trim" },
       { y: -0.086, r: pleat(0.056, 0.07, 7, Math.PI), c: "trim" },
-    ], { sides: 21, x: s * 0.006, c: "dress", capStart: true, capEnd: true, capColor: "trim" }), arm, mat.cloth);
-    build("arm", lathe(geo(), [{ y: -0.06, rx: 0.03, rz: 0.029 }, { y: -0.2, rx: 0.028, rz: 0.027 }], { sides: 6, n: 3, rot: Math.PI / 6, c: "skin", capEnd: true }), arm, mat.skin);
+    ], { sides: 21, x: s * 0.006, c: "dress", capStart: true, capEnd: true, capColor: "trim" }), arm, mat.cloth));
+    dressOnly.push(build("arm", lathe(geo(), [{ y: -0.06, rx: 0.03, rz: 0.029 }, { y: -0.2, rx: 0.028, rz: 0.027 }], { sides: 6, n: 3, rot: Math.PI / 6, c: "skin", capEnd: true }), arm, mat.skin)); // the jacket sleeve covers it
     hands.push(build("hand", lathe(geo(), [
       { y: 0.028, rx: 0.029, rz: 0.025 },
       { y: 0.0, rx: 0.034, rz: 0.028 },
       { y: -0.032, rx: 0.026, rz: 0.021 },
     ], { sides: 6, n: 3, rot: Math.PI / 6, c: "skin", capStart: true, capEnd: true }), arm, mat.skin, 0, -0.225, 0));
+  }
+  // ---- T123 winter outfit: a pink quilted puffer jacket (owner sheet team/art/mikoy-winter-ref.jpg) ----
+  // Replaces the bodice, collar, puffy short sleeves and the cape; head, legs, hands, wand and the animation stay.
+  // A rounded, puffy body to the upper skirt with three quilt bulges, a soft stand-up collar open at the front, a zip
+  // placket down the middle, two flap pockets, long quilted sleeves to the wrist and a short darker frill below the hem.
+  {
+    const JS = 18, HALF = Math.PI / JS, JN = 2.4; // 18 sides; rot = HALF puts a flat facet at the front centre (the placket)
+    const JACKET = [
+      { y: 0.768, rx: 0.05, rz: 0.045 },
+      { y: 0.752, rx: 0.1, rz: 0.078 },
+      { y: 0.722, rx: 0.138, rz: 0.1 },                    // shoulder
+      { y: 0.68, rx: 0.15, rz: 0.11 },                     // quilt bulge 1
+      { y: 0.642, rx: 0.142, rz: 0.104, c: "jacketDark" }, // seam 1 (a narrow darker band)
+      { y: 0.636, rx: 0.142, rz: 0.104 },
+      { y: 0.59, rx: 0.158, rz: 0.118 },                   // bulge 2
+      { y: 0.55, rx: 0.151, rz: 0.113, c: "jacketDark" },  // seam 2
+      { y: 0.544, rx: 0.151, rz: 0.113 },
+      { y: 0.492, rx: 0.166, rz: 0.126 },                  // bulge 3 (the pockets sit below it)
+      { y: 0.43, rx: 0.165, rz: 0.125, c: "jacketDark" },  // rolled hem
+      { y: 0.412, rx: 0.155, rz: 0.118, c: "jacketDark" }, // hem underside
+      { y: 0.432, rx: 0.11, rz: 0.085 },
+    ];
+
+    const jg = geo();
+    lathe(jg, JACKET, { sides: JS, n: JN, rot: HALF, c: "jacket", capStart: true, capEnd: true, capStartColor: "jacket", capColor: "jacketDark" });
+    // Stand-up collar: a soft thick ring around the neck, open at the front (the arc leaves a gap of ~5 cm).
+    lathe(jg, [
+      { y: 0.784, rx: 0.069, rz: 0.066, c: "jacketLight" },
+      { y: 0.736, rx: 0.094, rz: 0.084, c: "jacketDark" },
+      { y: 0.742, rx: 0.07, rz: 0.062, c: "jacketDark" },
+      { y: 0.784, rx: 0.055, rz: 0.053, c: "jacketLight" },
+    ], { sides: 14, n: 2.2, a0: 0.42, a1: Math.PI * 2 - 0.42, loop: true, closeEnds: true, c: "jacket" });
+    // Zip placket: a narrow raised strip on the front facet from the collar to the hem. The front facet is flat, so a
+    // point at x on ring r lies at z = rz * sp(cos HALF) (the facet's edge between its two vertices).
+    const cz = sp(Math.cos(HALF), JN);
+    const PW = 0.0085, LIFT = 0.0035;
+    const rows = JACKET.slice(2, 11);
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = rows[i], b = rows[i + 1];
+      const p = (r, x, out) => [x, r.y, r.rz * cz + out];
+      const [aL, aR, bL, bR] = [p(a, -PW, LIFT), p(a, PW, LIFT), p(b, -PW, LIFT), p(b, PW, LIFT)];
+      const e = [0, (b.rz - a.rz) * cz, a.y - b.y]; // out of the facet
+      tri(jg, aL, aR, bR, COL.jacketDark, e);
+      tri(jg, aL, bR, bL, COL.jacketDark, e);
+      for (const [x, sx] of [[-PW, -1], [PW, 1]]) {
+        tri(jg, p(a, x, 0), p(a, x, LIFT), p(b, x, LIFT), COL.jacketDark, [sx, 0, 0]);
+        tri(jg, p(a, x, 0), p(b, x, LIFT), p(b, x, 0), COL.jacketDark, [sx, 0, 0]);
+      }
+    }
+    // Two flap pockets on the facets either side of the placket, in the band between bulge 3 and the hem band.
+    {
+      const r0 = JACKET[9], r1 = JACKET[10];
+      const vert = (r, th) => [r.rx * sp(Math.sin(th), JN), r.y, r.rz * sp(Math.cos(th), JN)];
+      for (const s of [-1, 1]) {
+        const th0 = s * HALF, th1 = s * 3 * HALF; // facet next to the front one
+        const A = vert(r0, th0), B = vert(r0, th1), D = vert(r1, th0), Cc = vert(r1, th1);
+        // bilinear point on the facet: u across (0 = th0 .. 1 = th1), v down (0 = r0 .. 1 = r1)
+        const at = (u, v) => [0, 1, 2].map((k) => (A[k] * (1 - u) + B[k] * u) * (1 - v) + (D[k] * (1 - u) + Cc[k] * u) * v);
+        const ux = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], vy = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
+        let nrm = [ux[1] * vy[2] - ux[2] * vy[1], ux[2] * vy[0] - ux[0] * vy[2], ux[0] * vy[1] - ux[1] * vy[0]];
+        const nl = Math.hypot(...nrm);
+        nrm = nrm.map((v) => v / nl);
+        if (nrm[2] < 0) nrm = nrm.map((v) => -v);
+        const off = (q, d) => [q[0] + nrm[0] * d, q[1] + nrm[1] * d, q[2] + nrm[2] * d];
+        // the flap: its top edge lies on the jacket, its lower edge stands ~6 mm out (a little wedge)
+        const tl = off(at(0.16, 0.22), 0.002), tr = off(at(0.84, 0.22), 0.002);
+        const bl = off(at(0.14, 0.62), 0.0065), br = off(at(0.86, 0.62), 0.0065);
+        const bl0 = off(at(0.14, 0.62), 0), br0 = off(at(0.86, 0.62), 0);
+        tri(jg, tl, tr, br, COL.jacketLight, nrm);
+        tri(jg, tl, br, bl, COL.jacketLight, nrm);
+        tri(jg, bl, br, br0, COL.jacketDark, [0, -1, 0]);
+        tri(jg, bl, br0, bl0, COL.jacketDark, [0, -1, 0]);
+        const sideOut = [ux[0] * -1, 0, ux[2] * -1];
+        tri(jg, tl, bl, bl0, COL.jacketDark, sideOut);
+        tri(jg, tr, br0, br, COL.jacketDark, ux);
+      }
+    }
+    // The short skirt frill that peeks out below the jacket hem (starts inside the jacket, flares out under it).
+    const FR = 56, ruf = (r) => wavy(r, [[0.02, 14]]); // soft scallops (4 sides each)
+    lathe(jg, [
+      { y: 0.45, rx: 0.12, rz: 0.094 },
+      { y: 0.408, rx: wavy(0.146, [[0.012, 14]]), rz: wavy(0.112, [[0.012, 14]]) },
+      { y: (th) => 0.364 - 0.004 * Math.cos(14 * th), rx: ruf(0.172), rz: ruf(0.136), c: "under" },
+      { y: 0.374, rx: 0.15, rz: 0.116, c: "under" },
+    ], { sides: FR, c: "frill", capStart: true, capEnd: true, capColor: "under" });
+    winterOnly.push(build("jacket", jg, body, mat.cloth));
+  }
+  // Long quilted sleeves to the wrist (on the arm nodes, so they swing like the arms), a narrower darker cuff; the
+  // hands come out of the cuffs. They replace the puff sleeves and hide the skin arm.
+  for (const [arm, s] of [[armL, -1], [armR, 1]]) {
+    winterOnly.push(build("winterSleeve", lathe(geo(), [
+      { y: 0.052, r: 0.03 },
+      { y: 0.038, r: 0.056 },
+      { y: 0.008, r: 0.064 },
+      { y: -0.03, r: 0.055, c: "jacketDark" },
+      { y: -0.036, r: 0.054 },
+      { y: -0.072, r: 0.058 },
+      { y: -0.108, r: 0.05, c: "jacketDark" },
+      { y: -0.114, r: 0.049 },
+      { y: -0.146, r: 0.052 },
+      { y: -0.17, r: 0.046, c: "jacketDark" },
+      { y: -0.176, r: 0.042, c: "jacketDark" }, // cuff
+      { y: -0.201, r: 0.04 },
+    ], { sides: 10, n: 2.2, rot: Math.PI / 10, x: s * 0.004, c: "jacket", capStart: true, capEnd: true, capColor: "jacketDark" }), arm, mat.cloth));
   }
   // Wand in the right hand: brown stick with a gold star. wand.rotation.x aims it (animated).
   const wand = node("wand", armR, 0, -0.225, 0.0);
@@ -625,6 +737,10 @@ export function createMikoy(scene, opts = {}) {
     legL: 0, legR: 0, armLx: 0, armRx: 0, armLz: -0.24, armRz: 0.24, wand: 0.75, glow: 0, eyeY: 1,
   };
   const J = { ...REST };     // current joint values (blended)
+  // T123: in the puffy winter jacket the arms hang a little further out (radians added to armLz / armRz), so the
+  // quilted sleeves clear the wider jacket body. 0 in the dress (unchanged).
+  const WINTER_ARM_OUT = 0.12;
+  let armOut = 0;
   const T = { ...REST };     // target pose this frame
   const frozen = ALL_STATES.includes(opts.pose) ? opts.pose : null;
   let state = frozen || "idle";
@@ -750,8 +866,8 @@ export function createMikoy(scene, opts = {}) {
     cape.rotation.set(J.capeX, 0, J.capeZ);
     legL.rotation.x = J.legL;
     legR.rotation.x = J.legR;
-    armL.rotation.set(J.armLx, 0, J.armLz);
-    armR.rotation.set(J.armRx, 0, J.armRz);
+    armL.rotation.set(J.armLx, 0, J.armLz - armOut);
+    armR.rotation.set(J.armRx, 0, J.armRz + armOut);
     wand.rotation.x = J.wand;
     const pulse = J.glow * (0.7 + 0.15 * Math.sin(t * 20));
     wandStar.scaling.setAll(1 + pulse);
@@ -788,6 +904,19 @@ export function createMikoy(scene, opts = {}) {
     apply();
   }
 
+  // ---- T123: outfit swap (only enables / disables meshes: the same materials, so no shader compiles) ----
+  let outfit = "dress";
+  function setOutfit(name) {
+    if (name !== "dress" && name !== "winter") return outfit;
+    outfit = name;
+    for (const m of dressOnly) m.setEnabled(name === "dress");
+    for (const m of winterOnly) m.setEnabled(name === "winter");
+    armOut = name === "winter" ? WINTER_ARM_OUT : 0;
+    apply();
+    return outfit;
+  }
+  setOutfit(opts.outfit === "winter" ? "winter" : "dress");
+
   update(0, 0);
-  return { root, setState, update, meshes };
+  return { root, setState, update, meshes, setOutfit, outfit: () => outfit };
 }

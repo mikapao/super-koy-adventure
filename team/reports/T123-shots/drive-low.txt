@@ -1,0 +1,39 @@
+{
+ "villageFresh": "dress",
+ "elder": {
+  "ok": true,
+  "state": "playing",
+  "lines": 15,
+  "first": "Mikha tiba di Desa Salju. Lampu-lampu rumah bersinar hangat di bawah bulan sabit."
+ },
+ "elderSwap": [
+  {
+   "to": "winter",
+   "fader": 0,
+   "style": "1",
+   "frame": 176
+  }
+ ],
+ "elderFrames": "136:d:0:0 138:d:0:0 140:d:0:0 142:d:0:0 144:d:0:0 146:d:0:0 148:d:0:0 150:d:0:0 152:d:0:0 154:d:0:0 156:d:0:0 158:d:0:0 160:d:0:0 162:d:0:0 164:d:0:0 166:d:0:0 168:d:0:0 170:d:0:0 172:d:0:0 174:d:0:0 176:w:0:1 178:w:0:1 180:w:0:0 181:w:0:0",
+ "villageAfter": "winter",
+ "villageCompiles": {
+  "before": 0,
+  "after": 0,
+  "outfit": "winter"
+ },
+ "villageReload": "winter",
+ "snow": "winter",
+ "sledPhase": "riding",
+ "snowCompiles": {
+  "before": 0,
+  "after": 0,
+  "outfit": "winter"
+ },
+ "forest": "dress",
+ "forestCompiles": {
+  "before": 0,
+  "after": 0,
+  "outfit": "dress"
+ }
+}
+[]

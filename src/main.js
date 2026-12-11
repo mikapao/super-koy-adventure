@@ -75,6 +75,7 @@ import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShader
 import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
+import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { PALETTES, resolveTheme } from "./world/themes.js";
 
 // Menus and HUD use the neonHearts palette through CSS variables (see ui.css).
@@ -136,6 +137,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "house") return houseViewer(); // T83 dev viewer
   if (new URLSearchParams(location.search).get("model") === "hall") return houseViewer(true); // T85 dev viewer (the clock-tower hall)
   if (new URLSearchParams(location.search).get("model") === "npc") return npcViewer(); // T95 dev viewer (the village NPCs)
+  if (new URLSearchParams(location.search).get("model") === "mikoy") return mikoyViewer(); // T123 dev viewer (dress / winter outfit)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -174,7 +176,7 @@ async function boot() {
   const half = P.height / 2;
   // `player` sits half a body above the feet (as the old capsule did); Mikoy's feet are at its bottom.
   const player = new TransformNode("player", scene);
-  const mikoy = createMikoy(scene, { pose: new URLSearchParams(location.search).get("pose") });
+  const mikoy = createMikoy(scene, { pose: new URLSearchParams(location.search).get("pose"), outfit: outfitOverride(location.search) || "dress" });
   mikoy.root.parent = player;
   mikoy.root.position.y = -half;
   // T44: Mikoy casts a near shadow. T49 phones: one low-poly proxy instead of her ~28 parts (one shadow-map draw).
@@ -483,6 +485,7 @@ async function boot() {
     clearScreen.hide();
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
+    applyOutfit(); // T123: dress / winter jacket for this stage (every route into a stage comes through here)
     iceMap = stage.kind === "area" ? null : createSurfaceMap(stage.pieces); // T109: slippery ice ribbons (null = none)
     areaYaw = { yaw: 0, target: 0 }; camTurnIn = 0; // T82: a stage starts looking north
     renderInfo.setStage(stage);
@@ -732,6 +735,8 @@ async function boot() {
       sledTo: (s) => { if (sledRide && sledRide.phase === "riding") sledRide.s = s; },
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
       scene: () => scene, // bird's-eye map shots
+      outfit: () => mikoy.outfit(), // T123
+      setOutfit: (o) => mikoy.setOutfit(o), // T123 shots: swap in play (compile check)
     };
   }
 
@@ -1155,7 +1160,8 @@ async function boot() {
       try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
     }
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
-    if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script);
+    let applied = false; // T123: the elder's first talk applies its result under the black screen (the outfit swap is not seen)
+    if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script, route.kind === "elder-first" && stage && stage.kind === "area" ? () => { applied = true; applyTalkResult(route.after, route.quest); } : null);
     else if (scene && hasLines) { /* dev Skip story: straight to the result */ }
     else if (hasLines && route.kind === "giver-progress" && route.quest === "cook") { try { await runCooking(); } catch (e) { console.error("[Super Koy] cooking failed", e); } } // T104
     else if (hasLines && route.kind === "giver-progress" && route.quest === "maths") { try { await runMathsQuiz(script.cast); } catch (e) { console.error("[Super Koy] quiz failed", e); } } // T103
@@ -1163,7 +1169,7 @@ async function boot() {
     else { if (script && script.errors.length) await story.talk(script); await new Promise((r) => setTimeout(r, 1200)); } // no (or a broken) script: only the greeting nod
     talkIdx = -1;
     takeInteractPress(); takeShootPress(); // taps made during the dialog are not for the world
-    if (stage && stage.kind === "area") applyTalkResult(route.after, route.quest);
+    if (stage && stage.kind === "area" && !applied) applyTalkResult(route.after, route.quest);
   }
   // T103: the children's maths quiz. The question is the child's line in the gold dialog box with 3 answer buttons (tap / click, keys 1-3 or
   // arrows + Enter, pad d-pad + A / Y); "Selesai" / Esc / pad B stops. A right answer counts +1 (saved at once, sparkle sound); a wrong one
@@ -1271,12 +1277,15 @@ async function boot() {
     });
   }
   // The key-art scene of a talk (T100): same fades as the boss scenes. The world stands still ("paused", no menu) meanwhile.
-  async function playTalkScene(script) {
+  // onBlack (T123): runs after the scene while the screen is still black (the elder's first talk starts the quests there, so
+  // Mikoy comes back in the winter jacket).
+  async function playTalkScene(script, onBlack = null) {
     busy = true;
     setState("paused");
     await fader.fadeOut(FADE_MS);
     try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
     if (!stage) { busy = false; return; }
+    if (onBlack) { try { onBlack(); } catch (e) { console.error("[Super Koy] after-scene step failed", e); } }
     takeShootPress(); takeInteractPress();
     setState("playing");
     await nextFrames(2);
@@ -1363,6 +1372,7 @@ async function boot() {
     refreshQuestHud();
     refreshWood(); // T101: the woodcutter's explanation (offered -> active) makes the trees appear
     if (after === "openGate") applyGate(true);
+    if (after === "start") applyOutfit(); // T123: the elder gave her the warm jacket
   }
   // The quest list shows in the village after the elder's first talk.
   function refreshQuestHud() {
@@ -1433,15 +1443,20 @@ async function boot() {
     showClear(stage.id, 0, 0, true, true);
   }
   // T100 dev panel: quest actions ("start", a quest id, "all", "reset"). Returns a short status text for the panel.
+  // T123: Mikoy's outfit follows the saved progress (logic/outfit.js); ?outfit=dress|winter overrides it (dev, not saved).
+  function applyOutfit() {
+    mikoy.setOutfit(outfitOverride(location.search) || (stage ? outfitFor(progress, stage.id) : "dress"));
+  }
   function devQuest(action) {
     let q = getVillageQuests(progress);
-    if (action === "reset") { fishMeterKeep = 0; resetVillageQuests(progress); applyGate(false); refreshQuestHud(); refreshWood(); return "Quests reset"; }
+    if (action === "reset") { fishMeterKeep = 0; resetVillageQuests(progress); applyGate(false); refreshQuestHud(); refreshWood(); applyOutfit(); return "Quests reset"; }
     if (q.stage === "notStarted") startQuests(q);
     if (action !== "start") for (const id of QUEST_IDS) if (action === "all" || action === id) completeQuest(q, id);
     saveVillageQuests(progress);
     applyGate(false);
     refreshQuestHud();
     refreshWood();
+    applyOutfit(); // T123: the quests started: the winter jacket
     q = getVillageQuests(progress);
     return `Quests: ${q.stage} (${QUEST_IDS.map((id) => `${id} ${q.quests[id].state}`).join(", ")})`;
   }
@@ -1885,6 +1900,57 @@ async function npcViewer() {
   window.addEventListener("resize", fit);
   const warm = await warmShaders(scene, {}); // the same warm-up the game runs before play: the skinned variant is compiled here
   window.skaNpc = { tris, draws, perNpc: made.map((n) => ({ tris: n.tris, draws: n.meshes.length + (n.shadow ? 1 : 0) })), warm, linksAfterWarm: (window.__links || []).length, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T123 dev option ?model=mikoy[&outfit=dress|winter][&view=front|back|left|right|q45|q315|top|bottom|sheet][&pose=<state>]: Mikoy alone on
+// a plain light background, orthographic, the 8 views of the owner's sheet team/art/mikoy-winter-ref.jpg (view=sheet: all 8 in two rows).
+// window.skaMikoy = { tris: { dress, winter }, outfit, ready } for the shot tools.
+async function mikoyViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front";
+  const outfit = q.get("outfit") === "winter" ? "winter" : "dress";
+  const poseName = q.get("pose") || "idle";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
+  buildLight(scene, config.world);
+  const PI = Math.PI, py = 0.62;
+  const V = { front: [0, 0], back: [PI, 0], left: [-PI / 2, 0], right: [PI / 2, 0], q45: [-PI / 4, 0.3], q315: [PI / 4, 0.3], top: [0, PI / 2], bottom: [0, -PI / 2] };
+  const sheet = view === "sheet";
+  const list = sheet ? ["front", "back", "left", "right", "q45", "q315", "top", "bottom"] : [V[view] ? view : "front"];
+  let tris = null;
+  list.forEach((name, i) => {
+    const [turn, tiltX] = V[name];
+    const tilt = new TransformNode("mikoy-view-tilt", scene);
+    // the camera looks down -Z, so +x is on the left of the screen: the first view goes to the largest x
+    tilt.position.set(sheet ? (1.5 - (i % 4)) * 1.25 : 0, sheet ? (i < 4 ? 0.78 : -0.78) : 0, 0);
+    tilt.rotation.x = tiltX;
+    const spin = new TransformNode("mikoy-view-spin", scene);
+    spin.parent = tilt;
+    spin.rotation.y = turn;
+    const m = createMikoy(scene, { pose: poseName, outfit });
+    m.root.parent = spin;
+    m.root.position.y = -py;
+    m.update(1 / 60, 0);
+    if (!tris) {
+      const count = () => m.meshes.filter((x) => x.isEnabled()).reduce((t, x) => t + x.getTotalIndices() / 3, 0);
+      m.setOutfit("dress"); const dress = count();
+      m.setOutfit("winter"); const winter = count();
+      m.setOutfit(outfit);
+      tris = { dress, winter, all: m.meshes.reduce((t, x) => t + x.getTotalIndices() / 3, 0) };
+    }
+  });
+  const cam = new UniversalCamera("cam", new Vector3(0, 0, 30), scene);
+  cam.setTarget(new Vector3(0, 0, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.minZ = 0.1;
+  cam.maxZ = 80;
+  const halfH = sheet ? 1.6 : 0.78;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  window.skaMikoy = { tris, outfit, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }
