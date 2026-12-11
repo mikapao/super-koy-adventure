@@ -11,7 +11,7 @@ import { SNOW } from "../logic/snowballs.js";
 export const VIEW = { show: 90, wobble: 0.09, wobbleSpeed: 46 };
 
 const hexRgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
-const SNOW_LIGHT = hexRgb("#E6EEF9"), SNOW_MID = hexRgb("#C3D3EA"), SNOW_SHADE = hexRgb("#9DB2D4"), STONE = hexRgb("#6C6A76");
+const SNOW_LIGHT = hexRgb("#FFFFFF"), SNOW_MID = hexRgb("#F1F7FF"), SNOW_SHADE = hexRgb("#D2E3FA"), STONE = hexRgb("#A8A6B8"); // owner 2026-12-11: brighter palette (was #E6EEF9 / #C3D3EA / #9DB2D4 / #6C6A76)
 
 // A unit icosahedron, each face split in four (80 triangles), vertices pushed out to the sphere with a slight lump per vertex. Returns flat-shaded buffers.
 export function snowballGeometry(radius = SNOW.radius) {
@@ -35,8 +35,8 @@ export function snowballGeometry(radius = SNOW.radius) {
     if (nv[0] * cen[0] + nv[1] * cen[1] + nv[2] * cen[2] < 0) { order = [0, 2, 1]; nv = nv.map((c) => -c); } // faces point outward
     const l = Math.hypot(...nv) || 1;
     const h = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // a fixed pseudo-random value per facet
-    const base = h < 0.12 ? STONE : h < 0.4 ? SNOW_SHADE : h < 0.7 ? SNOW_MID : SNOW_LIGHT;
-    const up = 0.9 + 0.1 * (nv[1] / l); // a little lighter on top
+    const base = h < 0.07 ? STONE : h < 0.4 ? SNOW_SHADE : h < 0.7 ? SNOW_MID : SNOW_LIGHT;
+    const up = 0.96 + 0.04 * (nv[1] / l); // a little lighter on top
     const k = positions.length / 3;
     for (const o of order) { positions.push(...P[o]); normals.push(nv[0] / l, nv[1] / l, nv[2] / l); colors.push(base[0] * up, base[1] * up, base[2] * up, 1); }
     indices.push(k, k + 1, k + 2);
