@@ -43,7 +43,7 @@ const hd = (fn) => (x, y, z) => { const q = Hi([x, y, z]); return fn(q[0], q[1],
 // Joint positions (+x side; the _L joints are their mirror). Front leg: shoulder, elbow, wrist; hind leg: hip, knee, hock.
 const FL = { clav: [0.48, 3.75, 1.1], sh: [0.66, 3.2, 1.36], el: [0.72, 1.95, 1.22], wr: [0.78, 0.5, 1.5], paw: [0.8, 0.17, 1.7] };
 const HL = { hip: [0.6, 3.25, -1.55], kn: [0.68, 1.85, -1.08], hk: [0.72, 1.15, -1.98], meta: [0.75, 0.34, -1.86], paw: [0.78, 0.17, -1.7] };
-const NOSE = [0, 4.36, 3.68];
+const NOSE = [0, 4.4, 3.84];
 // [name, parent, pivot]; the _L bones mirror the _R ones
 const BONES_R = [
   ["Root", null, [0, 0, 0]],
@@ -86,8 +86,8 @@ const bodyPrims = [
   P("ruff", ellipsoid([0, 3.5, 2.08], [0.84, 1.05, 0.74]), 0.3),
   P("cranium", hd(ellipsoid([0, 4.98, 2.5], [0.6, 0.5, 0.58])), 0.25),
   P("cheek", hd(ellipsoid([0.4, 4.68, 2.74], [0.34, 0.32, 0.4])), 0.15),
-  P("snout", hd(squashed(roundCone([0, 4.76, 2.95], [0, 4.43, 3.55], 0.33, 0.13), [0, 4.6, 3.3], [0.85, 1, 1])), 0.18),
-  P("jaw", hd(roundCone([0, 4.46, 2.82], [0, 4.33, 3.36], 0.25, 0.1)), 0.12),
+  P("snout", hd(squashed(roundCone([0, 4.76, 2.95], [0, 4.4, 3.72], 0.33, 0.1), [0, 4.6, 3.3], [0.85, 1, 1])), 0.18),
+  P("jaw", hd(roundCone([0, 4.46, 2.82], [0, 4.31, 3.5], 0.24, 0.08)), 0.12),
   P("upperArm", roundCone(FL.sh, FL.el, 0.46, 0.33), 0.2),
   P("forearm", roundCone(FL.el, FL.wr, 0.31, 0.24), 0.1),
   P("fpaw", ellipsoid(FL.paw, [0.32, 0.19, 0.4]), 0.1),
@@ -215,51 +215,69 @@ function shard(list, p, flow, L, w, h, bone, { tipOff = 0.07, seam = false, hang
 const MANE = [];
 const DOWN = [0, -1, 0];
 {
-  // cheek ruff (head): three plates per side at jaw level, sweeping back and a little out
-  for (const [y, z, dy, L, w, off] of [[4.8, 2.55, 0.1, 0.52, 0.62, 0.2], [4.52, 2.5, -0.15, 0.6, 0.68, 0.3], [4.26, 2.36, -0.45, 0.56, 0.64, 0.28]]) {
-    MANE.push([H([0, y, z]), [1, dy, 0.1], norm([0.35, -0.75, -0.55]), L * HS, w * HS, 0.2, "Head", off]);
+  // cheek ruff (head): two big plates per side at jaw level, sweeping back and a little out
+  for (const [y, z, dy, L, w, off] of [[4.72, 2.55, 0.0, 0.62, 0.8, 0.22], [4.36, 2.42, -0.35, 0.62, 0.78, 0.26]]) {
+    MANE.push([H([0, y, z]), [1, dy, 0.1], norm([0.35, -0.75, -0.55]), L * HS, w * HS, 0.16, "Head", off]);
   }
-  // neck ruff: four tiers round the neck in a brick pattern (each tier's plates sit between the ones above), the top
-  // plates flow back along the neck, the side ones down and back, the throat ones straight down
+  // neck ruff (T124 pass 3): three tiers of few, large, flat plates in a brick pattern; their overlapping tips make a
+  // scalloped outline. The top plates flow back along the neck, the side ones down and back, the throat ones down.
   const A = [0, 3.75, 1.3], B = [0, 4.55, 2.2];
   const axis = norm(sub(B, A));
   const up = norm(sub([0, 1, 0], mul(axis, dot([0, 1, 0], axis))));
-  for (const [t, phis, L, w] of [[0.88, [28, 64, 100], 0.66, 0.74], [0.62, [42, 78, 114, 150], 0.72, 0.78], [0.36, [24, 60, 96, 132, 166], 0.74, 0.8], [0.1, [42, 78, 114, 150], 0.76, 0.82]]) {
+  for (const [t, phis, L, w] of [[0.82, [35, 80, 125], 0.88, 1.0], [0.5, [15, 58, 101, 144], 0.94, 1.06], [0.18, [35, 80, 125], 0.96, 1.08]]) {
     for (const phi of phis) {
       const a = (phi * Math.PI) / 180;
       const out = norm(add(mul(up, Math.cos(a)), mul([1, 0, 0], Math.sin(a))));
       const wb = 1 - phi / 200, wd = 0.25 + phi / 160;
       const flow = add(mul(axis, -wb), mul(DOWN, wd));
-      MANE.push([lerp(A, B, t), out, flow, L, w, 0.22, t > 0.75 ? "Head" : t > 0.3 ? "Neck" : "Spine2", 0.2]);
+      MANE.push([lerp(A, B, t), out, flow, L, w, 0.14, t > 0.7 ? "Head" : t > 0.3 ? "Neck" : "Spine2", 0.12]);
     }
   }
-  // lowest tier over the shoulders and the chest sides (the chest V)
-  for (const [c, out, flow, L] of [[[0.3, 3.55, 0.7], [0.5, 0.85, 0], [0.1, -0.6, -0.8], 0.72], [[0.55, 3.1, 1.05], [1, 0, 0.15], [0, -0.8, -0.6], 0.74],
-    [[0.4, 3.55, 1.6], [0.55, 0, 1], [-0.45, -1, 0], 0.72], [[0.4, 3.0, 1.6], [0.6, 0, 1], [-0.45, -1, 0], 0.72]]) {
-    MANE.push([c, out, flow, L, 0.8, 0.22, c[1] > 3.3 ? "Neck" : "Spine2", 0.18]);
+  // the lowest tier over the shoulders
+  for (const [c, out, flow, L] of [[[0.3, 3.55, 0.7], [0.5, 0.85, 0], [0.1, -0.6, -0.8], 0.9], [[0.55, 3.1, 1.05], [1, 0, 0.15], [0, -0.8, -0.6], 0.9]]) {
+    MANE.push([c, out, flow, L, 1.0, 0.14, "Spine2", 0.12]);
   }
 }
 for (const [c, out, flow, L, w, h, bone, tipOff] of MANE) {
   const p = surf(add(c, mul(norm(out), 3)), mul(out, -1));
   shard(half, p, flow, L, w, h, BONE_INDEX[sided(bone, 1)], { tipOff });
 }
-// seam plates (built whole across x = 0): the chest V, its last plate hanging as the bib between the front legs, and
-// the dorsal crest down the back of the neck
-for (const [y, L, w, bone] of [[3.95, 0.7, 0.84, "Neck"], [3.4, 0.74, 0.86, "Neck"], [2.85, 0.76, 0.82, "Spine2"]]) {
-  const p = surf([0, y, 4], [0, 0, -1]);
-  shard(whole, p, [0, -1, 0], L, w, 0.22, BONE_INDEX[bone], { seam: true, tipOff: 0.18 });
-}
+// ---- chest (T124 pass 3): three big crisp chevrons (downward V shapes) stacked down the front, built whole across
+// x = 0. Each is a closed slab: the chevron outline (two top corners, the notch between them, the tip below) projected
+// onto the chest, its top lifted off the surface (most at the tip, so the lower edges stand out as slate walls) and its
+// bottom sunk into the body.
+const chevron = (yTop, halfW, depth, notch, bone) => {
+  const at = (x, y) => surf([x, y, 5], [0, 0, -1]);
+  const outline = [at(halfW, yTop), at(0, yTop - notch), at(-halfW, yTop), at(0, yTop - depth)]; // Lc, N, Rc, T
+  outline[2] = [-outline[0][0], outline[0][1], outline[0][2]];
+  const lift = [0.06, 0.08, 0.06, 0.17];
+  const top = outline.map((p, k) => add(p, mul(gradient(body.field, p), lift[k])));
+  const bot = outline.map((p) => sub(p, mul(gradient(body.field, p), 0.06)));
+  for (const q of [top, bot]) { q[1][0] = 0; q[3][0] = 0; q[2] = [-q[0][0], q[0][1], q[0][2]]; }
+  const inside = mul(add(add(top[1], top[3]), add(bot[1], bot[3])), 0.25); // between the notch and the tip: inside both arms
+  const nAvg = norm(outline.map((p) => gradient(body.field, p)).reduce((a, b) => add(a, b), [0, 0, 0]));
+  const behind = sub(inside, mul(nAvg, 3)), before = add(inside, mul(nAvg, 3)); // top faces out, bottom faces in
+  const e = piece(whole, BONE_INDEX[bone]);
+  e(top[0], top[1], top[3], "frost", behind); e(top[1], top[2], top[3], "frost", behind);
+  e(bot[0], bot[1], bot[3], "slate", before); e(bot[1], bot[2], bot[3], "slate", before);
+  for (const [a, b, key] of [[0, 1, "ice"], [1, 2, "ice"], [2, 3, "slate"], [3, 0, "slate"]]) {
+    e(top[a], top[b], bot[b], key, inside); e(top[a], bot[b], bot[a], key, inside);
+  }
+};
+chevron(3.98, 0.78, 0.82, 0.34, "Neck");
+chevron(3.4, 0.74, 0.8, 0.32, "Spine2");
+chevron(2.84, 0.62, 0.76, 0.3, "Spine2");
 { // the bib: a rigid plate (no projection) from the front of the chest, hanging to about 1.2 m between the front legs
   const p = surf([0, 2.6, 4], [0, 0, -1]), n = gradient(body.field, p);
   const Lr = add(sub(p, mul(n, 0.06)), [0.36, 0.1, 0]), Rr = [-Lr[0], Lr[1], Lr[2]];
-  const Hr = add(add(p, mul(n, 0.16)), [0, -0.3, 0]); Hr[0] = 0;
-  const T = add(p, mul(norm([0, -1, -0.12]), 1.42)); T[0] = 0;
+  const Hr = add(add(p, mul(n, 0.26)), [0, -0.32, 0]); Hr[0] = 0;
+  const T = add(p, mul(norm([0, -1, -0.28]), 1.42)); T[0] = 0;
   const inside = mul(add(add(Lr, Rr), add(Hr, T)), 0.25), e = piece(whole, BONE_INDEX.Spine2);
   e(Lr, Hr, T, "ice", inside); e(Hr, Rr, T, "ice", inside); e(Lr, T, Rr, "slate", inside); e(Lr, Rr, Hr, "frost", inside);
 }
 for (const [y, z, L, bone] of [[5.25, 2.1, 0.62, "Head"], [4.8, 1.65, 0.7, "Neck"], [4.35, 1.2, 0.72, "Neck"]]) {
   const p = surf([0, y + 2, z], [0, -1, 0]);
-  shard(whole, p, [0, -0.35, -1], L, 0.7, 0.24, BONE_INDEX[bone], { seam: true, tipOff: 0.22 });
+  shard(whole, p, [0, -0.35, -1], L, 0.8, 0.14, BONE_INDEX[bone], { seam: true, tipOff: 0.07 });
 }
 
 // ---- ears: tall sharp triangles with a hollow (darker) inner face ----
@@ -296,7 +314,9 @@ const eyes = [];
 
 // ---- nose: a dark faceted cap on the snout tip (built whole) ----
 {
-  const tipP = surf([0, H(NOSE)[1], 5], [0, 0, -1]);
+  // the front-most point of the snout (scanned over heights round the nose)
+  let tipP = surf([0, H(NOSE)[1], 5], [0, 0, -1]);
+  for (let dy = -0.15; dy <= 0.15; dy += 0.01) { const q = hit(body.field, [0, H(NOSE)[1] + dy, 5], [0, 0, -1]); if (q && q[2] > tipP[2]) tipP = q; }
   const c = add(tipP, [0, 0.01, -0.07]);
   const top = add(c, [0, 0.16, -0.06]), bot = add(c, [0, -0.1, -0.01]), r = add(c, [0.16, 0.03, -0.03]), l = add(c, [-0.16, 0.03, -0.03]);
   const fr = add(c, [0, 0.03, 0.15]), bk = add(c, [0, 0, -0.22]);
@@ -318,13 +338,33 @@ for (const [paw, bone] of [[FL.paw, "FrontLeg_S_Paw"], [HL.paw, "HindLeg_S_Paw"]
   }
 }
 
+// ---- mouth (T124 pass 3): a thin dark line along each side of the muzzle, a calm closed mouth curving up a little at
+// the back. A closed strip: an outer face lying 1 cm off the skin, walls sunk into the head, end caps. ----
+{
+  const pts = [[4.37, 3.62], [4.39, 3.3], [4.47, 2.98]].map(([y, z]) => { const c = H([0, y, z]); return surf([2, c[1], c[2]], [-1, 0, 0]); });
+  const rows = pts.map((p) => {
+    const n = gradient(body.field, p), v = norm(sub([0, 1, 0], mul(n, n[1]))), o = add(p, mul(n, 0.012));
+    return [add(o, mul(v, 0.018)), sub(o, mul(v, 0.018)), sub(p, mul(n, 0.05))]; // upper, lower, inner
+  });
+  const inside = mul(rows.map((r) => r[2]).reduce((a, b) => add(a, b), [0, 0, 0]), 1 / 3);
+  const e = piece(half, BONE_INDEX.Head);
+  for (let k = 0; k < 2; k++) {
+    const [u0, l0, i0] = rows[k], [u1, l1, i1] = rows[k + 1];
+    const mid = mul(add(i0, i1), 0.5);
+    e(u0, u1, l1, "deep", mid); e(u0, l1, l0, "deep", mid);
+    e(u0, i0, i1, "deep", l0); e(u0, i1, u1, "deep", l0);
+    e(l0, l1, i1, "deep", u0); e(l0, i1, i0, "deep", u0);
+  }
+  e(...rows[0], "deep", rows[1][2]); e(...rows[2], "deep", rows[1][2]);
+}
+
 // ---- tail crystal: a pointed four-sided tip (built whole) ----
 {
   const end = [0, 1.78, -3.45], dir = norm([0, -0.4, -1]);
   const up = norm(cross(dir, [1, 0, 0])); // perpendicular in the yz plane
   const c = sub(end, mul(dir, 0.12));
   const ring = [add(c, mul(up, 0.15)), add(c, [0.13, 0, 0]), add(c, mul(up, -0.15)), add(c, [-0.13, 0, 0])];
-  const tip = add(end, mul(dir, 0.42));
+  const tip = add(end, mul(dir, 0.3));
   const e = piece(whole, BONE_INDEX.Tail3);
   for (let k = 0; k < 4; k++) e(ring[k], ring[(k + 1) % 4], tip, k === 0 || k === 3 ? "frost" : "ice", c);
   e(ring[0], ring[1], ring[2], "slate", tip); e(ring[0], ring[2], ring[3], "slate", tip);
