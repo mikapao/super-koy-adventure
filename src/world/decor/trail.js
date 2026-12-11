@@ -42,7 +42,7 @@ function face(pos, idx, a, b, c, expect) {
 // `out` = +1) have walkable ground right beyond its centre? Then no deep end face is needed.
 // k (T56) = tan of the end's cut angle: the end line sits k * t further along at lateral offset t, so the probes
 // start from it (on a square end k = 0, as before).
-function continues(q, out, hw, walkable, k = 0) {
+export function continues(q, out, hw, walkable, k = 0) {
   if (!walkable) return false;
   for (const f of [0, 0.5, -0.5]) {
     const a = out * 0.4 + k * f * hw;
@@ -53,7 +53,7 @@ function continues(q, out, hw, walkable, k = 0) {
 }
 
 // Is the gap beyond this ribbon end narrow (walkable ground again within NARROW_GAP m)?
-function narrowBeyond(q, out, hw, walkable, k = 0) {
+export function narrowBeyond(q, out, hw, walkable, k = 0) {
   for (let d = 0.8; d <= NARROW_GAP + 0.4; d += 0.4) {
     for (const f of [0, 0.5, -0.5]) {
       const a = out * d + k * f * hw;
@@ -90,7 +90,8 @@ function edgingNear(layout, s) {
 }
 
 // opts.shade = decor/shade.js canopy shade (T43, optional). Returns { positions, uvs, indices, colors } (RGBA per vertex).
-export function trailGeometry(part, { walkable = null, shade = null } = {}) {
+// T118: softEnds (the snow stage) = no flat end face and no deepened banks at an open ribbon end: decorSnowPlan.js draws a broken rock lip and a snow cornice there instead.
+export function trailGeometry(part, { walkable = null, shade = null, softEnds = false } = {}) {
   const S = part.samples || [];
   const positions = [], uvs = [], indices = [], colors = [];
   if (S.length < 2) return { positions, uvs, indices, colors };
@@ -100,8 +101,8 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
   // deep end faces: only at the ribbon's real ends, and only where nothing walkable carries on
   const first = S[0], last = S[S.length - 1];
   const kS = rb ? rb.startK || 0 : 0, kE = rb ? rb.endK || 0 : 0; // T56: angled open ends
-  const capStart = rb && first.s <= 1e-6 && !continues(first, -1, hw, walkable, kS);
-  const capEnd = rb && last.s >= L - 1e-6 && !continues(last, 1, hw, walkable, kE);
+  const capStart = !softEnds && rb && first.s <= 1e-6 && !continues(first, -1, hw, walkable, kS);
+  const capEnd = !softEnds && rb && last.s >= L - 1e-6 && !continues(last, 1, hw, walkable, kE);
   const depthStart = capStart && walkable && narrowBeyond(first, -1, hw, walkable, kS) ? NARROW_CAP_DEPTH : CAP_DEPTH;
   const depthEnd = capEnd && walkable && narrowBeyond(last, 1, hw, walkable, kE) ? NARROW_CAP_DEPTH : CAP_DEPTH;
   const U = [TRAIL_U.bankBottom, TRAIL_U.bankMid, TRAIL_U.edge, TRAIL_U.inner, 1 - TRAIL_U.inner, 1 - TRAIL_U.edge, 1 - TRAIL_U.bankMid, 1 - TRAIL_U.bankBottom];
@@ -175,10 +176,11 @@ export function trailGeometry(part, { walkable = null, shade = null } = {}) {
 }
 
 // ---- stepping stones ----
-export function stoneGeometry(d, depth = STONE_DEPTH) {
+// T118: organic (the snow stage) = a faceted, uneven rock column that narrows to a ragged point instead of a straight 14 m shaft; the top is the same.
+export function stoneGeometry(d, depth = STONE_DEPTH, organic = false) {
   const positions = [], uvs = [], indices = [];
   const top = d.y + (d.h || 0) / 2, seed = (d.seed || 0) * 13.7 + d.x * 0.31 + d.z * 0.17;
-  const n = 9 + Math.floor(hash(seed) * 3);
+  const n = (organic ? 12 : 9) + Math.floor(hash(seed) * 3);
   const rad = [], ang = [];
   for (let j = 0; j < n; j++) {
     ang.push(((j + 0.25 * (hash(seed + j * 3.1) - 0.5)) / n) * Math.PI * 2);
@@ -191,11 +193,19 @@ export function stoneGeometry(d, depth = STONE_DEPTH) {
   const rim = ring(1, 0).map((p) => add(p, p[0] / STONE_LEN, p[2] / STONE_LEN));
   for (let j = 0; j < n; j++) face(positions, indices, c, rim[j], rim[(j + 1) % n], [0, 1, 0]);
   // bevel and column, each its own vertices (so the top's normals stay flat)
-  const rows = [[1, 0, 0], [1, -0.18, 0.08], [0.92, -1.2, 0.05], [0.8, -depth, 0]];
-  const verts = rows.map(([f, dy, ext]) => ring(f, dy, ext).map((p, j) => add(p, (ang[j] * d.r) / STONE_LEN, (top + dy) / STONE_LEN)));
+  const rows = organic
+    ? [[1, 0, 0, 0], [1, -0.2, 0.1, 0.03], [0.9, -0.8, 0, 0.12], [0.78, -2.2, -0.1, 0.18], [0.6, -4.5, -0.3, 0.22], [0.38, -8, -0.2, 0.22], [0.12, -12, 0, 0.08]]
+    : [[1, 0, 0], [1, -0.18, 0.08], [0.92, -1.2, 0.05], [0.8, -depth, 0]];
+  // organic rows: every vertex gets its own radius and depth wobble (the same value for the seam copy of vertex 0, so it closes)
+  const wob = (r, j) => hash(seed * 1.3 + r * 17.1 + (j % n) * 5.7);
+  const ringAt = (r, j) => {
+    const [f, dy, ext, amp = 0] = rows[r], a = ang[j % n], k = rad[j % n] * f + ext + (amp ? (wob(r, j) - 0.5) * 2 * amp * d.r : 0), y = top + dy * (amp ? 0.8 + 0.4 * wob(r + 9, j) : 1);
+    return [d.x + Math.sin(a) * Math.max(0.05, k), y, d.z + Math.cos(a) * Math.max(0.05, k)];
+  };
+  const verts = rows.map((_, r) => ang.map((a, j) => { const p = ringAt(r, j); return add(p, (a * d.r) / STONE_LEN, p[1] / STONE_LEN); }));
   // close the seam: repeat the first column with u continued
   const seamU = (Math.PI * 2 * d.r) / STONE_LEN;
-  const seam = rows.map(([f, dy, ext], r) => { const p = ring(f, dy, ext)[0]; return add(p, seamU + (ang[0] * d.r) / STONE_LEN, (top + dy) / STONE_LEN); });
+  const seam = rows.map((_, r) => { const p = ringAt(r, 0); return add(p, seamU + (ang[0] * d.r) / STONE_LEN, p[1] / STONE_LEN); });
   for (let r = 0; r < rows.length - 1; r++) {
     for (let j = 0; j < n; j++) {
       const j2 = j + 1;

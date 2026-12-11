@@ -1,0 +1,68 @@
+{
+ "gfx": "low",
+ "spots": {
+  "sled pit from the right side (same view as T117 5a)": {
+   "tris": 33115,
+   "draw": 48
+  },
+  "sled pit from the left side": {
+   "tris": 40675,
+   "draw": 61
+  },
+  "sled pit along the lane": {
+   "tris": 34647,
+   "draw": 59
+  },
+  "gapRun gap from the path": {
+   "tris": 57547,
+   "draw": 80
+  },
+  "gapRun gap from the side (the drop side)": {
+   "tris": 32021,
+   "draw": 28
+  },
+  "gapRun gap from the side, close and low": {
+   "tris": 30981,
+   "draw": 26
+  },
+  "gapRun gap, a diagonal look down the slot": {
+   "tris": 44510,
+   "draw": 31
+  },
+  "stepping stones from the path": {
+   "tris": 32378,
+   "draw": 53
+  },
+  "stepping stones from the side": {
+   "tris": 24759,
+   "draw": 32
+  },
+  "wind bridge landing from the path": {
+   "tris": 29443,
+   "draw": 51
+  },
+  "wind bridge landing from the side": {
+   "tris": 19635,
+   "draw": 18
+  },
+  "crystal bridge chasm lip from the path": {
+   "tris": 27557,
+   "draw": 62
+  },
+  "crystal bridge chasm lip from the side": {
+   "tris": 21035,
+   "draw": 41
+  },
+  "crystal bridge chasm lip from the far side (across the chasm)": {
+   "tris": 29808,
+   "draw": 53
+  }
+ },
+ "notes": {
+  "lips": 50,
+  "stones": 8
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": []
+}
+[]

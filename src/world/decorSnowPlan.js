@@ -7,6 +7,8 @@
 //   4 ice cave       T114: from the mouth after checkpoint 4 to the exit at checkpoint 5 a real cave (a faceted rock and ice shell: walls and a vault
 //                    over the path, glowing crystal clusters at the wall feet, icicles hanging from the roof, a rock facade round the mouth); after the
 //                    exit the dusk light again (a few rocks and pines)
+// T118: every open ribbon end (a gap, a pit, a wind or crystal bridge landing, the stage start / end) gets a broken rock lip with a snow cornice and a
+// curled bank end, and every stepping stone a snow rim (ribbonLips / lipGeometry / stoneRimGeometry below); the flat end face of decor/trail.js is off here.
 // plus the "snow bank" shoulder under every path ribbon (so nothing floats): a snow strip that falls away from the path edge.
 // snowDecorPlan({ pieces, rail, checkpoints, seed }) -> { cells: Map("cx,cz" -> { items, strips }), tris estimate, biomeAt(t) }
 // buildCell(cell) -> { opaque, snow, rock, wood, lake, glow } buffers (T114: glow = the cave's emissive crystal clusters) (T109: lake = the frozen lake plate, with uvs) ({ positions, normals, colors, indices }), rock and wood with `uvs`.
@@ -17,6 +19,9 @@ import { addMound, newAcc, addBench, ctxFor, box, prism } from "./village/propsG
 import { rockUVs } from "./village/rockTex.js";
 import { woodUVs } from "./village/woodTex.js";
 import { closestOnRail } from "../logic/rail.js";
+import { createRibbon, ribbonPointAt } from "./ribbon.js";
+import { createWalkTest } from "./decor/edging.js";
+import { continues } from "./decor/trail.js"; // T118: the same "does the path carry on beyond this end" test the trail uses for its end face
 import { ICE_SHEET_M } from "./village/rockTex.js";
 import { caveSpan, caveProfile, railAt, CAVE } from "../logic/icicles.js"; // T114: the crystal ice cave of section 5
 
@@ -119,9 +124,17 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
     return false;
   };
   const cells = new Map();
-  const cell = (x, z) => { const k = cellKey(x, z); return cells.get(k) || cells.set(k, { items: [], strips: [], lake: [], cave: [] }).get(k); };
+  const cell = (x, z) => { const k = cellKey(x, z); return cells.get(k) || cells.set(k, { items: [], strips: [], lake: [], cave: [], lips: [], stones: [] }).get(k); };
   const cut0 = cuts.length ? cuts[0] : 0;
   let tris = 0;
+  { // T118: the open ribbon ends and the stepping stones (the same end test as the trail's flat end face, which the snow theme leaves out)
+    const walkable = createWalkTest(pieces);
+    for (const { rb, s } of per) {
+      if (rb.bridge || !s.length) continue;
+      for (const l of ribbonLips(rb, walkable, s)) cell(l.q.x, l.q.z).lips.push(l);
+    }
+    for (const p of pieces) if (p.type === "disc" && p.stone) cell(p.x, p.z).stones.push({ x: p.x, y: p.y, z: p.z, r: p.r, h: p.h || 0, seed: p.seed || 0 });
+  }
   const put = (kind, x, y, z, extra = {}) => { cell(x, z).items.push({ kind, x, y, z, ...extra }); };
   const span = caveSpan(rail, checkpoints); // T114: the cave (null when the stage has fewer than five checkpoints)
   const inCave = (t) => !!span && t >= span.t0 - 1 && t <= span.t1 + 1;
@@ -368,8 +381,167 @@ function addDrip(g, x, y, z, len, r) {
   void axis;
 }
 
+// ---- T118: broken rock lips, snow cornices, curled bank ends and snow rims on stepping stones ----
+// ribbonLips(rb, walkable, samples) -> the lips of one ribbon (rb = the ribbon piece): one per end where the path does not carry on (the same test as the
+// trail's old flat end face: decor/trail.js continues). A lip = { q (the end's centre point: x, y, z, tx, tz), out (+1 end, -1 start), k (tan of the cut
+// angle), hw, gapW (metres to the next walkable ground, 30 when none), p (the end sample: the bank strip's last ring), seed }.
+export const LIP = {
+  STEP: 1.2,                                            // m between stations along the lip
+  OV_MAX: 0.24,                                         // the snow overhangs the collision edge by 0.06 .. OV_MAX m (the task limit is 0.25)
+  DEPTH: [0.9, 2.1, 3.8, 6.0, 8.6, 11.5],               // rock rows below the cornice's underside
+  BASE: [0.1, 0.0, -0.4, -1.0, -1.7, -2.5],             // their mean offset along the outward normal (the face leans back under the path)
+  AMP: [0.25, 0.4, 0.5, 0.55, 0.5, 0.4],                // wobble of each row (m)
+  EXT: 1.4,                                             // the lip reaches this far beyond the path edge (the trail's bank width)
+};
+const frac = (v) => v - Math.floor(v);
+const hsh = (a, b = 0, c = 0) => frac(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453);
+export function ribbonLips(rb0, walkable, samples) {
+  const rb = createRibbon(rb0);
+  if (!rb || !samples.length) return [];
+  const hw = rb.hw, out = [];
+  const ends = [{ out: -1, q: ribbonPointAt(rb, 0), k: rb.startK || 0, p: samples[0] }, { out: 1, q: ribbonPointAt(rb, rb.length), k: rb.endK || 0, p: samples[samples.length - 1] }];
+  for (const e of ends) {
+    if (continues(e.q, e.out, hw, walkable, e.k)) continue;
+    let gapW = 30;
+    scan: for (let d = 0.3; d <= 30; d += 0.3) for (const f of [0, 0.5, -0.5]) {
+      const a = e.out * d + e.k * f * hw;
+      if (walkable(e.q.x + e.q.tx * a - e.q.tz * f * hw, e.q.z + e.q.tz * a + e.q.tx * f * hw, e.q.y)) { gapW = d; break scan; }
+    }
+    out.push({ q: e.q, out: e.out, k: e.k, hw, gapW, p: e.p, seed: Math.round(Math.abs(e.q.x * 7 + e.q.z * 13)) % 9973 });
+  }
+  return out;
+}
+
+const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const ROCK_TOP = [0.6, 0.65, 0.84], ROCK_DEEP = [0.34, 0.38, 0.6];
+// a triangle whose normal points away from `inside` (a point inside the solid), vertices out as p0, p2, p1 (Babylon), flat normal
+function away(g, p0, p1, p2, col, inside) {
+  const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+  let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  const len = Math.hypot(n[0], n[1], n[2]);
+  if (len < 1e-9) return;
+  const c = [(p0[0] + p1[0] + p2[0]) / 3, (p0[1] + p1[1] + p2[1]) / 3, (p0[2] + p1[2] + p2[2]) / 3];
+  if (n[0] * (c[0] - inside[0]) + n[1] * (c[1] - inside[1]) + n[2] * (c[2] - inside[2]) < 0) { const t = p1; p1 = p2; p2 = t; n = [-n[0], -n[1], -n[2]]; }
+  const b = g.positions.length / 3;
+  for (const p of [p0, p2, p1]) { g.positions.push(p[0], p[1], p[2]); g.normals.push(n[0] / len, n[1] / len, n[2] / len); g.colors.push(col[0], col[1], col[2], 1); }
+  g.indices.push(b, b + 1, b + 2);
+}
+
+// the snow bank strip's point (the same as buildCell's ring()) at d metres beyond the path edge of sample p, side -1 left / +1 right
+function stripPoint(p, side, d) {
+  const prof = profileOf(p, side), o = p.half + d;
+  return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o];
+}
+
+// lipGeometry(lip, rock, snow, groundAt?) adds the lip to two buffers ({ positions, normals, colors, indices }) and returns its triangle count.
+//   cornice (snow)   a rounded, uneven snow lip along the cut: flat on the path edge (+0.03), crown just past the edge (at most LIP.OV_MAX beyond it), tucked under
+//   rock face (rock) 6 rows of faceted rock hanging from the cornice, bulging and receding along the lip, knuckles and cracks, leaning back under the path;
+//                    the last row ends in ragged points; rows meet the ground (groundAt(x, z), when given) and stop there
+//   icicles (snow)   a few small cones under the cornice
+//   bank end (snow)  the bank strip's last ring curls down and out into the hillside, on both sides
+export function lipGeometry(l, rock, snow, groundAt = null) {
+  const { q, out, k, hw } = l, before = rock.indices.length / 3 + snow.indices.length / 3;
+  const lx = -q.tz, lz = q.tx, cl = Math.hypot(1, k);
+  const nx = (out * (q.tx - lx * k)) / cl, nz = (out * (q.tz - lz * k)) / cl; // outward, perpendicular to the cut line
+  const gs = Math.max(0.35, Math.min(1, l.gapW / 5)), seed = l.seed;
+  // stations along the cut, from the left edge of the bank to the right
+  const ts = [-(hw + LIP.EXT), -(hw + 0.6)];
+  const m = Math.max(1, Math.ceil((2 * hw) / LIP.STEP));
+  for (let i = 0; i <= m; i++) ts.push(-hw + (2 * hw * i) / m);
+  ts.push(hw + 0.6, hw + LIP.EXT);
+  const N = ts.length, W = LIP.DEPTH.length;
+  const tcol = (d) => (d <= 0 ? 0 : d <= 0.6 ? (-0.35 * d) / 0.6 : -0.35 - (2.25 * (d - 0.6)) / 0.8); // the trail's bank column
+  const topDy = (t) => {
+    const d = Math.abs(t) - hw;
+    if (d <= 1e-9) return 0;
+    const side = t > 0 ? -1 : 1, strip = stripPoint(l.p, side, Math.min(d, 1.4))[1] - l.p.y;
+    return Math.max(tcol(d), d < 0.3 ? Math.min(strip, 0) : strip);
+  };
+  const stat = ts.map((t, i) => {
+    const edgeFade = 1 - Math.min(1, Math.max(0, (Math.abs(t) - hw) / LIP.EXT)) * 0.7; // the cornice thins toward the bank
+    const ov = (0.06 + (LIP.OV_MAX - 0.06) * hsh(seed, i, 1)) * edgeFade, thick = (0.45 + 0.4 * hsh(seed, i, 2)) * edgeFade + 0.1;
+    const X = q.x + lx * t + q.tx * k * t, Z = q.z + lz * t + q.tz * k * t, Y = q.y + topDy(t);
+    return { t, X, Z, Y, ov, thick };
+  });
+  const P = (s, off, y) => [s.X + nx * off, y, s.Z + nz * off];
+  // cornice cross-section [offset, dy]
+  const prof = (s) => [[-0.35, 0.03], [0.5 * s.ov, 0.06], [s.ov, -0.1], [s.ov * 0.85, -s.thick * 0.6], [s.ov * 0.2, -s.thick]];
+  const cor = stat.map((s) => prof(s).map(([o, dy]) => P(s, o, s.Y + dy)));
+  const snowCol = (i, j) => mixc(SNOW, SNOW_SHADE, 0.1 + 0.25 * hsh(seed, i, 3 + j) + 0.12 * j);
+  for (let i = 0; i + 1 < N; i++) for (let j = 0; j + 1 < 5; j++) {
+    const a = cor[i][j], b = cor[i + 1][j], c = cor[i + 1][j + 1], d = cor[i][j + 1], inside = [(a[0] + b[0]) / 2 - nx * 0.25, (a[1] + d[1]) / 2 - 0.2, (a[2] + b[2]) / 2 - nz * 0.25];
+    const col = snowCol(i, j);
+    away(snow, a, b, c, col, inside); away(snow, a, c, d, col, inside);
+  }
+  // rock rows: row 0 = the cornice underside, then W rows below
+  const bump = stat.map(() => new Array(W).fill(0));
+  stat.forEach((s, i) => {
+    const h = hsh(seed, i, 4), h2 = hsh(seed, i, 5);
+    if (Math.abs(s.t) > hw + 0.7) return;
+    if (h > 0.76) { const a = 0.35 + 0.45 * h2; for (let r = 0; r < W; r++) { const w = [0.5, 1, 0.9, 0.5, 0.2, 0][r] * a; bump[i][r] += w; if (i > 0) bump[i - 1][r] += w * 0.5; if (i + 1 < N) bump[i + 1][r] += w * 0.5; } }
+    else if (h < 0.14) { const a = 0.4 + 0.3 * h2; for (let r = 0; r < 5; r++) bump[i][r] -= [0.4, 1, 1, 0.8, 0.5][r] * a; }
+  });
+  const gnd = (x, z) => (groundAt ? groundAt(x, z) - 0.4 : -1e9);
+  const rows = [cor.map((c) => c[4])];
+  for (let r = 0; r < W; r++) {
+    rows.push(stat.map((s, i) => {
+      const hh = hsh(seed, i, 10 + r), edgeK = Math.abs(s.t) > hw + 0.7 ? 0.5 : 1;
+      let off = LIP.BASE[r] + (hh - 0.5) * 2 * LIP.AMP[r] * gs * edgeK + bump[i][r] * gs;
+      off = Math.min(off, 0.4 * l.gapW);
+      const y = s.Y - s.thick - LIP.DEPTH[r] * (1 + 0.22 * (hsh(seed, i, 30 + r) - 0.5) * 2);
+      const x = s.X + nx * off, z = s.Z + nz * off;
+      return [x, Math.max(y, gnd(x, z)), z];
+    }));
+  }
+  const rockCol = (r, i) => { const tone = 0.86 + 0.28 * hsh(seed, i, 50 + r); const c = mixc(ROCK_TOP, ROCK_DEEP, r / W); return [c[0] * tone, c[1] * tone, c[2] * tone]; };
+  for (let r = 0; r < W; r++) for (let i = 0; i + 1 < N; i++) {
+    const a = rows[r][i], b = rows[r][i + 1], c = rows[r + 1][i + 1], d = rows[r + 1][i], ctr = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], inside = [ctr[0] - nx * 3, ctr[1], ctr[2] - nz * 3];
+    const col = rockCol(r, i);
+    if ((i + r) & 1) { away(rock, a, b, d, col, inside); away(rock, b, c, d, mixc(col, ROCK_DEEP, 0.08), inside); } else { away(rock, a, b, c, col, inside); away(rock, a, c, d, mixc(col, ROCK_DEEP, 0.08), inside); }
+  }
+  // ragged bottom: a point hangs between every two stations of the last row
+  for (let i = 0; i + 1 < N; i++) {
+    const a = rows[W][i], b = rows[W][i + 1], x = (a[0] + b[0]) / 2 - nx * 0.8, z = (a[2] + b[2]) / 2 - nz * 0.8, y = Math.min(a[1], b[1]) - 1.5 - 3 * hsh(seed, i, 70);
+    const tip = [x, Math.max(y, gnd(x, z)), z], ctr = [(a[0] + b[0] + x) / 3, (a[1] + b[1] + tip[1]) / 3, (a[2] + b[2] + z) / 3];
+    away(rock, a, b, tip, rockCol(W, i), [ctr[0] - nx * 3, ctr[1], ctr[2] - nz * 3]);
+  }
+  // icicles under some of the cornice
+  for (let i = 1; i + 1 < N - 1; i++) if (hsh(seed, i, 80) > 0.84) {
+    const c = cor[i][3], len = 0.35 + 0.65 * hsh(seed, i, 81), r = 0.09 + 0.05 * hsh(seed, i, 82);
+    addDrip(snow, c[0], c[1] + 0.02, c[2], len, r);
+  }
+  // the bank end: the strip's last ring curls down and out, on both sides
+  for (const side of [-1, 1]) {
+    const pr = profileOf(l.p, side), cols = [];
+    for (let j = 2; j < pr.length; j++) {
+      const A = stripPoint(l.p, side, pr[j][0]);
+      cols.push([A, [A[0] + nx * (0.5 + 0.15 * j), A[1] - 0.55 - 0.25 * j, A[2] + nz * (0.5 + 0.15 * j)], [A[0] + nx * (1.1 + 0.35 * j), A[1] - 1.6 - 0.9 * j, A[2] + nz * (1.1 + 0.35 * j)]].map((v) => [v[0], Math.max(v[1], gnd(v[0], v[2]) - 0.2), v[2]]));
+    }
+    for (let j = 0; j + 1 < cols.length; j++) for (let r = 0; r < 2; r++) {
+      const a = cols[j][r], b = cols[j + 1][r], c = cols[j + 1][r + 1], d = cols[j][r + 1], col = mixc(SNOW, SNOW_SHADE, (j + 2) / 3), inside = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 - 1, (a[2] + c[2]) / 2];
+      away(snow, a, b, c, col, inside); away(snow, a, c, d, col, inside);
+    }
+  }
+  return rock.indices.length / 3 + snow.indices.length / 3 - before;
+}
+
+// A stepping stone's snow rim: a rounded cornice ring round its top edge (flat on the top, crown at most LIP.OV_MAX beyond the stone's radius, tucked under)
+export function stoneRimGeometry(st, snow) {
+  const before = snow.indices.length / 3, top = st.y + (st.h || 0) / 2, n = 14, seed = (st.seed || 0) * 13 + Math.abs(Math.round(st.x * 3 + st.z * 5)) % 977;
+  const sec = (j) => { const ov = 0.06 + (LIP.OV_MAX - 0.06) * hsh(seed, j, 1), th = 0.4 + 0.35 * hsh(seed, j, 2); return [[-0.45 * st.r, 0.03], [0.45 * ov, 0.05], [ov, -0.1], [ov * 0.85, -th * 0.6], [-ov * 0.1, -th]]; };
+  const ring = Array.from({ length: n }, (_, j) => {
+    const a = ((j + 0.3 * (hsh(seed, j, 3) - 0.5)) / n) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
+    return sec(j).map(([o, dy]) => [st.x + s * (st.r + o), top + dy, st.z + c * (st.r + o)]);
+  });
+  for (let j = 0; j < n; j++) for (let r = 0; r < 4; r++) {
+    const j2 = (j + 1) % n, a = ring[j][r], b = ring[j2][r], c = ring[j2][r + 1], d = ring[j][r + 1], col = mixc(SNOW, SNOW_SHADE, 0.1 + 0.25 * hsh(seed, j, 4 + r) + 0.12 * r), inside = [st.x, (a[1] + d[1]) / 2 - 0.3, st.z];
+    away(snow, a, b, c, col, inside); away(snow, a, c, d, col, inside);
+  }
+  return snow.indices.length / 3 - before;
+}
+
 // opts.lakeOnly (T110): only the frozen lake plate and its far shore (a far view from the cliff top): no banks, no items.
-export function buildCell(cell, { lakeOnly = false } = {}) {
+export function buildCell(cell, { lakeOnly = false, groundAt = null } = {}) {
   const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf(), glow = newBuf();
   // snow bank strips
   for (const [a, b] of lakeOnly ? [] : cell.strips) {
@@ -383,6 +555,9 @@ export function buildCell(cell, { lakeOnly = false } = {}) {
       }
     }
   }
+  // T118: the broken rock lips and snow cornices at the open path ends, the snow rims of the stepping stones
+  for (const l of lakeOnly ? [] : cell.lips || []) lipGeometry(l, rock, snow, groundAt);
+  for (const st of lakeOnly ? [] : cell.stones || []) stoneRimGeometry(st, snow);
   // T109: the frozen lake plate (white vertex colour, world UVs for the ice sheet) and the far shore (snow)
   const lakeUv = [];
   for (const { q, shore } of cell.lake) {

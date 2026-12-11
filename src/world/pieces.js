@@ -479,7 +479,7 @@ export function buildRibbonPart(scene, part, theme, index = 0, ctx = {}) {
   const out = [];
   const walkable = ctx.walkable || null, shade = ctx.shade || null;
   if (!part.bridge) {
-    const g = trailGeometry(part, { walkable, shade });
+    const g = trailGeometry(part, { walkable, shade, softEnds: !!(theme && theme.noEdging) }); // T118: the snow theme (the only one with noEdging) draws its open ends as broken rock lips (decorSnowPlan.js), not the flat end face
     const ice = !!(part.rb && part.rb.def && part.rb.def.surface === "ice"); // T109: slippery ice lane
     if (g.indices.length) out.push(meshFrom(scene, `piece${index}`, g, ice ? iceMaterial(scene) : trailMaterial(scene, theme, part.color), true));
   }
@@ -516,7 +516,7 @@ function bridgeMaterial(scene) {
 export function buildPiece(scene, piece, theme, index = 0, ctx = {}) {
   const name = `piece${index}`;
   if (piece.type === "ribbonPart") return buildRibbonPart(scene, piece, theme, index, ctx);
-  if (piece.type === "disc") return meshFrom(scene, name, stoneGeometry(piece), stoneMaterial(scene, theme, piece.color), true);
+  if (piece.type === "disc") return meshFrom(scene, name, stoneGeometry(piece, undefined, !!(theme && theme.noEdging)), stoneMaterial(scene, theme, piece.color), true);
   if (piece.type === "obox") {
     const mesh = meshFrom(scene, name, blockGeometry(piece), stoneMaterial(scene, theme, piece.color), true);
     mesh.metadata.wall = !!piece.wall;

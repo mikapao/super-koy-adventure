@@ -82,9 +82,10 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
    owner picked option A, one solid mountain with a valley floor, plus horizon mountains and mist; see `team/tasks/T115.md`).
 9. **T116 Owner fixes** (2026-12-11: rolling snowballs on the climb, wind bridges without rails/walls, slower crystal show 2 s / 4 s, two sign posts with dialog; see `team/tasks/T116.md`).
 10. **T117 Sled run** (2026-12-11: sled only past a barrier, 4 pits with jump ramps, air gems; see `team/tasks/T117.md`).
-11. **T118 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
-12. **T119 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
-13. Later, own plan: the Snow Mountain boss and the snow-outro.
+11. **T118 Organic pit edges** (2026-12-11: broken rock lips + snow cornices at every gap; see `team/tasks/T118.md`).
+12. **T119 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
+13. **T120 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
+14. Later, own plan: the Snow Mountain boss and the snow-outro.
 
 ## 6. Owner answers (2026-12-10)
 - Falling anywhere (incl. blown off a bridge): back to the last safe spot, **no heart lost**.

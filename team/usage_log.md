@@ -246,3 +246,5 @@
 | 2026-12-11 | T116 PASS; commit | ~30% | 14% |
 | 2026-12-11 | T117 written (sled only, pits + ramps, air gems); T117 Coder (Sonnet) start | 59% | 19% |
 | 2026-12-11 | T117 PASS; commit | ~75% | 21% |
+| 2026-12-11 | T118 written (organic pit edges); T118 Coder (Sonnet) start | 74% | 21% |
+| 2026-12-11 | T118 pass 1 commit; pass 2 (drop-side bank faces) to Coder | 84% | 22% |
