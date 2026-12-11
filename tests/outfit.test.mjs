@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { outfitFor, outfitOverride, snowCompleted, OUTFITS } from "../src/logic/outfit.js";
-import { createProgress, completeStage, resetVillageQuests, getVillageQuests } from "../src/logic/progress.js";
+import { createProgress, completeStage, resetVillageQuests, getVillageQuests, unlockAll, saveVillageQuests } from "../src/logic/progress.js";
 import { startQuests } from "../src/logic/quests.js";
 import { makeMikoy } from "./babylon-node.mjs";
 
@@ -125,4 +125,17 @@ test("winter jacket: feet stay on the ground in every state", async () => {
     }
     assert.ok(Number.isFinite(minY) && minY >= -0.01 - (s === "sit" ? 0.2 : 0), `${s}: lowest y ${minY}`);
   }
+});
+
+test("Unlock all (every stage unlocked) does not count as Snow Mountain completed (owner bug 2026-12-12)", () => {
+  const s = mem();
+  const p = createProgress(s);
+  unlockAll(p);
+  startQuests(getVillageQuests(p));
+  saveVillageQuests(p);
+  assert.equal(snowCompleted(p), false);
+  assert.equal(outfitFor(p, "village"), "winter");
+  assert.equal(outfitFor(createProgress(s), "village"), "winter");
+  completeStage(p, "snow");
+  assert.equal(outfitFor(createProgress(s), "village"), "dress");
 });

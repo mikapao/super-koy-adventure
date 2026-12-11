@@ -109,7 +109,7 @@ test("completeStage saves under STORAGE_KEY as JSON with the unlocked list", () 
   completeStage(p, "forest");
   assert.equal(s.log.length, 1);
   assert.equal(s.log[0][0], STORAGE_KEY);
-  assert.deepEqual(JSON.parse(s.map.get(STORAGE_KEY)), { unlocked: ["forest", "snow"] });
+  assert.deepEqual(JSON.parse(s.map.get(STORAGE_KEY)), { unlocked: ["forest", "snow"], cleared: ["forest"] });
 });
 
 test("persistence: progress saved by one createProgress is restored by the next", () => {

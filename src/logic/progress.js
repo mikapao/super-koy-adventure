@@ -12,7 +12,7 @@ export function nextStage(stageId) {
 }
 
 export function createProgress(storage) {
-  const p = { storage, unlocked: [STAGE_ORDER[0]], gems: {}, checkpoint: null, snowMapUnlocked: false, villageQuests: validateQuests(null) }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
+  const p = { storage, unlocked: [STAGE_ORDER[0]], cleared: [], gems: {}, checkpoint: null, snowMapUnlocked: false, villageQuests: validateQuests(null) }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     const data = raw ? JSON.parse(raw) : null;
@@ -20,6 +20,9 @@ export function createProgress(storage) {
       for (const id of data.unlocked) {
         if (STAGE_ORDER.includes(id) && !p.unlocked.includes(id)) p.unlocked.push(id);
       }
+    }
+    if (data && Array.isArray(data.cleared)) { // T123 fix: stages really finished (Unlock all does not count)
+      for (const id of data.cleared) if (STAGE_ORDER.includes(id) && !p.cleared.includes(id)) p.cleared.push(id);
     }
     if (data && data.gems && typeof data.gems === "object" && !Array.isArray(data.gems)) {
       for (const id of STAGE_ORDER) {
@@ -44,6 +47,8 @@ export function completeStage(p, stageId) {
   const next = nextStage(stageId);
   let added = null;
   if (next && !p.unlocked.includes(next)) { p.unlocked.push(next); added = next; }
+  if (!Array.isArray(p.cleared)) p.cleared = [];
+  if (STAGE_ORDER.includes(stageId) && !p.cleared.includes(stageId)) p.cleared.push(stageId); // T123 fix
   save(p);
   return added;
 }
@@ -53,6 +58,7 @@ export function completeStage(p, stageId) {
 function save(p) {
   try {
     const data = { unlocked: p.unlocked };
+    if (Array.isArray(p.cleared) && p.cleared.length) data.cleared = p.cleared; // T123 fix
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;

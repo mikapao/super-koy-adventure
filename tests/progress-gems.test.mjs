@@ -155,7 +155,7 @@ test("recordGems: a bad count on a fresh stage returns 0 and leaves p.gems empty
 // ---- restoring and old saves ----
 
 test("old save with only unlocked (no gems key) loads fine: gems empty, best 0", () => {
-  const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ unlocked: ["forest", "snow"] }) });
+  const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ unlocked: ["forest", "snow"], cleared: ["forest"] }) });
   let p;
   assert.doesNotThrow(() => { p = createProgress(s); });
   assert.deepEqual(p.unlocked, ["forest", "snow"]);
@@ -207,12 +207,12 @@ test("corrupt save with gems never throws and starts with no gems", () => {
 
 // ---- saved shape ----
 
-test("saved shape stays { unlocked } until a gem count exists", () => {
+test("saved shape stays { unlocked, cleared } until a gem count exists", () => {
   const s = fakeStorage();
   const p = createProgress(s);
   completeStage(p, "forest");
   const data = saved(s);
-  assert.deepEqual(data, { unlocked: ["forest", "snow"] });
+  assert.deepEqual(data, { unlocked: ["forest", "snow"], cleared: ["forest"] });
   assert.equal("gems" in data, false);
 });
 
@@ -222,7 +222,7 @@ test("a rejected gem count (bad id or count) does not add a gems key to the save
   recordGems(p, "bogus", 3);
   recordGems(p, "forest", -1);
   completeStage(p, "forest");
-  assert.deepEqual(saved(s), { unlocked: ["forest", "snow"] });
+  assert.deepEqual(saved(s), { unlocked: ["forest", "snow"], cleared: ["forest"] });
 });
 
 test("once a gem count exists, completeStage saves gems alongside unlocked", () => {
@@ -230,7 +230,7 @@ test("once a gem count exists, completeStage saves gems alongside unlocked", () 
   const p = createProgress(s);
   recordGems(p, "forest", 2);
   completeStage(p, "forest");
-  assert.deepEqual(saved(s), { unlocked: ["forest", "snow"], gems: { forest: 2 } });
+  assert.deepEqual(saved(s), { unlocked: ["forest", "snow"], cleared: ["forest"], gems: { forest: 2 } });
 });
 
 test("round trip: gems and unlocks written by one session are read back by the next", () => {

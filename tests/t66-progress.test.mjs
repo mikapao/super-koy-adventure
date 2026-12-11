@@ -58,7 +58,7 @@ test("bad stage or index is ignored", () => {
 });
 
 test("the old save shape (no checkpoint) still loads", () => {
-  const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ unlocked: ["forest", "snow"], gems: { forest: 3 } }) });
+  const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ unlocked: ["forest", "snow"], cleared: ["forest"], gems: { forest: 3 } }) });
   const p = createProgress(s);
   assert.deepEqual(p.unlocked, ["forest", "snow"]);
   assert.equal(bestGems(p, "forest"), 3);
@@ -113,7 +113,7 @@ test("goal reached (completeStage + clear) clears it and keeps unlocks and gems"
   completeStage(p, "forest");
   recordGems(p, "forest", 4);
   clearCheckpoint(p, "forest");
-  assert.deepEqual(saved(s), { unlocked: ["forest", "snow"], gems: { forest: 4 } });
+  assert.deepEqual(saved(s), { unlocked: ["forest", "snow"], cleared: ["forest"], gems: { forest: 4 } });
 });
 
 test("best gems never goes down after a Continue run with fewer gems", () => {
