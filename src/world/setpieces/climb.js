@@ -4,7 +4,7 @@
 //   ledgeRun   a ledge that sways along a wall while it climbs (S-curve: right, left, right) and ends on its start heading.
 //   switchback a 180-degree climbing hairpin with a flat landing before and after; the wall is on the inside of the turn.
 import { clamp, num, round, look } from "./util.js";
-import { createTracer, frame2, slopeLength, MIN_RADIUS } from "./path.js";
+import { createTracer, frame2, slopeLength, MIN_RADIUS, ribbonLength } from "./path.js";
 import { openSides } from "./path.js";
 
 const DEG = Math.PI / 180;
@@ -29,6 +29,8 @@ export function ribbonPoint(rb, s) {
 // A climbing ledge. params: length (48, 20-200), rise (3.5, 0-10; the length grows when the slope would be steeper than ~0.3),
 // width (5, >= 3.5), dir ("right" | "left": which way it sways first, default "right"), swing (degrees of heading, default 24),
 // wall ("left" | "right": the wall side, default = the first sway's side), walls, color.
+// T116: snowball (0..1, optional): a rolling snowball crosses the ledge there (the fraction of its length; logic/snowballs.js), snowballPhase (s, the
+// offset of its cycle, default 0). The def is returned in `snowballs` (assemble.js collects it into stage.snowballs).
 export function ledgeRun(params, cursor) {
   const W = widthOf(params, 5), rise = clamp(num(params.rise, 3.5), 0, 10);
   const L = Math.max(clamp(num(params.length, 48), 20, 200), slopeLength(rise));
@@ -39,7 +41,17 @@ export function ledgeRun(params, cursor) {
   const T = createTracer(cursor);
   T.arc(sign * a, R, rise * 0.25).arc(-sign * 2 * a, R, rise * 0.5).arc(sign * a, R, rise * 0.25);
   const wall = sideOf(params.wall, sign === 1 ? "right" : "left");
-  return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, { ...look(params), wallSide: wall })], pieces: [], rail: T.rail(), exit: T.exit(W) };
+  const rb = T.ribbon(W, { openEdges: openSides(params, L) }, { ...look(params), wallSide: wall });
+  const out = { path: [rb], pieces: [], rail: T.rail(), exit: T.exit(W) };
+  const fr = num(params.snowball, -1);
+  if (fr > 0 && fr < 1) { // T116: the crossing's centre, heading and floor height from the ribbon's own centre line
+    const s = fr * ribbonLength(rb), a = ribbonPoint(rb, s - 0.5), c = ribbonPoint(rb, s), b = ribbonPoint(rb, s + 0.5);
+    out.snowballs = [{
+      id: String(params.snowballId || `ball${Math.round(s)}`), x: c.x, y: c.y, z: c.z, yaw: round(Math.atan2(b.x - a.x, b.z - a.z)),
+      hw: round(W / 2), wall: wall === "right" ? 1 : -1, phase: num(params.snowballPhase, 0), s: round(s),
+    }];
+  }
+  return out;
 }
 
 // A 180-degree climbing turn. params: dir ("right" | "left", default "right"), rise (4, 0-8, over the turn), radius (centre line, 13;

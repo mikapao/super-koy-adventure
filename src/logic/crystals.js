@@ -8,10 +8,11 @@ import { closestOnRail } from "./rail.js";
 
 export const CRYSTAL = {
   nearR: 16,          // m from the row of crystals: closer than this the show runs
-  showStep: 0.85,     // s between two crystals of the show
-  glowDur: 0.6,       // s one crystal glows in the show
+  showStep: 2.0,      // s from one crystal's glow start to the next one's (T116, owner: was 0.85)
+  glowDur: 1.1,       // s one crystal glows in the show
   showTail: 0.5,      // s after the last glow before the show counts as over
-  repeat: 6,          // s of quiet before the show plays again (while not solved)
+  loopGap: 4.0,       // s from the LAST crystal's glow start to the FIRST crystal's glow start when the show plays again (T116)
+  repeat: 4.0 - 1.1 - 0.5, // s of quiet after the show is over (= loopGap - glowDur - showTail), then the show plays again
   wrongDim: 1.1,      // s everything stays dim after a wrong hit, then the show plays again
   chordDelay: 0.8,    // s between the last right hit and the bridge / door starting to move (the happy chord plays)
   growTime: 1.5,      // s the ice bridge takes to grow over the chasm
@@ -86,10 +87,11 @@ export function stepPuzzle(p, dt, near) {
       ev.push({ type: "show", index: id, color: p.crystals[id].color });
       p.showN++;
     }
-    if (p.showT >= (p.n - 1) * CRYSTAL.showStep + CRYSTAL.glowDur + CRYSTAL.showTail) { p.showT = -1; p.idle = 0; }
+    const over = p.showT - ((p.n - 1) * CRYSTAL.showStep + CRYSTAL.glowDur + CRYSTAL.showTail);
+    if (over >= 0) { p.showT = -1; p.idle = over; } // the time left over in this frame counts as quiet time (slow frames do not stretch the 4 s)
   } else {
     p.idle += dt;
-    if (p.idle >= CRYSTAL.repeat) startShow(p);
+    if (p.idle >= CRYSTAL.repeat) { const over = p.idle - CRYSTAL.repeat; startShow(p); p.showT = over; } // ... and as show time
   }
   return ev;
 }

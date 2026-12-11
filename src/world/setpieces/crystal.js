@@ -8,9 +8,11 @@
 // Output: the usual piece fields plus `crystals` = [puzzle def] (assemble.js collects them into stage.crystals).
 //   def = { id, kind, x, y, z, yaw (the row's centre and the path heading), ref (the gap centre / the door: where the rail progress of the
 //   puzzle is measured), order (crystal ids in the order to shoot), crystals [{ x, y (pedestal top), z, color, lat }], bridge | door }
-// params: length (bridge: 24), crystals (3 or 4), order (optional array), id.
+// params: length (bridge: 24), crystals (3 or 4), order (optional array), id, sign (T116: a story script name, e.g. "snow-sign-crystal": a sign post on the near
+//   landing, beside the path before the crystals, that opens that script; output `signs`, see wind.js signPost).
 import { clamp, num, round } from "./util.js";
 import { createTracer, frame2 } from "./path.js";
+import { signPost } from "./wind.js";
 
 export const CRYSTAL_SET = {
   landW: 12, landNear: 12, landFar: 7, rowAt: 8.8, pedestal: 0.95, pedW: 0.9,
@@ -52,6 +54,8 @@ export function crystalBridge(params, cursor) {
   const edge = T.exit(); // cursor at the chasm's near lip
   const F = frame2(cursor), E = frame2(edge);
   const row = crystalRow(F, n, C.rowAt);
+  const signs = [];
+  if (params.sign) { const sg = signPost(F, params.sign, 3.4, -2.4, params.sign); row.pieces.push(sg.piece); delete sg.piece; signs.push(sg); } // T116: beside the walk line, the crystals ahead
   T.skip(L);
   T.line(C.landFar); path.push(T.ribbon(C.landW, { openStart: true }, {}));
 
@@ -72,7 +76,7 @@ export function crystalBridge(params, cursor) {
   };
   const gems = [];
   if (params.gems !== false) for (const s of [L * 0.33, L * 0.66]) { const p = E.point(s); gems.push({ x: p.x, y: p.y, z: p.z }); } // on the deck: a reason to cross
-  return { path, pieces: row.pieces, rail: T.rail(), gems, crystals: [def], exit: T.exit(C.landW) };
+  return { path, pieces: row.pieces, rail: T.rail(), gems, crystals: [def], ...(signs.length ? { signs } : {}), exit: T.exit(C.landW) };
 }
 
 export function crystalDoor(params, cursor) {

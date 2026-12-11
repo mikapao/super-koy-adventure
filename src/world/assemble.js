@@ -116,7 +116,7 @@ function assembleV2(json) {
   const s0 = json.start || {};
   let cursor = { x: num(s0.x, 0), y: num(s0.y, 0), z: num(s0.z, 0), yaw: num(s0.yaw, 0) };
   const F0 = frame2(cursor);
-  const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [], brooks = [], wind = [], crystals = [];
+  const main = [], others = [], rail = [], checkpoints = [], enemies = [], gems = [], movers = [], rollers = [], brooks = [], wind = [], crystals = [], snowballs = [], signs = [];
   let sled = null; // T111: the sled run's ride data (setpieces/sled.js), at most one per stage
   let openNext = false; // the previous section ended with a break: the next ribbon's start is open
   const density = json.enemyDensity === undefined ? 1 : num(json.enemyDensity, 1); // roadside patrols (0 = none)
@@ -177,6 +177,8 @@ function assembleV2(json) {
     if (out.sled && !sled) sled = out.sled;
     if (out.wind) wind.push(...out.wind); // T112: wind zones (logic/wind.js)
     if (out.crystals) crystals.push(...out.crystals); // T113: crystal puzzle defs (logic/crystals.js)
+    if (out.snowballs) snowballs.push(...out.snowballs); // T116: rolling snowballs on the cliff climb (logic/snowballs.js)
+    if (out.signs) signs.push(...out.signs); // T116: wooden sign posts with a dialog (world/signs.js)
   };
 
   json.sections.forEach((sec, i) => {
@@ -226,6 +228,8 @@ function assembleV2(json) {
     ...(brooks.length ? { brooks } : {}), // T56: stream crossings at gapRun gaps (decor only)
     ...(sled ? { sled } : {}), // T111: the sled ride (logic/sled.js)
     ...(wind.length ? { wind } : {}), // T112: wind zones of the windy bridges
+    ...(snowballs.length ? { snowballs } : {}), // T116
+    ...(signs.length ? { signs } : {}), // T116: the pieces of the posts (invisible disc colliders) are in `pieces`
     ...(crystals.length ? { crystals } : {}), // T113: the crystal puzzles (bridge segments / door blockers are not in `pieces`)
   };
 }

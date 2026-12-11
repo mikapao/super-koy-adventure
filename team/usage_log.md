@@ -242,3 +242,5 @@
 | 2026-12-11 | T114 PASS; commit. Pausing before T115 (80%, a coder run ~10-15%) | 80% | 11% |
 | 2026-12-11 | Owner: floating floors; T115 solid ground written (option A + mountains + mist); T115 Coder (Sonnet) start | 3% | 12% |
 | 2026-12-11 | T115 PASS; commit | ~10% | 12% |
+| 2026-12-11 | T116 written (owner fixes: snowballs, open wind bridges, crystal timing, signs); T116 Coder (Sonnet) start | 15% | 13% |
+| 2026-12-11 | T116 PASS; commit | ~30% | 14% |

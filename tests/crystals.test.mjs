@@ -34,7 +34,7 @@ test("stage: three puzzles (bridge 3, bridge 4, cave door 4), valid permutations
   assert.ok(stage.pieces.filter((p) => p.pedestal).length === 3 + 4 + 4, "pedestals are static");
 });
 
-test("show: starts when she comes near, lights the order one by one (a chime event each), repeats every ~6 s, stops when she leaves", () => {
+test("show: starts when she comes near, lights the order one by one (a chime event each), 2 s apart, repeats 4 s after the last glow start, stops when she leaves", () => {
   const p = createPuzzle(D1, 0);
   const ev = [], times = [];
   let t = 0;
@@ -45,14 +45,31 @@ test("show: starts when she comes near, lights the order one by one (a chime eve
   assert.deepEqual(ev.map((e) => e.index), D1.order, "shown in the puzzle's order");
   assert.ok(Math.abs((times[1] - times[0]) - CRYSTAL.showStep) < 0.05, "one step apart");
   // quiet, then it shows again after the repeat time
-  const tEnd = t; let again = -1;
+  assert.equal(CRYSTAL.showStep, 2.0); assert.equal(CRYSTAL.loopGap, 4.0); // T116: 2 s between stones, 4 s from the last to the first
+  assert.ok(CRYSTAL.glowDur >= 1.0 && CRYSTAL.glowDur <= 1.2);
+  const tLast = times[times.length - 1]; let again = -1;
   for (let i = 0; i < 60 * 12 && again < 0; i++, t += DT) { stepPuzzle(p, DT, true).forEach(() => { if (again < 0) again = t; }); }
-  assert.ok(again - tEnd >= CRYSTAL.repeat - 0.1 && again - tEnd <= CRYSTAL.repeat + 0.2, `repeat after ${(again - tEnd).toFixed(2)} s`);
+  assert.ok(Math.abs((again - tLast) - 4.0) < 0.1, `last glow start to first glow start ${(again - tLast).toFixed(2)} s`);
+  for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - 2.0) < 0.05);
   // leaving stops it; no events while far
   const q = createPuzzle(D1, 0);
   stepPuzzle(q, DT, true); assert.ok(q.showT >= 0);
   for (let i = 0; i < 600; i++) assert.equal(stepPuzzle(q, DT, false).length, 0);
   assert.ok(q.showT < 0);
+});
+
+test("show timing is exact at any frame rate: 2 s glow to glow, 4 s from the last glow start to the first one (T116)", () => {
+  for (const dt of [1 / 60, 0.1, 0.2, 0.37]) {
+    const p = createPuzzle(D2, 0); // 4 crystals
+    let t = 0; const starts = [];
+    for (let i = 0; i < 60 / dt && starts.length < 3; i++) {
+      const was = p.showT;
+      stepPuzzle(p, dt, true); t += dt;
+      if (p.showT >= 0 && (was < 0 || p.showT < was)) starts.push(t - p.showT); // the exact start of a show (frame time minus show time)
+    }
+    assert.equal(starts.length, 3);
+    for (let i = 1; i < 3; i++) assert.ok(Math.abs((starts[i] - starts[i - 1]) - (3 * 2.0 + 4.0)) < 1e-6, `dt ${dt}: ${starts[i] - starts[i - 1]} s between show starts`);
+  }
 });
 
 test("glow levels: one crystal glows at a time during the show, lit crystals are steady, quiet ones dim", () => {

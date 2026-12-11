@@ -1,9 +1,9 @@
 // T112: wind gusts on the Snow Mountain bridges. Pure: no Babylon, no DOM.
-// A wind zone is an oriented rectangle along a bridge (and its two landings) with a sideways direction and a calm cycle:
+// A wind zone is an oriented rectangle along a bridge DECK (T116: not the landings, they are calm) with a sideways direction and a calm cycle:
 //   warning (WIND.warn s: snow streaks start, a soft whoosh rises, no push yet) -> gust (WIND.gust s: a smooth push of
 //   zone.strength m/s, in and out over WIND.ease of the gust) -> calm (WIND.calm s).
 // Every zone has its own phase offset (seconds). The push is added to the movement velocity by main.js (logic/controller.js `step`).
-// Shelters (wind-break walls of painted rock) stand on the windward side of the zone: in the lee of a wall there is no push.
+// T116: the bridges have no rails and no wind-break walls any more. `zone.shelters` is still understood (none of the stage's zones has any).
 //
 // zone = { id, x, y, z, yaw, hl, hw, dirX, dirZ, strength, phase, shelters: [{ x, z, hl, ht, tx, tz }] }
 //   x, z, yaw  centre of the rectangle and the path heading (yaw 0 = +z, PI/2 = +x); hl / hw = half length (along the path) / half width
@@ -14,7 +14,7 @@ export const WIND = {
   gust: 2,        // s of push
   calm: 3.5,      // s of calm
   ease: 0.2,      // fraction of the gust spent easing in, and again easing out (0.4 s each)
-  strength: 2.8,  // m/s of push at full strength
+  strength: 2.2,  // m/s of push at full strength (T116: open decks; standing still through one gust moves her ~3.5 m sideways, the deck is 3.6 m wide)
   warnLook: 0.6,  // the streaks' look value at the end of the warning (1 = full gust)
   fade: 0.5,      // s the streaks take to fade out after the gust
   lee: 7,         // m of calm air behind a wall (downwind of it)
@@ -51,6 +51,13 @@ export function inZone(zone, x, y, z, margin = 0) {
   const p = local(zone, x, z);
   if (Math.abs(p.s) > zone.hl + margin || Math.abs(p.l) > zone.hw + margin) return false;
   return y >= zone.y - WIND.yBelow - margin && y <= zone.y + WIND.yAbove + margin;
+}
+
+// T116: is (x, y, z) on a bridge deck of a wind zone (the zone's rectangle)? main.js takes no safe spot there, so a blown-off Mikha comes back
+// to the last landing, never to a point at the deck edge in the middle of a gust.
+export function onWindDeck(zones, pos) {
+  for (const z of zones || []) if (inZone(z, pos.x, pos.y, pos.z)) return true;
+  return false;
 }
 
 // Is (x, z) in the lee of one of the zone's wind-break walls (no push there)?

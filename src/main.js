@@ -20,7 +20,10 @@ import { cameraTarget, closestOnRail } from "./logic/rail.js";
 import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCameraSpec } from "./logic/camera.js";
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
-import { windPush, windLook } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
+import { windPush, windLook, onWindDeck } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
+import { createSnowballRun, stepSnowballs, hitSnowball, anySnowballTouches } from "./logic/snowballs.js"; // T116: rolling snowballs on the cliff climb
+import { buildSnowballView } from "./actors/snowballs.js";
+import { buildSigns, nearestSign } from "./world/signs.js"; // T116: wooden sign posts with a dialog
 import { buildWindStreaks, setSnowfallHidden } from "./world/village/snowfall.js";
 import { createCrystalRun, stepPuzzle, hitCrystal, solveBefore, worldPieces, worldSignature, pickCrystal, CRYSTAL } from "./logic/crystals.js"; // T113: the crystal light puzzles (ice bridges, the cave door)
 import { buildCrystalView } from "./world/crystals.js";
@@ -225,6 +228,7 @@ async function boot() {
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
   let icicleRun = null, icicleView = null, caveState = null; // T114: the cave's icicles (logic/icicles.js), their mesh, and the cave light { span, base, last, box }
   let crystalRun = null, crystalView = null, crystalSig = ""; // T113: the stage's crystal puzzles (logic/crystals.js), their meshes, and the collision signature the world was built for
+  let snowRun = null, snowView = null, signList = null, signView = null, signTalk = false; // T116: the climb's snowballs (logic/snowballs.js) + meshes, the stage's sign posts + mesh, a sign dialog is open
   let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
@@ -354,6 +358,10 @@ async function boot() {
     sledRide = null;
     if (windStreaks) { windStreaks.dispose(); windStreaks = null; }
     windZones = null; sfx.wind(0);
+    if (snowView) { snowView.dispose(); snowView = null; } // T116
+    snowRun = null;
+    if (signView) { signView.dispose(); signView = null; }
+    signList = null; signTalk = false;
     if (crystalView) { crystalView.dispose(); crystalView = null; }
     crystalRun = null; crystalSig = "";
     if (icicleView) { icicleView.dispose(); icicleView = null; }
@@ -508,6 +516,11 @@ async function boot() {
     const sledDef = assembled ? assembled.sled : null;
     windZones = assembled && assembled.wind ? assembled.wind : null; // T112: wind zones; the streaks are built here too (before the shader warm-up)
     if (windZones) { windStreaks = buildWindStreaks(scene); windStreaks.enableForWarm(); }
+    { // T116: the climb's rolling snowballs and the wooden sign posts (before the shader warm-up; both use materials the snow decor already made)
+      const snowMat = scene.getMaterialByName("matVillageSnow"), woodMat = scene.getMaterialByName("matVillageWood");
+      if (assembled && assembled.snowballs && snowMat) { snowRun = createSnowballRun(assembled.snowballs); snowView = buildSnowballView(scene, snowRun, snowMat); snowView.enableForWarm(); }
+      if (assembled && assembled.signs && woodMat) { signList = assembled.signs; signView = buildSigns(scene, signList, woodMat); }
+    }
     if (assembled && assembled.crystals) { crystalRun = createCrystalRun(assembled.crystals); crystalView = buildCrystalView(scene, crystalRun); crystalView.enableForWarm(); } // T113: before the shader warm-up
     { // T114: the crystal ice cave of the Snow Mountain: the hazard icicles (before the shader warm-up) and the cave light's base values
       const span = stage.kind === "area" || data.cave !== true ? null : caveSpan(stage.rail, stage.checkpoints);
@@ -697,6 +710,8 @@ async function boot() {
       goal: () => (stage ? stage.goal : null),
       villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
       talkIndex: () => talkIdx,
+      snowballs: () => (snowRun ? { t: +gameTime.toFixed(2), balls: snowRun.balls.map((b) => ({ id: b.id, phase: b.phase, key: b.key, x: +b.x.toFixed(2), y: +b.cy.toFixed(2), z: +b.z.toFixed(2), alive: b.alive, shown: b.shown, popKey: b.popKey, def: b.def, meshOn: snowView ? snowView.meshes[b.index].isEnabled() : false })), tris: snowView ? snowView.tris : 0 } : null), // T116
+      signs: () => (signList ? { list: signList, open: signTalk, meshOn: signView ? signView.meshes[0].isEnabled() : false, tris: signView ? signView.tris : 0 } : null), // T116
       sfx: () => sfx, // T105: wrap sfx.miss to log the horn
       questMarks: () => [...document.querySelectorAll('.questmark')].filter((m) => m.style.display !== 'none').map((m) => ({ x: parseInt(m.style.left), y: parseInt(m.style.top) })),
       fish: () => ({ on: fishOn, spot: fishSpot, t: fishRun ? fishRun.t : 0, meter: fishRun ? fishRun.meter : 0, caught: fishRun ? fishRun.caught : false, fish: getVillageQuests(progress).quests.fish, keep: fishMeterKeep, arrows: fishRun ? fishRun.arrows.map((a) => ({ id: a.id, dir: a.dir, state: a.state, delta: +(a.tHit - fishRun.t).toFixed(3) })) : [] }), // T102
@@ -794,7 +809,8 @@ async function boot() {
     const feet = { x: pos.x, y: pos.y, z: pos.z };
     // Shot targets: enemies and rolling logs.
     const base0 = () => (rollers.list.length ? enemies.list.concat(rollers.list) : enemies.list);
-    const base = () => (woodRun ? base0().concat(woodRun.trees) : base0()); // T101: the quest trees are shot targets
+    const base1 = () => (woodRun ? base0().concat(woodRun.trees) : base0()); // T101: the quest trees are shot targets
+    const base = () => (snowRun ? base1().concat(snowRun.targets) : base1()); // T116: a rolling snowball is a shot target (alive while it wobbles / rolls)
     const targets0 = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
     const targets1 = () => (crystalRun ? targets0().concat(crystalRun.all) : targets0()); // T113: the crystals (alive = not solved yet) are shot targets too
     const targets = () => (icicleRun ? targets1().concat(icicleRun.targets) : targets1()); // T114: the hanging cave icicles (alive = not dropped yet)
@@ -814,6 +830,14 @@ async function boot() {
     if (gems) { gems.update(dt, feet); hud.setGems(gems.found(), gems.total()); }
     enemies.update(dt, feet);
     rollers.update(dt, feet);
+    if (snowRun) { // T116: the climb's snowballs follow the game clock; a warning wobble = a soft rumble + small snow puffs (only when she is within earshot)
+      for (const ev of stepSnowballs(snowRun, gameTime)) {
+        if (ev.type !== "warn" || Math.hypot(ev.ball.x - feet.x, ev.ball.z - feet.z) > 45) continue;
+        sfx.icicleShake(); sparkles.burst(ev.ball.x, ev.ball.cy - 0.2, ev.ball.z, 5);
+        if (statLog) statLog(`[snowball] warn ${ev.ball.id} t=${gameTime.toFixed(2)}`);
+      }
+      snowView.update(snowRun, gameTime, feet, sledRide && sledRide.phase === "riding");
+    }
     bolts.update(dt, targets(), (e) => {
       if (e.boss) { // T70
         const br = damageBoss(boss, e);
@@ -822,6 +846,11 @@ async function boot() {
         else if (br !== "ignored") { sfx.poof(); sparkles.burst(e.x, e.y + (e.boss === "fence" ? 1 : 1.5), e.z, 14); }
         if (br === "defeated" && bossEnd <= 0) bossEnd = 1.2; // T71
         return br;
+      }
+      if (e.snowball) { // T116: a magic shot bursts the snowball into a white poof; the next one comes on the normal cycle
+        const sr = hitSnowball(e);
+        if (sr === "defeated") { sfx.poof(); sparkles.burst(e.x, e.cy, e.z, 16); }
+        return sr;
       }
       if (e.icicle) { // T114: a magic shot knocks a hanging icicle down early (harmless: the landing event has no hit)
         const kr = knockIcicle(e.ic);
@@ -857,6 +886,10 @@ async function boot() {
       if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; endBossFight(); return; } } // T71 (T76: the end scenes, then back to play; the gate ends the stage)
     }
     if (sledding) return; // T111: enemies and logs do not touch the sled
+    if (snowRun && anySnowballTouches(snowRun, feet, P)) { // T116: a rolling snowball: -1 heart through the normal rule (invulnerable time, dev option, hearts running out)
+      damagePlayer();
+      if (state !== "playing") return;
+    }
     // A rolling log touching Mikoy: -1 heart (ignored while invulnerable, see damagePlayer()).
     if (rollers.touching(feet, P)) {
       damagePlayer();
@@ -966,7 +999,7 @@ async function boot() {
     }
 
     // Remember safe ground (grounded, >= 0.6 m from an edge, not on a moving platform).
-    if (out.vy <= 0 && stage.world.groundedAt(pos)) noteGrounded(safeGround, pos, stage.world.distanceToEdge(pos), stage.world.onMover(pos), gameTime);
+    if (out.vy <= 0 && stage.world.groundedAt(pos) && !(windZones && onWindDeck(windZones, pos))) noteGrounded(safeGround, pos, stage.world.distanceToEdge(pos), stage.world.onMover(pos), gameTime); // T116: never a safe spot on a wind deck (she comes back to the landing)
 
     // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
     // (T66 dev Can't get hurt: the fall still respawns at the safe ground, but no heart is lost.)
@@ -1039,6 +1072,28 @@ async function boot() {
     gateUi(true, toScreen(villagers.headPoint(near.index)), "talk");
     if (takeInteractPress()) openTalk(near.index);
     return true;
+  }
+  // T116: a wooden sign post. Within SIGN.near of one (grounded, playing) the same interact button / speech-bubble hint as a villager shows; a press
+  // opens the post's script (public/story/<script>.txt) in the gold dialog box over the live game, and she stands still while it is open.
+  function updateSign() {
+    if (!signList || signTalk || state !== "playing" || busy || talkIdx >= 0 || !stage.world.groundedAt(pos)) return signTalk;
+    const near = nearestSign(signList, pos);
+    if (!near) return false;
+    gateUi(true, toScreen(signView.headPoint(near.index)), "talk");
+    if (takeInteractPress()) openSign(near.sign);
+    return true;
+  }
+  async function openSign(sign) {
+    signTalk = true; talkIdx = 9000; // talkIdx >= 0 freezes Mikoy like a villager's dialog (no villagers in this stage)
+    gateUi(false);
+    takeShootPress();
+    try {
+      const script = await loadStory(sign.script, import.meta.env.BASE_URL);
+      if (script && script.steps.some((st) => st.type === "say") && script.errors.length === 0) await story.talk(script);
+      else if (script && script.errors.length) await story.talk(script);
+    } catch (e) { console.error("[Super Koy] sign dialog failed", e); }
+    signTalk = false; talkIdx = -1;
+    takeInteractPress(); takeShootPress();
   }
   // T105: a small gold star over every villager with a quest waiting: the four givers from the elder's first talk until they have said
   // thanks, and the elder when all four are thanked (waiting for the last talk). Projected DOM markers (no 3D cost): hidden while the villager
@@ -1551,7 +1606,7 @@ async function boot() {
     if (state !== "playing") return;
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
-    else if (!updateGate(dt) && !updateTalk() && !updateFish() && !updateSledPad()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
+    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") updateWood(dt); // T101
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);

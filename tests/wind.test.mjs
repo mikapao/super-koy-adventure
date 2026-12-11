@@ -9,7 +9,7 @@ import { createController, step } from "../src/logic/controller.js";
 import { createHealth } from "../src/logic/health.js";
 import { createSafeGround, noteGrounded, safePoint, MIN_EDGE } from "../src/logic/safeGround.js";
 import { createSfx } from "../src/audio/sfx.js";
-import { WIND, WIND_PERIOD, windCycle, windPush, windLook, sheltered, inZone } from "../src/logic/wind.js";
+import { WIND, WIND_PERIOD, windCycle, windPush, windLook, inZone, onWindDeck } from "../src/logic/wind.js";
 
 const cfg = JSON.parse(readFileSync(new URL("../src/config.json", import.meta.url), "utf8"));
 const json = JSON.parse(readFileSync(new URL("../public/stages/snow.json", import.meta.url), "utf8"));
@@ -17,19 +17,31 @@ const stage = assembleStage(json);
 const zones = stage.wind;
 const DT = 1 / 60;
 const fwd = (z) => [Math.sin(z.yaw), Math.cos(z.yaw)];
-// A point on the zone's centre line at s metres along the path from the zone start (0 .. 2 * hl), lat to the right.
+// A point on the zone's centre line at s metres along the path from the start of the deck (0 .. 2 * hl; < 0 = the landing before it), lat to the right.
 const at = (z, s, lat = 0) => { const f = fwd(z), r = [Math.cos(z.yaw), -Math.sin(z.yaw)], d = s - z.hl; return { x: z.x + f[0] * d + r[0] * lat, y: z.y, z: z.z + f[1] * d + r[1] * lat }; };
 
-test("stage: three wind zones, bridges <= 12 m, walls on both landings, own phases", () => {
+test("stage (T116): three wind zones on the bridge decks only, no rails, no shelters, own phases", () => {
   assert.equal(zones.length, 3);
-  assert.deepEqual(zones.map((z) => z.rails), ["full", "full", "gaps"]);
   assert.equal(new Set(zones.map((z) => z.phase)).size, 3);
   for (const z of zones) {
-    assert.ok(z.bridgeTo - z.bridgeFrom <= 12 && z.bridgeTo - z.bridgeFrom >= 6);
-    assert.equal(z.shelters.length, 2);
+    assert.ok(z.hl * 2 <= 12 && z.hl * 2 >= 6, "the zone is the deck: 6-12 m");
+    assert.equal(z.bridgeFrom, 0); assert.equal(z.bridgeTo, z.hl * 2);
+    assert.ok(!z.shelters || z.shelters.length === 0, "no wind-break walls");
+    assert.equal(z.rails, undefined, "no rails");
     assert.ok(Math.abs(Math.hypot(z.dirX, z.dirZ) - 1) < 1e-4);
     const f = fwd(z);
     assert.ok(Math.abs(z.dirX * f[0] + z.dirZ * f[1]) < 1e-4, "the wind blows sideways to the path");
+    assert.ok(z.hw >= z.deckHalf && z.hw <= z.deckHalf + 3, "a little wider than the deck");
+  }
+  // no wall pieces next to the bridges, and the bridge ribbons have both edges open along the deck
+  assert.equal(stage.pieces.filter((p) => p.shelter).length, 0);
+  const sections = json.sections.filter((x) => x.type === "windBridge");
+  assert.equal(sections.length, 3);
+  for (const z of zones) {
+    const deck = stage.pieces.find((p) => p.type === "ribbon" && p.bridge && Math.hypot(p.points[0].x - z.x, p.points[0].z - z.z) < z.hl + 1.5);
+    assert.ok(deck, "the deck ribbon");
+    const open = (deck.openEdges || []).filter((e) => e.side === "both" || e.side === "left" || e.side === "right");
+    assert.ok(open.some((e) => e.side === "both" && e.to - e.from >= z.hl * 2 - 0.01), "both deck edges are open along its whole length (the 1 m overlaps into the landings stay closed)");
   }
 });
 
@@ -55,40 +67,25 @@ test("cycle: warning 1 s, gust 2 s (smooth in and out), calm 3.5 s, phase offset
   assert.ok(maxStep < 0.08 && maxLook < 0.06, `steps ${maxStep} ${maxLook}`);
 });
 
-test("push: sideways to the path, 2.5-3 m/s at full strength, none in the warning or the calm, only inside the zone", () => {
+test("push: sideways to the path, 2-2.5 m/s at full strength, none in the warning or the calm, only on the deck", () => {
   for (const z of zones) {
-    const p = at(z, z.bridgeFrom + 4); // on the bridge
+    const p = at(z, 4); // on the deck
     const full = windPush(zones, p, 2.0 - z.phase + WIND_PERIOD * 4); // the middle of the gust (cycle time 2.0)
     assert.ok(Math.abs(Math.hypot(full.x, full.z) - z.strength) < 1e-4);
-    assert.ok(z.strength >= 2.5 && z.strength <= 3);
+    assert.ok(z.strength >= 2 && z.strength <= 2.5);
     assert.ok(Math.abs(full.x - z.dirX * z.strength) < 1e-4 && Math.abs(full.z - z.dirZ * z.strength) < 1e-4);
     const f = fwd(z);
     assert.ok(Math.abs(full.x * f[0] + full.z * f[1]) < 0.01, "no push along the path");
     const t0 = -z.phase + WIND_PERIOD * 4;
     assert.equal(Math.hypot(...Object.values(windPush(zones, p, t0 + 0.5)).slice(0, 2)), 0, "warning: no push yet");
     assert.equal(windPush(zones, p, t0 + 5).strength, 0, "calm");
-    assert.equal(windPush(zones, at(z, -8), t0 + 2).zone, -1, "outside the zone");
-    assert.equal(windPush(zones, at(z, 4), t0 + 2).zone, zones.indexOf(z), "the landing is inside");
+    for (const s of [-0.5, -4, -8]) assert.equal(windPush(zones, at(z, s), t0 + 2).zone, -1, "the landing before the deck is calm");
+    for (const s of [2 * z.hl + 0.5, 2 * z.hl + 4]) assert.equal(windPush(zones, at(z, s), t0 + 2).zone, -1, "the landing after the deck is calm");
+    assert.equal(windPush(zones, at(z, 4), t0 + 2).zone, zones.indexOf(z), "the deck is inside");
     assert.ok(!inZone(z, p.x, p.y + 20, p.z), "far above the zone");
+    assert.ok(onWindDeck(zones, p) && !onWindDeck(zones, at(z, -2)) && !onWindDeck(zones, at(z, 2 * z.hl + 2)));
   }
   assert.deepEqual(windPush(null, { x: 0, y: 0, z: 0 }, 1), { x: 0, z: 0, strength: 0, sheltered: false, zone: -1 });
-});
-
-test("shelter: in the lee of a wall there is no push; the lee ends behind it and off its ends", () => {
-  const z = zones[0], w = z.shelters[0], t = 2.0 - z.phase + WIND_PERIOD * 3;
-  const inLee = { x: w.x + z.dirX * 2.5, y: z.y, z: w.z + z.dirZ * 2.5 };
-  assert.ok(sheltered(z, inLee.x, inLee.z));
-  const r = windPush(zones, inLee, t);
-  assert.equal(r.sheltered, true); assert.equal(r.x, 0); assert.equal(r.z, 0); assert.equal(r.strength, 1); // the gust is on, she is out of it
-  const upwind = { x: w.x - z.dirX * 2, y: z.y, z: w.z - z.dirZ * 2 };
-  assert.ok(!sheltered(z, upwind.x, upwind.z), "windward of the wall is not sheltered");
-  assert.ok(!sheltered(z, w.x + z.dirX * (WIND.lee + 2), w.z + z.dirZ * (WIND.lee + 2)), "too far behind the wall");
-  const past = { x: w.x + w.tx * (w.hl + 1.5) + z.dirX * 2.5, z: w.z + w.tz * (w.hl + 1.5) + z.dirZ * 2.5 };
-  assert.ok(!sheltered(z, past.x, past.z), "past the wall's end");
-  assert.ok(windPush(zones, at(z, z.bridgeFrom + 5), t).x !== 0 || windPush(zones, at(z, z.bridgeFrom + 5), t).z !== 0, "the open bridge is not sheltered");
-  // the whole landing width next to wall A is in its lee (she can wait anywhere there)
-  for (const lat of [-2.5, 0, 2.5]) assert.ok(zones.every((zz) => sheltered(zz, at(zz, 4, lat).x, at(zz, 4, lat).z)), `landing A lat ${lat}`);
-  assert.deepEqual(zones.map((zz) => sheltered(zz, at(zz, zz.bridgeFrom + 5).x, at(zz, zz.bridgeFrom + 5).z)), [false, false, false]);
 });
 
 test("look: streaks and whoosh show up before the gust, near the zone only", () => {
@@ -114,7 +111,7 @@ test("controller: the push is added to the output velocity only; without a push 
 });
 
 // ---- simulation on the real stage ----
-function rig(z, s, lat = 0) {
+function rig(z, s, lat = 0) { // s: metres from the START OF THE DECK (< 0 = the landing before it)
   const world = createWorld({ player: cfg.player, pieces: stage.pieces });
   const p = at(z, s, lat);
   return { world, ctrl: createController(cfg), pos: { x: p.x, y: z.y + 0.05, z: p.z }, t: 0, sg: createSafeGround() };
@@ -127,63 +124,80 @@ function tick(r, input, t) {
 }
 const latOf = (z, p) => (p.x - z.x) * Math.cos(z.yaw) - (p.z - z.z) * Math.sin(z.yaw); // + = right of the path
 
-test("rails: on a fully railed bridge a gust only presses her against the rail, she is never blown off (many cycles)", () => {
-  for (const zi of [0, 1]) {
-    const z = zones[zi];
-    const r = rig(z, z.bridgeFrom + 5);
-    let maxLat = 0, minY = Infinity;
-    for (let i = 0; i < 60 * WIND_PERIOD * 3; i++) {
-      tick(r, { moveX: 0, moveY: 0 }, i * DT);
-      maxLat = Math.max(maxLat, Math.abs(latOf(z, r.pos))); minY = Math.min(minY, r.pos.y);
-    }
-    assert.ok(minY > z.y - 0.1, `bridge ${zi} fell (y ${minY})`);
-    assert.ok(maxLat > 1.0 && maxLat < 1.85, `bridge ${zi}: pressed against the rail at ${maxLat.toFixed(2)} m from the middle`);
-  }
-});
+const full = (z) => 2.0 - z.phase + WIND_PERIOD * 3; // game time of the middle of a gust
+const fellOff = (r, z) => r.pos.y < z.y - 1;
 
-test("rails: walking across a railed bridge in the gust, straight on, she gets across at every point of the cycle", () => {
-  for (const zi of [0, 1]) for (let off = 0; off < WIND_PERIOD; off += 0.5) {
-    const z = zones[zi], f = fwd(z), r = rig(z, 3), t0 = off - z.phase;
-    for (let i = 0; i < 60 * 7 && (r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] < z.hl - 2; i++) tick(r, { moveX: f[0], moveY: f[1] }, t0 + i * DT);
-    assert.ok(r.pos.y > z.y - 0.1, `bridge ${zi} offset ${off}: fell`);
-    assert.ok((r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] >= z.hl - 2.5, `bridge ${zi} offset ${off}: did not get across`);
-  }
-});
-
-test("gaps in the lee rail: standing still in a gust she is blown off; hearts unchanged, back at the last safe spot", () => {
+test("open deck: standing still through a full gust blows her off, from the middle and from the windward edge; hearts unchanged", () => {
   assert.equal(json.fallCostsHeart, false);
-  const z = zones[2], r = rig(z, z.bridgeFrom + 4), health = createHealth(), hearts0 = health.hearts;
-  let fell = false, fellAt = -1;
-  for (let i = 0; i < 60 * WIND_PERIOD * 2 && !fell; i++) {
-    tick(r, { moveX: 0, moveY: 0 }, i * DT);
-    if (r.pos.y < stage.killY) { fell = true; fellAt = i * DT; }
-    if (r.pos.y < z.y - 12) { fell = true; fellAt = i * DT; }
+  const health = createHealth(), hearts0 = health.hearts;
+  for (const z of zones) {
+    const up = z.dirX * Math.cos(z.yaw) - z.dirZ * Math.sin(z.yaw); // + = the wind blows to the right of the path
+    for (const lat of [0, -1.3 * Math.sign(up)]) {
+      const r = rig(z, z.hl * 2 / 2, lat);
+      const t0 = WIND_PERIOD * 3 - z.phase; // start of a warning
+      let off = false;
+      for (let i = 0; i < 60 * WIND.calm * 0 + 60 * (WIND.warn + WIND.gust + 0.6) && !off; i++) { tick(r, { moveX: 0, moveY: 0 }, t0 + i * DT); off = fellOff(r, z) || r.pos.y < stage.killY; }
+      assert.ok(off, `zone ${zones.indexOf(z)} lat ${lat}: still on the deck after one gust`);
+    }
   }
-  assert.ok(fell, "never blown off");
-  const sp = safePoint(r.sg);
-  assert.ok(sp, "no safe spot stored");
-  assert.ok(Math.abs(sp.y - z.y) < 0.05, "the safe spot is on the bridge level");
-  assert.ok(r.world.groundedAt(sp), "the safe spot is solid ground");
-  assert.ok(r.world.distanceToEdge(sp) >= MIN_EDGE - 1e-9, "the safe spot is >= 0.6 m from an edge");
-  assert.ok(Math.abs(latOf(z, sp)) < 1.8, "on the bridge");
-  // main.js: a stage with fallCostsHeart false answers a fall with "respawn" and never calls fall(health)
   assert.equal(health.hearts, hearts0);
-  // and standing on the safe spot afterwards is stable until the next gust is on (calm)
-  assert.ok(fellAt > 0.5);
 });
 
-test("gaps in the lee rail: steering against the wind she crosses at every point of the cycle", () => {
-  const z = zones[2], f = fwd(z), dir = [z.dirX, z.dirZ];
-  for (let off = 0; off < WIND_PERIOD; off += 0.5) {
-    const r = rig(z, 3), t0 = off - z.phase;
-    for (let i = 0; i < 60 * 8 && (r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] < z.hl - 2; i++) {
-      const l = latOf(z, r.pos) * (z.dirX * Math.cos(z.yaw) - z.dirZ * Math.sin(z.yaw)); // + = towards the lee side
-      const k = Math.max(-1, Math.min(1, l * 2));
-      tick(r, { moveX: f[0] * 0.8 - dir[0] * k, moveY: f[1] * 0.8 - dir[1] * k }, t0 + i * DT);
-      assert.ok(r.pos.y > z.y - 0.5, `offset ${off}: blown off while steering against the wind`);
+test("open deck: steering against the wind she crosses every deck at every point of the cycle", () => {
+  for (const z of zones) {
+    const f = fwd(z), dir = [z.dirX, z.dirZ], up = z.dirX * Math.cos(z.yaw) - z.dirZ * Math.sin(z.yaw);
+    for (let off = 0; off < WIND_PERIOD; off += 0.5) {
+      const r = rig(z, -3), t0 = off - z.phase;
+      for (let i = 0; i < 60 * 9 && (r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] < z.hl + 3; i++) {
+        const lee = latOf(z, r.pos) * Math.sign(up); // + = towards the side the wind blows to
+        const k = Math.max(-1, Math.min(1, lee * 2));
+        tick(r, { moveX: f[0] * 0.8 - dir[0] * k, moveY: f[1] * 0.8 - dir[1] * k }, t0 + i * DT);
+        assert.ok(!fellOff(r, z), `zone ${zones.indexOf(z)} offset ${off}: blown off while steering against the wind`);
+      }
+      assert.ok((r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] >= z.hl + 2.5, `zone ${zones.indexOf(z)} offset ${off}: did not get across`);
     }
-    assert.ok((r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] >= z.hl - 2.5, `offset ${off}: did not get across`);
   }
+});
+
+test("open deck: starting at the beginning of a calm, a normal walk (no steering) crosses the deck before the next gust", () => {
+  for (const z of zones) {
+    const f = fwd(z), r = rig(z, -1), t0 = WIND.warn + WIND.gust - z.phase + WIND_PERIOD * 2; // the calm starts at cycle time 3
+    let i = 0;
+    while ((r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] < z.hl + 1 && i < 60 * 10) { tick(r, { moveX: f[0], moveY: f[1] }, t0 + i * DT); i++; }
+    assert.ok(!fellOff(r, z));
+    assert.ok(i * DT < WIND.calm + WIND.warn - 0.4, `${(i * DT).toFixed(2)} s for ${zones.indexOf(z)} (${z.hl * 2} m): the push only starts after ${WIND.calm + WIND.warn} s`);
+  }
+});
+
+test("blown off: the last safe spot is on a landing (the deck takes no safe spot), calm air, the same level; no heart lost", () => {
+  const health = createHealth(), hearts0 = health.hearts;
+  for (const z of zones) {
+    const f = fwd(z), r = rig(z, -4);
+    const t0 = WIND_PERIOD * 3 - z.phase; // a warning is about to start
+    let fell = false, i = 0;
+    // walk onto the deck in the calm, then stand in the middle until she is blown off; main.js: no safe spot on a wind deck
+    for (; i < 60 * 20 && !fell; i++) {
+      const t = t0 + i * DT, onDeck = (r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] > -z.hl + 0;
+      const grounded = r.world.groundedAt(r.pos);
+      const out = step(r.ctrl, { sprint: false, jumpPressed: false, jumpHeld: false, moveX: onDeck && (r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] > -z.hl + 0 + 2 ? 0 : f[0], moveY: onDeck && (r.pos.x - z.x) * f[0] + (r.pos.z - z.z) * f[1] > -z.hl + 2 ? 0 : f[1] }, DT, grounded, null, windPush(zones, r.pos, t));
+      r.world.move(r.pos, out.vx, out.vy, out.vz, DT);
+      if (out.vy <= 0 && r.world.groundedAt(r.pos) && !onWindDeck(zones, r.pos)) noteGrounded(r.sg, r.pos, r.world.distanceToEdge(r.pos), r.world.onMover(r.pos), t);
+      if (fellOff(r, z)) fell = true;
+    }
+    assert.ok(fell, `zone ${zones.indexOf(z)}: never blown off`);
+    const sp = safePoint(r.sg);
+    assert.ok(sp, "no safe spot stored");
+    assert.ok(Math.abs(sp.y - z.y) < 0.05, "the safe spot is at the bridge level");
+    assert.ok(r.world.groundedAt(sp) && r.world.distanceToEdge(sp) >= MIN_EDGE - 1e-9, "solid ground, >= 0.6 m from an edge");
+    const s = (sp.x - z.x) * f[0] + (sp.z - z.z) * f[1];
+    assert.ok(s < -z.hl + 0.01 || s > z.hl - 0.01, `the safe spot is on a landing, not on the deck (s ${s.toFixed(2)})`);
+    assert.equal(windPush(zones, sp, full(z)).zone, -1, "no wind at the safe spot, even in the middle of a gust");
+    // standing on it afterwards is stable: a whole cycle without moving
+    const q = { world: r.world, ctrl: createController(cfg), pos: { ...sp }, sg: createSafeGround() };
+    for (let k = 0; k < 60 * WIND_PERIOD; k++) tick(q, { moveX: 0, moveY: 0 }, k * DT);
+    assert.ok(!fellOff(q, z));
+  }
+  assert.equal(health.hearts, hearts0);
 });
 
 test("sfx: the wind whoosh is a safe no-op without audio", async () => {

@@ -36,8 +36,8 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
    over bumps. Gems in lines and curves; snowmen and small rocks to steer around - bumping one only slows the sled and makes
    a soft "poof" (no heart lost). At the bottom she hops off automatically at the next checkpoint. No falling off.
 4. **Wind gusts.** On high bridges and ridges the wind blows in a calm cycle: visible snow streaks and a whoosh build up
-   for 1 s, a gust pushes Mikha sideways for ~2 s, then 3-4 s of calm. Rock shelters / wind-break walls along the way are
-   safe spots. Early bridges have full rails (she cannot be blown off); later ones have gaps in the rails. Being blown off =
+   for 1 s, a gust pushes Mikha sideways for ~2 s, then 3-4 s of calm. T116 (owner 2026-12-11): no rails and no walls; the
+   wind blows over the bridge decks only, the landings are the calm safe spots. Being blown off =
    the normal fall rule (back to the last safe spot).
 5. **Crystal light puzzles.** 3-4 ice crystals near a chasm or a sealed door. A signpost/light show plays the order (the
    crystals glow one after another, e.g. blue, pink, yellow); Mikha shoots them in the same order. Right: each one lights up
@@ -80,9 +80,10 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
 7. **T114 Ice cave + icicles** (cave look, icicle hazard, section 5).
 8. **T115 Solid ground** (added 2026-12-11 after the owner's phone check: the climb ledges looked like floating islands;
    owner picked option A, one solid mountain with a valley floor, plus horizon mountains and mist; see `team/tasks/T115.md`).
-9. **T116 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
-10. **T117 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
-11. Later, own plan: the Snow Mountain boss and the snow-outro.
+9. **T116 Owner fixes** (2026-12-11: rolling snowballs on the climb, wind bridges without rails/walls, slower crystal show 2 s / 4 s, two sign posts with dialog; see `team/tasks/T116.md`).
+10. **T117 Snow enemies, animals, decor, music** (snowball puffs, penguins/bunnies/fox, snow decor pass).
+11. **T118 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
+12. Later, own plan: the Snow Mountain boss and the snow-outro.
 
 ## 6. Owner answers (2026-12-10)
 - Falling anywhere (incl. blown off a bridge): back to the last safe spot, **no heart lost**.
