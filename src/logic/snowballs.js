@@ -9,7 +9,7 @@
 //   phase    s offset of the cycle (so the four balls are not in step)
 // A magic shot bursts the ball; the next one comes on the normal cycle (ball.popKey = the cycle it was burst in).
 export const SNOW = {
-  radius: 0.7,     // m, the ball
+  radius: 1.27,    // m, the ball (owner 2026-12-11: 6x the volume of the T116 0.7 m ball, 0.7 * cbrt(6))
   warn: 1,         // s of wobble before the roll
   roll: 2,         // s the ball is on the ledge (it touches one edge at the start and the other at the end)
   fall: 0.6,       // s it drops off the far side (visible, harmless: it is off the ledge)

@@ -65,7 +65,7 @@ test("hit: inside the ball = hit, outside = no hit, a jump over it clears it; on
   assert.ok(snowballTouches(b, feet(0), P), "right in it");
   assert.ok(snowballTouches(b, feet(SNOW.radius + 0.1), P), "just inside the reach");
   assert.ok(!snowballTouches(b, feet(SNOW.radius + P.radius + 0.1), P), "beside it");
-  assert.ok(!snowballTouches(b, feet(0, 1.3), P), "a jump over it");
+  assert.ok(!snowballTouches(b, feet(0, SNOW.radius * SNOW.hitTop + 0.05), P), "feet above the ball clear it"); // owner 2026-12-11: the 6x ball (r 1.27) is too tall to jump over: wait for it to pass
   assert.ok(!snowballTouches(b, feet(0, -4), P), "far below");
   assert.ok(anySnowballTouches(run, feet(0), P));
   // warning / falling / quiet: no touch
