@@ -253,3 +253,4 @@
 | 2026-12-11 | T119 PASS; commit | ~25% | 25% |
 | 2026-12-11 | T120 + T121 written (owner phone check); T120 Coder (Sonnet) start | 32% | 27% |
 | 2026-12-11 | T120 PASS; commit; T121 Coder (Opus) start | ~40% | 28% |
+| 2026-12-11 | T121 PASS; commit (after the usage reset) | - | - |

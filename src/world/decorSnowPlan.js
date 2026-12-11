@@ -42,17 +42,18 @@ export const bankY = (d) => profY(BANK, d);
 // the shoulder profile of ribbon sample p on side (-1 left, 1 right): p.wall = the cliff wall side of a climb ledge (0 / undefined = a normal bank)
 export const profileOf = (p, side) => (!p.wall ? BANK : side === p.wall ? WALL : DROP);
 // T109: the frozen lake beside the first section. Bank profile on the lake side (blended in by the lake weight lw, 0 = the normal bank).
-const LAKE_BANK = [[-0.6, -0.3], [1.4, -0.5], [4, -0.85], [7, -1.0]];
+const LAKE_BANK = [[-0.6, -0.3], [1.4, -0.5], [4, -0.85], [7, -1.0], [9, -1.35], [11, -1.7]]; // T121: beyond 7 m it dips under the ice plate (it lay on it and showed through)
 export const LAKE_DY = -1.0;     // the ice surface lies this far under the path (the lake bank reaches it 7 m beyond the path edge)
 const lakeBankY = (d) => {
   if (d <= LAKE_BANK[0][0]) return LAKE_BANK[0][1];
   for (let i = 1; i < LAKE_BANK.length; i++) if (d <= LAKE_BANK[i][0]) { const [d0, y0] = LAKE_BANK[i - 1], [d1, y1] = LAKE_BANK[i]; return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0); }
-  return LAKE_DY;
+  return LAKE_BANK[LAKE_BANK.length - 1][1];
 };
 export const bankYLake = (d, lw) => (lw > 0 ? bankY(d) + (lakeBankY(d) - bankY(d)) * lw : bankY(d)); // d beyond the path edge, lw 0..1
 // Lake cross-section rings, metres from the path centre line (outward, to the right): the plate and the far shore. [offset, height rel. to the path]
 const LAKE_RINGS = [[13, LAKE_DY], [30, LAKE_DY], [60, LAKE_DY], [90, LAKE_DY], [100, -0.4], [118, 3.2], [145, -4]];
 export const LAKE_PLATE = 3; // rings 0..3 are the ice plate (quads 0..2); the rest is the far shore (snow)
+export const LAKE_SKIRT = 1.4; // T121: m the plate's path-side edge runs down into the bank
 const sm01 = (u) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
 export const lakeWeight = (t, cut) => sm01((t + 8) / 26) * sm01((cut - t) / 70);
 const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
@@ -74,8 +75,24 @@ export function sampleRibbon(rb) {
   }
   const e = P.length - 1;
   if (e > 0) { const dx = P[e].x - P[e - 1].x, dz = P[e].z - P[e - 1].z, l = Math.hypot(dx, dz) || 1; out.push({ x: P[e].x, y: E[e], z: P[e].z, tx: dx / l, tz: dz / l, half, wall }); }
+  // T121: rIn = [left, right]: the tightest turn radius at this sample on each side (Infinity on the outer side of a turn). The bank strips squeeze
+  // their offsets under it (squeeze below), so on the inside of a bend the strips never fold over themselves (a fold showed as a loose sheet).
+  for (const q of out) q.rIn = [Infinity, Infinity];
+  for (let i = 0; i + 1 < out.length; i++) {
+    const a = out[i], b = out[i + 1], ds = Math.hypot(b.x - a.x, b.z - a.z), cr = b.tz * a.tx - b.tx * a.tz, dth = Math.asin(Math.max(-1, Math.min(1, cr)));
+    if (ds < 1e-6 || Math.abs(dth) < 1e-6) continue;
+    const R = ds / Math.abs(dth), k = cr > 0 ? 0 : 1; // the inner side: (n_b - n_a) . t_a < 0 for side = -sign(cr) (left = -1 -> 0)
+    a.rIn[k] = Math.min(a.rIn[k], R); b.rIn[k] = Math.min(b.rIn[k], R);
+  }
   return out;
 }
+// T121: an offset o (m from the path's centre line) on a side whose turn radius is R: unchanged up to 0.6 of 0.85 R, then eased so it never reaches 0.85 R
+export function squeeze(o, R) {
+  if (!(R < Infinity)) return o;
+  const L = 0.85 * R, a = 0.6 * L;
+  return o <= a ? o : a + (L - a) * (1 - Math.exp(-(o - a) / (L - a)));
+}
+const rInOf = (p, side) => (p.rIn ? p.rIn[side < 0 ? 0 : 1] : Infinity);
 
 // The lake: resamples the rail of section 1 (every 3 m, t < cut) and returns the rings of the plate and the far shore as 3D points, plus
 // the smoothed centre line S and normals. Pure. Rings are laid from the real path (ring 0, following its wiggle) toward a heavily smoothed
@@ -135,7 +152,13 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
     }
     for (const p of pieces) if (p.type === "disc" && p.stone) cell(p.x, p.z).stones.push({ x: p.x, y: p.y, z: p.z, r: p.r, h: p.h || 0, seed: p.seed || 0 });
   }
-  const put = (kind, x, y, z, extra = {}) => { cell(x, z).items.push({ kind, x, y, z, ...extra }); };
+  const put = (kind, x, y, z, extra = {}) => {
+    if ("dEdge" in extra) { // T121: a rock beside the path keeps its whole foot (up to 1.2 r from its middle) 0.4 m off the path edge
+      if (extra.dEdge != null && extra.r !== undefined) extra.r = Math.max(0.3, Math.min(extra.r, (extra.dEdge - 0.4) / 1.2));
+      delete extra.dEdge;
+    }
+    cell(x, z).items.push({ kind, x, y, z, ...extra });
+  };
   const span = caveSpan(rail, checkpoints); // T114: the cave (null when the stage has fewer than five checkpoints)
   const inCave = (t) => !!span && t >= span.t0 - 1 && t <= span.t1 + 1;
 
@@ -149,8 +172,8 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
       for (let k = 0; k + 1 < R.length; k++) {
         const a = R[k][i], b = R[k][i + 1], c = R[k + 1][i + 1], d = R[k + 1][i];
         if (Math.abs((c.x - a.x) * (d.z - b.z) - (c.z - a.z) * (d.x - b.x)) < 0.05) continue; // collapsed (the lake's ends)
-        cell((a.x + c.x) / 2, (a.z + c.z) / 2).lake.push({ q: [a, b, c, d], shore: k >= LAKE_PLATE });
-        tris += 2;
+        cell((a.x + c.x) / 2, (a.z + c.z) / 2).lake.push({ q: [a, b, c, d], shore: k >= LAKE_PLATE, edge: k === 0 });
+        tris += k === 0 ? 4 : 2;
       }
     }
     const lrnd = rng(seed * 104729 + 7);
@@ -160,7 +183,7 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
       const rr = lrnd();
       const at = (k, f = 0) => { const a = R[k][i], b = R[Math.min(R.length - 1, k + 1)][i]; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f }; };
       let q;
-      if (rr < 0.2) { q = at(0, 0.02); put("rock", q.x, q.y, q.z, { r: 0.5 + lrnd() * 0.9, h: 0.4 + lrnd() * 0.6, yaw: lrnd() * 6 }); } // shore rocks at the waterline
+      if (rr < 0.2) { q = at(0, 0.02); put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 0.5 + lrnd() * 0.9, h: 0.4 + lrnd() * 0.6, yaw: lrnd() * 6 }); } // shore rocks at the waterline
       else if (rr < 0.42) { q = at(0, 0.04); put("reeds", q.x, q.y, q.z, {}); } // snowy reeds
       else if (rr < 0.5) { q = at(1, lrnd() * 0.8); put("mound", q.x, q.y, q.z, { w: 3 + lrnd() * 3, d: 2 + lrnd() * 2, h: 0.25 + lrnd() * 0.25, yaw: lrnd() * 6, seed: i }); } // drifts lying on the ice
       else if (rr < 0.53) { q = at(2, lrnd()); put("mound", q.x, q.y, q.z, { w: 4 + lrnd() * 4, d: 3 + lrnd() * 3, h: 0.25 + lrnd() * 0.2, yaw: lrnd() * 6, seed: i + 7 }); }
@@ -168,7 +191,7 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
         const f = lrnd();
         q = at(5, (lrnd() - 0.5) * 0.9);
         if (f < 0.55) put("pine", q.x, q.y, q.z, { scale: 1 + lrnd() * 0.8, turn: lrnd() * 6 });
-        else if (f < 0.8) put("rock", q.x, q.y, q.z, { r: 1.2 + lrnd() * 1.8, h: 1.5 + lrnd() * 2.5, yaw: lrnd() * 6 });
+        else if (f < 0.8) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 1.2 + lrnd() * 1.8, h: 1.5 + lrnd() * 2.5, yaw: lrnd() * 6 });
       }
     }
   }
@@ -290,35 +313,111 @@ export function snowDecorPlan({ pieces, rail, checkpoints = [], seed = 5 }) {
         let q;
         if (biome === 0 && side === 1 && (p.lw || 0) > 0.3) { /* the lake lies here: its own rocks, reeds and drifts are placed above */ }
         else if (biome === 0) { // lake shore
-          if (roll < 0.1 && (q = spot(2, 6, 1.2))) put("rock", q.x, q.y, q.z, { r: 0.5 + rnd() * 0.8, h: 0.4 + rnd() * 0.5, yaw: rnd() * 6 });
+          if (roll < 0.1 && (q = spot(2, 6, 1.2))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 0.5 + rnd() * 0.8, h: 0.4 + rnd() * 0.5, yaw: rnd() * 6 });
           else if (roll < 0.2 && (q = spot(1.5, 6, 1.6))) put("mound", q.x, q.y, q.z, { w: 2 + rnd() * 2.5, d: 1.6 + rnd() * 1.6, h: 0.4 + rnd() * 0.4, yaw: rnd() * 6, seed: i });
           else if (roll < 0.34 && (q = spot(0.8, 4, 0.4))) put("reeds", q.x, q.y, q.z, {});
           else if (roll < 0.37 && (q = spot(5, 8, 2))) put("pine", q.x, q.y, q.z, { scale: 0.8 + rnd() * 0.4, turn: rnd() * 6 });
         } else if (biome === 1 && isWall) { // T110: the cliff face of a climb ledge: tall painted rock close to the ledge, up to the next ledge
-          if (roll < 0.85 && (q = spot(0.6, 3.5, 3.0))) put("rock", q.x, q.y, q.z, { r: 3 + rnd() * 1.6, h: 4.5 + rnd() * 3.5, yaw: rnd() * 6 });
+          if (roll < 0.85 && (q = spot(0.6, 3.5, 3.0))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 3 + rnd() * 1.6, h: 4.5 + rnd() * 3.5, yaw: rnd() * 6 });
           else if (roll < 0.88 && (q = spot(5, 9, 2))) put("pine", q.x, q.y, q.z, { scale: 0.7 + rnd() * 0.4, turn: rnd() * 6 });
         } else if (biome === 1 && isDrop) { // T110: open drop: only a few far pines below
           if (roll < 0.06 && (q = spot(6, 10, 1.4))) put("pine", q.x, q.y, q.z, { scale: 0.7 + rnd() * 0.4, turn: rnd() * 6 });
         } else if (biome === 1) { // cliff walls
-          if (roll < 0.34 && (q = spot(1.2, 4, 3.2))) put("rock", q.x, q.y, q.z, { r: 2.2 + rnd() * 2.4, h: 3 + rnd() * 5, yaw: rnd() * 6 });
+          if (roll < 0.34 && (q = spot(1.2, 4, 3.2))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 2.2 + rnd() * 2.4, h: 3 + rnd() * 5, yaw: rnd() * 6 });
           else if (roll < 0.4 && (q = spot(4, 8, 2))) put("pine", q.x, q.y, q.z, { scale: 0.7 + rnd() * 0.4, turn: rnd() * 6 });
         } else if (biome === 2) { // pine forest
           if (roll < 0.56 && (q = spot(2.5, 8, 1.6))) put("pine", q.x, q.y, q.z, { scale: 0.9 + rnd() * 0.7, turn: rnd() * 6 });
           else if (roll < 0.64 && (q = spot(1.5, 5, 1.6))) put("mound", q.x, q.y, q.z, { w: 2 + rnd() * 2, d: 1.6 + rnd() * 1.4, h: 0.4 + rnd() * 0.4, yaw: rnd() * 6, seed: i });
-          else if (roll < 0.7 && (q = spot(3, 7, 1))) put("rock", q.x, q.y, q.z, { r: 0.6 + rnd() * 0.8, h: 0.5 + rnd() * 0.5, yaw: rnd() * 6 });
+          else if (roll < 0.7 && (q = spot(3, 7, 1))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 0.6 + rnd() * 0.8, h: 0.5 + rnd() * 0.5, yaw: rnd() * 6 });
         } else if (biome === 3) { // rocky chasm edges and fences
-          if (roll < 0.3 && (q = spot(1.5, 4.5, 2.6))) put("rock", q.x, q.y, q.z, { r: 1.6 + rnd() * 2, h: 2.5 + rnd() * 4, yaw: rnd() * 6 });
+          if (roll < 0.3 && (q = spot(1.5, 4.5, 2.6))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 1.6 + rnd() * 2, h: 2.5 + rnd() * 4, yaw: rnd() * 6 });
         } else if (inCave(t)) { // T114: inside the cave the shell, the crystal clusters and the icicles (above) are the walls: only a few low boulders
-          if (roll < 0.1 && (q = spot(0.4, 1.0, 0.8))) put("rock", q.x, q.y, q.z, { r: 0.5 + rnd() * 0.5, h: 0.4 + rnd() * 0.5, yaw: rnd() * 6 });
+          if (roll < 0.1 && (q = spot(0.4, 1.0, 0.8))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 0.5 + rnd() * 0.5, h: 0.4 + rnd() * 0.5, yaw: rnd() * 6 });
         } else { // after the cave exit: dusk rock and a few pines
-          if (roll < 0.3 && (q = spot(0.9, 3, 3))) put("rock", q.x, q.y, q.z, { r: 1.6 + rnd() * 1.6, h: 2.5 + rnd() * 3.5, yaw: rnd() * 6 });
+          if (roll < 0.3 && (q = spot(0.9, 3, 3))) put("rock", q.x, q.y, q.z, { dEdge: q.d, r: 1.6 + rnd() * 1.6, h: 2.5 + rnd() * 3.5, yaw: rnd() * 6 });
           else if (roll < 0.4 && (q = spot(4, 8, 2))) put("pine", q.x, q.y, q.z, { scale: 0.8 + rnd() * 0.5, turn: rnd() * 6 });
         }
       }
     });
   }
-  return { cells, biomeAt, strips: tris, span, cave: caveInfo };
+  let surf = null; // T121: built on the first call (only the Babylon side and the fit tests ask)
+  const surfaceAt = (x, z, y0 = -1e9, y1 = 1e9) => (surf || (surf = surfaceIndex(per, lake))).at(x, z, y0, y1);
+  return { cells, biomeAt, strips: tris, span, cave: caveInfo, surfaceAt };
 }
+
+// T121: the drawn terrain near the paths as triangles in an 8 m grid: every path top (edge to edge), the bank strips without the ground continuation
+// (BANK / WALL knots as buildCell draws them, the climb's DROP rows), the lake plate and its far shore. at(x, z, y0, y1) -> the highest of them over
+// (x, z) between y0 and y1, or null. The decor items stand on this (and on the T115 ground where none of it lies).
+export function surfaceIndex(per, lake) {
+  const G = 8, grid = new Map();
+  const add = (a, b, c) => {
+    const x0 = Math.floor(Math.min(a[0], b[0], c[0]) / G), x1 = Math.floor(Math.max(a[0], b[0], c[0]) / G), z0 = Math.floor(Math.min(a[2], b[2], c[2]) / G), z1 = Math.floor(Math.max(a[2], b[2], c[2]) / G);
+    if ((x1 - x0) * (z1 - z0) > 400) return;
+    const t = [a, b, c];
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = `${i},${j}`; (grid.get(k) || grid.set(k, []).get(k)).push(t); }
+  };
+  const quad = (A, B, C, D) => { add(A, B, C); add(A, C, D); };
+  for (const { rb, s } of per) {
+    if (rb.bridge) continue;
+    for (let i = 0; i + 1 < s.length; i++) {
+      const a = s[i], b = s[i + 1], E = (p, k) => [p.x + p.tz * p.half * k, p.y, p.z - p.tx * p.half * k];
+      quad(E(a, -1), E(b, -1), E(b, 1), E(a, 1));
+      for (const side of [-1, 1]) {
+        const prof = profileOf(a, side);
+        if (prof === DROP) { const A = bankRows(a, side, true, null), B = bankRows(b, side, true, null); for (let j = 0; j + 1 < Math.min(A.length, B.length); j++) quad(A[j], B[j], B[j + 1], A[j + 1]); continue; }
+        for (let j = 0; j + 1 < prof.length; j++) quad(stripPoint(a, side, prof[j][0]), stripPoint(b, side, prof[j][0]), stripPoint(b, side, prof[j + 1][0]), stripPoint(a, side, prof[j + 1][0]));
+      }
+    }
+  }
+  if (lake) {
+    const R = lake.rings, P = (v) => [v.x, v.y, v.z];
+    for (let i = 0; i + 1 < lake.n; i++) {
+      if (R[0][i].w < 0.02 && R[0][i + 1].w < 0.02) continue;
+      for (let k = 0; k + 1 < R.length; k++) quad(P(R[k][i]), P(R[k][i + 1]), P(R[k + 1][i + 1]), P(R[k + 1][i]));
+    }
+  }
+  const at = (x, z, y0, y1) => {
+    let best = null;
+    for (const [a, b, c] of grid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) || []) {
+      const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d, w = 1 - u - v;
+      if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+      const y = u * a[1] + v * b[1] + w * c[1];
+      if (y >= y0 && y <= y1 && (best === null || y > best)) best = y;
+    }
+    return best;
+  };
+  return { at, cells: grid.size };
+}
+
+// T121: the height an item stands on at (x, z): the highest drawn surface (surfaceAt: path tops, banks, lake) or the T115 ground, whichever is higher,
+// looked for between y - 40 and y + 8 (a ledge far above does not count). Without either: y.
+export function standOn(x, z, y, surfaceAt, groundAt) {
+  const s = surfaceAt ? surfaceAt(x, z, y - 40, y + 8) : null, g = groundAt ? groundAt(x, z) : null;
+  if (s === null && g === null) return y;
+  return Math.max(s === null ? -1e9 : s, g === null ? -1e9 : g);
+}
+// T121: footprint of an item for the fit (and the test): the points under it that must lie in the surface: its centre and a ring (corners and edge middles)
+export function footprint(it) {
+  const pts = [[it.x, it.z]];
+  if (it.kind === "rock") { for (let i = 0; i < 12; i++) { const a = (it.yaw || 0) + (i / 12) * Math.PI * 2; pts.push([it.x + Math.sin(a) * it.r * 1.2, it.z + Math.cos(a) * it.r * 1.2 * 0.85]); } }
+  else if (it.kind === "mound") { const c = Math.cos(it.yaw || 0), sn = Math.sin(it.yaw || 0); for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2, lx = Math.cos(t) * it.w / 2, lz = Math.sin(t) * it.d / 2; pts.push([it.x + lx * c + lz * sn, it.z - lx * sn + lz * c]); } }
+  else if (it.kind === "pine") { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; pts.push([it.x + Math.sin(a) * 0.45, it.z + Math.cos(a) * 0.45]); } }
+  return pts;
+}
+// recompute the flat normals of the triangles of g from vertex `from` on (each triangle has its own three vertices; emitted order v0, v1, v2 with
+// normal cross(v2 - v0, v1 - v0), as tri() writes them)
+function renormal(g, from) {
+  const P = g.positions, N = g.normals;
+  for (let v = from; v + 2 < P.length / 3; v += 3) {
+    const a = v * 3, b = a + 3, c = a + 6, e1 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], e2 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(n[0], n[1], n[2]);
+    if (l < 1e-12) continue;
+    for (let k = 0; k < 3; k++) { N[a + k * 3] = n[0] / l; N[a + k * 3 + 1] = n[1] / l; N[a + k * 3 + 2] = n[2] / l; }
+  }
+}
+export const SINK = 0.45; // m: every foot lies this far inside the surface under it (the task asks for 0.4)
 
 // ---- geometry of one cell ----
 const newBuf = () => ({ positions: [], normals: [], colors: [], indices: [] });
@@ -341,6 +440,20 @@ const tri = (g, p0, p1, p2, col) => {
   const len = Math.hypot(n[0], n[1], n[2]);
   if (len < 1e-12) return;
   if (n[1] < 0) { const t = p1; p1 = p2; p2 = t; n = [-n[0], -n[1], -n[2]]; } // the bank faces up
+  const b = g.positions.length / 3;
+  for (const p of [p0, p2, p1]) { g.positions.push(p[0], p[1], p[2]); g.normals.push(n[0] / len, n[1] / len, n[2] / len); g.colors.push(col[0], col[1], col[2], 1); }
+  g.indices.push(b, b + 1, b + 2);
+};
+
+// T121: a bank strip triangle with one winding for the whole strip: its normal is side * cross(p1 - p0, p2 - p0) (p0 -> p1 runs along the path, p2 lies
+// farther out), so a facet that leans out over the drop (an overhang) faces out and down. tri() above would flip it up into the rock, and from outside
+// only its back would show (culled: an "invisible slope").
+const triSide = (g, p0, p1, p2, col, side) => {
+  const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+  let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  const len = Math.hypot(n[0], n[1], n[2]);
+  if (len < 1e-12) return;
+  if (side < 0) { const t = p1; p1 = p2; p2 = t; n = [-n[0], -n[1], -n[2]]; }
   const b = g.positions.length / 3;
   for (const p of [p0, p2, p1]) { g.positions.push(p[0], p[1], p[2]); g.normals.push(n[0] / len, n[1] / len, n[2] / len); g.colors.push(col[0], col[1], col[2], 1); }
   g.indices.push(b, b + 1, b + 2);
@@ -428,9 +541,10 @@ function away(g, p0, p1, p2, col, inside) {
 }
 
 // the snow bank strip's point (the same as buildCell's ring()) at d metres beyond the path edge of sample p, side -1 left / +1 right
-function stripPoint(p, side, d) {
-  const prof = profileOf(p, side), o = p.half + d;
-  return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o];
+// T121: on the lake side the bump fades out with the lake weight (it pushed the bank up through the ice plate in patches)
+export function stripPoint(p, side, d) {
+  const prof = profileOf(p, side), o = squeeze(p.half + d, rInOf(p, side)), bump = prof === BANK && side === 1 ? 1 - 0.9 * (p.lw || 0) : 1;
+  return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05) * bump, p.z - p.tx * side * o];
 }
 
 // T118 pass 2: a small faceted chunk (an octahedron with wobbly corners) at c, radius r: broken snow or a boulder at the end of a crack
@@ -586,23 +700,39 @@ export function stoneRimGeometry(st, snow) {
 const DROP_KNOTS = [-0.6, 0.9, 2, 3.5, 5.5, 8, 10];
 const ROCK_NY_BANK = 0.72;
 const EXT_ROWS = 7;
-function bankRows(p, side, full, groundAt) {
+// T121: a strip whose outer edge is more than EXT_MIN above the ground continues down to it (was 0.8 m: thin shelves stood out over lower ground); the
+// continuation runs out at most EXT_MAX rows (the later ones drop faster, the last one lies on the ground), and never steps back under itself.
+export const EXT_MIN = 0.3, EXT_MAX = 24;
+export function bankRows(p, side, full, groundAt) {
   const prof = profileOf(p, side), last = prof[prof.length - 1][0], out = [p.tz * side, -p.tx * side];
+  const R = rInOf(p, side), lim = 0.85 * R, offOf = (q) => (q[0] - p.x) * out[0] + (q[2] - p.z) * out[1]; // T121: inside a bend nothing goes past lim
   const pt = (d, k) => { // station point at d metres beyond the edge, wobbled
     const base = stripPoint(p, side, Math.min(d, last)), amp = d <= 0.3 || (!full && d >= last) ? 0 : Math.min(1.4, 0.3 + 0.2 * d), big = d <= 1.2 || (!full && d >= last) ? 0 : (noise2(p.x * 0.11 + 4, p.z * 0.11 - 2, 33) - 0.5) * 2 * 2.6 * Math.min(1, d / 8), h1 = hsh(p.x * 1.7 + 3, p.z * 1.3, k), h2 = hsh(p.x * 0.9, p.z * 2.1 + 5, k + 40);
     const kn = hsh(p.x * 0.37, p.z * 0.41, 9) > 0.78 && d > 1.5 && (full || d < last) ? 0.9 : 0; // a knuckle: this station bulges
-    return [base[0] + out[0] * ((h1 - 0.5) * 2 * amp + kn + big), base[1] + (d > 0.3 && (full || d < last) ? (h2 - 0.5) * 0.9 : 0), base[2] + out[1] * ((h1 - 0.5) * 2 * amp + kn + big)];
+    let w = (h1 - 0.5) * 2 * amp + kn + big;
+    if (R < Infinity) { const o = offOf(base); w = squeeze(o + w, R) - o; }
+    return [base[0] + out[0] * w, base[1] + (d > 0.3 && (full || d < last) ? (h2 - 0.5) * 0.9 : 0), base[2] + out[1] * w];
   };
   const rows = [];
   if (full) DROP_KNOTS.forEach((d, k) => rows.push(pt(d, k)));
   else rows.push(pt(last, 6));
+  for (let k = 1; k < rows.length; k++) { // T121: each row lies at least 0.3 m farther out than the one above it (the wobble folded faces back into the slope)
+    const need = Math.min(offOf(rows[k - 1]) + 0.3, lim), o = offOf(rows[k]);
+    if (o < need) rows[k] = [rows[k][0] + out[0] * (need - o), rows[k][1], rows[k][2] + out[1] * (need - o)];
+  }
   if (groundAt) {
     const y0 = rows[rows.length - 1][1], gy0 = groundAt(rows[rows.length - 1][0], rows[rows.length - 1][2]);
-    if (full || y0 - gy0 > 0.8) {
+    if (y0 - gy0 > EXT_MIN) { // T121: (was: always for the drop side) a face whose foot is already in the ground went back up to it (a face looking into the slope)
       let prev = rows[rows.length - 1];
-      for (let k = 1; k <= EXT_ROWS; k++) {
-        const h1 = hsh(p.x * 2.3 + 1, p.z * 1.9, 100 + k), step = 1.3 + (h1 - 0.5) * 1.6 + (noise2(p.x * 0.11 + 4, p.z * 0.11 - 2, 33) - 0.5) * 1.2, x = prev[0] + out[0] * step, z = prev[2] + out[1] * step;
-        const g = groundAt(x, z) - 0.1, y = Math.max(prev[1] - 3.2 - (h1 - 0.5), g);
+      for (let k = 1; k <= EXT_MAX; k++) {
+        const h1 = hsh(p.x * 2.3 + 1, p.z * 1.9, 100 + k), gPrev = groundAt(prev[0], prev[2]);
+        let step = Math.max(0.5, 1.3 + (h1 - 0.5) * 1.6 + (noise2(p.x * 0.11 + 4, p.z * 0.11 - 2, 33) - 0.5) * 1.2);
+        if (R < Infinity) step = Math.max(0, Math.min(step, lim - offOf(prev))); // inside a tight bend the face drops straight down instead of folding
+        const x = prev[0] + out[0] * step, z = prev[2] + out[1] * step;
+        const fall = k <= EXT_ROWS ? 3.2 + (h1 - 0.5) : Math.max(3.2, 0.35 * (prev[1] - gPrev) + 1.5); // a long way down (the valley): bigger drops
+        const g = groundAt(x, z) - 0.1;
+        if (g >= prev[1]) { prev = [x, prev[1], z]; rows.push(prev); break; } // the ground rises to meet the face: the last row goes flat into it
+        const y = k === EXT_MAX ? g : Math.max(prev[1] - fall, g);
         prev = [x, y, z]; rows.push(prev);
         if (y <= g + 1e-6) break;
       }
@@ -615,37 +745,73 @@ function bankTri(snow, rock, a, b, c, side, depthK) { // steep facets are rock, 
   const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], len = Math.hypot(n[0], n[1], n[2]);
   if (len < 1e-12) return;
   const ny = Math.abs(n[1]) / len, h = hsh(a[0] * 3.1, a[2] * 2.3, 5);
-  if (ny < ROCK_NY_BANK) { const tone = 0.86 + 0.28 * h, c0 = mixc(ROCK_TOP, ROCK_DEEP, Math.min(1, depthK / 8)); tri(rock, a, b, c, [c0[0] * tone, c0[1] * tone, c0[2] * tone]); }
-  else tri(snow, a, b, c, mixc(SNOW, SNOW_SHADE, 0.1 + 0.4 * h + 0.3 * Math.min(1, depthK / 4)));
+  if (ny < ROCK_NY_BANK) { const tone = 0.86 + 0.28 * h, c0 = mixc(ROCK_TOP, ROCK_DEEP, Math.min(1, depthK / 8)); triSide(rock, a, b, c, [c0[0] * tone, c0[1] * tone, c0[2] * tone], side); }
+  else triSide(snow, a, b, c, mixc(SNOW, SNOW_SHADE, 0.1 + 0.4 * h + 0.3 * Math.min(1, depthK / 4)), side);
 }
 function organicStrip(snow, rock, a, b, side, full, groundAt) {
   const A = bankRows(a, side, full, groundAt), B = bankRows(b, side, full, groundAt), n = Math.min(A.length, B.length);
   for (let j = 0; j + 1 < n; j++) { bankTri(snow, rock, A[j], B[j], B[j + 1], side, j); bankTri(snow, rock, A[j], B[j + 1], A[j + 1], side, j); }
 }
 
+// One side of the snow bank strip between path samples a and b (side -1 left, +1 right) into the snow and rock buffers. T121: one winding for the whole
+// strip (triSide; was: every triangle forced to face up), and with groundAt every strip whose outer edge stands more than EXT_MIN over the ground
+// continues down to it (the climb's wall side too: its crest stood up to 7 m over the ground, a sheet seen from behind from the ledge above).
+export function stripGeometry(a, b, side, snow, rock, groundAt = null) {
+  const prof = profileOf(a, side);
+  if (prof === DROP) { organicStrip(snow, rock, a, b, side, true, groundAt); return; } // T118 pass 2: the climb's drop side is a rock face
+  for (let j = 0; j + 1 < prof.length; j++) {
+    const A = stripPoint(a, side, prof[j][0]), B = stripPoint(b, side, prof[j][0]), C = stripPoint(b, side, prof[j + 1][0]), D = stripPoint(a, side, prof[j + 1][0]);
+    const col = [SNOW[0] + (SNOW_SHADE[0] - SNOW[0]) * j / 3, SNOW[1] + (SNOW_SHADE[1] - SNOW[1]) * j / 3, SNOW[2] + (SNOW_SHADE[2] - SNOW[2]) * j / 3];
+    triSide(snow, A, B, C, col, side); triSide(snow, A, C, D, col, side);
+  }
+  if (groundAt) organicStrip(snow, rock, a, b, side, false, groundAt); // T118 pass 2: a bank hanging over a drop continues as a rock face down to the ground
+}
+
+// T121: the foot ring of a boulder or a drift into the surface. P = positions, isFoot(y) picks the foot vertices, S(x, z) = the surface height there.
+// Each foot corner goes to SINK under the lowest of the surface under it and under the middles of its two edges (so the whole edge lies in the
+// surface too); cap (optional) = it never rises above this. The corners are found round (cx, cz) by angle.
+const memoXZ = (f) => { // the same corner is asked again on every pass (an item has a few dozen points: a short list beats string keys)
+  const xs = [], zs = [], vs = [];
+  return (x, z) => { for (let i = 0; i < xs.length; i++) if (xs[i] === x && zs[i] === z) return vs[i]; const v = f(x, z); xs.push(x); zs.push(z); vs.push(v); return v; };
+};
+const WIDEN = 1.25; // 1.21 is the least that keeps every face of a six-sided boulder (rings turned 0.25 rad) looking up
+export function sinkFoot(P, isFoot, cx, cz, S, cap = Infinity, widen = false) {
+  if (widen) { // T121: the foot ring reaches at least WIDEN x the widest ring above it (the boulder's rings are turned against each other: a narrower foot leans in, an overhang)
+    let rUp = 0;
+    for (let i = 0; i < P.length; i += 3) if (!isFoot(P[i + 1])) rUp = Math.max(rUp, Math.hypot(P[i] - cx, P[i + 2] - cz));
+    for (let i = 0; i < P.length; i += 3) if (isFoot(P[i + 1])) { const r = Math.hypot(P[i] - cx, P[i + 2] - cz); if (r > 1e-9 && r < rUp * WIDEN) { const k = (rUp * WIDEN) / r; P[i] = cx + (P[i] - cx) * k; P[i + 2] = cz + (P[i + 2] - cz) * k; } }
+  }
+  const list = []; // the corners (copies of a vertex share exactly the same x, z)
+  for (let i = 0; i < P.length; i += 3) if (isFoot(P[i + 1])) {
+    let c = null;
+    for (const q of list) if (q.x === P[i] && q.z === P[i + 2]) { c = q; break; }
+    if (!c) list.push(c = { x: P[i], z: P[i + 2], a: Math.atan2(P[i] - cx, P[i + 2] - cz), at: [] });
+    c.at.push(i);
+  }
+  list.sort((u, v) => u.a - v.a);
+  const n = list.length;
+  list.forEach((c, k) => {
+    let low = S(c.x, c.z);
+    for (const o of [list[(k + n - 1) % n], list[(k + 1) % n]]) if (n > 1) low = Math.min(low, S((c.x + o.x) / 2, (c.z + o.z) / 2));
+    const y = Math.min(cap, low - SINK);
+    for (const i of c.at) P[i + 1] = y;
+  });
+  return n;
+}
+
 // opts.lakeOnly (T110): only the frozen lake plate and its far shore (a far view from the cliff top): no banks, no items.
-export function buildCell(cell, { lakeOnly = false, groundAt = null } = {}) {
+// T121: surfaceAt (snowDecorPlan(...).surfaceAt) and / or groundAt given: the pines, boulders and drifts are fitted into the surface under them.
+export function buildCell(cell, { lakeOnly = false, groundAt = null, surfaceAt = null } = {}) {
+  const fit = !!(groundAt || surfaceAt);
   const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf(), glow = newBuf();
   // snow bank strips
-  for (const [a, b] of lakeOnly ? [] : cell.strips) {
-    for (const side of [-1, 1]) {
-      const prof = profileOf(a, side);
-      const ring = (p, d) => { const o = p.half + d; return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o]; };
-      if (prof === DROP) { organicStrip(snow, rock, a, b, side, true, groundAt); continue; } // T118 pass 2: the climb's drop side is a rock face
-      for (let j = 0; j + 1 < prof.length; j++) {
-        const A = ring(a, prof[j][0]), B = ring(b, prof[j][0]), C = ring(b, prof[j + 1][0]), D = ring(a, prof[j + 1][0]);
-        const col = [SNOW[0] + (SNOW_SHADE[0] - SNOW[0]) * j / 3, SNOW[1] + (SNOW_SHADE[1] - SNOW[1]) * j / 3, SNOW[2] + (SNOW_SHADE[2] - SNOW[2]) * j / 3];
-        tri(snow, A, B, C, col); tri(snow, A, C, D, col);
-      }
-      if (groundAt && prof === BANK) organicStrip(snow, rock, a, b, side, false, groundAt); // T118 pass 2: a bank hanging over a drop continues as a rock face down to the ground
-    }
-  }
+  for (const [a, b] of lakeOnly ? [] : cell.strips) for (const side of [-1, 1]) stripGeometry(a, b, side, snow, rock, groundAt);
   // T118: the broken rock lips and snow cornices at the open path ends, the snow rims of the stepping stones
   for (const l of lakeOnly ? [] : cell.lips || []) lipGeometry(l, rock, snow, groundAt);
   for (const st of lakeOnly ? [] : cell.stones || []) stoneRimGeometry(st, snow);
   // T109: the frozen lake plate (white vertex colour, world UVs for the ice sheet) and the far shore (snow)
   const lakeUv = [];
-  for (const { q, shore } of cell.lake) {
+  for (const { q, shore, edge } of cell.lake) {
     const [a, b, c, d] = q.map((v) => [v.x, v.y, v.z]);
     if (shore) { const col = [SNOW[0] * 0.95, SNOW[1] * 0.95, SNOW[2]]; tri(snow, a, b, c, col); tri(snow, a, c, d, col); continue; }
     for (const t3 of [[a, b, c], [a, c, d]]) {
@@ -654,6 +820,21 @@ export function buildCell(cell, { lakeOnly = false, groundAt = null } = {}) {
       const base = lakeBuf.positions.length / 3, order = flip ? [p0, p1, p2] : [p0, p2, p1]; // Babylon winding, like tri() above
       for (const v of order) { lakeBuf.positions.push(v[0], v[1], v[2]); lakeBuf.normals.push(0, 1, 0); lakeBuf.colors.push(1, 1, 1, 1); lakeUv.push(v[0] / ICE_SHEET_M, v[2] / ICE_SHEET_M); }
       lakeBuf.indices.push(base, base + 1, base + 2);
+    }
+    if (edge) { // T121: the plate's edge on the path side runs down LAKE_SKIRT m (an icy bevel) into the bank, so it never stands out as a thin sheet
+      const ix = a[0] - d[0], iz = a[2] - d[2], il = Math.hypot(ix, iz) || 1, inx = ix / il, inz = iz / il;
+      const A2 = [a[0] + inx * 0.5, a[1] - LAKE_SKIRT, a[2] + inz * 0.5], B2 = [b[0] + inx * 0.5, b[1] - LAKE_SKIRT, b[2] + inz * 0.5];
+      for (const [p0, p1, p2] of [[a, b, B2], [a, B2, A2]]) {
+        const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+        let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const l = Math.hypot(n[0], n[1], n[2]);
+        if (l < 1e-9) continue;
+        let order = [p0, p2, p1];
+        if (n[0] * inx + n[1] * 0.3 + n[2] * inz < 0) { order = [p0, p1, p2]; n = [-n[0], -n[1], -n[2]]; } // faces the path (and up)
+        const base = lakeBuf.positions.length / 3;
+        for (const v of order) { lakeBuf.positions.push(v[0], v[1], v[2]); lakeBuf.normals.push(n[0] / l, n[1] / l, n[2] / l); lakeBuf.colors.push(0.86, 0.9, 0.96, 1); lakeUv.push(v[0] / ICE_SHEET_M, (v[2] + v[1]) / ICE_SHEET_M); }
+        lakeBuf.indices.push(base, base + 1, base + 2);
+      }
     }
   }
   lakeBuf.uvs = lakeUv;
@@ -680,16 +861,36 @@ export function buildCell(cell, { lakeOnly = false, groundAt = null } = {}) {
   }
   const rnd = rng(Math.floor(cell.items.length * 31 + (cell.items[0] ? cell.items[0].x * 7 : 3)) >>> 0);
   for (const it of lakeOnly ? [] : cell.items) {
-    if (it.kind === "pine") {
-      const g = pineGeo(it.scale, it.turn);
-      append(opaque, g.opaque, it.x, it.y - 0.1, it.z); append(snow, g.snow, it.x, it.y - 0.1, it.z);
+    if (it.kind === "pine") { // T121: the trunk's foot sinks to the lowest surface round it (a pine on a slope stood on its uphill side)
+      const g = pineGeo(it.scale, it.turn), y = fit ? Math.min(it.y - 0.1, ...footprint(it).map(([x, z]) => standOn(x, z, it.y, surfaceAt, groundAt) - SINK)) : it.y - 0.1;
+      append(opaque, g.opaque, it.x, y, it.z); append(snow, g.snow, it.x, y, it.z);
     } else if (it.kind === "rock") {
-      const tmpR = newBuf(), tmpS = newBuf();
-      addBoulder(tmpR, tmpS, { x: it.x, y: it.y - 0.25, z: it.z, r: it.r, h: it.h, yaw: it.yaw }, rnd);
+      const tmpR = newBuf(), tmpS = newBuf(), y0 = it.y - 0.25;
+      addBoulder(tmpR, tmpS, { x: it.x, y: y0, z: it.z, r: it.r, h: it.h, yaw: it.yaw }, rnd);
+      if (fit) { // T121: every corner of the boulder's foot ring goes down into the surface under it (the foot ring is its widest: nothing overhangs)
+        const P = tmpR.positions, N = tmpR.normals, foot = (y) => y <= y0 + 1e-9, S = memoXZ((x, z) => standOn(x, z, it.y, surfaceAt, groundAt));
+        sinkFoot(P, foot, it.x, it.z, S, y0, true);
+        renormal(tmpR, 0);
+        for (let pass = 0; pass < 12; pass++) { // a face that still looks down: push its foot corners out 6 % and sink them again
+          const push = new Set();
+          for (let v = 0; v < P.length; v += 9) if (N[v + 1] < 0) for (const o of [0, 3, 6]) if (foot(P[v + o + 1])) push.add(P[v + o] * 7919 + P[v + o + 2]);
+          if (!push.size) break;
+          for (let i = 0; i < P.length; i += 3) if (foot(P[i + 1]) && push.has(P[i] * 7919 + P[i + 2])) { P[i] = it.x + (P[i] - it.x) * 1.06; P[i + 2] = it.z + (P[i + 2] - it.z) * 1.06; }
+          sinkFoot(P, foot, it.x, it.z, S, y0);
+          renormal(tmpR, 0);
+        }
+      }
       append(rock, tmpR); append(snow, tmpS);
     } else if (it.kind === "mound") {
       const acc = newAcc();
       addMound(acc, { x: it.x, z: it.z, yaw: it.yaw }, { w: it.w, d: it.d, h: it.h, seed: it.seed, rock: false });
+      if (fit) { // T121: the drift lies on the slope under it (each corner rides on its own surface height), its foot SINK deep in it
+        const P = acc.snow.positions, S = memoXZ((x, z) => standOn(x, z, it.y, surfaceAt, groundAt)), up = [];
+        for (let i = 0; i < P.length; i += 3) if (P[i + 1] >= 0) up.push(i); // the foot ring lies at -0.04, the rest above 0
+        sinkFoot(P, (y) => y < 0, it.x, it.z, (x, z) => S(x, z) - it.y);
+        for (const i of up) P[i + 1] += S(P[i], P[i + 2]) - it.y;
+        renormal(acc.snow, 0);
+      }
       append(snow, acc.snow, 0, it.y, 0); append(opaque, acc.opaque, 0, it.y, 0);
     } else if (it.kind === "reeds") {
       for (let k = 0; k < 3; k++) addTuft(opaque, it.x + (rnd() - 0.5) * 1.4, it.y, it.z + (rnd() - 0.5) * 1.4, rnd);

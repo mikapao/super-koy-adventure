@@ -1,0 +1,68 @@
+{
+ "gfx": "low",
+ "spots": {
+  "10": {
+   "name": "from above leg 3 looking down at legs 2 and 1",
+   "tris": 46670,
+   "draw": 48
+  },
+  "11": {
+   "name": "hairpin 1 from above (the inner wall of the switchback)",
+   "tris": 52443,
+   "draw": 61
+  },
+  "12": {
+   "name": "leg 1 wall from out over the valley (side view of the rock blocks on the wall slope)",
+   "tris": 53980,
+   "draw": 87
+  },
+  "01": {
+   "name": "owner 2: lake section after ice lane 2, a pine and a snow drift on the left bank, the lake to the right",
+   "tris": 38946,
+   "draw": 130
+  },
+  "02": {
+   "name": "owner 3: climb leg 1, the wall on the left, the drop fence on the right",
+   "tris": 51454,
+   "draw": 88
+  },
+  "03": {
+   "name": "owner 4: climb leg 2, the wall on the right, leg 1's wall below on the left",
+   "tris": 57548,
+   "draw": 122
+  },
+  "04": {
+   "name": "owner 5: climb leg 3, leg 2's wall slope on the left, the snowball lane",
+   "tris": 55168,
+   "draw": 85
+  },
+  "05": {
+   "name": "climb leg 4 (game camera)",
+   "tris": 54083,
+   "draw": 106
+  },
+  "06": {
+   "name": "climb leg 5 (game camera)",
+   "tris": 52548,
+   "draw": 72
+  },
+  "07": {
+   "name": "lake shore: the right bank meeting the ice plate (open ice patch)",
+   "tris": 39531,
+   "draw": 117
+  },
+  "08": {
+   "name": "lake shore: the left bank of ice lane 2 from the lake side",
+   "tris": 27438,
+   "draw": 55
+  },
+  "09": {
+   "name": "from above leg 2 looking down at leg 1's wall (rock blocks and the wall slope from behind)",
+   "tris": 44529,
+   "draw": 35
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": []
+}
+[]

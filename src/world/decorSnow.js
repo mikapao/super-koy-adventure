@@ -74,7 +74,7 @@ export function createSnowDecor(scene, { rail, pieces, checkpoints, crystals = [
     if (builtLake.has(key)) { builtLake.get(key).forEach((m) => m.dispose()); builtLake.delete(key); }
     const cell = plan.cells.get(key);
     if (!cell) { built.set(key, { meshes: [], tris: 0 }); return; }
-    const g = buildCell(cell, { groundAt: ground.groundAt }), meshes = [];
+    const g = buildCell(cell, { groundAt: ground.groundAt, surfaceAt: plan.surfaceAt }), meshes = []; // T121: surfaceAt: the decor items fit into the banks under them
     for (const k of ["opaque", "snow", "rock", "wood", "lake", "glow"]) if (g[k].indices.length) meshes.push(meshOf(scene, `snow-decor-${key}-${k}`, g[k], mats[k], k === "rock" || k === "wood" || k === "lake"));
     built.set(key, { meshes, tris: g.tris });
   }
