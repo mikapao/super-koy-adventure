@@ -1,0 +1,28 @@
+{
+ "gfx": "low",
+ "spots": {
+  "gapRun gap from the path": {
+   "tris": 61818,
+   "draw": 79
+  },
+  "gapRun gap from the side (the drop side)": {
+   "tris": 41016,
+   "draw": 30
+  },
+  "gapRun gap from the side, close and low": {
+   "tris": 39976,
+   "draw": 28
+  },
+  "gapRun gap, a diagonal look down the slot": {
+   "tris": 52061,
+   "draw": 32
+  }
+ },
+ "notes": {
+  "lips": 50,
+  "stones": 8
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": []
+}
+[]

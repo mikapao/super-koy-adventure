@@ -58,7 +58,7 @@ const gapRunLip = lips.find((l) => Math.abs(l.q.x - 461.3) < 1 && Math.abs(l.q.z
 const crystalLip = lips.find((l) => Math.abs(l.q.x - 284.1) < 1.5 && Math.abs(l.q.z + 1418.5) < 1.5 && l.out === 1);
 const windRb = createRibbon(st.pieces[40]); const windQ = ribbonPointAt(windRb, 0);
 const out = { gfx: GFX, spots: {}, notes: { lips: lips.length, stones: stones.length } };
-const only = (process.argv[3] || "1,2,3,4,5").split(","), want = (n) => only.includes(String(n));
+const only = (process.argv[3] || "1,2,3,4,5,6").split(","), want = (n) => only.includes(String(n));
 const walkTo = async (x, y, z, tx, tz, wait = 1500) => { await ev(`window.__look = false`); await ev(`${D}.teleport(${x}, ${y + 0.6}, ${z})`); await ev(`${D}.facePoint(${tx}, ${tz})`); await sleep(wait); };
 const view = async (sp, label, file, { side = 0, back = 0, up = 2.5, fwd = 0, down = -3, wait = 1100 }) => { // a free camera: `back` m before the end, `side` m to the side
   const cx = sp.x - sp.fx * back + sp.sx * side, cz = sp.z - sp.fz * back + sp.sz * side;
@@ -110,6 +110,17 @@ try {
     await spot("crystal bridge chasm lip from the path", "5a-crystal-chasm-lip");
     await view(sp, "crystal bridge chasm lip from the side", "5b-crystal-chasm-lip-side", { side: 9, back: -0.5, up: 2.0, down: -4 });
     await view(sp, "crystal bridge chasm lip from the far side (across the chasm)", "5c-crystal-chasm-lip-across", { side: 0, back: -16, up: 2.5, fwd: -20, down: 0 });
+    await ev("window.__look = false"); }
+  // ---- 6. the climb ledges: the drop side seen from out over the valley ----
+  if (want(6)) { const rb = createRibbon(st.pieces[14]), q = ribbonPointAt(rb, rb.length * 0.45), wallSide = st.pieces[14].wallSide === "right" ? 1 : -1;
+    // right of travel = (tz, -tx); the drop side is opposite the wall
+    const dx = -wallSide * q.tz, dz = wallSide * q.tx; // unit vector towards the drop side
+    const sp = { x: q.x, y: q.y, z: q.z, fx: q.tx, fz: q.tz, sx: dx, sz: dz };
+    await walkTo(q.x - q.tx * 6, q.y, q.z - q.tz * 6, q.x + q.tx * 8, q.z + q.tz * 8, 2200);
+    await spot("climb ledge, the game camera", "6a-climb-from-the-path");
+    await view(sp, "climb drop side from out over the valley, level", "6b-climb-drop-side-level", { side: 14, back: 0, up: 1.5, down: -1 });
+    await view(sp, "climb drop side from out and above", "6c-climb-drop-side-above", { side: 12, back: 6, up: 8, fwd: 6, down: -6 });
+    await view(sp, "climb drop side close, low", "6d-climb-drop-side-close", { side: 7, back: 2, up: 0.3, fwd: 3, down: -3 });
     await ev("window.__look = false"); }
   const links = await ev(`window.__links`);
   out.shaderCompilesAfterPlay = links.filter((x) => x.frame > playFrame).length;

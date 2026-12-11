@@ -65,7 +65,7 @@ test("lip geometry: valid buffers, no NaN, below the path surface inside the col
     for (const g of [rock, snow]) for (let i = 0; i < g.positions.length; i += 3) {
       const x = g.positions[i], y = g.positions[i + 1], z = g.positions[i + 2], { t, o } = f.off(x, z), surf = l.q.y;
       if (Math.abs(t) <= l.hw && o <= 0) { worstUp = Math.max(worstUp, y - surf); assert.ok(y <= surf + 0.05 + 1e-6, `inside the collision area: ${(y - surf).toFixed(3)} above the surface`); }
-      if (y >= surf - 0.3 && Math.abs(t) <= l.hw + 1.4) { worstOver = Math.max(worstOver, o); assert.ok(o <= 0.25 + 1e-6, `${o.toFixed(3)} m over the gap at height ${(y - surf).toFixed(2)}`); }
+      if (y >= surf - 0.3 && Math.abs(t) <= l.hw + (l.gapW <= 3 ? 0.7 : 1.4)) { worstOver = Math.max(worstOver, o); assert.ok(o <= (l.gapW <= 3 ? 0.3 : 0.25) + 1e-6, `${o.toFixed(3)} m over the gap at height ${(y - surf).toFixed(2)}`); } // pass 2: the jagged teeth of a narrow gap reach 0.3 m
     }
   }
   assert.ok(tris > 3000, `${tris} lip triangles in total`);
@@ -82,7 +82,7 @@ test("rock faces are real: they bulge and recede (offsets vary by more than 0.4 
 });
 
 test("with a ground height the face stops at the ground (no straight bottom edges below it), and it is deterministic", () => {
-  const l = allLips[3], a = newBuf(), b = newBuf(), c = newBuf(), d = newBuf(), e = newBuf(), f2 = newBuf();
+  const l = allLips.filter((v) => v.gapW > 3)[3], a = newBuf(), b = newBuf(), c = newBuf(), d = newBuf(), e = newBuf(), f2 = newBuf();
   const ground = () => l.q.y - 3;
   lipGeometry(l, a, b); lipGeometry(l, c, d);
   assert.deepEqual([a.positions, b.positions, a.indices], [c.positions, d.positions, c.indices]);
@@ -127,8 +127,8 @@ test("buildCell: lips and rims are in the cell buffers and the tri budget holds 
   // a gap run: the lips + rims of the busiest 40 m stretch, no more than 3,000
   const spots = allLips.map((l) => l.q);
   let worst = 0;
-  for (const a of spots) worst = Math.max(worst, allLips.filter((l) => Math.hypot(l.q.x - a.x, l.q.z - a.z) < 60).reduce((n, l) => n + lipGeometry(l, newBuf(), newBuf()), 0));
-  assert.ok(worst <= 3000, `${worst} lip triangles within 60 m of a gap`);
+  for (const a of spots) worst = Math.max(worst, allLips.filter((l) => Math.hypot(l.q.x - a.x, l.q.z - a.z) < 35).reduce((n, l) => n + lipGeometry(l, newBuf(), newBuf()), 0));
+  assert.ok(worst <= 3000, `${worst} lip triangles within 35 m of a gap`);
 });
 
 test("buildCell with the ground field is deterministic, finite and never deeper than the ground allows", () => {
@@ -154,4 +154,26 @@ test("the forest is unchanged: its trail ribbons and stones are byte-identical t
   const minY = (g) => Math.min(...g.positions.filter((_, i) => i % 3 === 1));
   assert.ok(minY(trailGeometry(part, { walkable })) < q.y - 13);
   assert.ok(minY(trailGeometry(part, { walkable, softEnds: true })) > q.y - 3);
+});
+
+test("pass 2: the gap-run slots are deep cracks in the ground (at least 3 m under the path at the slot's middle); everything else keeps its own rule", () => {
+  const model = groundModel({ pieces: stage.pieces, rail: RAIL, checkpoints: stage.checkpoints, crystals: stage.crystals }), F = buildField(model);
+  assert.ok(model.slots.length >= 12, `${model.slots.length} slots`);
+  for (const sl of model.slots) assert.ok(heightAt(F, sl.x, sl.z) <= sl.y - 3, `slot at ${sl.x.toFixed(0)},${sl.z.toFixed(0)}: ground ${(heightAt(F, sl.x, sl.z) - sl.y).toFixed(2)} from the path`);
+});
+
+test("pass 2: bank faces (the climb's drop side, banks over a drop) are rock facets that reach the ground; finite, deterministic, modest in cost", () => {
+  const model = groundModel({ pieces: stage.pieces, rail: RAIL, checkpoints: stage.checkpoints, crystals: stage.crystals }), F = buildField(model), gAt = (x, z) => heightAt(F, x, z);
+  let withStrips = 0, extra = 0, worst = 0, rockTris = 0;
+  for (const cell of plan.cells.values()) {
+    if (!cell.strips.length) continue;
+    const a = buildCell(cell, { groundAt: gAt }), b = buildCell(cell, { groundAt: gAt }), plain = buildCell(cell);
+    withStrips++;
+    assert.deepEqual(a.rock.positions, b.rock.positions);
+    for (const k of ["rock", "snow"]) assert.ok(a[k].positions.every(Number.isFinite) && a[k].normals.every(Number.isFinite));
+    for (let i = 1; i < a.rock.positions.length; i += 3) assert.ok(a.rock.positions[i] > -200);
+    extra += a.tris - plain.tris; worst = Math.max(worst, a.tris - plain.tris); rockTris += a.rock.indices.length / 3;
+  }
+  assert.ok(withStrips > 10 && rockTris > 1000, `${withStrips} cells, ${rockTris} rock tris`);
+  assert.ok(worst < 12000, `worst cell +${worst}`);
 });

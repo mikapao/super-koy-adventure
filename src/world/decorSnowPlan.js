@@ -433,6 +433,13 @@ function stripPoint(p, side, d) {
   return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o];
 }
 
+// T118 pass 2: a small faceted chunk (an octahedron with wobbly corners) at c, radius r: broken snow or a boulder at the end of a crack
+function addChunk(g, c, r, col, seed) {
+  const w = (k) => 0.75 + 0.5 * hsh(seed, k, 90), v = [[r * w(0), 0, 0], [-r * w(1), 0, 0], [0, r * 0.7 * w(2), 0], [0, -r * 0.5 * w(3), 0], [0, 0, r * w(4)], [0, 0, -r * w(5)]].map((q) => [c[0] + q[0], c[1] + q[1] + r * 0.3, c[2] + q[2]]);
+  const [px, nx, up, dn, pz, nz] = v;
+  for (const [a, b, d] of [[px, up, pz], [pz, up, nx], [nx, up, nz], [nz, up, px], [px, pz, dn], [pz, nx, dn], [nx, nz, dn], [nz, px, dn]]) away(g, a, b, d, col, c);
+}
+
 // lipGeometry(lip, rock, snow, groundAt?) adds the lip to two buffers ({ positions, normals, colors, indices }) and returns its triangle count.
 //   cornice (snow)   a rounded, uneven snow lip along the cut: flat on the path edge (+0.03), crown just past the edge (at most LIP.OV_MAX beyond it), tucked under
 //   rock face (rock) 6 rows of faceted rock hanging from the cornice, bulging and receding along the lip, knuckles and cracks, leaning back under the path;
@@ -446,7 +453,7 @@ export function lipGeometry(l, rock, snow, groundAt = null) {
   const gs = Math.max(0.35, Math.min(1, l.gapW / 5)), seed = l.seed;
   // stations along the cut, from the left edge of the bank to the right
   const ts = [-(hw + LIP.EXT), -(hw + 0.6)];
-  const m = Math.max(1, Math.ceil((2 * hw) / LIP.STEP));
+  const narrow = l.gapW <= 3, m = Math.max(1, Math.ceil((2 * hw) / (narrow ? 0.8 : LIP.STEP))); // T118 pass 2: a narrow gap (gap run slot) gets a finer, jagged outline
   for (let i = 0; i <= m; i++) ts.push(-hw + (2 * hw * i) / m);
   ts.push(hw + 0.6, hw + LIP.EXT);
   const N = ts.length, W = LIP.DEPTH.length;
@@ -459,19 +466,34 @@ export function lipGeometry(l, rock, snow, groundAt = null) {
   };
   const stat = ts.map((t, i) => {
     const edgeFade = 1 - Math.min(1, Math.max(0, (Math.abs(t) - hw) / LIP.EXT)) * 0.7; // the cornice thins toward the bank
-    const ov = (0.06 + (LIP.OV_MAX - 0.06) * hsh(seed, i, 1)) * edgeFade, thick = (0.45 + 0.4 * hsh(seed, i, 2)) * edgeFade + 0.1;
+    let ov = (0.06 + (LIP.OV_MAX - 0.06) * hsh(seed, i, 1)) * edgeFade, nd = 0;
+    const thick = (0.45 + 0.4 * hsh(seed, i, 2)) * edgeFade + 0.1;
+    if (narrow && Math.abs(t) <= hw + 0.7) { // teeth reach out over the gap (up to 0.3 m), notches cut back into the edge (up to 0.25 m): a zigzag with a slow bulge, new on every lip
+      const raw = 0.04 + 0.26 * (0.6 * (2 * hsh(seed, i, 6) - 1) + 0.4 * Math.sin(i * 0.8 + seed * 0.37));
+      ov = Math.max(0.02, Math.min(0.3, raw)) * edgeFade; nd = Math.min(0.25, Math.max(0, -raw));
+    }
     const X = q.x + lx * t + q.tx * k * t, Z = q.z + lz * t + q.tz * k * t, Y = q.y + topDy(t);
-    return { t, X, Z, Y, ov, thick };
+    return { t, X, Z, Y, ov, nd, thick };
   });
   const P = (s, off, y) => [s.X + nx * off, y, s.Z + nz * off];
   // cornice cross-section [offset, dy]
-  const prof = (s) => [[-0.35, 0.03], [0.5 * s.ov, 0.06], [s.ov, -0.1], [s.ov * 0.85, -s.thick * 0.6], [s.ov * 0.2, -s.thick]];
+  const prof = (s) => [[-0.35 - s.nd, 0.03], [0.5 * s.ov - s.nd, s.nd > 0 ? 0.03 : 0.06], [s.ov - s.nd, -0.1], [s.ov * 0.85 - s.nd, -s.thick * 0.6], [s.ov * 0.2 - s.nd, -s.thick]];
   const cor = stat.map((s) => prof(s).map(([o, dy]) => P(s, o, s.Y + dy)));
   const snowCol = (i, j) => mixc(SNOW, SNOW_SHADE, 0.1 + 0.25 * hsh(seed, i, 3 + j) + 0.12 * j);
   for (let i = 0; i + 1 < N; i++) for (let j = 0; j + 1 < 5; j++) {
     const a = cor[i][j], b = cor[i + 1][j], c = cor[i + 1][j + 1], d = cor[i][j + 1], inside = [(a[0] + b[0]) / 2 - nx * 0.25, (a[1] + d[1]) / 2 - 0.2, (a[2] + b[2]) / 2 - nz * 0.25];
     const col = snowCol(i, j);
     away(snow, a, b, c, col, inside); away(snow, a, c, d, col, inside);
+  }
+  // notches: a dark rock patch lies on the path edge where the lip is cut back (at most 0.25 m, under the collision edge tolerance) and a wall drops from it under the path
+  for (let i = 0; narrow && i + 1 < N; i++) {
+    const a = stat[i], b = stat[i + 1];
+    if ((a.nd <= 0 && b.nd <= 0) || Math.abs(a.t) > hw || Math.abs(b.t) > hw) continue;
+    const ya = a.Y + 0.025, yb = b.Y + 0.025, pa = P(a, -a.nd, ya), pb = P(a, 0, ya), qa = P(b, -b.nd, yb), qb = P(b, 0, yb);
+    const dark = mixc(ROCK_DEEP, [0.2, 0.22, 0.4], 0.5), up = [(pa[0] + qb[0]) / 2, (pa[1] + qb[1]) / 2 - 1, (pa[2] + qb[2]) / 2];
+    away(rock, pa, pb, qb, dark, up); away(rock, pa, qb, qa, dark, up);
+    const c4a = cor[i][4], c4b = cor[i + 1][4], ins = [(pb[0] + qb[0]) / 2 - nx * 3, (pb[1] + qb[1]) / 2 - 1, (pb[2] + qb[2]) / 2 - nz * 3];
+    away(rock, pb, qb, c4b, mixc(ROCK_DEEP, ROCK_TOP, 0.2), ins); away(rock, pb, c4b, c4a, mixc(ROCK_DEEP, ROCK_TOP, 0.2), ins);
   }
   // rock rows: row 0 = the cornice underside, then W rows below
   const bump = stat.map(() => new Array(W).fill(0));
@@ -510,8 +532,26 @@ export function lipGeometry(l, rock, snow, groundAt = null) {
     const c = cor[i][3], len = 0.35 + 0.65 * hsh(seed, i, 81), r = 0.09 + 0.05 * hsh(seed, i, 82);
     addDrip(snow, c[0], c[1] + 0.02, c[2], len, r);
   }
+  // the bank end of a narrow gap: the bank tongues out over the crack and closes it a few metres from the path, with broken snow and a boulder at the end
+  if (narrow) for (const side of [-1, 1]) {
+    const pr = profileOf(l.p, side), cols = [], reach = [0.2, 0.5, l.gapW / 2 + 0.25];
+    for (let j = 1; j < pr.length; j++) {
+      const A = stripPoint(l.p, side, pr[j][0]), tl = -side * (hw + pr[j][0]), oA = (A[0] - (q.x + lx * tl + q.tx * k * tl)) * nx + (A[2] - (q.z + lz * tl + q.tz * k * tl)) * nz; // where the (square) bank end lies against the angled cut
+      const e = Math.max(0.05, reach[Math.min(j - 1, 2)] * (0.85 + 0.3 * hsh(seed, j, 120 + side)) - oA);
+      cols.push([A, [A[0] + nx * e, Math.max(A[1] - 0.2 - 0.1 * j, gnd(A[0] + nx * e, A[2] + nz * e) - 0.2), A[2] + nz * e]]);
+    }
+    for (let j = 0; j + 1 < cols.length; j++) {
+      const a = cols[j][0], b = cols[j + 1][0], c = cols[j + 1][1], d = cols[j][1], col = mixc(SNOW, SNOW_SHADE, (j + 1) / 3), inside = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 - 1, (a[2] + c[2]) / 2];
+      away(snow, a, b, c, col, inside); away(snow, a, c, d, col, inside);
+    }
+    for (const [dd, k] of [[2.6, 0], [4.2, 1], [5.6, 2]]) { // broken snow chunks along the crack, a boulder where it closes
+      const A = stripPoint(l.p, side, dd), c = [A[0] + nx * (0.15 + 0.2 * hsh(seed, k, 130 + side)), A[1] + 0.02, A[2] + nz * (0.15 + 0.2 * hsh(seed, k, 130 + side))];
+      if (k < 2) addChunk(snow, c, 0.22 + 0.2 * hsh(seed, k, 131), mixc(SNOW, SNOW_SHADE, 0.2 + 0.3 * k), seed + k + 7 * side);
+      else { addChunk(rock, c, 0.5 + 0.25 * hsh(seed, 5, 132 + side), mixc(ROCK_TOP, ROCK_DEEP, 0.3), seed + 11 * side); addChunk(snow, [c[0], c[1] + 0.3, c[2]], 0.28, SNOW, seed + 3); }
+    }
+  }
   // the bank end: the strip's last ring curls down and out, on both sides
-  for (const side of [-1, 1]) {
+  for (const side of narrow ? [] : [-1, 1]) {
     const pr = profileOf(l.p, side), cols = [];
     for (let j = 2; j < pr.length; j++) {
       const A = stripPoint(l.p, side, pr[j][0]);
@@ -540,6 +580,49 @@ export function stoneRimGeometry(st, snow) {
   return snow.indices.length / 3 - before;
 }
 
+// T118 pass 2: organic bank faces. Where a bank strip falls away over a drop (the climb's DROP profile) or hangs over a gap, a chasm or the valley, its face is an
+// irregular painted-rock face instead of a smooth slab: more knots, lateral and height wobble (knuckles), steep facets go to the rock buffer, snow stays on the
+// gentle top, and extra rows run down and out until they meet the T115 ground (groundAt), so there is no straight bottom line.
+const DROP_KNOTS = [-0.6, 0.9, 2, 3.5, 5.5, 8, 10];
+const ROCK_NY_BANK = 0.72;
+const EXT_ROWS = 7;
+function bankRows(p, side, full, groundAt) {
+  const prof = profileOf(p, side), last = prof[prof.length - 1][0], out = [p.tz * side, -p.tx * side];
+  const pt = (d, k) => { // station point at d metres beyond the edge, wobbled
+    const base = stripPoint(p, side, Math.min(d, last)), amp = d <= 0.3 || (!full && d >= last) ? 0 : Math.min(1.4, 0.3 + 0.2 * d), big = d <= 1.2 || (!full && d >= last) ? 0 : (noise2(p.x * 0.11 + 4, p.z * 0.11 - 2, 33) - 0.5) * 2 * 2.6 * Math.min(1, d / 8), h1 = hsh(p.x * 1.7 + 3, p.z * 1.3, k), h2 = hsh(p.x * 0.9, p.z * 2.1 + 5, k + 40);
+    const kn = hsh(p.x * 0.37, p.z * 0.41, 9) > 0.78 && d > 1.5 && (full || d < last) ? 0.9 : 0; // a knuckle: this station bulges
+    return [base[0] + out[0] * ((h1 - 0.5) * 2 * amp + kn + big), base[1] + (d > 0.3 && (full || d < last) ? (h2 - 0.5) * 0.9 : 0), base[2] + out[1] * ((h1 - 0.5) * 2 * amp + kn + big)];
+  };
+  const rows = [];
+  if (full) DROP_KNOTS.forEach((d, k) => rows.push(pt(d, k)));
+  else rows.push(pt(last, 6));
+  if (groundAt) {
+    const y0 = rows[rows.length - 1][1], gy0 = groundAt(rows[rows.length - 1][0], rows[rows.length - 1][2]);
+    if (full || y0 - gy0 > 0.8) {
+      let prev = rows[rows.length - 1];
+      for (let k = 1; k <= EXT_ROWS; k++) {
+        const h1 = hsh(p.x * 2.3 + 1, p.z * 1.9, 100 + k), step = 1.3 + (h1 - 0.5) * 1.6 + (noise2(p.x * 0.11 + 4, p.z * 0.11 - 2, 33) - 0.5) * 1.2, x = prev[0] + out[0] * step, z = prev[2] + out[1] * step;
+        const g = groundAt(x, z) - 0.1, y = Math.max(prev[1] - 3.2 - (h1 - 0.5), g);
+        prev = [x, y, z]; rows.push(prev);
+        if (y <= g + 1e-6) break;
+      }
+    }
+  }
+  return rows;
+}
+function bankTri(snow, rock, a, b, c, side, depthK) { // steep facets are rock, gentle ones snow
+  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], len = Math.hypot(n[0], n[1], n[2]);
+  if (len < 1e-12) return;
+  const ny = Math.abs(n[1]) / len, h = hsh(a[0] * 3.1, a[2] * 2.3, 5);
+  if (ny < ROCK_NY_BANK) { const tone = 0.86 + 0.28 * h, c0 = mixc(ROCK_TOP, ROCK_DEEP, Math.min(1, depthK / 8)); tri(rock, a, b, c, [c0[0] * tone, c0[1] * tone, c0[2] * tone]); }
+  else tri(snow, a, b, c, mixc(SNOW, SNOW_SHADE, 0.1 + 0.4 * h + 0.3 * Math.min(1, depthK / 4)));
+}
+function organicStrip(snow, rock, a, b, side, full, groundAt) {
+  const A = bankRows(a, side, full, groundAt), B = bankRows(b, side, full, groundAt), n = Math.min(A.length, B.length);
+  for (let j = 0; j + 1 < n; j++) { bankTri(snow, rock, A[j], B[j], B[j + 1], side, j); bankTri(snow, rock, A[j], B[j + 1], A[j + 1], side, j); }
+}
+
 // opts.lakeOnly (T110): only the frozen lake plate and its far shore (a far view from the cliff top): no banks, no items.
 export function buildCell(cell, { lakeOnly = false, groundAt = null } = {}) {
   const opaque = newBuf(), snow = newBuf(), rock = newBuf(), woodAcc = newBuf(), lakeBuf = newBuf(), glow = newBuf();
@@ -548,11 +631,13 @@ export function buildCell(cell, { lakeOnly = false, groundAt = null } = {}) {
     for (const side of [-1, 1]) {
       const prof = profileOf(a, side);
       const ring = (p, d) => { const o = p.half + d; return [p.x + p.tz * side * o, p.y + (prof !== BANK ? profY(prof, d) : side === 1 ? bankYLake(d, p.lw || 0) : bankY(d)) + (noise2(p.x * 0.3, p.z * 0.3) - 0.5) * (d > 1 ? 0.5 : 0.05), p.z - p.tx * side * o]; };
+      if (prof === DROP) { organicStrip(snow, rock, a, b, side, true, groundAt); continue; } // T118 pass 2: the climb's drop side is a rock face
       for (let j = 0; j + 1 < prof.length; j++) {
         const A = ring(a, prof[j][0]), B = ring(b, prof[j][0]), C = ring(b, prof[j + 1][0]), D = ring(a, prof[j + 1][0]);
         const col = [SNOW[0] + (SNOW_SHADE[0] - SNOW[0]) * j / 3, SNOW[1] + (SNOW_SHADE[1] - SNOW[1]) * j / 3, SNOW[2] + (SNOW_SHADE[2] - SNOW[2]) * j / 3];
         tri(snow, A, B, C, col); tri(snow, A, C, D, col);
       }
+      if (groundAt && prof === BANK) organicStrip(snow, rock, a, b, side, false, groundAt); // T118 pass 2: a bank hanging over a drop continues as a rock face down to the ground
     }
   }
   // T118: the broken rock lips and snow cornices at the open path ends, the snow rims of the stepping stones

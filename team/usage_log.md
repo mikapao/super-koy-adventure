@@ -248,3 +248,4 @@
 | 2026-12-11 | T117 PASS; commit | ~75% | 21% |
 | 2026-12-11 | T118 written (organic pit edges); T118 Coder (Sonnet) start | 74% | 21% |
 | 2026-12-11 | T118 pass 1 commit; pass 2 (drop-side bank faces) to Coder | 84% | 22% |
+| 2026-12-11 | T118 pass 2 PASS; commit | ~25% (after reset) | 23% |

@@ -1,0 +1,56 @@
+{
+ "gfx": "low",
+ "spots": {
+  "gapRun gap from the path": {
+   "tris": 60303,
+   "draw": 79
+  },
+  "gapRun gap from the side (the drop side)": {
+   "tris": 39501,
+   "draw": 30
+  },
+  "gapRun gap from the side, close and low": {
+   "tris": 38461,
+   "draw": 28
+  },
+  "gapRun gap, a diagonal look down the slot": {
+   "tris": 50546,
+   "draw": 32
+  },
+  "crystal bridge chasm lip from the path": {
+   "tris": 27895,
+   "draw": 62
+  },
+  "crystal bridge chasm lip from the side": {
+   "tris": 21209,
+   "draw": 41
+  },
+  "crystal bridge chasm lip from the far side (across the chasm)": {
+   "tris": 28251,
+   "draw": 50
+  },
+  "climb ledge, the game camera": {
+   "tris": 48063,
+   "draw": 85
+  },
+  "climb drop side from out over the valley, level": {
+   "tris": 46349,
+   "draw": 51
+  },
+  "climb drop side from out and above": {
+   "tris": 43639,
+   "draw": 53
+  },
+  "climb drop side close, low": {
+   "tris": 36101,
+   "draw": 19
+  }
+ },
+ "notes": {
+  "lips": 50,
+  "stones": 8
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": []
+}
+[]

@@ -19,12 +19,14 @@ import { rng, hex, noise2, FOG_COLOR } from "./village/terrainGeo.js";
 import { rockUVs } from "./village/rockTex.js";
 import { closestOnRail } from "../logic/rail.js";
 import { caveSpan } from "../logic/icicles.js";
-import { sampleRibbon, lakeRings, lakeWeight, profileOf, profY, bankY, bankYLake, BANK, WALL, LAKE_PLATE } from "./decorSnowPlan.js";
+import { createWalkTest } from "./decor/edging.js";
+import { sampleRibbon, ribbonLips, lakeRings, lakeWeight, profileOf, profY, bankY, bankYLake, BANK, WALL, LAKE_PLATE } from "./decorSnowPlan.js";
 
 export const STEP = 8;            // m: the grid
 export const FLOOR_Y = -55;       // the valley floor
 export const CAP_DY = 0.25;       // the ground stays this far under a path / lake surface
 export const CAP_PAD = STEP * Math.SQRT2 + 0.2; // a cell's far corner: vertices this close to a capped point are capped too
+export const SLOT_R = 9, SLOT_DEPTH = 13; // T118 pass 2: the narrow gaps of the gap runs: grid vertices within SLOT_R of the slot's middle go SLOT_DEPTH under the path, so the slot reads as a deep crack
 export const DECK_GAP = 17;       // the chasm under a bridge (deck - this)
 export const ROCK_NY = 0.72;      // faces steeper than this (normal.y) are painted rock
 const MARGIN = 300;               // m of ground beyond the path's bounding box
@@ -59,7 +61,8 @@ export function groundModel({ pieces, rail, checkpoints = [], crystals = [] }) {
   const tOf = railT(rail);
   const cut0 = checkpoints.length ? closestOnRail(rail, checkpoints[0]).t : 0;
   const span = caveSpan(rail, checkpoints);
-  const paths = [], decks = [], lakePts = [];
+  const paths = [], decks = [], lakePts = [], slots = [];
+  const walkable = createWalkTest(pieces);
   for (const rb of pieces.filter((p) => p.type === "ribbon")) {
     const s = sampleRibbon(rb);
     if (rb.bridge) { for (const p of s) decks.push({ x: p.x, y: p.y, z: p.z, half: rb.width / 2 }); continue; }
@@ -67,6 +70,7 @@ export function groundModel({ pieces, rail, checkpoints = [], crystals = [] }) {
       const a = rb.pitAfter, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw), y = Math.min(a.y, a.yFar === undefined ? a.y : a.yFar);
       for (const u of [-a.w / 2, 0, a.w / 2]) for (const lat of [-a.half * 0.7, 0, a.half * 0.7]) decks.push({ x: a.x + fx * u + rx * lat, y, z: a.z + fz * u + rz * lat, half: 3 });
     }
+    for (const l of ribbonLips(rb, walkable, s)) if (l.gapW <= 3) slots.push({ x: l.q.x + l.q.tx * l.out * l.gapW / 2, y: l.q.y, z: l.q.z + l.q.tz * l.out * l.gapW / 2 }); // T118 pass 2: gap-run slots (1.2-1.4 m)
     for (const p of s) {
       const t = tOf(p.x, p.z);
       if (!rb.side && cut0 > 0) p.lw = lakeWeight(t, cut0);
@@ -99,7 +103,7 @@ export function groundModel({ pieces, rail, checkpoints = [], crystals = [] }) {
   const all = [...paths, ...decks, ...lakePts];
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const p of all) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
-  return { paths, decks, lakePts, span, bounds: { x0, x1, z0, z1 } };
+  return { paths, decks, lakePts, slots, span, bounds: { x0, x1, z0, z1 } };
 }
 
 // ---- the heightfield ----
@@ -171,6 +175,7 @@ export function buildField(model) {
     const flat = dk.half + 1.5 + CAP_PAD;
     splat(dk.x, dk.z, flat + DECK_GAP, (idx, vx, vz, dx, dz, d) => lower(idx, dk.y - DECK_GAP + Math.max(0, d - flat)));
   }
+  for (const sl of model.slots || []) splat(sl.x, sl.z, SLOT_R, (idx) => lower(idx, sl.y - SLOT_DEPTH));
   for (let k = 0; k < h.length; k++) if (cap[k] < h[k]) h[k] = cap[k];
   F.cap = cap;
   return F;
