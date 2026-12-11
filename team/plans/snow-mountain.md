@@ -84,8 +84,10 @@ forest), placed to reward the new skills (ice curves, climb side ledges, sled li
 10. **T117 Sled run** (2026-12-11: sled only past a barrier, 4 pits with jump ramps, air gems; see `team/tasks/T117.md`).
 11. **T118 Organic pit edges** (2026-12-11: broken rock lips + snow cornices at every gap; see `team/tasks/T118.md`).
 12. **T119 Snow enemies, penguins, seals** (2026-12-11 owner: puff + frost enemies at double density (~36), decorative penguins, seals on the lake; music folder public/audio/snow/ prepared, the owner sends the BGMs later; see `team/tasks/T119.md`).
-13. **T120 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
-14. Later, own plan: the Snow Mountain boss and the snow-outro.
+13. **T120 Snowball red warning lane + faster snowballs + sled sign** (owner 2026-12-11).
+14. **T121 Terrain fixes** (owner 2026-12-11: overflowing sheets on the ice lane, floating cliff rocks, invisible slopes on the climb).
+15. **T122 Gems, tuning and 10-minute check** (bot run times per section, fps on phone).
+16. Later, own plan: the Snow Mountain boss and the snow-outro.
 
 ## 6. Owner answers (2026-12-10)
 - Falling anywhere (incl. blown off a bridge): back to the last safe spot, **no heart lost**.
