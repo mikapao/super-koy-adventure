@@ -266,3 +266,4 @@
 | 2026-12-12 | T126 written (owner fixes: path shadows, quest auto-thank, shoot after Next); T126 Coder (Opus) start | 21% | 49% |
 | 2026-12-12 | T126 PASS; commit; T127 Coder (Opus) start | 32% | 50% |
 | 2026-12-12 | T127 PASS; commit; T128 Coder (Opus) start | - | - |
+| 2026-12-12 | T127 committed; T128 NOT started (5-hour 82%, T127 alone used ~50%; resets in 2 h) | 82% | 57% |
