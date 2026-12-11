@@ -13,7 +13,7 @@ import { npcPose, NPC_TYPES } from "./npcGeo.js";
 import { createPatrol, stepPatrol, blendPose, nearestWithin, NPC } from "../../logic/npcPatrol.js";
 
 const SEG = 20; // sides of a blob disc (as Mikoy's)
-const BLOB_Y = 0.012; // just above the snow (Mikoy's blob sits 0.03 above the hit point)
+const BLOB_Y = 0.1; // T126: above the trodden paths (0.03-0.07 m over the snow; at 0.012 the disc was hidden under them). Mikoy's blob sits 0.03 above the hit point
 const NOD_SECONDS = 1;
 
 // routes: { elder_man: { speed, closed, points: [{ x, z, pause? }], isKeyStoryNpc? }, adult_man_2: {...}, ... }: the key is an NPC type

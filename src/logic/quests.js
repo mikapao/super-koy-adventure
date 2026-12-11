@@ -3,7 +3,8 @@
 //   { stage: "notStarted" | "questsActive" | "allDone" | "gateOpen",
 //     quests: { wood|fish|maths|cook: { state: "locked" | "offered" | "active" | "done" | "thanked", count } } }
 // locked = the elder has not given the tasks yet; offered = the task is open but the giver has not explained it; active = explained,
-// the activity can run (T101-T104 add to `count`); done = counter full (go and tell the giver); thanked = the giver said thanks.
+// the activity can run (T101-T104 add to `count`); done = counter full (T126: the giver's thanks play at once, stepQuest; an old save
+// stuck in done is thanked by talking to the giver); thanked = the giver said thanks.
 export const QUEST_IDS = ["wood", "fish", "maths", "cook"];
 export const QUEST_DEFS = {
   wood:  { name: "Kayu",   icon: "\u{1FAB5}", goal: 5, giver: { type: "adult_man", copy: 1 } },
@@ -113,6 +114,25 @@ export function routeTalk(q, type, copy, normalScript = null) {
   if (e.state === "active") return { kind: "giver-progress", script: `${base}-progress`, quest: id, after: null };
   if (e.state === "done") return { kind: "giver-done", script: `${base}-done`, quest: id, after: "thank" };
   return normal; // thanked: back to the everyday lines
+}
+
+// T126: the giver's closing talk for a finished quest (state "done"), in the routeTalk shape plus `giver` ({ type, copy }), or null.
+export function thanksTalk(q, id) {
+  const e = q && q.quests && q.quests[id];
+  if (!e || q.stage !== "questsActive" || e.state !== "done") return null;
+  const { type, copy } = QUEST_DEFS[id].giver;
+  return { ...routeTalk(q, type, copy), giver: { type, copy } };
+}
+// T126: one activity step (addProgress) and what happens when it fills the counter: the giver's closing talk plays at once, without
+// walking back (the game queues `thanks` and plays it as soon as no dialog / minigame overlay is open; the talk's after "thank" ticks it).
+// Returns { count, filled, thanks }: filled = THIS step moved the quest from active to done; thanks = thanksTalk(q, id) then, else null.
+// A quest that was already done (an old save) is not filled again: talking to the giver still thanks it (routeTalk "giver-done").
+export function stepQuest(q, id, n = 1) {
+  const e = q && q.quests && q.quests[id];
+  const was = e ? e.state : null;
+  const count = addProgress(q, id, n);
+  const filled = was === "active" && e.state === "done";
+  return { count, filled, thanks: filled ? thanksTalk(q, id) : null };
 }
 
 // The rows of the quest list: [{ id, name, icon, state, count, goal, done (tick), text }]. "Kayu 2/5", or "Kayu" with a tick when thanked.

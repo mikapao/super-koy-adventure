@@ -44,7 +44,7 @@ import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests } from "./logic/progress.js";
-import { routeTalk, startQuests, acceptQuest, addProgress, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
+import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
 import { createTitle } from "./ui/title.js";
@@ -228,6 +228,7 @@ async function boot() {
   let gateOpenNow = false, gateDoorT = 0, gateWalked = false; // T100: the north gate (collision rebuilt without the door slab, leaves swung to gateDoorT 0..1), gateWalked = she already walked through
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
   let fishUi = null, fishRun = null, fishOn = false, fishSpot = null, fishCatchT = 0, fishMeterKeep = 0; // T102: the fishing minigame (overlay, logic run, spot on the bridge crest, seconds left of the "Dapat ikan!" moment, meter kept between visits)
+  let pendingThanks = []; // T126: quests whose counter just filled; the giver's thanks play at once (playThanks)
   let villagers = null, talkIdx = -1; // T96: the village's walking NPCs; talkIdx = the villager in a dialog (-1 none: Mikoy cannot move while one is open)
   let icicleRun = null, icicleView = null, caveState = null; // T114: the cave's icicles (logic/icicles.js), their mesh, and the cave light { span, base, last, box }
   let crystalRun = null, crystalView = null, crystalSig = ""; // T113: the stage's crystal puzzles (logic/crystals.js), their meshes, and the collision signature the world was built for
@@ -378,7 +379,7 @@ async function boot() {
     woodRun = null; woodSpots = null; hud.setTreeBars([]);
     if (fishOn) closeFishing();
     fishSpot = null; hud.setFishMark(null);
-    talkIdx = -1;
+    talkIdx = -1; pendingThanks = []; // T126: thanks not played yet stay "done" (talking to the giver thanks it)
     gateOpenNow = false; gateDoorT = 0; gateWalked = false;
     hud.setQuests(null);
     boss = null; bossTrigger = null; bossStarting = false; bossEnd = 0; bossDone = false; gateTimer = 0;
@@ -558,6 +559,9 @@ async function boot() {
     hud.setGems(gems.found(), gems.total()); // new run: back to 0 / M (T79: or the pre-collected number)
     hud.show();
     gameTime = 0;
+    // T126: the shot cooldown is kept in game-clock seconds (shooter.readyAt); the clock restarts at 0 here, so a readyAt left from the
+    // previous stage (its clock at e.g. 600 s) blocked every shot of the new stage until the new clock caught up (shoot "dead" after Next).
+    Object.assign(shooter, createShooter());
     stage.world.update(0); // moving platforms back to their start
     const nCp = stage.checkpoints.length;
     if (!(startCp >= 0 && startCp < nCp)) startCp = -1; // a saved index the stage no longer has: the stage start
@@ -1187,7 +1191,7 @@ async function boot() {
         if (pick < 0) return; // Selesai: the counter stays
         const r = answerQuiz(run, pick);
         if (r.result === "right") {
-          addProgress(getVillageQuests(progress), "maths", 1);
+          questStep("maths");
           saveVillageQuests(progress);
           refreshQuestHud();
           sfx.gem();
@@ -1244,7 +1248,7 @@ async function boot() {
           memUi.sparkle(r.a, r.b);
           if (memoryDone(run)) { // the round is finished: +1 round (saved at once)
             memOn = false;
-            addProgress(getVillageQuests(progress), "cook", 1);
+            questStep("cook");
             saveVillageQuests(progress);
             memUi.setCount(cnt(), goal);
             if (cnt() >= goal) { memUi.showDone(); sfx.checkpoint(); doneT = setTimeout(finish, 2400); }
@@ -1337,7 +1341,7 @@ async function boot() {
     sfx.hit();
     if (!r.caught) { fishUi.render(fishRun); return; }
     const q = getVillageQuests(progress);
-    addProgress(q, "fish", 1);
+    questStep("fish");
     saveVillageQuests(progress);
     sfx.gem();
     sparkles.burst(fishSpot.x, fishSpot.y + 1.4, fishSpot.z, 16);
@@ -1358,6 +1362,22 @@ async function boot() {
     }
     if (stepFishing(fishRun, dt).some((e) => e.type === "pass")) sfx.miss(); // a fish that slides by unhit just goes away (T105: soft horn)
     fishUi.render(fishRun);
+  }
+  // T126: one step of a quest activity (logic/quests.js stepQuest). The step that fills the counter queues the giver's thanks: they play in
+  // the dialog box as soon as no dialog / minigame overlay is open (playThanks, frame loop), without walking back to the giver.
+  function questStep(id) {
+    const r = stepQuest(getVillageQuests(progress), id, 1);
+    if (r.thanks && !pendingThanks.includes(id)) pendingThanks.push(id);
+    return r.count;
+  }
+  function playThanks() {
+    if (!pendingThanks.length || !villagers || state !== "playing" || busy || talkIdx >= 0 || fishOn || memCur) return;
+    const id = pendingThanks.shift();
+    const t = thanksTalk(getVillageQuests(progress), id);
+    if (!t) return; // already thanked
+    const i = villagers.list.findIndex((v) => v.type === t.giver.type && v.copy === t.giver.copy);
+    if (i >= 0) openTalk(i); // routeTalk -> giver-done: the closing lines, then after "thank" (tick, sound, list)
+    else applyTalkResult("thank", id);
   }
   // The state change a finished talk makes (route.after of routeTalk), saved at once.
   function applyTalkResult(after, quest) {
@@ -1414,7 +1434,7 @@ async function boot() {
     stepWood(woodRun, dt);
     const got = collectBundles(woodRun, pos);
     for (let i = 0; i < got; i++) {
-      addProgress(getVillageQuests(progress), "wood", 1);
+      questStep("wood");
       sfx.gem();
       saveVillageQuests(progress);
       refreshQuestHud();
@@ -1644,7 +1664,7 @@ async function boot() {
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss); return; } }
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
     else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
-    if (stage.kind === "area") updateWood(dt); // T101
+    if (stage.kind === "area") { updateWood(dt); playThanks(); } // T101; T126: a filled quest's thanks play at once
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);
       if (gateOpenNow && !gateWalked && !busy && talkIdx < 0 && inCave(pos, stage.areaBounds)) { enterCave(); return; }

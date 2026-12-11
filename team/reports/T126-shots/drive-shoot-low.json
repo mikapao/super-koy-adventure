@@ -1,0 +1,62 @@
+{
+ "gfx": "low",
+ "forestTap": 1,
+ "log": [
+  {
+   "what": "forest started from the Stages panel",
+   "state": "playing",
+   "t": 0
+  },
+  {
+   "what": "boss fight on: fence",
+   "state": "playing",
+   "t": 1
+  },
+  {
+   "what": "boss: defeated",
+   "state": "playing",
+   "t": 3
+  },
+  {
+   "what": "end scenes over, bossDone=true",
+   "state": "playing",
+   "t": 3
+  },
+  {
+   "what": "at the gate, button=true goal={\"radius\":1.5,\"height\":2,\"x\":-874.727311,\"y\":0,\"z\":4840.883804,\"yaw\":-0.785398}",
+   "state": "playing",
+   "t": 3
+  },
+  {
+   "what": "clear menu",
+   "state": "clear",
+   "t": 3
+  },
+  {
+   "what": "after Next: stage village",
+   "state": "playing",
+   "t": 3
+  },
+  {
+   "what": "village shoot check {\"touch\":1,\"button\":{\"x\":1079,\"y\":633,\"vis\":true,\"pe\":\"auto\",\"top\":\"btn-shoot\"},\"key\":1,\"touch2\":2,\"jumpUp\":1.58,\"compilesForestPlay\":19,\"compilesVillagePlay\":0}",
+   "state": "playing",
+   "t": 7
+  }
+ ],
+ "result": {
+  "touch": 1,
+  "button": {
+   "x": 1079,
+   "y": 633,
+   "vis": true,
+   "pe": "auto",
+   "top": "btn-shoot"
+  },
+  "key": 1,
+  "touch2": 2,
+  "jumpUp": 1.58,
+  "compilesForestPlay": 19,
+  "compilesVillagePlay": 0
+ },
+ "errors": []
+}

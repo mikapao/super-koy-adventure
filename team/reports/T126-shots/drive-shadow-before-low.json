@@ -1,0 +1,135 @@
+{
+ "gfx": "low",
+ "when": "before",
+ "spots": [
+  {
+   "name": "south-road",
+   "x": 0,
+   "z": -18.9,
+   "pathY": 0.035,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": 0,
+    "y": 0,
+    "z": -18.9
+   },
+   "visible": false
+  },
+  {
+   "name": "plaza-ring",
+   "x": -2.5,
+   "z": -11.2,
+   "pathY": 0.03,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": -2.5,
+    "y": 0,
+    "z": -11.2
+   },
+   "visible": false
+  },
+  {
+   "name": "east-path",
+   "x": 10.8,
+   "z": -6.3,
+   "pathY": 0.055,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": 10.8,
+    "y": 0,
+    "z": -6.3
+   },
+   "visible": false
+  },
+  {
+   "name": "hall-path",
+   "x": -0.9,
+   "z": -2.5,
+   "pathY": 0.04,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": -0.9,
+    "y": 0,
+    "z": -2.5
+   },
+   "visible": false
+  },
+  {
+   "name": "north-gate-path",
+   "x": 0,
+   "z": 30,
+   "pathY": null,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": 0,
+    "y": 0,
+    "z": 30
+   },
+   "visible": true
+  },
+  {
+   "name": "bridge-crest",
+   "x": 4.776122516674678e-15,
+   "z": -39,
+   "pathY": null,
+   "on": true,
+   "discY": 1.034,
+   "alpha": 0.35,
+   "feet": {
+    "x": 4.776122516674678e-15,
+    "y": 0.9989285714285715,
+    "z": -39
+   },
+   "visible": true
+  },
+  {
+   "name": "clearing",
+   "x": 2,
+   "z": -50,
+   "pathY": 0,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": 2,
+    "y": 0,
+    "z": -50
+   },
+   "visible": true
+  },
+  {
+   "name": "plain-snow",
+   "x": -5,
+   "z": -20,
+   "pathY": 0,
+   "on": true,
+   "discY": 0.03,
+   "alpha": 0.35,
+   "feet": {
+    "x": -5,
+    "y": 0,
+    "z": -20
+   },
+   "visible": true
+  }
+ ],
+ "blobsY": 0.012,
+ "trackMeshes": [
+  "village-wood",
+  "village-opaque-recv-track",
+  "village-snow-track"
+ ],
+ "drawMeshes": 18,
+ "compilesAfterPlay": 0,
+ "errors": []
+}

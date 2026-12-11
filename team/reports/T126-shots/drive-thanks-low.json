@@ -1,0 +1,193 @@
+{
+ "gfx": "low",
+ "listStart": [
+  "🪵Kayu 4/5",
+  "🐟Ikan✓ [tick]",
+  "🔢Hitung 4/5",
+  "🍲Masak✓ [tick]"
+ ],
+ "tree": {
+  "id": 4,
+  "x": 5.200000000000006,
+  "z": -53.2,
+  "hp": 6,
+  "state": "standing"
+ },
+ "chop": [
+  [
+   6,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   6,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   6,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   6,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   6,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   5,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   5,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   5,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   5,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   4,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   4,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   4,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   4,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   3,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   3,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   3,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   2,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   2,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   2,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   1,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   1,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   1,
+   "standing",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ],
+  [
+   0,
+   "falling",
+   "{\"x\":5.200000000000006,\"y\":0,\"z\":-55.800000000000004}"
+  ]
+ ],
+ "bundle": {
+  "x": 5.200000000000006,
+  "z": -52.25,
+  "state": "drop"
+ },
+ "wood": {
+  "msToDialog": 631,
+  "fillFrame": 49,
+  "dialogFrame": 49,
+  "firstLine": "Kayunya sudah lengkap! Terima kasih banyak, Mikha. Malam ini perapian kami hangat.",
+  "stateWhileOpen": {
+   "state": "done",
+   "count": 5
+  },
+  "playerMoved": false,
+  "lines": [
+   "Kayunya sudah lengkap! Terima kasih banyak, Mikha. Malam ini perapian kami hangat.",
+   "Sama-sama, Pak!"
+  ],
+  "after": {
+   "state": "thanked",
+   "count": 5
+  }
+ },
+ "listAfterWood": [
+  "🪵Kayu✓ [tick]",
+  "🐟Ikan✓ [tick]",
+  "🔢Hitung 4/5",
+  "🍲Masak✓ [tick]"
+ ],
+ "maths": {
+  "asked": true,
+  "countAfter": 5,
+  "msAfterAnswer": 254,
+  "frameThanksSeen": 99,
+  "fillFrame": 95,
+  "firstLine": "Hore, Kakak pintar sekali! Aku jadi semangat belajar. Terima kasih, Kak!",
+  "stateWhileOpen": {
+   "state": "done",
+   "count": 5
+  },
+  "lines": [
+   "Hore, Kakak pintar sekali! Aku jadi semangat belajar. Terima kasih, Kak!",
+   "Kamu juga pintar. Belajar terus, ya!"
+  ],
+  "after": {
+   "state": "thanked",
+   "count": 5
+  }
+ },
+ "listEnd": [
+  "🪵Kayu✓ [tick]",
+  "🐟Ikan✓ [tick]",
+  "🔢Hitung✓ [tick]",
+  "🍲Masak✓ [tick]"
+ ],
+ "stage": "allDone",
+ "elderStar": 1,
+ "compilesAfterPlay": 0,
+ "errors": []
+}
