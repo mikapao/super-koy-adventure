@@ -261,3 +261,5 @@
 | 2026-12-11 | T124 pass 2 PASS; commit | - | - |
 | 2026-12-11 | T124 pass 3 (owner asked) start | 4% | 47% |
 | 2026-12-11 | T124 pass 3 reviewed; commit | - | - |
+| 2026-12-12 | T125 written (Ice Wolf fight rules); T125 Coder (Opus) start | 10% | 47% |
+| 2026-12-12 | T125 PASS; commit | - | - |
