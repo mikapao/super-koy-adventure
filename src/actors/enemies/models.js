@@ -15,6 +15,10 @@ const C = {
   stone: "#b7b1c8", stoneDark: "#9a94ad", leaf: "#6fd27e", leafDark: "#4cb866", pebbleFoot: "#7d7690",
   bark: "#9a6b47", barkDark: "#7f5639", wood: "#efd09c", woodRing: "#d9b47e", moss: "#57b86a", mossLight: "#7ccf83",
   stumpFoot: "#6b4630",
+  // T119 snow looks: ice-blue / lilac / white (puff) and pale cyan ice (frost)
+  puffTop: "#f6f9ff", puffBottom: "#cfd8f4", puffFoot: "#a9bdea", tuft: "#ffffff", hat: "#8ec5f2", hatDark: "#6fa9e0", hatBand: "#b79cf0", cuff: "#f6f9ff",
+  pom: "#ffffff", pomBottom: "#dfe6fb", puffEye: "#33305a", puffBlush: "#f6b6d6",
+  iceTop: "#eafcff", iceMid: "#c3f1fb", iceLow: "#a6e2f0", iceDark: "#86cde0", iceShard: "#f4feff", iceFoot: "#5fb0c8",
 };
 
 function geo() { return { p: [], n: [], c: [] }; }
@@ -143,14 +147,18 @@ function face(g, f) {
       ellipsoid(g, 0.026 * s, 0.03 * s, 0.012 * s, 5, 2, C.shine);
       place(g, m, { at: [-0.022 * s, 0.032 * s, 0.035 * s] });
     }, th, f.y, -0.01);
-    onSurface(() => {
+    if (!f.noBrow) onSurface(() => {
       const m = mark(g);
       box(g, 0.11 * s, 0.026 * s, 0.03 * s, C.brow);
       place(g, m, { roll: side * f.browTilt });
     }, th * 1.05, f.y + 0.13 * s, 0.005);
     onSurface(() => disc(g, 0.055 * s, 0.03 * s, 6, C.blush), side * f.eye * 1.75, f.y - 0.085 * s, 0.006);
   }
-  onSurface(() => frown(g, f.mouthR, 0.02 * s, C.mouth), 0, f.mouthY, 0.008);
+  onSurface(() => {
+    const m = mark(g);
+    frown(g, f.mouthR, 0.02 * s, C.mouth);
+    if (f.smile) place(g, m, { roll: Math.PI }); // T119: the snow looks smile (the arch turned upside down)
+  }, 0, f.mouthY, 0.008);
 }
 
 // Baked facet shading (model space): mostly lit from above, so the low-poly facets read from any side.
@@ -240,11 +248,74 @@ function stump(theme) {
   return { body: shade(g), feet: shade(feet) };
 }
 
+// ---- 4. Snowball puff (small, hops like the sprout): a fluffy ice-blue-white ball with big eyes, a knitted hat with a pompom ----
+function puff() {
+  const g = geo();
+  const cy = 0.45; // ball centre height
+  let m = mark(g);
+  ellipsoid(g, 0.46, 0.42, 0.44, 9, 5, C.puffTop, 0.045, C.puffBottom);
+  place(g, m, { at: [0, cy, 0] });
+  // little fur tufts round the belly (white bumps) and two cheeks of fluff
+  for (const [th, y, sz] of [[1.0, 0.22, 1.1], [2.5, 0.22, 1], [-1.0, 0.22, 1.05], [-2.5, 0.24, 1]]) {
+    m = mark(g);
+    ellipsoid(g, 0.1 * sz, 0.085 * sz, 0.09 * sz, 5, 2, C.tuft, 0.1);
+    place(g, m, { yaw: th, at: [Math.sin(th) * 0.44, y, Math.cos(th) * 0.42] });
+  }
+  face(g, { y: 0.47, r: 0.43, eye: 0.33, size: 1.15, browTilt: -0.2, noBrow: true, smile: true, mouthY: 0.31, mouthR: 0.05 });
+  // the knitted hat: a dome with a stripe and a rolled cuff, sitting a little crooked on the top
+  const h = mark(g);
+  lathe(g, [
+    { y: 0.7, r: 0, c: C.hat }, { y: 0.68, r: 0.08, c: C.hat }, { y: 0.58, r: 0.2, c: C.hatDark }, { y: 0.5, r: 0.29, c: C.hatBand },
+    { y: 0.42, r: 0.36, c: C.hat }, { y: 0.3, r: 0.42, c: C.cuff }, { y: 0.2, r: 0.435, c: C.cuff }, { y: 0.19, r: 0 },
+  ], 8);
+  place(g, h, { pitch: 0.1, roll: 0.09, at: [0, cy, 0] });
+  const feet = ellipsoid(geo(), 0.1, 0.06, 0.12, 6, 3, C.puffFoot);
+  const pom = geo(); // the pompom on the hat (it sways)
+  ellipsoid(pom, 0.11, 0.1, 0.11, 7, 3, C.pom, 0.12, C.pomBottom);
+  place(pom, 0, { at: [0, 0.1, 0] });
+  return { body: shade(g), feet: shade(feet), leaf: shade(pom) };
+}
+
+// ---- 5. Frost block (medium, slow and sturdy): a faceted pale-cyan ice cube with two dot eyes, ice shards on top and stubby feet ----
+function frost() {
+  const g = geo();
+  lathe(g, [
+    { y: 1.04, r: 0, c: C.iceTop }, { y: 1.04, r: 0.4, c: C.iceTop }, { y: 0.94, r: 0.58, c: C.iceMid }, { y: 0.58, r: 0.585, c: C.iceLow },
+    { y: 0.22, r: 0.58, c: C.iceDark }, { y: 0.12, r: 0.48, c: C.iceDark }, { y: 0.11, r: 0 },
+  ], 4, Math.PI / 4);
+  // ice shards on top (four-sided spikes of different heights)
+  for (const [x, z, hgt, w] of [[-0.14, -0.1, 0.3, 0.075], [0.12, -0.04, 0.22, 0.06], [0.0, 0.12, 0.16, 0.05]]) {
+    const m = mark(g);
+    lathe(g, [{ y: hgt, r: 0, c: C.iceShard }, { y: 0, r: w, c: C.iceTop }, { y: -0.02, r: 0 }], 4, Math.PI / 4);
+    place(g, m, { at: [x, 1.03, z] });
+  }
+  // the face on the front plane (half side 0.41): dot eyes with a shine, a tiny smile and blush
+  const front = 0.41;
+  for (const side of [-1, 1]) {
+    let m = mark(g);
+    ellipsoid(g, 0.062, 0.075, 0.03, 8, 3, C.eye);
+    place(g, m, { at: [side * 0.17, 0.66, front] });
+    m = mark(g);
+    ellipsoid(g, 0.02, 0.024, 0.012, 5, 2, C.shine);
+    place(g, m, { at: [side * 0.17 - 0.02, 0.685, front + 0.026] });
+    m = mark(g);
+    disc(g, 0.07, 0.04, 6, C.blush);
+    place(g, m, { at: [side * 0.3, 0.54, front + 0.006] });
+  }
+  const sm = mark(g);
+  frown(g, 0.05, 0.02, C.mouth);
+  place(g, sm, { roll: Math.PI, at: [0, 0.46, front + 0.008] });
+  const feet = ellipsoid(geo(), 0.14, 0.08, 0.16, 6, 3, C.iceFoot);
+  return { body: shade(g), feet: shade(feet) };
+}
+
 const BUILDERS = { mushroom, sprout, stump };
+const SNOW_BUILDERS = { puff, frost };
 export const ENEMY_LOOKS = Object.keys(BUILDERS);
+export const SNOW_LOOKS = Object.keys(SNOW_BUILDERS); // T119
 
 export function buildKind(kind, theme) {
-  return (BUILDERS[kind] || mushroom)(theme);
+  return (BUILDERS[kind] || SNOW_BUILDERS[kind] || mushroom)(theme);
 }
 
 // Triangle count of one enemy of this kind (body + 2 feet + leaf).

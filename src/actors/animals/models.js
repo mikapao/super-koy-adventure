@@ -1,6 +1,7 @@
 // Geometry for the forest animals (T30): bunny, fawn, owl, butterfly, firefly. Original, tiny and cute.
 // Same approach as the enemies and Mikoy: low-poly, flat-shaded (every triangle has its own 3 vertices, its face normal
 // and one colour, soft "lit from above" shading baked in). Pure geometry data, no Babylon.
+// T119 snow: penguin (body, head, flipR, flipL; variant 0-2 = no / red / teal scarf), seal (body, head, tail, + hole for variant 3-5; colour = variant % 3).
 // buildAnimal(kind, variant = 0) -> { parts: { name: { g: {p, n, c}, at: [x, y, z] } } }
 //   Every part is drawn at `at` (a pivot, relative to the animal's feet); its geometry is relative to that pivot.
 //   Animals face +Z. bunny: body, head | fawn: body, head | owl: body, head, lids | butterfly: body, wing (right wing,
@@ -17,6 +18,11 @@ const C = {
   moss: "#69c47a", mossDark: "#52ab66",
   fly: "#3f3350", fly1a: "#ff9ccf", fly1b: "#ffd1e8", fly2a: "#8fd3ff", fly2b: "#d6f0ff", fly3a: "#ffd36b", fly3b: "#fff0b3",
   glow: "#fff6a8",
+  // T119 snow animals
+  peng: "#2f3347", pengDark: "#252840", pengBelly: "#f7f9ff", pengBeak: "#ff9f2e", pengFoot: "#ff9f2e", pengEye: "#1a1a2a",
+  scarfA: "#e8556b", scarfB: "#3fb7c9", scarfC: "#f2b83d",
+  sealA: "#aeb7c8", sealB: "#d4dae6", sealC: "#b8b3bd", sealBelly: "#e8ecf3", sealSpot: "#6c7488", sealMuzzle: "#eef1f6", sealDark: "#2a2d3c",
+  holeDark: "#1d3f7a", holeRim: "#e9f6ff", holeMid: "#4f86c6",
 };
 
 const geo = () => ({ p: [], n: [], c: [] });
@@ -198,7 +204,62 @@ function firefly() {
   return { parts: { body: { g: body, at: [0, 0, 0] } } };
 }
 
-const BUILDERS = { bunny, fawn, owl, butterfly, firefly };
+// ---- Penguin (T119): a chibi 0.58 m penguin, black back, white belly, orange beak and feet, a little scarf on some. ----
+// Parts: body (feet and scarf on it), head (pivot at the neck), flipR / flipL (pivots at the shoulders; they flap). Faces +Z.
+function penguin(variant) {
+  const body = geo(), head = geo(), flipR = geo(), flipL = geo();
+  blob(body, [0.15, 0.19, 0.14], [0, 0.22, 0], C.peng, { sides: 7, stacks: 4 });
+  blob(body, [0.105, 0.15, 0.07], [0, 0.2, 0.085], C.pengBelly, { sides: 6, stacks: 3 });
+  for (const s of [-1, 1]) blob(body, [0.055, 0.02, 0.09], [s * 0.065, 0.02, 0.06], C.pengFoot, { sides: 5, stacks: 2 });
+  blob(body, [0.04, 0.05, 0.05], [0, 0.07, -0.13], C.pengDark, { sides: 5, stacks: 2, pitch: 0.4 }); // tail
+  const scarf = [null, C.scarfA, C.scarfB][variant % 3];
+  if (scarf) {
+    blob(body, [0.155, 0.035, 0.145], [0, 0.375, 0.005], scarf, { sides: 7, stacks: 2 });
+    box(body, [0.045, 0.11, 0.02], [0.07, 0.31, 0.11], scarf, { roll: -0.15 });
+  }
+  blob(head, [0.17, 0.145, 0.15], [0, 0.09, 0.01], C.peng, { sides: 7, stacks: 4 });
+  for (const s of [-1, 1]) {
+    blob(head, [0.06, 0.07, 0.03], [s * 0.075, 0.1, 0.125], C.pengBelly, { sides: 6, stacks: 2 }); // white face patches
+    blob(head, [0.026, 0.034, 0.015], [s * 0.07, 0.105, 0.15], C.pengEye, { sides: 5, stacks: 2 });
+    blob(head, [0.02, 0.012, 0.01], [s * 0.115, 0.05, 0.13], C.blush, { sides: 5, stacks: 2 });
+  }
+  blob(head, [0.04, 0.025, 0.065], [0, 0.055, 0.165], C.pengBeak, { sides: 5, stacks: 2 });
+  for (const [g, s] of [[flipR, 1], [flipL, -1]]) blob(g, [0.03, 0.115, 0.07], [s * 0.01, -0.09, 0], C.pengDark, { sides: 6, stacks: 3, roll: -s * 0.12 });
+  return { parts: {
+    body: { g: body, at: [0, 0, 0] }, head: { g: head, at: [0, 0.36, 0.0] },
+    flipR: { g: flipR, at: [0.145, 0.33, 0] }, flipL: { g: flipL, at: [-0.145, 0.33, 0] },
+  } };
+}
+
+// ---- Seal (T119): a chibi seal lying on its belly, grey-white with dark spots, big dark eyes and whiskers; flippers, a tail, an ice hole. ----
+// Parts: body (fore flippers on it), head (pivot at the neck, lifts), tail (the hind flippers, flaps), hole (variant 3-5 only: a dark-blue disc
+// on the ice beside it, flat, on the shared material). Faces +Z.
+function seal(variant) {
+  const col = [C.sealA, C.sealB, C.sealC][variant % 3];
+  const body = geo(), head = geo(), tail = geo(), hole = geo();
+  blob(body, [0.21, 0.17, 0.42], [0, 0.16, 0], col, { sides: 8, stacks: 4, cBottom: C.sealBelly });
+  for (const [x, y, z, sz] of [[0.07, 0.31, -0.1, 1], [-0.08, 0.3, 0.06, 0.85], [0.05, 0.3, 0.18, 0.7]]) blob(body, [0.045 * sz, 0.012, 0.055 * sz], [x, y, z], C.sealSpot, { sides: 5, stacks: 2 });
+  for (const s of [-1, 1]) blob(body, [0.12, 0.02, 0.06], [s * 0.22, 0.06, 0.2], col, { sides: 6, stacks: 2, yaw: s * 0.55, roll: -s * 0.15 });
+  blob(head, [0.15, 0.135, 0.16], [0, 0.04, 0.09], col, { sides: 7, stacks: 4, cBottom: C.sealBelly });
+  blob(head, [0.08, 0.06, 0.07], [0, -0.005, 0.22], C.sealMuzzle, { sides: 6, stacks: 3 });
+  blob(head, [0.03, 0.022, 0.02], [0, 0.03, 0.285], C.sealDark, { sides: 5, stacks: 2 });
+  for (const s of [-1, 1]) {
+    blob(head, [0.034, 0.044, 0.02], [s * 0.078, 0.09, 0.2], C.sealDark, { sides: 6, stacks: 2 });
+    blob(head, [0.012, 0.014, 0.01], [s * 0.07, 0.108, 0.218], C.shine, { sides: 4, stacks: 2 });
+    for (const dz of [-0.025, 0.025]) box(head, [0.13, 0.006, 0.006], [s * 0.15, -0.005 + dz * 0.5, 0.235], C.sealMuzzle, { yaw: s * (0.25 + dz * 6) });
+  }
+  for (const s of [-1, 1]) blob(tail, [0.09, 0.018, 0.075], [s * 0.065, 0, -0.06], col, { sides: 6, stacks: 2, yaw: s * 0.35 });
+  if (variant >= 3) { // the ice hole: a pale rim, a blue ring and a dark middle (flat, just over the ice)
+    blob(hole, [0.62, 0.012, 0.5], [0, 0.012, 0], C.holeRim, { sides: 10, stacks: 2 });
+    blob(hole, [0.5, 0.012, 0.4], [0, 0.026, 0], C.holeMid, { sides: 10, stacks: 2 });
+    blob(hole, [0.38, 0.012, 0.3], [0, 0.04, 0], C.holeDark, { sides: 10, stacks: 2 });
+  }
+  const parts = { body: { g: body, at: [0, 0, 0] }, head: { g: head, at: [0, 0.2, 0.34] }, tail: { g: tail, at: [0, 0.1, -0.4] } };
+  if (variant >= 3) parts.hole = { g: hole, at: [-0.95, 0, 0.35] };
+  return { parts };
+}
+
+const BUILDERS = { bunny, fawn, owl, butterfly, firefly, penguin, seal };
 export const ANIMAL_LOOKS = Object.keys(BUILDERS);
 
 export function buildAnimal(kind, variant = 0) {

@@ -1,0 +1,255 @@
+{
+ "gfx": "low",
+ "spots": {
+  "close-up puff, front": {
+   "tris": 37265,
+   "draw": 128,
+   "actorTris": 1510,
+   "actorMeshes": 19,
+   "kinds": {
+    "enemy-puff": 4,
+    "animal-penguin": 12,
+    "animal-seal": 3
+   }
+  },
+  "close-up puff, back": {
+   "tris": 24017,
+   "draw": 50,
+   "actorTris": 388,
+   "actorMeshes": 4,
+   "kinds": {
+    "enemy-puff": 4
+   }
+  },
+  "close-up frost, front": {
+   "tris": 33880,
+   "draw": 88,
+   "actorTris": 664,
+   "actorMeshes": 8,
+   "kinds": {
+    "enemy-puff": 4,
+    "enemy-frost": 3,
+    "animal-seal": 1
+   }
+  },
+  "close-up frost, back": {
+   "tris": 31661,
+   "draw": 90,
+   "actorTris": 1688,
+   "actorMeshes": 22,
+   "kinds": {
+    "enemy-frost": 3,
+    "animal-penguin": 12,
+    "animal-seal": 7
+   }
+  },
+  "enemies on the lake path (game camera)": {
+   "tris": 30788,
+   "draw": 79,
+   "actorTris": 1608,
+   "actorMeshes": 20,
+   "kinds": {
+    "enemy-puff": 8,
+    "animal-penguin": 12
+   }
+  },
+  "the enemy clearing at the lake end (game camera)": {
+   "tris": 44105,
+   "draw": 136,
+   "actorTris": 1888,
+   "actorMeshes": 23,
+   "kinds": {
+    "enemy-puff": 8,
+    "enemy-frost": 3,
+    "animal-penguin": 8,
+    "animal-seal": 4
+   }
+  },
+  "climb switchback landing with an enemy (game camera)": {
+   "tris": 48086,
+   "draw": 57,
+   "actorTris": 388,
+   "actorMeshes": 4,
+   "kinds": {
+    "enemy-puff": 4
+   }
+  },
+  "climb landing with a frost block (game camera)": {
+   "tris": 50832,
+   "draw": 65,
+   "actorTris": 216,
+   "actorMeshes": 3,
+   "kinds": {
+    "enemy-frost": 3
+   }
+  },
+  "penguins on the lake shore (game camera)": {
+   "tris": 33416,
+   "draw": 82,
+   "actorTris": 1220,
+   "actorMeshes": 16,
+   "kinds": {
+    "enemy-puff": 4,
+    "animal-penguin": 12
+   }
+  },
+  "penguins on the lake shore, close": {
+   "tris": 34790,
+   "draw": 91,
+   "actorTris": 1122,
+   "actorMeshes": 15,
+   "kinds": {
+    "animal-penguin": 12,
+    "animal-seal": 3
+   }
+  },
+  "penguins close, from the front": {
+   "tris": 33920,
+   "draw": 83,
+   "actorTris": 1122,
+   "actorMeshes": 15,
+   "kinds": {
+    "animal-penguin": 12,
+    "animal-seal": 3
+   }
+  },
+  "penguins on the ice (one may belly-slide)": {
+   "tris": 41863,
+   "draw": 134,
+   "actorTris": 1510,
+   "actorMeshes": 19,
+   "kinds": {
+    "enemy-puff": 4,
+    "animal-penguin": 12,
+    "animal-seal": 3
+   }
+  },
+  "seals on the lake ice (game camera)": {
+   "tris": 42507,
+   "draw": 140,
+   "actorTris": 2248,
+   "actorMeshes": 27,
+   "kinds": {
+    "enemy-puff": 8,
+    "animal-penguin": 12,
+    "animal-seal": 7
+   }
+  },
+  "a seal and its ice hole, close": {
+   "tris": 16663,
+   "draw": 19,
+   "actorTris": 350,
+   "actorMeshes": 4,
+   "kinds": {
+    "animal-seal": 4
+   }
+  },
+  "a seal and its ice hole, second angle": {
+   "tris": 27522,
+   "draw": 72,
+   "actorTris": 350,
+   "actorMeshes": 4,
+   "kinds": {
+    "animal-seal": 4
+   }
+  },
+  "seals seen from the lake path, high": {
+   "tris": 31366,
+   "draw": 99,
+   "actorTris": 1786,
+   "actorMeshes": 23,
+   "kinds": {
+    "enemy-puff": 4,
+    "enemy-frost": 3,
+    "animal-penguin": 12,
+    "animal-seal": 4
+   }
+  },
+  "penguins near the sled run-out (game camera)": {
+   "tris": 31775,
+   "draw": 76,
+   "actorTris": 832,
+   "actorMeshes": 12,
+   "kinds": {
+    "animal-penguin": 12
+   }
+  },
+  "penguins near the sled run-out, close": {
+   "tris": 33545,
+   "draw": 64,
+   "actorTris": 832,
+   "actorMeshes": 12,
+   "kinds": {
+    "animal-penguin": 12
+   }
+  },
+  "penguins at the landing after the first wind bridge (game camera)": {
+   "tris": 33191,
+   "draw": 79,
+   "actorTris": 832,
+   "actorMeshes": 12,
+   "kinds": {
+    "animal-penguin": 12
+   }
+  },
+  "penguins at the landing after the first wind bridge, seen from the path side, a little up": {
+   "tris": 19713,
+   "draw": 24,
+   "actorTris": 832,
+   "actorMeshes": 12,
+   "kinds": {
+    "animal-penguin": 12
+   }
+  },
+  "penguins at the landing after the first wind bridge, close": {
+   "tris": 20153,
+   "draw": 25,
+   "actorTris": 832,
+   "actorMeshes": 12,
+   "kinds": {
+    "animal-penguin": 12
+   }
+  },
+  "penguins at a landing before the second wind bridge (game camera)": {
+   "tris": 33455,
+   "draw": 74,
+   "actorTris": 714,
+   "actorMeshes": 9,
+   "kinds": {
+    "enemy-frost": 1,
+    "animal-penguin": 8
+   }
+  },
+  "penguins at a landing before the second wind bridge, seen from the path side, a little up": {
+   "tris": 26302,
+   "draw": 28,
+   "actorTris": 546,
+   "actorMeshes": 8,
+   "kinds": {
+    "animal-penguin": 8
+   }
+  },
+  "penguins at a landing before the second wind bridge, close": {
+   "tris": 25440,
+   "draw": 28,
+   "actorTris": 546,
+   "actorMeshes": 8,
+   "kinds": {
+    "animal-penguin": 8
+   }
+  },
+  "a puff after a hit (squash and tint)": {
+   "tris": 30157,
+   "draw": 67,
+   "actorTris": 738,
+   "actorMeshes": 8,
+   "kinds": {
+    "enemy-puff": 4,
+    "animal-seal": 4
+   }
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": []
+}
+[]

@@ -24,16 +24,23 @@ export const ENEMY_KINDS = {
   stump: { hp: 4 },
 };
 
-// def: { id?, kind?: "mushroom" | "sprout" | "stump", x, y?, z, patrol?: [{x, z}, ...] }
+// T119: the Snow Mountain looks (kept apart from the forest kinds above). Also 4 shots each.
+export const SNOW_ENEMY_KINDS = {
+  puff: { hp: 4 },
+  frost: { hp: 4 },
+};
+
+// def: { id?, kind?: "mushroom" | "sprout" | "stump" | "puff" | "frost", x, y?, z, patrol?: [{x, z}, ...] }
 export function createEnemy(def) {
-  const kind = Object.hasOwn(ENEMY_KINDS, def.kind) ? def.kind : "mushroom";
+  const kinds = Object.hasOwn(SNOW_ENEMY_KINDS, def.kind) ? SNOW_ENEMY_KINDS : ENEMY_KINDS;
+  const kind = Object.hasOwn(kinds, def.kind) ? def.kind : "mushroom";
   const patrol = Array.isArray(def.patrol) && def.patrol.length > 1 ? def.patrol.map((p) => ({ x: p.x, z: p.z })) : null;
   return {
     id: def.id,
     type: def.type || "blob",
     kind,
     x: def.x, y: def.y || 0, z: def.z,
-    hp: ENEMY_KINDS[kind].hp,
+    hp: kinds[kind].hp,
     alive: true,
     removed: false,
     state: "idle",

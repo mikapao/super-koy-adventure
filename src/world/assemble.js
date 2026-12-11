@@ -204,6 +204,9 @@ function assembleV2(json) {
   const pieces = [...main, ...others];
   if (Array.isArray(json.pieces)) pieces.push(...json.pieces);
   if (Array.isArray(json.checkpoints)) checkpoints.push(...json.checkpoints);
+  // T119: `enemyKinds` (e.g. ["puff", "puff", "frost"]) re-looks the enemies the sections made, in order, repeating the list (the Snow Mountain
+  // uses its own looks); raw `enemies` below keep their own kind. Without it (the forest) nothing changes.
+  if (Array.isArray(json.enemyKinds) && json.enemyKinds.length) enemies.forEach((e, i) => { e.kind = json.enemyKinds[i % json.enemyKinds.length]; });
   if (Array.isArray(json.enemies)) enemies.push(...json.enemies);
   if (Array.isArray(json.gems)) gems.push(...json.gems);
   if (Array.isArray(json.movers)) movers.push(...json.movers);

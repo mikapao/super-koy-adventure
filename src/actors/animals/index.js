@@ -55,15 +55,15 @@ export function createAnimals(scene, defs, { rail = [], pieces = [] } = {}) {
   function build(a) {
     const root = new TransformNode(`animal-${a.kind}-${a.id}`, scene);
     const parts = {};
-    for (const [name, p] of Object.entries(templateFor(a.kind, a.id % 3))) {
+    for (const [name, p] of Object.entries(templateFor(a.kind, a.id % 3 + (a.hole ? 3 : 0)))) { // T119: a seal's variant 3-5 also has its ice hole
       const m = p.mesh.clone(`animal-${a.kind}-${a.id}-${name}`);
       m.parent = root;
       m.position.set(p.at[0], p.at[1], p.at[2]);
       m.setEnabled(true);
-      if (a.kind !== "firefly") shadowCaster(m); // T44: casts a near shadow (glowing fireflies do not)
+      if (a.kind !== "firefly" && name !== "hole") shadowCaster(m); // T44: casts a near shadow (glowing fireflies do not)
       parts[name] = m;
     }
-    const item = { a, root, parts, enabled: true, dots: null, wander: null, wing2: null };
+    const item = { a, root, parts, enabled: true, dots: null, wander: null, wing2: null, clock: 0 };
     if (a.kind === "butterfly") {
       // the mirrored left wing
       const w2 = templateFor("butterfly", a.id % 3).wing.mesh.clone(`animal-butterfly-${a.id}-wingL`);
@@ -99,6 +99,7 @@ export function createAnimals(scene, defs, { rail = [], pieces = [] } = {}) {
 
   function pose(item, dt) {
     const a = item.a, p = item.parts, r = item.root;
+    item.clock += dt;
     if (a.kind === "butterfly") {
       const f = flutterAt(a, time);
       r.position.set(f.x, f.y, f.z); r.rotation.y = f.yaw;
@@ -123,6 +124,23 @@ export function createAnimals(scene, defs, { rail = [], pieces = [] } = {}) {
         p.lids.rotation.y = w.head;
         p.lids.setEnabled(w.blink > 0.5);
         p.body.scaling.y = 1 + w.squash * 0.3;
+      } else if (a.kind === "penguin") { // T119
+        r.position.set(w.x, a.y + a.gx * (w.x - a.x) + a.gz * (w.z - a.z) + w.slide * 0.15 + Math.abs(Math.sin(w.walk)) * 0.015, w.z);
+        r.rotation.set(w.slide * 1.4, w.yaw, w.rock);
+        p.head.rotation.y = w.slide > 0.3 ? 0 : w.head;
+        p.head.rotation.x = -w.slide * 0.9;
+        const open = w.slide > 0.3 ? 1.2 : 0.16 + w.flap * (0.55 + 0.5 * Math.sin(item.clock * 24)) + Math.abs(Math.sin(w.walk)) * 0.18;
+        p.flipR.rotation.z = open; p.flipL.rotation.z = -open;
+      } else if (a.kind === "seal") { // T119: the parts roll round the belly line (y 0.12)
+        const th = w.roll * 1.0, c = Math.cos(th), sn = Math.sin(th);
+        const roll = (m, x, y) => { m.position.x = x * c - (y - 0.12) * sn; m.position.y = 0.12 + x * sn + (y - 0.12) * c; m.rotation.z = th; };
+        roll(p.body, 0, 0);
+        roll(p.head, 0, 0.2);
+        roll(p.tail, 0, 0.1);
+        p.head.rotation.x = -w.lift * 0.5; p.head.rotation.y = w.head * w.lift;
+        p.head.position.y += w.lift * 0.05;
+        p.tail.rotation.x = w.tail * 0.5;
+        p.body.scaling.y = 1 + w.squash;
       }
     }
   }

@@ -11,7 +11,7 @@ import { shadowCaster } from "../../world/pieces.js";
 
 // Visuals for the forest walkers (T29). The rules live in logic/enemy.js; this file only draws them.
 // createEnemies(scene, defs, sparkles, canStand?, theme?) -> { list, update(dt, playerPos), damage(e, n), dispose() }
-//   defs      = stage enemy defs; def.kind = "mushroom" (default) | "sprout" | "stump"
+//   defs      = stage enemy defs; def.kind = "mushroom" (default) | "sprout" | "stump" | "puff" | "frost" (T119, snow)
 //   list      = the logic enemies (alive or poofing), each with x, y, z, alive, kind, radius, height (use with pickTarget)
 //   theme     = resolved stage theme (hit tint and poof bits use its colours); defaults to forest
 //   canStand  = optional (x, z, y) => boolean; a move onto ground that fails it is undone (no walking off edges)
@@ -22,6 +22,9 @@ export const LOOK = {
   mushroom: { radius: 0.6, height: 1.3, pace: 1, step: 10, hop: 0.35, wobble: 0.22, feetX: 0.17, feetZ: 0.04, flash: "enemyAccent", poof: ["#e5484d", "#fff3dc"] },
   sprout: { radius: 0.42, height: 0.85, pace: 1, step: 13, hop: 0.4, wobble: 0.26, feetX: 0.14, feetZ: 0.05, flash: "enemy", poof: ["#6fd27e", "#b7b1c8"] },
   stump: { radius: 0.8, height: 1.3, pace: 0.6, step: 6, hop: 0.2, wobble: 0.14, feetX: 0.26, feetZ: 0.48, flash: "gem", poof: ["#57b86a", "#efd09c"] },
+  // T119 snow looks: the puff hops like the sprout (its pompom sways), the frost block is slow and sturdy like the stump
+  puff: { radius: 0.52, height: 1.0, pace: 1, step: 13, hop: 0.45, wobble: 0.26, feetX: 0.15, feetZ: 0.1, leafY: 1.14, flash: "enemy", poof: ["#ffffff", "#bfe3ff"] },
+  frost: { radius: 0.68, height: 1.05, pace: 0.6, step: 6, hop: 0.16, wobble: 0.12, feetX: 0.24, feetZ: 0.14, flash: "enemy", poof: ["#bdf3ff", "#ffffff"] },
 };
 
 const toMesh = (scene, name, g, mat) => {
@@ -137,7 +140,7 @@ export function createEnemies(scene, defs, sparkles, canStand, theme = THEMES.fo
     let leaf = null;
     if (t.leaf) {
       leaf = clone(t.leaf, body);
-      leaf.position.y = 0.66;
+      leaf.position.y = look.leafY ?? 0.66;
       meshes.push(leaf);
     }
     for (const m of meshes) { m.overlayColor = Color3.FromHexString(theme[look.flash]); m.overlayAlpha = 0.55; }
