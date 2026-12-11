@@ -1,0 +1,6 @@
+# T120 Snow Mountain wooden sign post beside the waiting sled. Talk: stand beside the post and press the interact button / E / Enter /
+# pad Y. Only the dialog line(s) are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script
+# checker (npm test) happy because every script needs one. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Naik kereta salju untuk turun gunung!
+narrator: Arahkan keretamu ke papan lompat supaya bisa terbang melewati jurang.

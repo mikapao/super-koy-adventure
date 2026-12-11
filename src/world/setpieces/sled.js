@@ -11,9 +11,12 @@
 // lower than the take-off. In front of each pit a snow ramp covers part of the lane (4.5 of 9 m, its place varies); the ride logic
 // (logic/sled.js) launches the sled from it. Gems: an arc of 3 over every pit along a centred ramp flight, a bonus gem at the ramp's
 // edge over two pits. The ribbon before a pit carries `pitAfter` ({ x, y, z, yaw, w, half }, the gap's middle) for the ground (snowGroundGeo.js).
+// T120: `sign` (a story script name, e.g. "snow-sign-sled") puts a wooden sign post beside the waiting sled, on the lane's left edge a little before the
+// barrier (output `signs`, like windBridge; its disc collider is in `pieces`). The sled button keeps clear of it.
 // Snowmen and rocks keep clear of the ramp run-ups and the landings.
 import { clamp, num, round, look } from "./util.js";
 import { MIN_RADIUS } from "./path.js";
+import { SIGN } from "./wind.js";
 import { createRide, startRide, stepRide, ridePose, SLED } from "../../logic/sled.js";
 
 const DEG = Math.PI / 180;
@@ -24,6 +27,7 @@ const CURV_K = TAU / LAM_A + MIX_B * (TAU / LAM_B); // peak curvature = swing * 
 export const SLED_PAD_S = 5;     // the waiting sled sits this far along the lane
 export const SLED_END_GAP = 3;   // the sled stops this far before the lane's end
 export const BARRIER_S = SLED_PAD_S + 4.5; // the wooden barrier across the lane (just past the waiting sled)
+export const SIGN_S = BARRIER_S - 2, SIGN_LAT = 3.7; // T120: the sign post beside the waiting sled (along the lane, m to the left)
 export const PIT_WIDTHS = [5, 6, 7, 7.5];  // m: the gaps, growing along the run
 export const RAMP = { len: 5, h: 0.8, zones: [[-4.4, -0.2], [0.1, 4.4], [-4.5, -0.4], [0.5, 4.5]] }; // the ramp in front of each pit: length, height at the lip, lateral range (lat to the right) of the 9 m lane: 4-4.3 m wide, alternating sides, none covers the middle (the sled starts at lat 0, so every ramp needs a little steering)
 export const PIT_STEP = 0.35;    // m: the landing side is this much lower than the take-off
@@ -199,5 +203,11 @@ export function sledRun(params, cursor) {
       }
     });
   }
-  return { path, pieces: [barrierPiece], rail, gems, sled, exit };
+  const pieces = [barrierPiece], signs = [];
+  if (params.sign) { // T120: a post on the left edge of the lane, 2 m before the barrier, its board facing back up the lane (towards the walker coming in)
+    const sp = at(SIGN_S, -SIGN_LAT), sy = yaws[Math.round(SIGN_S / DS)];
+    signs.push({ id: String(params.sign), script: String(params.sign), x: sp.x, y: sp.y, z: sp.z, yaw: round(sy + Math.PI), r: SIGN.r });
+    pieces.push({ type: "disc", x: sp.x, y: round(sp.y + SIGN.h / 2), z: sp.z, r: SIGN.r, h: SIGN.h, barrier: true, sign: true });
+  }
+  return { path, pieces, rail, gems, sled, exit, ...(signs.length ? { signs } : {}) };
 }

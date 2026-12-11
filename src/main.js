@@ -253,6 +253,7 @@ async function boot() {
   let checkpoint = -1; // -1 = the stage spawn point
   let shootHeld = false;
   const safeGround = createSafeGround();
+  let clockHold = false; // T120: ?stats shots only (debug.setGameTime holds the clock)
   let gameTime = 0; // seconds of unpaused play; drives the invulnerability timer
   let airTime = 0; // seconds since the feet last touched the ground (animation only)
   let hurtTime = 0, shootTime = 0; // remaining seconds of the hurt flinch / shoot pose
@@ -712,7 +713,8 @@ async function boot() {
       goal: () => (stage ? stage.goal : null),
       villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
       talkIndex: () => talkIdx,
-      snowballs: () => (snowRun ? { t: +gameTime.toFixed(2), balls: snowRun.balls.map((b) => ({ id: b.id, phase: b.phase, key: b.key, x: +b.x.toFixed(2), y: +b.cy.toFixed(2), z: +b.z.toFixed(2), alive: b.alive, shown: b.shown, popKey: b.popKey, def: b.def, meshOn: snowView ? snowView.meshes[b.index].isEnabled() : false })), tris: snowView ? snowView.tris : 0 } : null), // T116
+      setGameTime: (t, hold = false) => { gameTime = t; clockHold = !!hold; }, // T120 shots: jump the game clock (the snowball cycle follows it); hold = it stands still
+      snowballs: () => (snowRun ? { t: +gameTime.toFixed(2), balls: snowRun.balls.map((b) => ({ id: b.id, phase: b.phase, key: b.key, x: +b.x.toFixed(2), y: +b.cy.toFixed(2), z: +b.z.toFixed(2), alive: b.alive, shown: b.shown, popKey: b.popKey, def: b.def, meshOn: snowView ? snowView.meshes[b.index].isEnabled() : false })), tris: snowView ? snowView.tris : 0, laneLevels: snowView ? snowView.laneLevels() : [], laneOn: snowView ? snowView.lanes.map((m) => m.isEnabled()) : [] } : null), // T116 (T120: the red lanes' levels)
       signs: () => (signList ? { list: signList, open: signTalk, meshOn: signView ? signView.meshes[0].isEnabled() : false, tris: signView ? signView.tris : 0 } : null), // T116
       sfx: () => sfx, // T105: wrap sfx.miss to log the horn
       questMarks: () => [...document.querySelectorAll('.questmark')].filter((m) => m.style.display !== 'none').map((m) => ({ x: parseInt(m.style.left), y: parseInt(m.style.top) })),
@@ -974,7 +976,7 @@ async function boot() {
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
     if (talkIdx >= 0 || fishOn) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still
-    gameTime += dt;
+    if (!clockHold) gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     if (sledRide && sledRide.phase === "riding") { rideStep(inp, dt); return; } // T111: the sled rides itself; the stick steers, jump hops
     // Camera-relative movement: stick up = away from camera.

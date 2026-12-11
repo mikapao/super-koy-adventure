@@ -49,6 +49,7 @@ export function ledgeRun(params, cursor) {
     out.snowballs = [{
       id: String(params.snowballId || `ball${Math.round(s)}`), x: c.x, y: c.y, z: c.z, yaw: round(Math.atan2(b.x - a.x, b.z - a.z)),
       hw: round(W / 2), wall: wall === "right" ? 1 : -1, phase: num(params.snowballPhase, 0), s: round(s),
+      slope: round((b.y - a.y) / Math.max(0.01, Math.hypot(b.x - a.x, b.z - a.z), 1e-6)), // T120: the floor's rise per metre along the heading (the red lane follows it)
     }];
   }
   return out;

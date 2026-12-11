@@ -1,0 +1,303 @@
+{
+ "gfx": "low",
+ "spots": {
+  "lane quiet": {
+   "tris": 40686,
+   "draw": 35
+  },
+  "lane wobble": {
+   "tris": 42016,
+   "draw": 37
+  },
+  "lane rolling": {
+   "tris": 42016,
+   "draw": 37
+  }
+ },
+ "notes": {
+  "quiet": {
+   "levels": [
+    0.19999999999999996,
+    0.7749999999999926,
+    0.7749999999999926,
+    0.2
+   ],
+   "ball": {
+    "t": 42.8,
+    "phase": "quiet",
+    "x": 458.91,
+    "z": -212.61,
+    "meshOn": false,
+    "alive": false
+   }
+  },
+  "wobble": {
+   "levels": [
+    0.7750000000000083,
+    0.7749999999999926,
+    0.19999999999999996,
+    0.2
+   ],
+   "ball": {
+    "t": 43.6,
+    "phase": "warn",
+    "x": 458.91,
+    "z": -212.61,
+    "meshOn": true,
+    "alive": true
+   }
+  },
+  "roll": {
+   "levels": [
+    1,
+    0.3249999999999984,
+    1,
+    0.2
+   ],
+   "ball": {
+    "t": 44.9,
+    "phase": "roll",
+    "x": 456.73,
+    "z": -215.21,
+    "meshOn": true,
+    "alive": true
+   }
+  },
+  "after": {
+   "levels": [
+    0.453125,
+    1,
+    1,
+    0.2
+   ],
+   "ball": {
+    "t": 46.5,
+    "phase": "fall",
+    "x": 453.63,
+    "z": -218.89,
+    "meshOn": true,
+    "alive": false
+   }
+  },
+  "rollStartsGameTime": [
+   [
+    64.25,
+    68.07,
+    72.16,
+    76.16,
+    80.18,
+    84.15,
+    88.15
+   ],
+   [
+    64.25,
+    66.47,
+    70.35,
+    74.36,
+    78.38,
+    82.33,
+    86.35,
+    90.35
+   ]
+  ],
+  "rollStartGaps": [
+   [
+    3.82,
+    4.09,
+    4,
+    4.02,
+    3.97,
+    4
+   ],
+   [
+    2.22,
+    3.88,
+    4.01,
+    4.02,
+    3.95,
+    4.02,
+    4
+   ]
+  ],
+  "sledSign": {
+   "sign": {
+    "id": "snow-sign-sled",
+    "script": "snow-sign-sled",
+    "x": 612.495042,
+    "y": 53.624707,
+    "z": -255.971043,
+    "yaw": 6.290069,
+    "r": 0.38
+   },
+   "pad": {
+    "x": 608.718669,
+    "y": 54.087659,
+    "z": -253.447335,
+    "yaw": 3.072009
+   },
+   "distToPad": 4.54
+  },
+  "signInteractShown": true,
+  "dialog": {
+   "text": "Naik kereta salju untuk turun gunung!",
+   "on": true,
+   "talkIndex": 9000
+  },
+  "afterClose": {
+   "talkIndex": -1,
+   "open": false
+  },
+  "padInteractShown": true
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": [],
+ "snowballsDebug": {
+  "t": 105.19,
+  "balls": [
+   {
+    "id": "ball1",
+    "phase": "roll",
+    "key": 26,
+    "x": 456.02,
+    "y": 18.52,
+    "z": -216.05,
+    "alive": true,
+    "shown": true,
+    "popKey": -1,
+    "def": {
+     "id": "ball1",
+     "x": 456.48425,
+     "y": 17.25,
+     "z": -215.496954,
+     "yaw": -0.870797,
+     "hw": 2.5,
+     "wall": 1,
+     "phase": 0,
+     "s": 24.999707,
+     "slope": 0.10495
+    },
+    "meshOn": false
+   },
+   {
+    "id": "ball2",
+    "phase": "quiet",
+    "key": 26,
+    "x": 526.1,
+    "y": 30.52,
+    "z": -235.21,
+    "alive": false,
+    "shown": false,
+    "popKey": -1,
+    "def": {
+     "id": "ball2",
+     "x": 523.675712,
+     "y": 29.25,
+     "z": -238.097584,
+     "yaw": 2.270796,
+     "hw": 2.5,
+     "wall": -1,
+     "phase": 1.7,
+     "s": 24.999707,
+     "slope": 0.10495
+    },
+    "meshOn": false
+   },
+   {
+    "id": "ball3",
+    "phase": "roll",
+    "key": 27,
+    "x": 510.89,
+    "y": 42.52,
+    "z": -190.33,
+    "alive": true,
+    "shown": true,
+    "popKey": -1,
+    "def": {
+     "id": "ball3",
+     "x": 509.410522,
+     "y": 41.25,
+     "z": -192.088296,
+     "yaw": -0.870797,
+     "hw": 2.5,
+     "wall": 1,
+     "phase": 3.2,
+     "s": 24.999707,
+     "slope": 0.10495
+    },
+    "meshOn": false
+   },
+   {
+    "id": "ball4",
+    "phase": "roll",
+    "key": 27,
+    "x": 574.68,
+    "y": 54.52,
+    "z": -216.97,
+    "alive": true,
+    "shown": true,
+    "popKey": -1,
+    "def": {
+     "id": "ball4",
+     "x": 576.601984,
+     "y": 53.25,
+     "z": -214.688926,
+     "yaw": 2.270796,
+     "hw": 2.5,
+     "wall": -1,
+     "phase": 4.6,
+     "s": 24.999707,
+     "slope": 0.10495
+    },
+    "meshOn": true
+   }
+  ],
+  "tris": 320,
+  "laneLevels": [
+   0.20467076289096053,
+   0.19999999999999996,
+   0.8663525824051705,
+   0.7456316068645439
+  ],
+  "laneOn": [
+   false,
+   true,
+   false,
+   true
+  ]
+ },
+ "signsDebug": {
+  "list": [
+   {
+    "id": "snow-sign-sled",
+    "script": "snow-sign-sled",
+    "x": 612.495042,
+    "y": 53.624707,
+    "z": -255.971043,
+    "yaw": 6.290069,
+    "r": 0.38
+   },
+   {
+    "id": "snow-sign-wind",
+    "script": "snow-sign-wind",
+    "x": 680.714943,
+    "y": -31,
+    "z": -958.476307,
+    "yaw": 6.546853,
+    "r": 0.38
+   },
+   {
+    "id": "snow-sign-crystal",
+    "script": "snow-sign-crystal",
+    "x": 609.841754,
+    "y": -31,
+    "z": -1142.344987,
+    "yaw": 6.861012,
+    "r": 0.38
+   }
+  ],
+  "open": false,
+  "meshOn": true,
+  "tris": 450
+ }
+}
+["log: [snowball] warn ball1 t=3.19","log: [snowball] warn ball1 t=43.60","log: [snowball] warn ball1 t=63.03","log: [snowball] warn ball1 t=67.07","log: [snowball] warn ball1 t=71.15","log: [snowball] warn ball1 t=75.16","log: [snowball] warn ball1 t=79.18","log: [snowball] warn ball1 t=83.13","log: [snowball] warn ball1 t=87.15"]

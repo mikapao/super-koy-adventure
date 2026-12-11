@@ -150,7 +150,7 @@
   {"type": "ledgeRun", "length": 50, "rise": 3.5, "width": 5, "dir": "right", "wall": "left", "snowball": 0.5, "snowballId": "ball4", "snowballPhase": 4.6},
   {"type": "bend", "dir": "right", "angle": 40, "radius": 24, "width": 12, "wall": "left", "viewpoint": true, "note": "viewpoint ledge: bench and flag, the lake and the valley far below"},
   { "type": "checkpointPad" },
- {"type": "sledRun", "length": 620, "drop": 86, "width": 9, "swing": 32, "runOut": 18, "gems": 4, "seed": 1, "note": "T111 sled run: one winding downhill lane, the sled waits at its start (near cp2); snowmen and small rocks only slow it"},
+ {"type": "sledRun", "length": 620, "drop": 86, "width": 9, "swing": 32, "runOut": 18, "gems": 4, "seed": 1, "sign": "snow-sign-sled", "note": "T111 sled run (T120: a sign post beside the sled): one winding downhill lane, the sled waits at its start (near cp2); snowmen and small rocks only slow it"},
  {"type": "curve", "length": 40, "dir": "left", "waves": 2, "amplitude": 32, "width": 9, "note": "T111 short walk after the ride"},
  {"type": "bend", "dir": "right", "angle": 25, "radius": 18, "width": 9},
  {"type": "curve", "length": 40, "dir": "right", "waves": 2, "amplitude": 32, "width": 9},

@@ -13,11 +13,26 @@ export const SNOW = {
   warn: 1,         // s of wobble before the roll
   roll: 2,         // s the ball is on the ledge (it touches one edge at the start and the other at the end)
   fall: 0.6,       // s it drops off the far side (visible, harmless: it is off the ledge)
-  safe: 4,         // s from the end of one roll to the start of the next one (the owner's 4 seconds)
+  safe: 2,         // s from the end of one roll to the start of the next one (T120, owner 2026-12-11: 4 -> 2, so a ball starts rolling every 4 s)
   hitPad: 0.7,     // fraction of Mikha's radius that counts for a touch (a little forgiving)
   hitTop: 1.15,    // a jump that lifts her feet this many ball radii above the floor clears the ball
 };
 export const SNOW_PERIOD = SNOW.roll + SNOW.safe;
+
+// T120: the red warning lane on the ledge floor under a ball's path. level 0..1: LANE.base (faint, always visible) in the quiet time; a quick rise
+// to a soft pulse (LANE.lo .. 1, LANE.hz) in the warning wobble and while the ball rolls; then a smooth fade back to the faint level after the roll.
+// popped = the ball of this cycle was burst: the lane stays faint.
+export const LANE = { base: 0.2, lo: 0.55, hz: 2.5, rise: 0.25, fade: 0.8 };
+export function snowballWarnLevel(def, t, popped = false, S = SNOW) {
+  const period = S.roll + S.safe, c = ((((t + (def.phase || 0)) % period) + period) % period);
+  const pulse = (LANE.lo + (1 - LANE.lo) * (0.5 + 0.5 * Math.sin(2 * Math.PI * LANE.hz * t)));
+  const mix = (a, b, k) => a + (b - a) * k;
+  const sm = (k) => { const u = Math.min(1, Math.max(0, k)); return u * u * (3 - 2 * u); };
+  if (popped) return LANE.base;
+  if (c >= period - S.warn) return mix(LANE.base, pulse, sm((c - (period - S.warn)) / LANE.rise));
+  if (c < S.roll) return pulse;
+  return mix(pulse, LANE.base, sm((c - S.roll) / LANE.fade));
+}
 
 // Where a def's ball is at time t (s). Returns { key (the roll this belongs to), phase: "warn" | "roll" | "fall" | "quiet", u (s into the roll, -WARN..), lat (m across the
 // ledge, + = right of the heading), x, y (ball CENTRE), z, spin (radians rolled so far), wobble (0..1) }.
