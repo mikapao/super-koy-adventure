@@ -162,9 +162,9 @@ test("layout: 4 rows of 3-5 hazard icicles in the cave, safe lanes of 1.8 m, cal
   assert.ok(ts.every((t) => td - t > 30), "nothing near the door landing");
 });
 
-test("snow.json: the cave stage flag, the three extra gems tucked at the wall, still within the gem cap", () => {
+test("snow.json: the cave stage flag, the three extra gems tucked at the wall, still within the gem cap (T117: 140)", () => {
   assert.equal(json.cave, true);
-  assert.ok(stage.gems.length <= 120, `gems ${stage.gems.length}`);
+  assert.ok(stage.gems.length <= 140, `gems ${stage.gems.length}`);
   for (const g of CAVE.gemsFromCp4) {
     const p = railAt(RAIL, SPAN.tCp4 + g.s), nx = p.tz, nz = -p.tx, x = p.x + nx * g.lat, z = p.z + nz * g.lat;
     assert.ok(stage.gems.some((q) => Math.hypot(q.x - x, q.z - z) < 0.2), `a gem at s=${g.s}`);

@@ -31,8 +31,11 @@ import { createLoop } from "../../src/core/loop.js";
 import { closestOnRail } from "../../src/logic/rail.js";
 import { platformAt, platformProgress } from "../../src/logic/movers.js";
 import { assembleStage } from "../../src/world/assemble.js";
+import { createRide, nearPad } from "../../src/logic/sled.js";
+import { rideSled } from "../support/sled-bot.mjs";
 
 const MIN_SEGMENT_S = 120; // design rule: each checkpoint segment takes at least 2 minutes at the fastest
+const MIN_SLED_SEGMENT_S = 90; // T117: the segment with the sled ride (about 75 s of riding instead of a 150 s walk down the lane) only has to take 90 s
 const FRAME = 1 / 60;
 const LOOK_AHEAD = 1.2;    // metres along the rail the bot steers toward
 const PROBE = 0.4;         // metres ahead of the feet to check for a gap or a step
@@ -77,10 +80,21 @@ function speedRun(file) {
   const cpTime = cps.map(() => null);
   const goal = stage.goal;
   const goalR = goal.radius ?? 1.5, goalH = goal.height ?? 2; // buildStage() defaults
+  const sledRide = stage.sled ? createRide(stage.sled) : null; // T117: the sled lane has a barrier and pits: at the pad the bot rides the sled (steering onto every ramp) and is put down at the end
+  let sledTime = null, sledPitfalls = 0, sledAt = null;
   let simT = 0, falls = 0, jumps = 0, outcome = "timeout", note = "";
   let goalTime = null, bestT = -Infinity, bestAt = 0, maxOff = 0;
 
   while (simT < MAX_SIM_S) {
+    if (sledRide && sledTime === null && nearPad(sledRide, pos)) {
+      const ride = rideSled(stage.sled);
+      if (!ride.dismount) { outcome = "stuck"; note = "the sled ride did not finish"; break; }
+      sledTime = ride.time; sledPitfalls = ride.ride.pitfalls; sledAt = simT;
+      simT += ride.time;
+      pos.x = ride.dismount.x; pos.y = ride.dismount.y + 0.05; pos.z = ride.dismount.z;
+      ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false;
+      bestAt = simT;
+    }
     world.update(simT, pos); // platforms slide to the current time and carry a rider (main.js order)
     const grounded = world.groundedAt(pos);
     const aim = railAhead(pos, LOOK_AHEAD);
@@ -164,9 +178,9 @@ function speedRun(file) {
   const segments = [];
   for (let i = 1; i < marks.length; i++) {
     const time = marks[i] === null || marks[i - 1] === null ? null : marks[i] - marks[i - 1];
-    segments.push({ name: `${names[i - 1]}->${names[i]}`, time });
+    segments.push({ name: `${names[i - 1]}->${names[i]}`, time, sled: sledAt !== null && marks[i - 1] !== null && marks[i - 1] <= sledAt && (marks[i] === null || sledAt < marks[i]) }); // T117: this segment has the sled ride in it
   }
-  return { file, outcome, falls, jumps, simT, note, segments, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length, arena: !!stage.arena };
+  return { file, outcome, falls, jumps, simT, note, segments, sledTime, sledPitfalls, railLen: RAIL_LEN, maxOff, cpCount: cps.length, movers: movers.length, arena: !!stage.arena };
 }
 
 const cache = new Map();
@@ -191,13 +205,14 @@ for (const file of FILES) {
   test(`length check ${label}: every checkpoint segment takes at least ${MIN_SEGMENT_S} s`, () => {
     const run = runOnce(file);
     for (const seg of run.segments) {
-      console.log(`# ${label} segment ${seg.name}: ${seg.time === null ? "not reached" : seg.time.toFixed(1) + " s"}`);
+      console.log(`# ${label} segment ${seg.name}: ${seg.time === null ? "not reached" : seg.time.toFixed(1) + " s"}${seg.sled ? " (with the sled ride)" : ""}`);
     }
     // T70: the boss arena (the last segment, arena checkpoint -> goal) is exempt, and only in a stage that has an arena.
     const arenaSeg = run.arena ? `cp${run.cpCount}->goal` : null;
     const checked = run.segments.filter((s) => s.name !== arenaSeg);
-    const short = checked.filter((s) => s.time === null || s.time < MIN_SEGMENT_S);
-    assert.equal(short.length, 0, short.map((s) => (s.time === null ? `${s.name} not reached` : `${s.name} ${s.time.toFixed(1)} s`)).join("; ") + ` (minimum ${MIN_SEGMENT_S} s)`);
+    const need = (sg) => (sg.sled ? MIN_SLED_SEGMENT_S : MIN_SEGMENT_S);
+    const short = checked.filter((s) => s.time === null || s.time < need(s));
+    assert.equal(short.length, 0, short.map((s) => (s.time === null ? `${s.name} not reached` : `${s.name} ${s.time.toFixed(1)} s (minimum ${need(s)} s)`)).join("; ") + ` (minimum ${MIN_SEGMENT_S} s, ${MIN_SLED_SEGMENT_S} s with the sled ride)`);
   });
 }
 }

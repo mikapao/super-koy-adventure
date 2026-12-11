@@ -14,8 +14,17 @@ const stage = assembleStage(json);
 const def = stage.sled;
 const DT = 1 / 60;
 const idle = { steer: 0, jumpPressed: false };
+const flat = { ...def, obstacles: [], pits: [] }; // T117: the lane's mechanics (speed, steering, hop, stop) are checked on the lane without its pits (the pits are in tests/sled-pits.test.mjs)
+const lineAt = createLine(def.line).at;
+// T117: the lane is a chain of ribbons now (a gap at every pit): the one that starts at s (the pad end, or a far lip)
+const laneRibbons = [0, ...def.pits.map((p) => p.s1)].map((s) => {
+  const a = lineAt(s);
+  return stage.pieces.filter((p) => p.type === "ribbon" && p.width === 9).find((p) => Math.hypot(p.points[0].x - a.x, p.points[0].z - a.z) < 1.2 && Math.abs(p.elev[0] - a.y) < 0.2);
+});
 
-function ride(def2 = def, steerFn = () => 0, opts = {}) { // runs a full ride; returns stats
+// T117: with pits the sled has to be steered onto every ramp: this steering aims for the ramp's middle in the run-up to each pit and holds the lane's middle elsewhere
+const rampSteer = (r) => { const q = def.pits.find((p) => r.s > p.ramp.s0 - 22 && r.s < p.s1 + 4); return q && r.s < q.s0 ? Math.max(-1, Math.min(1, ((q.ramp.lat0 + q.ramp.lat1) / 2 - r.lat) * 1.5)) : 0; };
+function ride(def2 = def, steerFn = rampSteer, opts = {}) { // runs a full ride; returns stats
   const r = createRide(def2);
   startRide(r);
   const speeds = [], events = [];
@@ -46,25 +55,28 @@ test("the stage has a sled run: one wide winding lane, the pad near the lane sta
   assert.ok(Math.hypot(pad.x - cp2.x, pad.z - cp2.z) < 20 && Math.abs(pad.y - cp2.y) < 3, "the sled waits near cp2");
 });
 
-test("the lane: curves only (radius >= 12 m), slope <= 0.28, flat run-out, ends on the start heading", () => {
-  const rb = stage.pieces.filter((p) => p.type === "ribbon").find((p) => p.width === 9 && p.points.length > 1000);
-  assert.ok(rb);
-  const P = rb.points.slice(0, Math.round(def.length / 0.5) + 1); // the lane itself (the ribbon continues into the walk after it)
-  let worst = 0, run = 0, longest = 0, prevH = null;
-  for (let i = 2; i < P.length; i++) {
-    const h0 = Math.atan2(P[i - 1].x - P[i - 2].x, P[i - 1].z - P[i - 2].z), h1 = Math.atan2(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
-    const d = Math.abs(Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0))) / 0.5; // rad per m
-    worst = Math.max(worst, d);
-    run = d < 0.0012 ? run + 0.5 : 0; longest = Math.max(longest, run);
-  }
+test("the lane: curves only (radius >= 12 m), slope <= 0.28, flat run-out, ends on the start heading (T117: a chain of ribbons with a gap at every pit)", () => {
+  assert.equal(laneRibbons.length, def.pits.length + 1);
+  assert.ok(laneRibbons.every(Boolean), "every lane ribbon found");
+  const ends = [...def.pits.map((p) => p.s0), def.length];
+  let worst = 0, run = 0, longest = 0, maxSlope = 0;
+  laneRibbons.forEach((rb, k) => {
+    const n = Math.round((ends[k] - (k ? def.pits[k - 1].s1 : 0)) / 0.5) + 1, P = rb.points.slice(0, n), E = rb.elev.slice(0, n); // the lane part of the ribbon (the last one continues into the walk)
+    for (let i = 2; i < P.length; i++) {
+      const h0 = Math.atan2(P[i - 1].x - P[i - 2].x, P[i - 1].z - P[i - 2].z), h1 = Math.atan2(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+      const d = Math.abs(Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0))) / 0.5; // rad per m
+      worst = Math.max(worst, d);
+      run = d < 0.0012 ? run + 0.5 : 0; longest = Math.max(longest, run);
+    }
+    for (let i = 1; i < P.length; i++) maxSlope = Math.max(maxSlope, Math.abs(E[i] - E[i - 1]) / Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
+  });
   assert.ok(1 / worst >= 12, `tightest radius ${(1 / worst).toFixed(1)} m`);
   assert.ok(longest < 12, `straight stretch ${longest} m`);
-  let maxSlope = 0;
-  for (let i = 1; i < P.length; i++) maxSlope = Math.max(maxSlope, Math.abs(rb.elev[i] - rb.elev[i - 1]) / Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
   assert.ok(maxSlope <= 0.28, `max slope ${maxSlope.toFixed(3)}`);
-  const E = rb.elev.slice(0, P.length), n = E.length, tail = E.slice(n - 30);
+  const lastRb = laneRibbons[laneRibbons.length - 1], from = def.pits[def.pits.length - 1].s1, n = Math.round((def.length - from) / 0.5) + 1;
+  const E = lastRb.elev.slice(0, n), tail = E.slice(E.length - 30);
   assert.ok(Math.max(...tail) - Math.min(...tail) < 0.03, "the last 15 m are flat");
-  assert.ok(Math.abs(E[0] - E[n - 1] - 86) < 1.5, "drops about 86 m");
+  assert.ok(Math.abs(def.line[0][1] - def.line[def.line.length - 1][1] - 86) < 1.5, "drops about 86 m");
 });
 
 test("ride speed stays in the calm-fast range (7-9 m/s once under way, never above 9) and the ride lasts 60-90 s", () => {
@@ -79,7 +91,7 @@ test("ride speed stays in the calm-fast range (7-9 m/s once under way, never abo
 });
 
 test("without bumps (all obstacles removed) the ride is steady 7-9 m/s and takes 60-90 s", () => {
-  const clear = { ...def, obstacles: [] };
+  const clear = flat;
   const { speeds, t } = ride(clear);
   const mid = speeds.slice(Math.round(6 / DT), speeds.length - Math.round(8 / DT));
   assert.ok(Math.min(...mid) >= 7 - 1e-6 && Math.max(...mid) <= 9 + 1e-6, `${Math.min(...mid)} .. ${Math.max(...mid)}`);
@@ -87,19 +99,19 @@ test("without bumps (all obstacles removed) the ride is steady 7-9 m/s and takes
 });
 
 test("steering moves the sled sideways and the lane clamps it (full stick for 20 s never leaves the lane)", () => {
-  const clear = { ...def, obstacles: [] };
+  const clear = flat;
   const left = ride(clear, () => -1), right = ride(clear, () => 1);
   const lim = def.width / 2 - SLED.margin;
   assert.ok(left.maxLat <= lim + 1e-9 && right.maxLat <= lim + 1e-9, `max lat ${left.maxLat} / ${right.maxLat}`);
   assert.ok(Math.abs(left.maxLat - lim) < 1e-6 && Math.abs(right.maxLat - lim) < 1e-6, "reaches the soft edge");
   // positions stay inside the lane ribbon the whole ride
-  const rb = createRibbon(stage.pieces.filter((p) => p.type === "ribbon").find((p) => p.width === 9 && p.points.length > 1000));
+  const rbs = laneRibbons.map((r) => createRibbon(r));
   const r = createRide(clear); startRide(r);
   let outside = 0, n = 0;
   while (r.phase === "riding" && n++ < 60 * 200) {
     stepRide(r, { steer: Math.sin(n / 40), jumpPressed: false }, DT);
-    const p = ridePose(r), loc = ribbonLocal(rb, p.x, p.z);
-    if (!ribbonInside(rb, loc.s, loc.t)) outside++;
+    const p = ridePose(r);
+    if (!rbs.some((rb) => { const loc = ribbonLocal(rb, p.x, p.z); return ribbonInside(rb, loc.s, loc.t); }) && !def.pits.some((q) => r.s >= q.s0 - 0.5 && r.s <= q.s1 + 0.5)) outside++; // over a gap is not "outside"
   }
   assert.equal(outside, 0, "the sled left the lane");
   // a short test of the speed of steering: 1 s of full stick moves it at most steerMax * 1 s
@@ -109,7 +121,7 @@ test("steering moves the sled sideways and the lane clamps it (full stick for 20
 });
 
 test("jump = a small hop: up about 1 m and back down in about 0.7 s; no double hop in the air; clears a low rock", () => {
-  const clear = { ...def, obstacles: [] };
+  const clear = flat;
   const r = createRide(clear); startRide(r);
   let ev = stepRide(r, { steer: 0, jumpPressed: true }, DT);
   assert.ok(ev.some((e) => e.type === "hop"));
@@ -126,7 +138,7 @@ test("jump = a small hop: up about 1 m and back down in about 0.7 s; no double h
   // a rock right ahead, hop over it: no bump; without the hop: bump
   const rock = { kind: "rock", s: def.padS + 60, lat: 0, x: 0, y: 0, z: 0, r: 0.45, h: 0.45 };
   const run = (hop) => {
-    const q = createRide({ ...def, obstacles: [rock] }); startRide(q);
+    const q = createRide({ ...flat, obstacles: [rock] }); startRide(q);
     const evs = [];
     for (let i = 0; i < 60 * 12; i++) {
       const dist = rock.s - q.s;
@@ -138,7 +150,7 @@ test("jump = a small hop: up about 1 m and back down in about 0.7 s; no double h
   assert.equal(run(true), 0, "a hop clears the rock");
   // a snowman (1.9 m) cannot be hopped
   const man = { ...rock, kind: "snowman", h: 1.9, r: 0.5 };
-  const q = createRide({ ...def, obstacles: [man] }); startRide(q);
+  const q = createRide({ ...flat, obstacles: [man] }); startRide(q);
   let bumps = 0;
   for (let i = 0; i < 60 * 12; i++) bumps += stepRide(q, { steer: 0, jumpPressed: man.s - q.s < 3.0 && man.s - q.s > 2.2 }, DT).filter((e) => e.type === "bump").length;
   assert.equal(bumps, 1, "a snowman is bumped even with a hop");
@@ -146,7 +158,7 @@ test("jump = a small hop: up about 1 m and back down in about 0.7 s; no double h
 
 test("a bump slows the sled for about a second, hurts nobody (no damage in the event) and can be steered round", () => {
   const man = { kind: "snowman", s: def.padS + 40, lat: 0, x: 0, y: 0, z: 0, r: 0.5, h: 1.9 };
-  const r = createRide({ ...def, obstacles: [man] }); startRide(r);
+  const r = createRide({ ...flat, obstacles: [man] }); startRide(r);
   let before = 0, ev = [], bumpAt = -1, minV = 99, t = 0;
   while (r.phase === "riding" && t < 12) {
     const e = stepRide(r, idle, DT); t += DT;
@@ -161,19 +173,19 @@ test("a bump slows the sled for about a second, hurts nobody (no damage in the e
   assert.equal(r.obstacles[0].hit, true);
   assert.equal(r.bumps, 1);
   // steering 2.5 m aside misses it
-  const r2 = createRide({ ...def, obstacles: [man] }); startRide(r2);
+  const r2 = createRide({ ...flat, obstacles: [man] }); startRide(r2);
   let t2 = 0, n = 0;
   while (r2.phase === "riding" && t2 < 14) { n += stepRide(r2, { steer: man.s - r2.s < 14 && man.s - r2.s > -4 ? 1 : 0, jumpPressed: false }, DT).filter((x) => x.type === "bump").length; t2 += DT; }
   assert.equal(n, 0, "steered round the snowman");
   // the speed recovers after the slow second
-  const r3 = createRide({ ...def, obstacles: [man] }); startRide(r3);
+  const r3 = createRide({ ...flat, obstacles: [man] }); startRide(r3);
   let vAfter = 0, tt = 0, hitT = null;
   while (tt < 12) { const e = stepRide(r3, idle, DT); tt += DT; if (hitT === null && e.some((x) => x.type === "bump")) hitT = tt; if (hitT !== null && tt - hitT > 3.2) { vAfter = r3.v; break; } }
   assert.ok(vAfter >= 7, `speed after 3 s ${vAfter}`);
 });
 
 test("the ride ends on the flat run-out: the sled stops, then dismount lands ahead on the lane; resetRide puts it back at the pad", () => {
-  const clear = { ...def, obstacles: [] };
+  const clear = flat;
   const { r, events } = ride(clear);
   assert.equal(r.phase, "stopped");
   assert.equal(events.filter((e) => e.type === "end").length, 1);
@@ -198,7 +210,7 @@ test("the ride ends on the flat run-out: the sled stops, then dismount lands ahe
 test("a complete ride with random steering and hops never leaves the lane, never gives damage and always ends", () => {
   let seed = 7;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const { r, events } = ride(def, (_, t) => Math.sin(t * 0.9) * (rnd() < 0.2 ? 0 : 1), { jump: () => rnd() < 0.02 });
+  const { r, events } = ride(def, (q, t) => (def.pits.some((p) => q.s > p.ramp.s0 - 22 && q.s < p.s1 + 4) ? rampSteer(q) : Math.sin(t * 0.9) * (rnd() < 0.2 ? 0 : 1)), { jump: () => rnd() < 0.02 });
   assert.equal(r.phase, "stopped");
   assert.ok(events.filter((e) => e.type === "bump").every((e) => e.damage === 0));
   assert.ok(r.maxLat === undefined);

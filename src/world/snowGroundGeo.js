@@ -63,6 +63,10 @@ export function groundModel({ pieces, rail, checkpoints = [], crystals = [] }) {
   for (const rb of pieces.filter((p) => p.type === "ribbon")) {
     const s = sampleRibbon(rb);
     if (rb.bridge) { for (const p of s) decks.push({ x: p.x, y: p.y, z: p.z, half: rb.width / 2 }); continue; }
+    if (rb.pitAfter) { // T117: a pit in the sled lane (the ribbon ends at its near lip): the chasm is as deep as under a bridge, across the whole gap and lane
+      const a = rb.pitAfter, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw), y = Math.min(a.y, a.yFar === undefined ? a.y : a.yFar);
+      for (const u of [-a.w / 2, 0, a.w / 2]) for (const lat of [-a.half * 0.7, 0, a.half * 0.7]) decks.push({ x: a.x + fx * u + rx * lat, y, z: a.z + fz * u + rz * lat, half: 3 });
+    }
     for (const p of s) {
       const t = tOf(p.x, p.z);
       if (!rb.side && cut0 > 0) p.lw = lakeWeight(t, cut0);

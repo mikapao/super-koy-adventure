@@ -79,4 +79,10 @@ export function climbCameraSpec(points, pos, spec, opts = CLIMB_CAMERA) {
 // Behind and a little above the sled, looking well down the lane so the next curve is visible. The same rail camera rule as the walk
 // (rail.js cameraTarget), with these amounts instead of the config's: base = config.camera.
 export const SLED_CAMERA = { distance: 5.2, height: 2.7, lookAhead: 8, lookHeight: 0.8, lateralFollow: 0.4 };
-export const sledCameraSpec = (base) => ({ ...base, ...SLED_CAMERA });
+// T117: in a ramp flight (f = 1) the camera pulls back and up and looks further ahead so the landing past the pit stays in view; f blends 0..1.
+export const SLED_AIR_CAMERA = { distance: 6.6, height: 3.6, lookAhead: 12, lookHeight: 1.2 };
+export const sledCameraSpec = (base, f = 0) => {
+  const k = Math.max(0, Math.min(1, f || 0)), out = { ...base, ...SLED_CAMERA };
+  for (const key of Object.keys(SLED_AIR_CAMERA)) out[key] = SLED_CAMERA[key] !== undefined ? SLED_CAMERA[key] + (SLED_AIR_CAMERA[key] - SLED_CAMERA[key]) * k : out[key] + (SLED_AIR_CAMERA[key] - out[key]) * k;
+  return out;
+};

@@ -1,0 +1,174 @@
+{
+ "gfx": "low",
+ "spots": {
+  "barrier, walking into it (the sled button shows)": {
+   "tris": 41465,
+   "draw": 58
+  },
+  "barrier from the side (free camera)": {
+   "tris": 45315,
+   "draw": 61
+  },
+  "ramp with flags, seen from the sled": {
+   "tris": 37003,
+   "draw": 54
+  },
+  "mid-flight over the pit with the gem arc": {
+   "tris": 38979,
+   "draw": 65
+  },
+  "the landing (squash and puff)": {
+   "tris": 36881,
+   "draw": 53
+  },
+  "missed the ramp: the sled in the pit": {
+   "tris": 32224,
+   "draw": 22
+  },
+  "back on the lane before the ramp": {
+   "tris": 38805,
+   "draw": 59
+  },
+  "pit seen from the right side (rock lips, deep)": {
+   "tris": 37959,
+   "draw": 51
+  },
+  "pit seen from the left side": {
+   "tris": 39189,
+   "draw": 58
+  },
+  "pit seen from above": {
+   "tris": 38149,
+   "draw": 46
+  },
+  "pit seen along the lane": {
+   "tris": 39767,
+   "draw": 64
+  }
+ },
+ "notes": {
+  "barrier": {
+   "s": 9.5,
+   "playerDistToBarrierLine": 0.75,
+   "shown": true
+  },
+  "rideStart": {
+   "phase": "riding",
+   "s": 5.39,
+   "v": 2.4,
+   "lat": 0,
+   "h": 0,
+   "bumps": 0,
+   "bumpT": 0,
+   "time": 0.2,
+   "hearts": 3,
+   "air": false,
+   "onRamp": false,
+   "fall": false,
+   "camF": 0,
+   "pitfalls": 0,
+   "jumps": 0,
+   "hit": 0,
+   "kind": "sled"
+  },
+  "barrierShownWhileRiding": false,
+  "flight": {
+   "phase": "riding",
+   "s": 100.87,
+   "v": 8.76,
+   "lat": -1.99,
+   "h": 1.16,
+   "bumps": 0,
+   "bumpT": 0,
+   "time": 3.31,
+   "hearts": 3,
+   "air": true,
+   "onRamp": false,
+   "fall": false,
+   "camF": 0.63,
+   "pitfalls": 0,
+   "jumps": 1,
+   "hit": 0,
+   "kind": "sled"
+  },
+  "landing": {
+   "phase": "riding",
+   "s": 111.23,
+   "v": 8.53,
+   "lat": -1.99,
+   "h": 0,
+   "bumps": 0,
+   "bumpT": 0,
+   "time": 4.51,
+   "hearts": 3,
+   "air": false,
+   "onRamp": false,
+   "fall": false,
+   "camF": 0.29,
+   "pitfalls": 0,
+   "jumps": 1,
+   "hit": 0,
+   "kind": "sled"
+  },
+  "gemsInFlight0": {
+   "collected": 3,
+   "arc": 3,
+   "indices": [
+    44,
+    45,
+    46
+   ],
+   "note": "from the flight and the 600 ms after the landing"
+  },
+  "heartsAfterFlight": {
+   "before": 3,
+   "after": 3
+  },
+  "pitfall": {
+   "phase": "riding",
+   "s": 265.62,
+   "v": 9,
+   "lat": -2.71,
+   "h": -0.12,
+   "bumps": 0,
+   "bumpT": 0,
+   "time": 8.92,
+   "hearts": 3,
+   "air": false,
+   "onRamp": false,
+   "fall": true,
+   "camF": 0,
+   "pitfalls": 1,
+   "jumps": 1,
+   "hit": 0,
+   "kind": "sled"
+  },
+  "respawn": {
+   "sled": {
+    "phase": "riding",
+    "s": 236.04,
+    "v": 5.44,
+    "lat": 0,
+    "h": 0,
+    "bumps": 0,
+    "bumpT": 0,
+    "time": 10.12,
+    "hearts": 3,
+    "air": false,
+    "onRamp": false,
+    "fall": false,
+    "camF": 0,
+    "pitfalls": 1,
+    "jumps": 1,
+    "hit": 0,
+    "kind": "sled"
+   },
+   "expectS": 235,
+   "hearts": 3,
+   "heartsBefore": 3
+  }
+ },
+ "shaderCompilesAfterPlay": 0,
+ "compileDefs": []
+}
+["log: [sled] ride start","log: [sled] on the ramp at pit s=100","log: [sled] launch over pit s=100, air 0.90 s (hearts 3)","log: [sled] soft landing, pit s=100 (hearts 3)","log: [sled] pitfall at pit s=265 (hearts 3)","log: [sled] back on the lane at s=235.0 (hearts 3)"]

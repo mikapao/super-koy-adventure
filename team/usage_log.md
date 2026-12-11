@@ -244,3 +244,5 @@
 | 2026-12-11 | T115 PASS; commit | ~10% | 12% |
 | 2026-12-11 | T116 written (owner fixes: snowballs, open wind bridges, crystal timing, signs); T116 Coder (Sonnet) start | 15% | 13% |
 | 2026-12-11 | T116 PASS; commit | ~30% | 14% |
+| 2026-12-11 | T117 written (sled only, pits + ramps, air gems); T117 Coder (Sonnet) start | 59% | 19% |
+| 2026-12-11 | T117 PASS; commit | ~75% | 21% |

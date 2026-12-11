@@ -230,6 +230,7 @@ async function boot() {
   let crystalRun = null, crystalView = null, crystalSig = ""; // T113: the stage's crystal puzzles (logic/crystals.js), their meshes, and the collision signature the world was built for
   let snowRun = null, snowView = null, signList = null, signView = null, signTalk = false; // T116: the climb's snowballs (logic/snowballs.js) + meshes, the stage's sign posts + mesh, a sign dialog is open
   let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
+  let pitFade = false; // T117: a pit fall is showing its fade (undone at the respawn or when the ride is reset)
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
@@ -355,7 +356,7 @@ async function boot() {
     if (rollers) { rollers.dispose(); rollers = null; }
     if (arena) { arena.dispose(); arena = null; }
     if (sledView) { sledView.dispose(); sledView = null; }
-    sledRide = null;
+    sledRide = null; pitFade = false;
     if (windStreaks) { windStreaks.dispose(); windStreaks = null; }
     windZones = null; sfx.wind(0);
     if (snowView) { snowView.dispose(); snowView = null; } // T116
@@ -650,6 +651,7 @@ async function boot() {
 
   // Puts the feet at p (a little above, so they settle onto the floor) and clears motion.
   function respawnAt(c) {
+    if (pitFade) { pitFade = false; fader.fadeIn(300); } // T117: teleported while the pit fade was up
     if (sledRide && sledRide.phase === "riding") { resetRide(sledRide); sledView.reset(padPoint(sledRide)); } // T111: teleported off the sled: the sled goes back to its pad
     else if (sledRide && sledRide.phase !== "ready" && c.y > padPoint(sledRide).y - 3) { resetRide(sledRide); sledView.reset(padPoint(sledRide)); } // T111: back at / above the start of the lane (Continue, checkpoint 2, a fall in the climb): the sled waits at the pad again
     pos.x = c.x; pos.y = c.y + 0.05; pos.z = c.z;
@@ -718,7 +720,7 @@ async function boot() {
       wood: () => (woodRun ? { trees: woodRun.trees.map((t) => ({ id: t.id, x: t.x, z: t.z, hp: t.hp, state: t.state })), bundles: woodRun.bundles.map((b) => ({ x: b.x, z: b.z, state: b.state })), meshes: woodView ? woodView.meshes.map((m) => ({ name: m.name, on: m.isEnabled(), tris: m.getTotalIndices() / 3 })) : [] } : null), // T101
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
-      sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
+      sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, air: !!sledRide.air, onRamp: !!sledRide.onRamp, fall: !!sledRide.fall, camF: +sledRide.camF.toFixed(2), pitfalls: sledRide.pitfalls, jumps: sledRide.jumps, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
       wind: () => (windZones ? { ...windInfo, zones: windZones, t: gameTime, streaks: windStreaks ? windStreaks.mesh.isEnabled() : false } : null), // T112
       crystals: () => (crystalRun ? crystalRun.puzzles.map((p) => ({ id: p.id, kind: p.kind, solved: p.solved, progress: p.progress, n: p.n, order: p.order, showT: +p.showT.toFixed(2), wrongT: +p.wrongT.toFixed(2), near: p.near, solvedT: p.solvedT, lit: p.crystals.map((c) => c.lit), pos: p.crystals.map((c) => ({ x: c.x, y: c.y, z: c.z })), def: p.def, meshOn: crystalView ? crystalView.meshes.map((m) => m.isEnabled()) : [] })) : null), // T113
       icicles: () => (icicleRun ? icicleRun.icicles.map((q) => ({ id: q.id, row: q.row ?? q.def.row, state: q.state, t: +q.t.toFixed(2), early: q.early, x: q.x, y: q.y, z: q.z, ceilY: q.ceilY, len: q.len })) : null), // T114
@@ -772,8 +774,8 @@ async function boot() {
       Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
       return;
     }
-    const riding = !!sledRide && sledRide.phase === "riding"; // T111: the sled camera: behind and above the sled, the next curve visible
-    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? ridePose(sledRide).gy : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, config.camera)) : config.camera); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
+    const riding = !!sledRide && sledRide.phase === "riding"; // T117: while it sinks into a pit the camera follows it down a little. T111: the sled camera: behind and above the sled, the next curve visible
+    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? (sledRide.fall ? ridePose(sledRide).gy + ridePose(sledRide).h * 0.45 : ridePose(sledRide).gy) : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera, sledRide.camF) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, config.camera)) : config.camera); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
     const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
 
@@ -930,10 +932,26 @@ async function boot() {
     yaw = p.yaw;
     player.rotation.y = yaw;
     player.position.set(pos.x, pos.y + half, pos.z);
-    sledView.place(p);
+    sledView.place(p, dt);
     for (const e of events) {
       if (e.type === "hop") sfx.jump();
-      else if (e.type === "land") sfx.land();
+      else if (e.type === "land") { // T117: a ramp landing is soft: a little squash and a snow puff, no slowdown
+        sfx.land();
+        if (e.soft) { sledView.squash(); sfx.poof(); sparkles.burst(p.x, p.gy + 0.3, p.z, 12); if (statLog) statLog(`[sled] soft landing, ${e.pit ? "pit s=" + e.pit.s0 : ""} (hearts ${health.hearts})`); }
+      } else if (e.type === "ramp") { if (statLog) statLog(`[sled] on the ramp at pit s=${e.pit.s0}`); }
+      else if (e.type === "launch") { sfx.jump(); if (statLog) statLog(`[sled] launch over pit s=${e.pit.s0}, air ${e.T.toFixed(2)} s (hearts ${health.hearts})`); }
+      else if (e.type === "pitfall") { // T117: missed the ramp: the sled drops into the pit behind a quick fade; no heart is lost
+        sfx.poof();
+        sparkles.burst(p.x, p.gy, p.z, 14);
+        pitFade = true; // the sled sinks for a moment in view, then the screen fades (the fade is undone at the respawn below)
+        setTimeout(() => { if (pitFade && sledRide && sledRide.fall) fader.fadeOut(400); }, 350);
+        if (statLog) statLog(`[sled] pitfall at pit s=${e.pit.s0} (hearts ${health.hearts})`);
+      } else if (e.type === "respawn") { // back on the lane before the ramp, riding slowly
+        snapCamera = true;
+        pitFade = false;
+        fader.fadeIn(450);
+        if (statLog) statLog(`[sled] back on the lane at s=${e.s.toFixed(1)} (hearts ${health.hearts})`);
+      }
       else if (e.type === "bump") { // snow poof + soft sound, the obstacle is gone; hearts unchanged
         sfx.poof();
         sparkles.burst(e.obstacle.x, e.obstacle.y + (e.obstacle.kind === "snowman" ? 1.0 : 0.3), e.obstacle.z, 14);
@@ -1052,6 +1070,7 @@ async function boot() {
     gateUi(true, null, "sled");
     if (takeInteractPress()) {
       startRide(sledRide);
+      sledView.setBarrier(false); // T117: the barrier lets the sled through (it is back when the sled is reset to its pad)
       gateUi(false);
       sfx.checkpoint();
       if (statLog) statLog("[sled] ride start");
