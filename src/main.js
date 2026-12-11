@@ -138,6 +138,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "hall") return houseViewer(true); // T85 dev viewer (the clock-tower hall)
   if (new URLSearchParams(location.search).get("model") === "npc") return npcViewer(); // T95 dev viewer (the village NPCs)
   if (new URLSearchParams(location.search).get("model") === "mikoy") return mikoyViewer(); // T123 dev viewer (dress / winter outfit)
+  if (new URLSearchParams(location.search).get("model") === "wolf") return wolfViewer(); // T124 dev viewer (the Ice Wolf Guardian)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -1951,6 +1952,79 @@ async function mikoyViewer() {
   fit();
   window.addEventListener("resize", fit);
   window.skaMikoy = { tris, outfit, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T124 dev option ?model=wolf[&view=front|back|right|left|q45|q315|top|bottom|sheet][&pose=test]: the Ice Wolf Guardian on a plain
+// light background, orthographic. Single views show Mikoy beside the wolf for scale. view=sheet: the 8 views laid out like the
+// owner's reference team/art/ice-wolf-ref.jpg (best at 1344 x 756; each view at the reference's scale: front / back 52 px per
+// metre, sides 39, 3/4 views 46, top / bottom 44). pose=test turns the head and lifts the right front leg (bone check).
+// window.skaWolf = { tris, height, warm, ready } for the shot tools. Loaded with a dynamic import (not in the game bundle path).
+async function wolfViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front";
+  const { createWolf } = await import("./actors/boss/wolf.js");
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
+  buildLight(scene, config.world);
+  applyTheme(resolveTheme("snow"), scene); // the Snow Mountain's lights
+  scene.clearColor = new Color4(0.9, 0.9, 0.9, 1);
+  const PI = Math.PI;
+  // [turn about y, tilt toward the camera, anchor height on the model, screen x, screen y (sheet px), px per metre]
+  const V = {
+    front: [0, 0.14, 0, 170, 352, 52], back: [PI, 0.1, 0, 505, 352, 52],
+    right: [-PI / 2, 0.08, 0, 838, 317, 39], left: [PI / 2, 0.08, 0, 1176, 317, 39],
+    q45: [PI / 4, 0.18, 3.0, 170, 578, 46], q315: [-PI / 4, 0.18, 3.0, 505, 578, 46],
+    top: [0, PI / 2, 2.6, 840, 568, 44], bottom: [0, -PI / 2, 2.6, 1180, 568, 44],
+  };
+  const sheet = view === "sheet";
+  const list = sheet ? Object.keys(V) : [V[view] ? view : "front"];
+  const wolves = [];
+  for (const name of list) {
+    const [turn, tiltX, anchor, sx, sy, ppm] = V[name];
+    const holder = new TransformNode("wolf-view", scene);
+    if (sheet) { holder.position.set(-(sx - 672) / 100, (378 - sy) / 100, 0); holder.scaling.setAll(ppm / 100); }
+    else holder.position.set(1.0, anchor ? 0 : -3.0, 0);
+    const tilt = new TransformNode("wolf-view-tilt", scene);
+    tilt.parent = holder;
+    tilt.rotation.x = tiltX;
+    const spin = new TransformNode("wolf-view-spin", scene);
+    spin.parent = tilt;
+    spin.rotation.y = turn;
+    const w = createWolf(scene);
+    w.root.parent = spin;
+    w.root.position.y = -anchor;
+    wolves.push(w);
+    if (!sheet) { // Mikoy beside the wolf (on the same ground, turned with the yaw views)
+      const mikoy = createMikoy(scene, { pose: "idle" });
+      mikoy.update(1 / 60, 0);
+      const mt = new TransformNode("mikoy-view", scene);
+      mt.position.set(-3.4, anchor ? -anchor : -3.0, 0);
+      mt.rotation.x = tiltX;
+      mt.rotation.y = turn;
+      mikoy.root.parent = mt;
+    }
+  }
+  if (q.get("pose") === "test") for (const w of wolves) { // bone check: head turned to its right, right front leg lifted forward
+    w.bones.Head.rotation = new Vector3(0, 0.6, 0);
+    w.bones.FrontLeg_R_UpperArm.rotation = new Vector3(-1.1, 0, 0);
+    w.bones.FrontLeg_R_Forearm.rotation = new Vector3(1.7, 0, 0);
+    w.bones.FrontLeg_R_Paw.rotation = new Vector3(0.5, 0, 0);
+    w.bones.Tail1.rotation = new Vector3(0, -0.5, 0);
+  }
+  const cam = new UniversalCamera("cam", new Vector3(0, 0, 40), scene);
+  cam.setTarget(new Vector3(0, 0, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.minZ = 0.1;
+  cam.maxZ = 100;
+  const halfH = sheet ? 3.78 : 3.6;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  const warm = await warmShaders(scene, {});
+  const b = wolves[0].bounds;
+  window.skaWolf = { tris: wolves[0].tris, height: b.max[1], length: b.max[2] - b.min[2], width: b.max[0] - b.min[0], warm, linksAfterWarm: (window.__links || []).length, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }
