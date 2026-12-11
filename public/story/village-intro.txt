@@ -9,7 +9,7 @@
 #
 # 2026-12-11: plays when Mikha leaves the forest through the magic gate (Next on the clear screen), before the
 # Snow Village loads. It also plays when the village is started from the Stages panel; Continue and the checkpoint
-# buttons skip it. Pictures: the owner's snow-scene01..04. The dialog lines below are Commander PLACEHOLDERS:
+# buttons skip it. Pictures: the owner's snow-scene01..05 (03 added 2026-12-11). The dialog lines below are Commander PLACEHOLDERS:
 # replace them with your own lines.
 
 # 1: Mikha steps out of the magic gate into the snow
@@ -22,10 +22,18 @@ mikha: Wah, dingin sekali di sini!
 mikha: Ha... ha... HACHIII!
 narrator: Brrr! Angin dingin berhembus kencang.
 
-# 3: footprints across the snowfield
+# 3: alone on a log in the snow, she cries and remembers playing in the snow with Mama and Papa
 [scene snow-scene03]
-narrator: Mikha berjalan menyusuri padang salju yang luas, mencari tempat berteduh.
+narrator: Mikha duduk sendirian di atas batang kayu. Salju turun pelan-pelan.
+mikha: Aku kangen Mama dan Papa...
+narrator: Ia teringat saat mereka bermain salju bersama, membuat boneka salju sambil tertawa.
+mikha: Mama... Papa... apa kalian baik-baik saja di istana Akamin?
 
-# 4: the lights of the village below the mountains
+# 4: footprints across the snowfield
 [scene snow-scene04]
-mikha: Lihat! Ada desa di bawah sana. Ayo ke sana!
+narrator: Mikha menghapus air matanya, lalu bangkit dan berjalan menyusuri padang salju yang luas.
+mikha: Aku tidak boleh menyerah. Tunggu aku, Mama, Papa! Aku pasti menyelamatkan kalian!
+
+# 5: the lights of the village below the mountains
+[scene snow-scene05]
+mikha: Lihat! Ada desa di bawah sana. Mungkin mereka tahu jalan ke istana Akamin. Ayo ke sana!
