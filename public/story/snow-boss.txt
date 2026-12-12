@@ -8,8 +8,9 @@
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
 
-# ---- Owner's pictures snow_boss01-03 (2026-12-12). Dialog lines are still Commander PLACEHOLDERS for the owner. ----
-# snow_boss04 (owner's idea, picture to come): the ice wolf leaps towards Koy and towers over her, bird's-eye view.
+# ---- Owner's pictures snow_boss01-08 (2026-12-12). Dialog lines are still Commander PLACEHOLDERS for the owner. ----
+# Story (owner): the wolf tests Mikha, calms down and shows the red crystal; Magic Puppupping curses it, and the cursed
+# wolf is the one Mikha fights. Beating it frees Acicot (snow-outro).
 [scene snow_boss01]
 narrator: Di puncak gunung salju, ada sebuah danau beku yang berkilau di bawah bulan.
 mikha: Wah, indah sekali... Ada gerbang batu di seberang danau!
@@ -24,11 +25,37 @@ mikha: Su.. suara apa itu?
 [scene snow_boss03]
 [music snow-boss]
 narrator: Di atas tebing, seekor serigala es yang besar melolong ke arah bulan.
-ice_wolf: Berhenti, anak kecil! Akulah Acicot, penjaga gunung salju ini.
-mikha: Acicot! Aku harus melewati gerbang itu!
-ice_wolf: Hanya yang sabar dan berani yang boleh lewat.
+[wait 2]
+
+[scene snow_boss04]
 [shake]
-narrator: Serigala es itu melompat turun ke tengah danau.
-ice_wolf: Buktikan hatimu, anak kecil! Kalahkan ujianku di atas es ini.
-mikha: Baik! Aku tidak takut! Ayo, Acicot!
+narrator: Serigala es itu melompat turun dan menggeram di depan Mikha.
+ice_wolf: Berhenti, anak kecil! Akulah Acicot, penjaga gunung salju ini.
+mikha: Aku tidak mau bertengkar! Aku hanya ingin melewati gerbang itu.
+[wait 1]
+
+[scene snow_boss05]
+narrator: Acicot menatap mata Mikha lama sekali. Lalu geramannya berhenti.
+ice_wolf: Hatimu jujur. Lihat, ini kristal merah, penjaga gerbang batu itu.
+mikha: Cantik sekali! Terima kasih, Acicot!
+[wait 1]
+
+[scene snow_boss06]
+narrator: Tiba-tiba terdengar tawa yang aneh dari langit.
+puppupping: Hihihi! Kristal itu milikku!
+mikha: Siapa kamu?
+puppupping: Akulah Magic Puppupping! Dan serigala ini sekarang akan menjadi pelayanku!
+[wait 1]
+
+[scene snow_boss07]
+[shake]
+narrator: Magic Puppupping menembakkan sihir gelap ke arah Acicot!
+mikha: Acicot! Awas!
+[shake]
+[wait 1]
+
+[scene snow_boss08]
+narrator: Mata Acicot berubah merah. Retakan gelap menjalar di tubuhnya.
+puppupping: Hihihi! Serang anak itu, serigalaku!
+mikha: Acicot, sadarlah! Aku akan menolongmu!
 [wait 2]

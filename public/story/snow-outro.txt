@@ -12,8 +12,8 @@
 # ---- Commander PLACEHOLDER lines and pictures (2026-12-12): the owner's key art of Mikha and the friendly wolf (snow_outro01-03) and dialog come later. ----
 # Picture placeholder: snow-scene07. Replace with [scene snow_outro01] etc.
 [scene snow-scene07]
-narrator: Cahaya bulan mencairkan es di tubuh Acicot. Serigala itu duduk dengan tenang.
-ice_wolf: Kamu sabar, pintar, dan berani. Kamu lulus ujianku, Mikha.
+narrator: Cahaya bulan mencairkan sihir gelap di tubuh Acicot. Matanya kembali biru.
+ice_wolf: Mikha... kamu menyelamatkanku dari sihir Magic Puppupping. Terima kasih.
 mikha: Hore! Terima kasih, Acicot! Jadi... kita berteman sekarang?
 ice_wolf: Ya, kita berteman. Pintu batu di seberang danau akan terbuka untukmu.
 ice_wolf: Lanjutkan perjalananmu. Papa dan mamamu menunggumu!

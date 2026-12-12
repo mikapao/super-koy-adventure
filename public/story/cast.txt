@@ -22,3 +22,4 @@ child       = Little Villager | Anak Desa   | #ff8a80
 
 # T128: the Ice Wolf Guardian of the Snow Mountain summit (public/story/snow-boss.txt, snow-outro.txt)
 ice_wolf = Acicot | Raja Serigala Kutub | #8fd8ff
+puppupping = Magic Puppupping | Badut Sihir | #ff5a6e
