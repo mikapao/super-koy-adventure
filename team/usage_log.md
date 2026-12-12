@@ -267,3 +267,5 @@
 | 2026-12-12 | T126 PASS; commit; T127 Coder (Opus) start | 32% | 50% |
 | 2026-12-12 | T127 PASS; commit; T128 Coder (Opus) start | - | - |
 | 2026-12-12 | T127 committed; T128 NOT started (5-hour 82%, T127 alone used ~50%; resets in 2 h) | 82% | 57% |
+| 2026-12-12 | owner feedback: wolf -30%, gallop (T129), camera (into T128); T129 Coder (Opus) start | 0% | 57% |
+| 2026-12-12 | T129 PASS; commit | - | - |

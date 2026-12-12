@@ -18,7 +18,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import { Bone } from "@babylonjs/core/Bones/bone";
-import { buildWolf } from "./wolfModel.js";
+import { buildWolf, WOLF_SCALE } from "./wolfModel.js";
 import { seeThrough } from "../../world/pieces.js";
 import { PIVOTS, CROWN } from "./wolfPose.js";
 
@@ -164,20 +164,21 @@ export function createWolfExtras(scene, wolf) {
   // the forehead crystal: a six-sided bipyramid sitting on the brow
   const seat = [hp[0] + CROWN.at[0], hp[1] + CROWN.at[1], hp[2] + CROWN.at[2]];
   const cr = out();
-  shard(cr, seat, CROWN.axis, 0.2, 0.42, 6, headIdx, 1, [0.62, 0.97, 1.0], 0.55);
+  const S = WOLF_SCALE, CR = 0.2 * S, CL = 0.42 * S; // T129: the extras' sizes follow the wolf's scale
+  shard(cr, seat, CROWN.axis, CR, CL, 6, headIdx, 1, [0.62, 0.97, 1.0], 0.55);
   const crystal = skinned("ice-wolf-crystal", cr.P, cr.C, cr.B);
   // three crack lines: thin dark slivers lying just outside the crystal's faces, zig-zagging from the tip
   const { a: ca, u: cu, w: cw } = basis(CROWN.axis);
   const cracks = [0, 1, 2].map((k) => {
     const o = out(), t0 = (k / 3) * Math.PI * 2 + 0.4, pts = [];
     for (let s = 0; s <= 3; s++) {
-      const along = 0.36 - s * 0.14, rr = 0.2 * 0.93 * (along >= 0 ? 1 - along / 0.42 : 1 + along / 0.231) + 0.014, t = t0 + (s % 2 ? 0.25 : -0.1);
+      const along = (0.36 - s * 0.14) * S, rr = CR * 0.93 * (along >= 0 ? 1 - along / CL : 1 + along / (CL * 0.55)) + 0.014 * S, t = t0 + (s % 2 ? 0.25 : -0.1);
       pts.push([seat[0] + ca[0] * along + (cu[0] * Math.cos(t) + cw[0] * Math.sin(t)) * rr, seat[1] + ca[1] * along + (cu[1] * Math.cos(t) + cw[1] * Math.sin(t)) * rr, seat[2] + ca[2] * along + (cu[2] * Math.cos(t) + cw[2] * Math.sin(t)) * rr]);
     }
     for (let s = 0; s + 1 < pts.length; s++) { // a thin strip lying on the crystal's surface along each crack step (facing out)
       const p = pts[s], q = pts[s + 1], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
       const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], rad = [mid[0] - seat[0], mid[1] - seat[1], mid[2] - seat[2]];
-      let t = [d[1] * rad[2] - d[2] * rad[1], d[2] * rad[0] - d[0] * rad[2], d[0] * rad[1] - d[1] * rad[0]]; const tl = Math.hypot(...t) || 1; t = t.map((v) => (v / tl) * 0.022);
+      let t = [d[1] * rad[2] - d[2] * rad[1], d[2] * rad[0] - d[0] * rad[2], d[0] * rad[1] - d[1] * rad[0]]; const tl = Math.hypot(...t) || 1; t = t.map((v) => (v / tl) * 0.022 * S);
       const p0 = [p[0] - t[0], p[1] - t[1], p[2] - t[2]], p1 = [p[0] + t[0], p[1] + t[1], p[2] + t[2]], q0 = [q[0] - t[0], q[1] - t[1], q[2] - t[2]], q1 = [q[0] + t[0], q[1] + t[1], q[2] + t[2]];
       face(o, p0, q0, q1, [0.06, 0.18, 0.4], headIdx, seat); face(o, p0, q1, p1, [0.06, 0.18, 0.4], headIdx, seat);
     }
@@ -194,14 +195,14 @@ export function createWolfExtras(scene, wolf) {
     const c = [(P[o] + P[o + 3] + P[o + 6]) / 3, (P[o + 1] + P[o + 4] + P[o + 7]) / 3, (P[o + 2] + P[o + 5] + P[o + 8]) / 3];
     const e1 = [P[o + 3] - P[o], P[o + 4] - P[o + 1], P[o + 5] - P[o + 2]], e2 = [P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]];
     const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], nl = Math.hypot(...n) || 1;
-    if (n[1] / nl < -0.15 || c[1] < 2.2) continue; // the top and the sides only, nothing under the belly or on the lower legs
-    if (seats.some((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < 0.42)) continue;
-    if (boneIdx.get(b) === "Head" && c[2] > 3.25) continue; // keep the snout and the eyes clear
+    if (n[1] / nl < -0.15 || c[1] < 2.2 * S) continue; // the top and the sides only, nothing under the belly or on the lower legs
+    if (seats.some((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < 0.42 * S)) continue;
+    if (boneIdx.get(b) === "Head" && c[2] > 3.25 * S) continue; // keep the snout and the eyes clear
     seats.push(c);
     const ax = [n[0] / nl + 0.15 * (hsh(f, 1) - 0.5), n[1] / nl + 0.35, n[2] / nl - 0.25]; // leaning up and back a little, like the mane tiers
-    const len = 0.38 + 0.4 * hsh(f, 2), rgb = CRYSTAL_RGB[f % CRYSTAL_RGB.length];
+    const len = (0.38 + 0.4 * hsh(f, 2)) * S, rgb = CRYSTAL_RGB[f % CRYSTAL_RGB.length];
     const start = ar.P.length;
-    shard(ar, c, ax, 0.13 + 0.1 * hsh(f, 5), len, 4, b, 0.85, rgb, 0.4);
+    shard(ar, c, ax, (0.13 + 0.1 * hsh(f, 5)) * S, len, 4, b, 0.85, rgb, 0.4);
     ar.groups = ar.groups || [];
     ar.groups.push({ v0: start / 3, v1: ar.P.length / 3, seat: c, at: 0.08 + 0.84 * hsh(f, 9) }); // `at`: melt progress at which this shard is half gone
   }

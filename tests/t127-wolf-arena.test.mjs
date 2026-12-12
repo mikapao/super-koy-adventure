@@ -191,7 +191,7 @@ test("wolfPose: in every state and moment the wolf stands on the ice (lowest ver
     const pose = WP.wolfPose({ state: st, t, time, look: 0.4 });
     const lo = lowestVertex(pose);
     assert.ok(lo > -0.16, `${st} t=${t} time=${time}: ${lo.toFixed(2)} under the ice`);
-    assert.ok(lo < (st === "charge" ? 0.4 : 0.12), `${st} t=${t} time=${time}: floating ${lo.toFixed(2)}`);
+    assert.ok(lo < (st === "charge" ? 0.4 * 0.7 : 0.12), `${st} t=${t} time=${time}: floating ${lo.toFixed(2)}`); // T129: the leap 0.7x (smaller wolf)
   }
 });
 
@@ -199,18 +199,88 @@ test("wolfPose: the poses read as asked (crouch low in front, sit low behind, br
   const P = (state, extra = {}) => WP.wolfPose({ state, t: 1, time: 0.3, ...extra });
   const y = (p, b, l = [0, 0, 0]) => WP.wolfPoint(p, b, l)[1] + WP.groundOffset(p);
   const stand = P("idle"), crouch = P("crouch"), sit = P("dizzy"), breath = P("breath"), windup = P("breathWindup");
-  assert.ok(y(crouch, "Spine2") < y(stand, "Spine2") - 0.2, "crouch: chest low");
+  const S = 0.7; // T129: the wolf is 0.7x its T124 size (heights below are the T127 ones times S)
+  assert.ok(y(crouch, "Spine2") < y(stand, "Spine2") - 0.2 * S, "crouch: chest low");
   assert.ok(crouch.bones.Ear_L.x < -0.3 && crouch.bones.Ear_R.x < -0.3, "crouch: ears back");
-  assert.ok(y(sit, "Pelvis") < y(stand, "Pelvis") - 1.2, "sit: hips down");
-  assert.ok(y(sit, "Head") > 3, "sit: head up");
+  assert.ok(y(sit, "Pelvis") < y(stand, "Pelvis") - 1.2 * S, "sit: hips down");
+  assert.ok(y(sit, "Head") > 3 * S, "sit: head up");
   assert.ok(breath.bones.Jaw.x > 0.4, "breath: jaw open");
-  assert.ok(WP.wolfPoint(windup, "Head", [0, 0, 1])[2] < WP.wolfPoint(breath, "Head", [0, 0, 1])[2] - 0.5, "windup head back, breath head forward");
+  assert.ok(WP.wolfPoint(windup, "Head", [0, 0, 1])[2] < WP.wolfPoint(breath, "Head", [0, 0, 1])[2] - 0.5 * S, "windup head back, breath head forward");
   const look = P("watch", { look: 0.6 });
   assert.ok(look.bones.Head.y + look.bones.Neck.y > 0.5, "watch: the head turns toward her");
   const w0 = P("defeated", { time: 0 }).bones.Tail1.y, w1 = P("defeated", { time: 0.17 }).bones.Tail1.y;
   assert.ok(Math.abs(w1 - w0) > 0.3, "defeated: tail wag");
   const c0 = P("charge", { time: 0 }), c1 = P("charge", { time: 0.1 });
   assert.ok(Math.abs(c0.bones.FrontLeg_L_UpperArm.x - c1.bones.FrontLeg_L_UpperArm.x) > 0.5, "charge: the legs gallop");
+});
+
+// ---- T129: the gallop and the 0.7x size ----
+test("T129 gallop: rotary footfalls (hind L, hind R, front R, front L, then a flight), paws flat on the ice moving back at the charge speed (no skating)", () => {
+  const G = WP.GALLOP, rate = G.rate, N = 240, h = 1e-4;
+  assert.ok(rate >= 2 && rate <= 2.5, "2-2.5 strides a second");
+  assert.equal(G.speed, WOLF.chargeSpeed);
+  const soles = { HindLeg_L: "HindLeg_L_Paw", HindLeg_R: "HindLeg_R_Paw", FrontLeg_R: "FrontLeg_R_Paw", FrontLeg_L: "FrontLeg_L_Paw" };
+  const sole = (pose, n) => { const c = WP.CONTACTS.find((k) => k[0] === soles[n]); const p = WP.wolfPoint(pose, c[0], c[1]); return [p[1] + WP.groundOffset(pose), p[2]]; };
+  const down = {}, flight = [];
+  for (const n of Object.keys(soles)) down[n] = [];
+  for (let i = 0; i < N; i++) {
+    const time = i / N / rate, a = WP.gallop(WP.emptyPose(), time), b = WP.gallop(WP.emptyPose(), time + h);
+    let any = false;
+    for (const n of Object.keys(soles)) {
+      const [y, z] = sole(a, n), [, z2] = sole(b, n);
+      const on = y < 0.02;
+      down[n].push(on);
+      any ||= on;
+      assert.ok(y > -0.03, `${n} at ${i}: sole ${y.toFixed(3)} under the ice`);
+      if (on) { // planted: moving back under the body at the charge speed (the root moves forward at it)
+        const u = (i / N - G.feet[n].land + 1) % 1;
+        if (u > 0.02 && u < G.feet[n].duty - 0.02) assert.ok(Math.abs((z2 - z) / h + WOLF.chargeSpeed) < 0.3, `${n} at ${i}: skates ${((z2 - z) / h).toFixed(2)} m/s`);
+      }
+    }
+    if (!any) flight.push(i / N);
+  }
+  // the order the paws land in, starting from hind L
+  const lands = Object.keys(soles).map((n) => [n, down[n].findIndex((on, i) => on && !down[n][(i + N - 1) % N]) / N]).sort((x, y) => x[1] - y[1]);
+  const order = lands.map((x) => x[0]), k = order.indexOf("HindLeg_L"); // the stride is a loop: read it from hind L on
+  assert.deepEqual(order.slice(k).concat(order.slice(0, k)), ["HindLeg_L", "HindLeg_R", "FrontLeg_R", "FrontLeg_L"]);
+  assert.ok(flight.length >= N * 0.15 && flight.length <= N * 0.4, `a short flight phase: ${(flight.length / N).toFixed(2)} of the stride`);
+  assert.ok(flight.every((f) => f > 0.6), "the flight comes after the front paws (gathered)");
+  // the spine flexes with the stride, the head is steadier than the body
+  const pitch = (p, n) => { let a = p.tilt; for (let b = n; b; b = WP.PARENT[b]) a += p.bones[b].x; return a; };
+  const range = (f) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < 48; i++) { const v = f(WP.gallop(WP.emptyPose(), i / 48 / rate)); lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; };
+  assert.ok(range((p) => p.bones.Spine1.x) > 0.15, "the spine flexes and extends");
+  assert.ok(range((p) => pitch(p, "Head")) < range((p) => pitch(p, "Spine2")), "the head pitches less than the chest");
+  const ear = WP.gallop(WP.emptyPose(), 0.1).bones;
+  assert.ok(ear.Ear_L.x < -0.5 && ear.Ear_R.x < -0.5 && ear.Tail1.x > 0.4, "ears back, tail streaming");
+});
+
+test("T129 size: the wolf is 0.7x (ears 4.2 m), the rule sizes follow it, the crystal target sits on the forehead crystal in the dizzy sit", () => {
+  assert.ok(Math.abs(Math.max(...Array.from({ length: MODEL.positions.length / 3 }, (_, i) => MODEL.positions[i * 3 + 1])) - 4.2) < 0.03);
+  assert.ok(Math.abs(WOLF.laneWidth - 2.6 * 0.7) < 1e-9 && Math.abs(WOLF.noseReach - 2.0 * 0.7) < 1e-9 && Math.abs(WOLF.wolfBeamRadius - 1.6 * 0.7) < 1e-9);
+  for (let time = 0; time < 6; time += 0.1) {
+    const p = WP.wolfPose({ state: "dizzy", t: time, time }), c = WP.wolfPoint(p, "Head", WP.CROWN.at), y = c[1] + WP.groundOffset(p);
+    assert.ok(Math.hypot(c[0], c[2] - WOLF.crystalAhead) <= WOLF.crystalRadius, `crown ${c[0].toFixed(2)}, ${c[2].toFixed(2)} off the target`);
+    assert.ok(y >= WOLF.crystalY && y <= WOLF.crystalY + WOLF.crystalHeight, `crown at ${y.toFixed(2)} m`);
+  }
+  // and in a real fight: the dizzy wolf's target follows its heading
+  const b = createWolfBoss(layout.def);
+  b.wolf.heading = 1.1; b.phase = "matador"; b.wolf.state = "dizzy";
+  updateWolfBoss(b, 0.016, { x: 1e3, y: lake.y, z: 1e3 }, 0.35);
+  if (b.wolf.state === "dizzy") assert.ok(Math.abs(Math.hypot(b.crystalTarget.x - b.wolf.x, b.crystalTarget.z - b.wolf.z) - WOLF.crystalAhead) < 1e-6);
+});
+
+test("T129: a slide's recover stands up from the slide (no sit in between), the poser's root height never jumps", () => {
+  const poser = WP.createWolfPoser();
+  let time = 0, prev = null, worst = 0;
+  for (const [st, d] of [["crouch", 0.5], ["charge", 0.9], ["slide", 0.8], ["recover", 1.0], ["watch", 0.4]]) for (let i = 0; i < d * 60; i++) {
+    time += 1 / 60;
+    const g = WP.groundOffset(poser.step(1 / 60, st, 0, time));
+    if (prev !== null && st !== "charge") worst = Math.max(worst, Math.abs(g - prev));
+    prev = g;
+  }
+  assert.ok(worst < 0.1, `root height step ${worst.toFixed(3)} m in one frame`);
+  const r = WP.wolfPose({ state: "recover", t: 0, prev: "slide" }), sl = WP.wolfPose({ state: "slide", t: 0.8, time: 0 });
+  assert.ok(Math.abs(r.tilt - sl.tilt) < 1e-9, "recover after a slide starts from the slide pose");
 });
 
 test("wolfPose: the poser crossfades (no jump at a state change), turnToward is rate limited", () => {

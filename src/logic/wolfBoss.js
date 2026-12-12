@@ -21,11 +21,13 @@ export const WOLF = {
   crouch: 1.3,            // s of crouch (lane shown)
   crouchLock: 0.5,        // the last s of the crouch: the lane stays fixed
   reaimRadius: 1.2,       // m round the aim point she may move in during the first part of the crouch
-  laneWidth: 2.6,         // m, the wolf's body
+  // T129: the wolf is 0.7x its T124 size (ears 4.2 m); every size below that matches its body is 0.7x its T125 value
+  laneWidth: 1.82,        // m, the wolf's body (T125: 2.6)
   chargeSpeed: 14,        // m/s
-  noseReach: 2.0,         // m from the wolf's centre to its nose (where it meets a pillar)
+  noseReach: 1.4,         // m from the wolf's centre to its nose (where it meets a pillar) (T125: 2.0)
   edgeMargin: 1.5,        // m inside the arena edge where a lane ends
-  hitY: 2.0,              // feet below this (m above the ice) can be hit by the charge: a jump (apex 1.6 m) does not dodge it
+  hitY: 2.0,              // feet below this (m above the ice) can be hit by the charge: a jump (apex 1.6 m) does not dodge it (kept at 0.7x:
+                          //   the smaller wolf's back is still 2.8 m high)
   crashTime: 0.6,         // s of crash before dizzy
   dizzy: 6.0,             // s
   slideTime: 0.8,         // s sliding at the edge (no pillar on the lane)
@@ -35,7 +37,7 @@ export const WOLF = {
   // mirrors
   mirrorSteps: 8,
   mirrorRadius: 0.9,      // m, a beam within this of a mirror's centre is redirected
-  wolfBeamRadius: 1.6,    // m, a beam within this of the wolf melts the armour
+  wolfBeamRadius: 1.12,   // m, a beam within this of the wolf melts the armour (T125: 1.6)
   maxBeamSegments: 12,
   meltTime: 4.0,          // s of beam on the wolf in total
   breathEvery: [7.0, 6.0],// s between breaths (rounds 3, 4)
@@ -43,6 +45,13 @@ export const WOLF = {
   breathTime: 0.7,        // s the wolf breathes (after the hit check)
   breathRadius: 2.0,      // m
   breathHitY: 1.0,        // feet below this are hit by the breath
+  // shot targets (T129: 0.7x; the crystal sits where the forehead crystal is in the dizzy sit, wolfPose.js CROWN)
+  bodyRadius: 1.26,       // m (T125: 1.8)
+  bodyHeight: 2.1,        // m (T125: 3.0)
+  crystalAhead: 0.7,      // m in front of the wolf's centre (T125: noseReach * 0.8 = 1.6)
+  crystalY: 2.75,         // m over the ice: the bottom of the crystal target (T125: 2.6 with a 6 m wolf)
+  crystalRadius: 0.49,    // m (T125: 0.7)
+  crystalHeight: 0.63,    // m (T125: 0.9)
 };
 
 const MAX_DT = 0.1; // a long frame is cut to this (s)
@@ -93,8 +102,8 @@ export function createWolfBoss(def, rng = Math.random) {
     beam: { points: [], hitsWolf: false, used: [], blockedBy: null },
     breath: { active: false, x: 0, z: 0, r: WOLF.breathRadius, warn: 0 },
     // Shot targets: created once, identity kept for the whole fight.
-    bodyTarget: { wolf: "body", x: def.wolfHome.x, y: g, z: def.wolfHome.z, radius: 1.8, height: 3.0, alive: false },
-    crystalTarget: { wolf: "crystal", x: def.wolfHome.x, y: g + 2.6, z: def.wolfHome.z, radius: 0.7, height: 0.9, alive: false },
+    bodyTarget: { wolf: "body", x: def.wolfHome.x, y: g, z: def.wolfHome.z, radius: WOLF.bodyRadius, height: WOLF.bodyHeight, alive: false },
+    crystalTarget: { wolf: "crystal", x: def.wolfHome.x, y: g + WOLF.crystalY, z: def.wolfHome.z, radius: WOLF.crystalRadius, height: WOLF.crystalHeight, alive: false },
     targets: [],
   };
   b.targets = [b.bodyTarget, b.crystalTarget, ...b.mirrorSets[0].map((m) => m.target), ...b.mirrorSets[1].map((m) => m.target)];
@@ -106,8 +115,8 @@ export function createWolfBoss(def, rng = Math.random) {
 function syncTargets(b) {
   const w = b.wolf, fighting = b.phase === "matador" || b.phase === "mirrors";
   b.bodyTarget.x = w.x; b.bodyTarget.z = w.z;
-  b.crystalTarget.x = w.x + Math.sin(w.heading) * WOLF.noseReach * 0.8;
-  b.crystalTarget.z = w.z + Math.cos(w.heading) * WOLF.noseReach * 0.8;
+  b.crystalTarget.x = w.x + Math.sin(w.heading) * WOLF.crystalAhead;
+  b.crystalTarget.z = w.z + Math.cos(w.heading) * WOLF.crystalAhead;
   b.crystalTarget.alive = fighting && w.state === "dizzy";
   b.bodyTarget.alive = fighting && w.state !== "dizzy";
   for (const set of b.mirrorSets) for (const m of set) m.target.alive = b.phase === "mirrors" && b.mirrors === set;

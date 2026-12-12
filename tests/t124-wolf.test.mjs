@@ -3,10 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildWolf, WOLF_COLORS, WOLF_HEIGHT, WOLF_JITTER } from "../src/actors/boss/wolfModel.js";
+import { buildWolf, WOLF_COLORS, WOLF_HEIGHT, WOLF_JITTER, WOLF_SCALE } from "../src/actors/boss/wolfModel.js";
 import { buildWolfGlb } from "../scripts/boss/export-wolf-glb.mjs";
 
 const model = buildWolf();
+const S = WOLF_SCALE; // T129: the wolf is 0.7x its T124 size; the size ranges below are the T124 ones times S
 const N = model.tris;
 const vert = (i) => [model.positions[i * 3], model.positions[i * 3 + 1], model.positions[i * 3 + 2]];
 const face = (f) => [vert(f * 3), vert(f * 3 + 1), vert(f * 3 + 2)];
@@ -38,20 +39,21 @@ test("triangle budget: 1,080 to 1,320 in total (eyes included), flat non-indexed
   for (const x of model.positions) assert.ok(Number.isFinite(x));
 });
 
-test("size: ear tips 5.7-6.3 m (WOLF_HEIGHT), nose to tail tip 7.0-8.0 m, shoulder 4.2-4.8 m", () => {
+test("size (T129: 0.7x T124): ear tips 4.0-4.4 m (WOLF_HEIGHT), nose to tail tip 4.9-5.6 m, shoulder 2.94-3.36 m", () => {
+  assert.equal(S, 0.7);
   const maxY = Math.max(...allVerts.map((v) => v[1]));
-  assert.ok(maxY >= 5.7 && maxY <= 6.3, "height " + maxY);
+  assert.ok(maxY >= 5.7 * S && maxY <= 6.3 * S, "height " + maxY);
   assert.ok(Math.abs(maxY - WOLF_HEIGHT) < 0.05, "WOLF_HEIGHT " + WOLF_HEIGHT + " vs " + maxY);
   const top = allVerts.map((v, i) => [v, boneName(i)]).filter(([v]) => v[1] > maxY - 0.01);
   assert.ok(top.every(([, b]) => b.startsWith("Ear_")), "the highest points are the ear tips");
   const zs = allVerts.map((v) => v[2]);
   const length = Math.max(...zs) - Math.min(...zs);
-  assert.ok(length >= 7.0 && length <= 8.0, "length " + length);
+  assert.ok(length >= 7.0 * S && length <= 8.0 * S, "length " + length);
   // shoulder: the top of the body over the front legs (withers + mane over the shoulders), head and neck left out
   const fz = (model.bounds.paws.FrontLeg_R_Paw.min[2] + model.bounds.paws.FrontLeg_R_Paw.max[2]) / 2;
-  const sh = allVerts.filter((v, i) => Math.abs(v[2] - fz) < 1.2 && !/Head|Ear|Jaw|Neck/.test(boneName(i))).map((v) => v[1]);
+  const sh = allVerts.filter((v, i) => Math.abs(v[2] - fz) < 1.2 * S && !/Head|Ear|Jaw|Neck/.test(boneName(i))).map((v) => v[1]);
   const shoulder = Math.max(...sh);
-  assert.ok(shoulder >= 4.2 && shoulder <= 4.8, "shoulder " + shoulder);
+  assert.ok(shoulder >= 4.2 * S && shoulder <= 4.8 * S, "shoulder " + shoulder);
 });
 
 test("paws on the ground, root centred between the four paws, facing +Z (the nose is the front-most point)", () => {
@@ -67,7 +69,7 @@ test("paws on the ground, root centred between the four paws, facing +Z (the nos
   assert.ok(paws.FrontLeg_R_Paw.min[0] > 0 && paws.FrontLeg_L_Paw.max[0] < 0, "*_R on +x, *_L on -x");
   const maxZ = Math.max(...allVerts.map((v) => v[2]));
   const front = allVerts.map((v, i) => [v, i]).filter(([v]) => v[2] > maxZ - 0.01);
-  assert.ok(front.every(([v, i]) => boneName(i) === "Head" && Math.abs(v[0]) < 0.05 && v[1] > 4), "the nose tip (Head bone, on the centre line) is the front-most point");
+  assert.ok(front.every(([v, i]) => boneName(i) === "Head" && Math.abs(v[0]) < 0.05 && v[1] > 4 * S), "the nose tip (Head bone, on the centre line) is the front-most point");
   assert.ok(front.some(([, i]) => model.keys[Math.floor(i / 3)] === "deep"), "the nose tip is the dark nose colour");
   const minZ = Math.min(...allVerts.map((v) => v[2]));
   assert.ok(allVerts.some((v, i) => v[2] < minZ + 0.01 && boneName(i) === "Tail3"), "the tail tip is the rear-most point");
@@ -182,9 +184,9 @@ test("skeleton: every named bone with the right parent; every vertex rigidly bou
   // the parts sit at their bones: paw vertices low, ear vertices high, tail vertices behind
   for (let i = 0; i < N * 3; i++) {
     const n = boneName(i), v = vert(i);
-    if (n.endsWith("_Paw") && n.startsWith("Front")) assert.ok(v[1] < 0.8, n + " vertex at " + v[1]);
-    if (n.startsWith("Ear_")) assert.ok(v[1] > 4.7 && Math.sign(v[0]) === (n.endsWith("R") ? 1 : -1), n + " vertex at " + v);
-    if (n.startsWith("Tail")) assert.ok(v[2] < -1.4, n + " vertex at z " + v[2]);
+    if (n.endsWith("_Paw") && n.startsWith("Front")) assert.ok(v[1] < 0.8 * S, n + " vertex at " + v[1]);
+    if (n.startsWith("Ear_")) assert.ok(v[1] > 4.7 * S && Math.sign(v[0]) === (n.endsWith("R") ? 1 : -1), n + " vertex at " + v);
+    if (n.startsWith("Tail")) assert.ok(v[2] < -1.4 * S, n + " vertex at z " + v[2]);
   }
   // the eyes ride on the head
   for (let i = model.eyeStart * 3; i < N * 3; i++) assert.equal(boneName(i), "Head");

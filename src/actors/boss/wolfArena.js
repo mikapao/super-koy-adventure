@@ -34,6 +34,14 @@ import { seeThrough } from "../../world/pieces.js";
 import { createDizzyStars } from "./arena.js";
 import { createWolfExtras } from "./wolf.js";
 import { createWolfPoser, groundOffset, wolfPoint, CROWN, turnToward } from "./wolfPose.js";
+import { WOLF_SCALE } from "./wolfModel.js";
+
+// T129: the wolf is 0.7x its T124 size; points on the wolf (local to its bones, metres at the T124 size) are scaled with it
+const WS = WOLF_SCALE;
+const wl = (v) => v.map((x) => x * WS);
+const WOLF_PT = { mouth: wl([0, -0.3, 1.6]), bar: wl([0, 1.9, 0]), stars: wl([0, 1.15, 0.2]), armour: wl([0, 0.6, 0]) };
+const WOLF_CHEST = 3.0 * WS; // m over the ice where the moonbeam meets the wolf
+const WOLF_TOP = 3.0 * WS, WOLF_SIT_TOP = 4.5 * WS; // sparkle heights over the wolf (pop-in, the friendly sit)
 
 export const ARENA_VIEW = {
   pillarH: 4.2, beamY: 1.35, beamD: 0.17, laneLift: 0.035, chevron: 2.2, flash: 0.14, mirrorTurn: 9, regrow: 0.7, popIn: 0.4,
@@ -351,7 +359,7 @@ export function createWolfArena(scene, layout, opts = {}) {
       let st = phase === "idle" ? "idle" : phase === "defeated" ? "defeated" : phase === "pause" ? (w.t < 1.2 ? "recover" : "idle") : w.state;
       if (phase === "mirrors" && st === "armoured" && b.melt <= 0) st = "armoured";
       if (!yawInit) { yaw = w.heading; yawInit = true; }
-      if (lastX !== null && Math.hypot(w.x - lastX, w.z - lastZ) > 3) { if (sparkles) { sparkles.burst(lastX, g0 + 3, lastZ, 12); sparkles.burst(w.x, g0 + 3, w.z, 16); } pop = 0; yaw = w.heading; } // a new spot (the mirror rounds): it pops over
+      if (lastX !== null && Math.hypot(w.x - lastX, w.z - lastZ) > 3) { if (sparkles) { sparkles.burst(lastX, g0 + WOLF_TOP, lastZ, 12); sparkles.burst(w.x, g0 + WOLF_TOP, w.z, 16); } pop = 0; yaw = w.heading; } // a new spot (the mirror rounds): it pops over
       lastX = w.x; lastZ = w.z;
       const fast = st === "charge" || st === "slide" || st === "crash";
       yaw = fast ? w.heading : turnToward(yaw, w.heading, dt, 3.5);
@@ -376,17 +384,17 @@ export function createWolfArena(scene, layout, opts = {}) {
       extras.setCracks(phase === "matador" ? b.crystalHits : 0);
       // the armour: on in the mirror rounds, melting with the beam time; a burst of shards when it is gone
       const armour = phase === "mirrors" ? b.melt / WOLF.meltTime : null;
-      if (prev.phase === "mirrors" && phase !== "mirrors") { poseWorld("Spine2", [0, 0.6, 0], P3); burstShards(P3.x, P3.y, P3.z, 14, 4, 5, 0.9); if (sparkles) sparkles.burst(P3.x, P3.y, P3.z, 18); }
+      if (prev.phase === "mirrors" && phase !== "mirrors") { poseWorld("Spine2", WOLF_PT.armour, P3); burstShards(P3.x, P3.y, P3.z, 14, 4, 5, 0.9); if (sparkles) sparkles.burst(P3.x, P3.y, P3.z, 18); }
       extras.setArmour(armour);
       bodyFlash = Math.max(0, bodyFlash - dt); crystalFlash = Math.max(0, crystalFlash - dt);
       for (const m of wolf.meshes) m.renderOverlay = bodyFlash > 0;
       extras.armour.renderOverlay = bodyFlash > 0;
       extras.crystal.renderOverlay = crystalFlash > 0;
       // dizzy stars over the head
-      poseWorld("Head", [0, 1.15, 0.2], P3);
+      poseWorld("Head", WOLF_PT.stars, P3);
       stars.update(dt, st === "dizzy" || (st === "crash" && w.t > 0.4), P3);
       // the happy end: sparkles now and then
-      if (phase === "defeated" && Math.floor(time * 2) !== Math.floor((time - dt) * 2) && sparkles) sparkles.burst(w.x, g0 + 4.5, w.z, 5);
+      if (phase === "defeated" && Math.floor(time * 2) !== Math.floor((time - dt) * 2) && sparkles) sparkles.burst(w.x, g0 + WOLF_SIT_TOP, w.z, 5);
       void fighting;
     }
     // --- the beam ---
@@ -397,7 +405,7 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (sg.isEnabled() !== on) sg.setEnabled(on);
       if (!on) continue;
       const last = i === pts.length - 2 && beam.hitsWolf;
-      const ya = g0 + ARENA_VIEW.beamY, yc = last ? g0 + 3.0 : g0 + ARENA_VIEW.beamY;
+      const ya = g0 + ARENA_VIEW.beamY, yc = last ? g0 + WOLF_CHEST : g0 + ARENA_VIEW.beamY;
       const dx = c.x - a.x, dz = c.z - a.z, dy = yc - ya, len = Math.hypot(dx, dy, dz) || 0.01;
       sg.position.set((a.x + c.x) / 2, (ya + yc) / 2, (a.z + c.z) / 2);
       sg.rotation.set(Math.acos(Math.max(-1, Math.min(1, dy / len))), Math.atan2(dx, dz), 0);
@@ -408,10 +416,10 @@ export function createWolfArena(scene, layout, opts = {}) {
     if (spark.isEnabled() !== sparkOn) spark.setEnabled(sparkOn);
     if (sparkOn) {
       const k = beam.hitsWolf ? 1 + 0.35 * Math.sin(time * 18) : 0.55 + 0.1 * Math.sin(time * 9);
-      spark.position.set(end.x, g0 + (beam.hitsWolf ? 3.0 : ARENA_VIEW.beamY), end.z);
+      spark.position.set(end.x, g0 + (beam.hitsWolf ? WOLF_CHEST : ARENA_VIEW.beamY), end.z);
       spark.scaling.setAll(k);
       spark.rotation.y = time * 3;
-      if (beam.hitsWolf && sparkles && Math.floor(time * 5) !== Math.floor((time - dt) * 5)) sparkles.burst(end.x, g0 + 3.0, end.z, 3);
+      if (beam.hitsWolf && sparkles && Math.floor(time * 5) !== Math.floor((time - dt) * 5)) sparkles.burst(end.x, g0 + WOLF_CHEST, end.z, 3);
     }
     // --- the frost breath ---
     const br = b.breath, zoneOn = br.active && phase === "mirrors";
@@ -426,7 +434,7 @@ export function createWolfArena(scene, layout, opts = {}) {
     const breathing = zoneOn && w.state === "breath" && wolf;
     if (cone.isEnabled() !== breathing) cone.setEnabled(breathing);
     if (breathing) { // from the mouth to the zone
-      poseWorld("Head", [0, -0.3, 1.6], P3);
+      poseWorld("Head", WOLF_PT.mouth, P3);
       const dx = br.x - P3.x, dy = g0 + 0.3 - P3.y, dz = br.z - P3.z, len = Math.hypot(dx, dy, dz) || 0.01, k = smooth(w.t / 0.2) * (1 - smooth((w.t - WOLF.breathTime + 0.2) / 0.2));
       coneNode.position.set(P3.x, P3.y, P3.z);
       coneNode.rotation.set(Math.acos(Math.max(-1, Math.min(1, dy / len))), Math.atan2(dx, dz), 0);
@@ -448,7 +456,7 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (shown) return;
       shown = true; finished = false; pop = 0;
       root.setEnabled(true); showWolf(true);
-      if (sparkles) { sparkles.burst(def.wolfHome.x, g0 + 3, def.wolfHome.z, 16); sparkles.burst(def.moon.x, g0 + 1.5, def.moon.z, 8); }
+      if (sparkles) { sparkles.burst(def.wolfHome.x, g0 + WOLF_TOP, def.wolfHome.z, 16); sparkles.burst(def.moon.x, g0 + 1.5, def.moon.z, 8); }
     },
     /** Hide / show everything (a caller may hide the arena while Mikha is far away). */
     setVisible(on) { root.setEnabled(!!on && (shown || finished)); },
@@ -467,9 +475,9 @@ export function createWolfArena(scene, layout, opts = {}) {
     /** World point of the forehead crystal now (for the shot aim / the crystal target, T128). */
     crownPoint(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", CROWN.at, out) : out; },
     /** World point of the mouth now (the breath cone starts here). */
-    mouthPoint(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", [0, -0.3, 1.6], out) : out; },
+    mouthPoint(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", WOLF_PT.mouth, out) : out; },
     /** Where a progress bar could hang (over the wolf's head). */
-    barAnchor(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", [0, 1.9, 0], out) : out; },
+    barAnchor(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", WOLF_PT.bar, out) : out; },
     /** A white flash: "body" (a shot bounced off the armour / fur), "crystal" (a star hit on the forehead crystal). */
     flash(kind = "body") { if (kind === "crystal") crystalFlash = ARENA_VIEW.flash; else bodyFlash = ARENA_VIEW.flash; },
     counts() {
