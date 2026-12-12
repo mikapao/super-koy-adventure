@@ -8,17 +8,27 @@
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
 
-# ---- Commander PLACEHOLDER lines and pictures (2026-12-12): the owner's pictures (snow_boss01-03) and dialog come later. ----
-# Picture placeholder: snow-scene07 (the elder's thought of the ice wolf). Replace with [scene snow_boss01] etc.
-[scene snow-scene07]
+# ---- Owner's pictures snow_boss01-03 (2026-12-12). Dialog lines are still Commander PLACEHOLDERS for the owner. ----
+# snow_boss04 (owner's idea, picture to come): the ice wolf leaps towards Koy and towers over her, bird's-eye view.
+[scene snow_boss01]
 narrator: Di puncak gunung salju, ada sebuah danau beku yang berkilau di bawah bulan.
-mikha: Wah, indah sekali... Tapi kenapa dingin sekali di sini?
+mikha: Wah, indah sekali... Ada gerbang batu di seberang danau!
+[wait 2]
+
+[scene snow_boss02]
+narrator: Tiba-tiba terdengar lolongan yang panjang dari atas gunung.
 [shake]
-narrator: Tiba-tiba, seekor serigala es yang besar melompat ke tengah danau.
+mikha: Su.. suara apa itu?
+[wait 2]
+
+[scene snow_boss03]
 [music snow-boss]
+narrator: Di atas tebing, seekor serigala es yang besar melolong ke arah bulan.
 ice_wolf: Berhenti, anak kecil! Akulah Acicot, penjaga gunung salju ini.
-mikha: Acicot! Aku mencarimu! Aku harus menyelamatkan papa dan mamaku!
-ice_wolf: Banyak yang datang ke sini. Hanya yang sabar dan berani yang boleh lewat.
+mikha: Acicot! Aku harus melewati gerbang itu!
+ice_wolf: Hanya yang sabar dan berani yang boleh lewat.
+[shake]
+narrator: Serigala es itu melompat turun ke tengah danau.
 ice_wolf: Buktikan hatimu, anak kecil! Kalahkan ujianku di atas es ini.
 mikha: Baik! Aku tidak takut! Ayo, Acicot!
 [wait 2]
