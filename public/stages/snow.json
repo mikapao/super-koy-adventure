@@ -232,17 +232,16 @@
   { "type": "rampUp", "length": 16, "rise": 3.2, "width": 7, "noPatrols": true, "note": "T127 the climb out onto the summit" },
   { "type": "curve", "length": 36, "dir": "right", "waves": 2, "amplitude": 32, "width": 7, "noPatrols": true },
   { "type": "rampUp", "length": 16, "rise": 3.2, "width": 7, "noPatrols": true },
-  { "type": "bend", "dir": "left", "angle": 15.106951, "radius": 18, "width": 7, "noPatrols": true, "note": "T127 ends heading due west (a multiple of 45 degrees: the mirror steps of the fight stay whole steps)" },
+  { "type": "bend", "dir": "left", "angle": 15.106951, "radius": 18, "width": 7, "noPatrols": true, "note": "T127 ends heading due west (a multiple of 45 degrees: the summit lake's frame is snapped to 45 degrees)" },
   { "type": "checkpointPad", "width": 7, "note": "T127 the summit: the Ice Wolf fight restart point" },
   { "type": "wolfLake", "radius": 18, "plateau": 22, "width": 7, "note": "T127 the summit frozen lake (setpieces/wolfLake.js); the stone gate on the goal pad beyond its far side" }
  ],
  "wolfArena": {
-  "note": "T127 the Ice Wolf trial on the summit lake (lake-local metres: x = right of the arrival direction, z = forward to the far side; headings and mirror steps in the same frame). Pillars r 1.2 on a 7 m ring; the T125 mirror layouts turned 45 degrees (heading + 45, every step + 1: the moonstone on the south-west edge, beside the arrival opening).",
+  "note": "T127 the Ice Wolf trial on the summit lake (lake-local metres: x = right of the arrival direction, z = forward to the far side). Pillars r 1.2 on a 7 m ring. T130: the moon-crystal lamps of rounds 3 / 4 (lamps1 / lamps2) replace the mirrors and the moonstone: 15 m out, every 120 / 90 degrees, more than 2 x the 10 m shot reach apart (one walk per lamp), none in the openings.",
   "wolfHome": { "x": 0, "z": 12 },
   "pillars": { "ring": 7, "count": 6, "r": 1.2, "start": 0 },
-  "moon": { "x": -12.02, "z": -12.02, "dir": 45 },
-  "mirrors1": [{ "x": -5.66, "z": -5.66, "step": 1 }, { "x": 1.41, "z": -12.73, "step": 7 }, { "x": -5.66, "z": 5.66, "step": 4 }],
-  "mirrors2": [{ "x": -5.66, "z": -5.66, "step": 1 }, { "x": -12.73, "z": 1.41, "step": 3 }, { "x": -4.24, "z": 9.9, "step": 5 }, { "x": 0, "z": -5.66, "step": 6 }],
+  "lamps1": [{ "x": 9.64, "z": 11.49 }, { "x": -14.77, "z": 2.6 }, { "x": 5.13, "z": -14.1 }],
+  "lamps2": [{ "x": 14.1, "z": 5.13 }, { "x": -5.13, "z": 14.1 }, { "x": -14.1, "z": -5.13 }, { "x": 5.13, "z": -14.1 }],
   "wolfSpot1": { "x": 11.31, "z": -2.83 },
   "wolfSpot2": { "x": 4.24, "z": 9.9 },
   "sky": { "ahead": 240, "up": 105, "r": 26 }

@@ -1,0 +1,670 @@
+{
+ "gfx": "low",
+ "shots": {
+  "round 3: 3 dark lamps round the lake, the armoured wolf": {
+   "file": "c01-round3-0-lit-low.png",
+   "tris": 22939,
+   "draws": 49,
+   "info": {
+    "phase": "lamps",
+    "round": 3,
+    "state": "playing",
+    "done": false,
+    "end": 0,
+    "starting": false,
+    "hearts": 3,
+    "cam": {
+     "yaw": -0.5736023556620107,
+     "offset": 0,
+     "idle": 3.324800000011921
+    },
+    "camYaw": -0.5891047175648777,
+    "lock": "body",
+    "lamps": "000",
+    "melt": 0,
+    "bar": 0.5,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1200.47,
+    "z": -1391.04,
+    "wstate": "armoured",
+    "wt": 3.23,
+    "beamsOn": 0,
+    "litDrawn": 0,
+    "armour": true,
+    "story": false,
+    "interact": false,
+    "fps": 6
+   }
+  },
+  "round 3: one lamp lit, its moonbeam on the wolf": {
+   "file": "c02-round3-1-lit-low.png",
+   "tris": 22649,
+   "draws": 58,
+   "info": {
+    "phase": "lamps",
+    "round": 3,
+    "state": "playing",
+    "done": false,
+    "end": 0,
+    "starting": false,
+    "hearts": 3,
+    "cam": {
+     "yaw": -1.7440131172386786,
+     "offset": 0,
+     "idle": 7.635899999976156
+    },
+    "camYaw": -1.7123868025263405,
+    "lock": null,
+    "lamps": "001",
+    "melt": 0,
+    "bar": 0.5625,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1205.9,
+    "z": -1392,
+    "wstate": "breathWindup",
+    "wt": 0.52,
+    "beamsOn": 1,
+    "litDrawn": 1,
+    "armour": true,
+    "story": false,
+    "interact": false,
+    "fps": 6
+   }
+  },
+  "the frost breath zone while lamps are lit (they stay lit)": {
+   "file": "c03-breath-lit-lamps-low.png",
+   "tris": 19738,
+   "draws": 38,
+   "info": {
+    "phase": "lamps",
+    "round": 3,
+    "state": "playing",
+    "done": false,
+    "end": 0,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": -1.6047420959036418,
+     "offset": 0,
+     "idle": 9.431399999916552
+    },
+    "camYaw": -1.6595556444075985,
+    "lock": null,
+    "lamps": "001",
+    "melt": 0,
+    "bar": 0.5625,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1205.49,
+    "z": -1393.09,
+    "wstate": "armoured",
+    "wt": 0,
+    "beamsOn": 1,
+    "litDrawn": 1,
+    "armour": true,
+    "story": false,
+    "interact": false,
+    "fps": 4
+   }
+  },
+  "round 3: all 3 lamps lit, three beams, the armour melting": {
+   "file": "c04-round3-3-lit-melt-low.png",
+   "tris": 28367,
+   "draws": 89,
+   "info": {
+    "phase": "lamps",
+    "round": 3,
+    "state": "playing",
+    "done": false,
+    "end": 0,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": 1.0459782257976027,
+     "offset": 0,
+     "idle": 28.331199999868907
+    },
+    "camYaw": 1.0383333785546671,
+    "lock": null,
+    "lamps": "111",
+    "melt": 2.84,
+    "bar": 0.7381857142852886,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1219.53,
+    "z": -1387.13,
+    "wstate": "armoured",
+    "wt": 9.63,
+    "beamsOn": 3,
+    "litDrawn": 3,
+    "armour": true,
+    "story": false,
+    "interact": false,
+    "fps": 7
+   }
+  },
+  "round 4: the 4 lamps start dark again, one lit": {
+   "file": "c05-round4-1-lit-low.png",
+   "tris": 22448,
+   "draws": 60,
+   "info": {
+    "phase": "lamps",
+    "round": 4,
+    "state": "playing",
+    "done": false,
+    "end": 0,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": -2.330983922021271,
+     "offset": 0,
+     "idle": 35.6406999999285
+    },
+    "camYaw": -2.257067174067006,
+    "lock": null,
+    "lamps": "1000",
+    "melt": 0,
+    "bar": 0.8,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1215.8,
+    "z": -1384.42,
+    "wstate": "armoured",
+    "wt": 4.56,
+    "beamsOn": 1,
+    "litDrawn": 1,
+    "armour": true,
+    "story": false,
+    "interact": false,
+    "fps": 6
+   }
+  },
+  "round 4: all 4 lamps lit, four beams, the armour melting": {
+   "file": "c06-round4-4-lit-melt-low.png",
+   "tris": 26997,
+   "draws": 88,
+   "info": {
+    "phase": "defeated",
+    "round": 4,
+    "state": "playing",
+    "done": false,
+    "end": 2.25,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": -1.5106827121168154,
+     "offset": 0,
+     "idle": 62.653099999964184
+    },
+    "camYaw": -1.510123414027442,
+    "lock": null,
+    "lamps": "1111",
+    "melt": 3.5,
+    "bar": 1,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1204.18,
+    "z": -1389.71,
+    "wstate": "defeated",
+    "wt": 0,
+    "beamsOn": 0,
+    "litDrawn": 4,
+    "armour": false,
+    "story": false,
+    "interact": false,
+    "fps": 7
+   }
+  },
+  "won: the happy wolf": {
+   "file": "c07-defeated-low.png",
+   "tris": 22393,
+   "draws": 52,
+   "info": {
+    "phase": "defeated",
+    "round": 4,
+    "state": "playing",
+    "done": false,
+    "end": 0.23419999998807906,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": -1.5107069603995398,
+     "offset": 0,
+     "idle": 64.6688999999761
+    },
+    "camYaw": -1.5106850505249352,
+    "lock": null,
+    "lamps": "1111",
+    "melt": 3.5,
+    "bar": 1,
+    "bossMusic": {
+     "active": true,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": []
+    },
+    "busy": false,
+    "x": -1204.18,
+    "z": -1389.71,
+    "wstate": "defeated",
+    "wt": 0,
+    "beamsOn": 0,
+    "litDrawn": 0,
+    "armour": false,
+    "story": false,
+    "interact": false,
+    "fps": 5
+   }
+  },
+  "after the end scenes: at the stone gate": {
+   "file": "c08-gate-low.png",
+   "tris": 18336,
+   "draws": 40,
+   "info": {
+    "phase": "defeated",
+    "round": 4,
+    "state": "playing",
+    "done": true,
+    "end": 0,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": -1.5107069603995398,
+     "offset": 0,
+     "idle": 64.6688999999761
+    },
+    "camYaw": -1.5707963267874108,
+    "lock": null,
+    "lamps": "1111",
+    "melt": 3.5,
+    "bar": 1,
+    "bossMusic": {
+     "active": false,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": true,
+     "tracks": [
+      {
+       "playing": false,
+       "gain": 0.3499999940395355
+      },
+      {
+       "playing": false,
+       "gain": 0.5
+      }
+     ]
+    },
+    "busy": false,
+    "x": -1238.8,
+    "z": -1392.82,
+    "wstate": "defeated",
+    "wt": 0,
+    "beamsOn": 0,
+    "litDrawn": 0,
+    "armour": false,
+    "story": false,
+    "interact": true,
+    "fps": 9
+   }
+  },
+  "the stage clear menu": {
+   "file": "c09-clear-low.png",
+   "tris": 18336,
+   "draws": 40,
+   "info": {
+    "phase": "defeated",
+    "round": 4,
+    "state": "clear",
+    "done": true,
+    "end": 0,
+    "starting": false,
+    "hearts": 2,
+    "cam": {
+     "yaw": -1.5107069603995398,
+     "offset": 0,
+     "idle": 64.6688999999761
+    },
+    "camYaw": -1.570796326794407,
+    "lock": null,
+    "lamps": "1111",
+    "melt": 3.5,
+    "bar": 1,
+    "bossMusic": {
+     "active": false,
+     "paused": false,
+     "sources": 0,
+     "playing": false,
+     "gain": 0
+    },
+    "stageMusic": {
+     "want": false,
+     "tracks": [
+      {
+       "playing": false,
+       "gain": 0
+      },
+      {
+       "playing": false,
+       "gain": 0
+      }
+     ]
+    },
+    "busy": false,
+    "x": -1238.96,
+    "z": -1392.83,
+    "wstate": "defeated",
+    "wt": 0,
+    "beamsOn": 0,
+    "litDrawn": 0,
+    "armour": false,
+    "story": false,
+    "interact": false,
+    "fps": 10
+   }
+  }
+ },
+ "timeline": [
+  {
+   "s": 7.1,
+   "state": "playing",
+   "phase": "idle",
+   "round": 1,
+   "lamps": "",
+   "done": false,
+   "hearts": 3,
+   "story": false,
+   "fps": 4
+  },
+  {
+   "s": 9.6,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 3,
+   "lamps": "000",
+   "done": false,
+   "hearts": 3,
+   "story": false,
+   "fps": 7
+  },
+  {
+   "s": 16.4,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 3,
+   "lamps": "001",
+   "done": false,
+   "hearts": 3,
+   "story": false,
+   "fps": 5
+  },
+  {
+   "s": 24.1,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 3,
+   "lamps": "001",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 4
+  },
+  {
+   "s": 34.8,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 3,
+   "lamps": "011",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 10
+  },
+  {
+   "s": 40.1,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 3,
+   "lamps": "111",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 10
+  },
+  {
+   "s": 44.8,
+   "state": "playing",
+   "phase": "pause",
+   "round": 3,
+   "lamps": "111",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 6
+  },
+  {
+   "s": 46.9,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 4,
+   "lamps": "0000",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 6
+  },
+  {
+   "s": 49.1,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 4,
+   "lamps": "1000",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 9
+  },
+  {
+   "s": 61.1,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 4,
+   "lamps": "1100",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 10
+  },
+  {
+   "s": 69.5,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 4,
+   "lamps": "1110",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 9
+  },
+  {
+   "s": 76.4,
+   "state": "playing",
+   "phase": "lamps",
+   "round": 4,
+   "lamps": "1111",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 9
+  },
+  {
+   "s": 80.3,
+   "state": "playing",
+   "phase": "defeated",
+   "round": 4,
+   "lamps": "1111",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 7
+  },
+  {
+   "s": 83.7,
+   "state": "paused",
+   "phase": "defeated",
+   "round": 4,
+   "lamps": "1111",
+   "done": false,
+   "hearts": 2,
+   "story": false,
+   "fps": 4
+  },
+  {
+   "s": 84.5,
+   "state": "paused",
+   "phase": "defeated",
+   "round": 4,
+   "lamps": "1111",
+   "done": true,
+   "hearts": 2,
+   "story": true,
+   "fps": 4
+  },
+  {
+   "s": 92.4,
+   "state": "playing",
+   "phase": "defeated",
+   "round": 4,
+   "lamps": "1111",
+   "done": true,
+   "hearts": 2,
+   "story": false,
+   "fps": 9
+  },
+  {
+   "s": 105.3,
+   "state": "clear",
+   "phase": "defeated",
+   "round": 4,
+   "lamps": "1111",
+   "done": true,
+   "hearts": 2,
+   "story": false,
+   "fps": 8
+  }
+ ],
+ "breaths": [
+  {
+   "round": 3,
+   "before": "001",
+   "litDrawnBefore": 1,
+   "after": "001",
+   "litDrawnAfter": 1
+  },
+  {
+   "round": 3,
+   "before": "001",
+   "litDrawnBefore": 1,
+   "after": "001",
+   "litDrawnAfter": 1
+  },
+  {
+   "round": 4,
+   "before": "1000",
+   "litDrawnBefore": 1,
+   "after": "1000",
+   "litDrawnAfter": 1
+  },
+  {
+   "round": 4,
+   "before": "1100",
+   "litDrawnBefore": 2,
+   "after": "1100",
+   "litDrawnAfter": 2
+  },
+  {
+   "round": 4,
+   "before": "1110",
+   "litDrawnBefore": 3,
+   "after": "1110",
+   "litDrawnAfter": 3
+  }
+ ],
+ "botShots": 7,
+ "compilesAfterPlay": 0,
+ "logs": [],
+ "realSeconds": 109.263,
+ "progress": {
+  "superKoyAdventure.progress": "{\"unlocked\":[\"forest\",\"candy\"],\"cleared\":[\"snow\"]}"
+ }
+}

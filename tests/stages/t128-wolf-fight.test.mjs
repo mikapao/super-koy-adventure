@@ -1,6 +1,6 @@
 // T128: a full bot run of the Ice Wolf trial on the real snow stage, wired like src/main.js: from the arena checkpoint, through the arrival
 // opening (the trigger), the fight with the real controller, the collision world (stage pieces + the gate + the two lake seals + the arena's
-// pillar / mirror / moonstone colliders, rebuilt when the arena's collider key changes), the keep-in, hearts (logic/health.js) with the
+// pillar / lamp (T130) colliders, rebuilt when the arena's collider key changes), the keep-in, hearts (logic/health.js) with the
 // knock-back, the fight camera (logic/camera.js stepWolfCamera: the stick is camera-relative, as in main.js), then the friendly wolf and the
 // walk to the stone gate. The bot's brain is the T127 demo bot (createWolfDemoBot): it steers the stick toward its goal and its shots hit at
 // once. A second run stands still in the middle of the lake: it loses all hearts, comes back at the checkpoint and the trial starts again at
@@ -42,7 +42,7 @@ async function run(mode, { maxTime = 420 } = {}) {
   const health = createHealth(), ctrl = createController(cfg);
   const cp = stage.checkpoints[stage.checkpoints.length - 1];
   const pos = { x: cp.x, y: cp.y + 0.05, z: cp.z };
-  const fighting = () => ["matador", "mirrors", "pause", "defeated"].includes(b.phase) && !done;
+  const fighting = () => ["matador", "lamps", "pause", "defeated"].includes(b.phase) && !done;
   let done = false, key = "", world = null, knock = { x: 0, z: 0, t: 0 };
   const friend = layout.toWorld({ x: -6.5, z: 12.5 });
   const rebuild = () => {
@@ -54,7 +54,7 @@ async function run(mode, { maxTime = 420 } = {}) {
   };
   rebuild();
   let cam = wolfCameraInit(Math.atan2(lake.x - pos.x, lake.z - pos.z)), camPos = null, camLook = null;
-  const out = { hits: 0, depleted: 0, starts: 0, outside: 0, maxR: 0, maxCamRate: 0, inView: 0, viewSamples: 0, rounds: new Set(), restartRound: null, gate: false, t: 0, fightTime: 0, barMax: 0 };
+  const out = { hits: 0, depleted: 0, starts: 0, outside: 0, maxR: 0, maxCamRate: 0, inView: 0, viewSamples: 0, rounds: new Set(), lit: 0, restartRound: null, gate: false, t: 0, fightTime: 0, barMax: 0 };
   let t = 0, prevYaw = null, fightT0 = 0;
   const target = { x: lake.x, z: lake.z };
   while (t < maxTime) {
@@ -94,7 +94,7 @@ async function run(mode, { maxTime = 420 } = {}) {
     }
     if (pos.y < stage.killY) { out.fell = true; break; }
     // ---- combat (main.js updateCombat / updateWolfFight) ----
-    for (const tg of shots) damageWolfBoss(b, tg);
+    for (const tg of shots) if (damageWolfBoss(b, tg) === "lit") out.lit++;
     if (!done) for (const ev of updateWolfBoss(b, DT, pos, P.radius)) {
       if (ev.type === "hit") {
         const r = hit(health, t);
@@ -128,7 +128,13 @@ async function run(mode, { maxTime = 420 } = {}) {
     }
     // ---- the fight camera (main.js updateWolfCamera) ----
     if (fighting()) {
-      const res = stepWolfCamera(cam, { player: pos, interest: [{ x: b.wolf.x, z: b.wolf.z, w: 1 }] }, DT);
+      const interest = [{ x: b.wolf.x, z: b.wolf.z, w: 1 }];
+      if (b.phase === "lamps") { // T130 (main.js updateWolfCamera): + the nearest unlit lamp
+        let lamp = null, bd = Infinity;
+        for (const l of b.lamps) { if (l.lit) continue; const d = Math.hypot(l.x - pos.x, l.z - pos.z); if (d < bd) { bd = d; lamp = l; } }
+        if (lamp) interest.push({ x: lamp.x, z: lamp.z, w: 0.8 });
+      }
+      const res = stepWolfCamera(cam, { player: pos, interest }, DT);
       cam = res.state;
       if (prevYaw !== null) out.maxCamRate = Math.max(out.maxCamRate, Math.abs(wrap(res.yaw - prevYaw)) / DT);
       prevYaw = res.yaw;
@@ -153,10 +159,11 @@ async function run(mode, { maxTime = 420 } = {}) {
 
 test("the whole trial: the bot plays it from the arena checkpoint to the stone gate (seals, keep-in, camera, hearts)", async () => {
   const r = await run("bot");
-  console.log(`# wolf trial bot: fight ${r.fightTime.toFixed(1)} s game time, at the gate after ${r.t.toFixed(1)} s, hits ${r.hits}, all hearts lost ${r.depleted}x, rounds ${[...r.rounds].join(",")}, max r ${r.maxR.toFixed(2)} m, camera max ${r.maxCamRate.toFixed(2)} rad/s, wolf in view ${(100 * r.inView / Math.max(1, r.viewSamples)).toFixed(0)}% of ${r.viewSamples}`);
+  console.log(`# wolf trial bot: fight ${r.fightTime.toFixed(1)} s game time, at the gate after ${r.t.toFixed(1)} s, hits ${r.hits}, lamps lit ${r.lit}, all hearts lost ${r.depleted}x, rounds ${[...r.rounds].join(",")}, max r ${r.maxR.toFixed(2)} m, camera max ${r.maxCamRate.toFixed(2)} rad/s, wolf in view ${(100 * r.inView / Math.max(1, r.viewSamples)).toFixed(0)}% of ${r.viewSamples}`);
   assert.ok(!r.fell, "never falls");
   assert.equal(r.phase, "defeated");
   assert.deepEqual([...r.rounds].sort(), [1, 2, 3, 4]);
+  assert.equal(r.lit, 7, "T130: 3 + 4 lamps lit, one shot each");
   assert.ok(r.barMax >= 0.999, "the bar fills");
   assert.equal(r.outside, 0, "she stays on the lake during the fight");
   assert.ok(r.maxR <= lake.r, `max r ${r.maxR}`);

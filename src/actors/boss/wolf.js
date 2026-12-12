@@ -100,7 +100,7 @@ export function createWolf(scene) {
 //   crystal  the glowing forehead crystal (a faceted diamond on the Head bone at wolfPose CROWN): the target while it is dizzy. setCrystal(s)
 //            scales it about its seat (0 = gone: shattered; the arena grows it back).
 //   cracks   three dark crack lines across the crystal, shown one more per star hit (setCracks(0..3)).
-//   armour   the frost-crystal shell of the mirror rounds: ~45 shards standing out of the back, shoulders, neck, head and upper legs, each skinned to
+//   armour   the frost-crystal shell of the lamp rounds (T130; T127: mirror rounds): ~45 shards standing out of the back, shoulders, neck, head and upper legs, each skinned to
 //            the bone under it. setArmour(melt 0..1) melts it away (each shard shrinks into its seat at its own moment; all gone at 1).
 const CRYSTAL_RGB = [[0.62, 0.97, 1.0], [0.42, 0.85, 1.0], [0.8, 1.0, 1.0], [0.5, 0.9, 1.0]];
 const ARMOUR_BONES = ["Pelvis", "Spine1", "Spine2", "Neck", "Head", "FrontLeg_L_Clavicle", "FrontLeg_R_Clavicle", "FrontLeg_L_UpperArm", "FrontLeg_R_UpperArm", "HindLeg_L_Thigh", "HindLeg_R_Thigh"];

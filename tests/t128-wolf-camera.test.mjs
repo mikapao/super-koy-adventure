@@ -50,7 +50,7 @@ test("a wolf to the side gets within 15 degrees of the view in about 2 s; a wolf
   assert.ok(Math.abs(close.yaw - 0.3) < 1e-6, `close wolf ignored: ${close.yaw}`);
 });
 
-test("mirror rounds: two interest points (wolf + aimed mirror) -> the camera aims between them, weighted", () => {
+test("lamp rounds (T130): two interest points (wolf + the lamp she is after) -> the camera aims between them, weighted", () => {
   const p = { x: 0, y: 0, z: 0 };
   const r = run(wolfCameraInit(0), { player: p, interest: [{ x: 10, z: 10, w: 1 }, { x: -10, z: 10, w: 1 }] }, 6).r;
   assert.ok(Math.abs(wrap(r.yaw)) < 0.03, `between them: ${r.yaw}`);

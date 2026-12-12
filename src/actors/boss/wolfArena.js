@@ -3,21 +3,20 @@
 // colliders come from setpieces/wolfLake.js. Everything here is built once at stage build (before the shader warm-up) and starts hidden:
 //   * 6 ice pillars (faceted crystal columns): standing, breaking (12 shards fly, then gone), growing back (a rise from the ice);
 //   * the charge lane: a strip on the ice with chevrons pointing the charge direction, pale icy blue -> bright white with the warn level;
-//   * the moonstone (a rock with a glowing crystal) on the edge that sends the beam;
-//   * 7 crystal mirrors (round 3 uses 3, round 4 uses 4): a stone base, a crystal, a gold arrow on the base pointing its step's heading; a quick
-//     smooth turn when its step changes; frosted = white and dull (the soft overlay);
-//   * the moonbeam: 12 glowing segments along the T125 beam polyline, a pulsing spark where it meets the wolf (or the frosted mirror that blocks it);
+//   * T130: 7 moon-crystal lamps (round 3 uses 3, round 4 uses 4; they replace the T127 mirrors and moonstone): a small stone post with a
+//     crystal; unlit = a dark slate crystal, lit = a bright moon-white crystal (its own mesh, switched on), a glow pool on the ice, a pulse;
+//   * the moonbeams: one glowing beam from each lit lamp to the wolf's chest (it shoots out from the lamp when lit), a pulsing spark on the wolf;
 //   * the frost breath: a red warning disc pulsing with the warn level and a white breath cone from the mouth to the zone;
 //   * the wolf (T124 model) placed at the fight's position and heading (turning smoothly), posed by wolfPose.js, with its extras (wolf.js:
 //     forehead crystal with cracks, ice armour melting with the melt progress) and 3 gold dizzy stars (arena.js createDizzyStars);
-//   * hit flashes (the soft white overlay) on the wolf, the crystal and the mirrors.
+//   * hit flashes (the soft white overlay) on the wolf, the crystal and a lamp that lights.
 // Render rules (T48 / T49): every material is made once here (never cloned) with the light plugin at creation (seeThrough); all meshes exist
 // before warmShaders, so nothing compiles in play. Visibility switches and vertex rewrites never change a shader.
 //
 // createWolfArena(scene, layout, { wolf, sparkles }) -> { root, wolf, extras, update(dt, fight, feet), show(), setVisible(on), finish(),
 //   colliders(fight), colliderKey(fight), crownPoint(out), mouthPoint(out), barAnchor(), flash(kind), counts(), dispose() }
 //   layout = setpieces/wolfLake.js wolfArenaLayout(...); fight = a T125 fight object (createWolfBoss(layout.def)); feet = Mikha's feet.
-//   Shot targets: the fight's own (fight.targets / bodyTarget / crystalTarget / mirror.target), identity kept; nothing here makes targets.
+//   Shot targets: the fight's own (fight.targets / bodyTarget / crystalTarget / lamp.target), identity kept; nothing here makes targets.
 // createWolfDemoBot(fight) -> { step(dt, feet) -> { feet, face, shots } }: a simple scripted player for the ?wolfdemo preview (pure).
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -29,7 +28,7 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder"
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreateIcoSphere } from "@babylonjs/core/Meshes/Builders/icoSphereBuilder";
 import "@babylonjs/core/Rendering/outlineRenderer"; // mesh.renderOverlay (the soft hit / frost tint)
-import { WOLF, stepHeading, traceBeamPath } from "../../logic/wolfBoss.js";
+import { WOLF, lampShotClear } from "../../logic/wolfBoss.js";
 import { seeThrough } from "../../world/pieces.js";
 import { createDizzyStars } from "./arena.js";
 import { createWolfExtras } from "./wolf.js";
@@ -44,8 +43,8 @@ const WOLF_CHEST = 3.0 * WS; // m over the ice where the moonbeam meets the wolf
 const WOLF_TOP = 3.0 * WS, WOLF_SIT_TOP = 4.5 * WS; // sparkle heights over the wolf (pop-in, the friendly sit)
 
 export const ARENA_VIEW = {
-  pillarH: 4.2, beamY: 1.35, beamD: 0.17, laneLift: 0.035, chevron: 2.2, flash: 0.14, mirrorTurn: 9, regrow: 0.7, popIn: 0.4,
-  shardLife: 1.1, crystalRegrow: [0.7, 1.4], showDist: 160,
+  pillarH: 4.2, beamY: 1.45, beamD: 0.17, laneLift: 0.035, chevron: 2.2, flash: 0.14, regrow: 0.7, popIn: 0.4,
+  shardLife: 1.1, crystalRegrow: [0.7, 1.4], showDist: 160, beamGrow: 0.35, lampPulse: 0.6, lampGlowR: 1.6,
 };
 const SUN = (() => { const l = Math.hypot(-0.3, 0.8, -0.5); return [-0.3 / l, 0.8 / l, -0.5 / l]; })();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -105,38 +104,17 @@ export function pillarGeometry(seed = 0, h = ARENA_VIEW.pillarH, r = 1.2) {
   column(g, [[0.2, r * 0.36, 0.2], [1.0, r * 0.28, 0.4]], 5, (k, i) => ICE[(i + 1) % ICE.length], [-r * 0.85, 0, -r * 0.5], [-r * 1.35, 1.8, -r * 0.75], seed + 5);
   return g;
 }
-/** A crystal mirror: { base (stone), crystal (ice), arrow (gold glow) } geometries, local, facing +z (its step's heading). */
-export function mirrorGeometry() {
-  const base = newGeo(), crystal = newGeo(), arrow = newGeo();
-  column(base, [[-0.2, 0.8, 0.2], [0.3, 0.78, 0.25], [0.5, 0.66, 0.2]], 8, (k, i) => STONE[(i + k) % STONE.length], [0, 0, 0], [0, 0.56, 0]);
-  // the crystal: a flat hexagonal slab, its broad polished face looking forward (+z), pointed top
-  const C = [0, 1.35, 0], W = 0.5, T = 0.2;
-  const ring = (y, s) => [[-W * s, y, -T * s], [W * s, y, -T * s], [W * 1.15 * s, y, 0.05 * s], [W * s, y, T * s], [-W * s, y, T * s], [-W * 1.15 * s, y, 0.05 * s]];
-  const rings = [ring(0.48, 0.7), ring(0.75, 1), ring(1.9, 0.92)];
-  const tipP = [0, 2.35, 0];
-  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < 6; i++) {
-    const j = (i + 1) % 6, front = i === 2 ? 1 : 0, col = front || i === 3 ? [0.86, 0.98, 1.0] : ICE[(i + k) % ICE.length];
-    face(crystal, rings[k][i], rings[k][j], rings[k + 1][j], col, C); face(crystal, rings[k][i], rings[k + 1][j], rings[k + 1][i], col, C);
+const LAMP_DARK = [[0.2, 0.24, 0.36], [0.26, 0.3, 0.44], [0.17, 0.2, 0.3]], LAMP_LIT = [[1.0, 1.0, 1.0], [0.88, 0.94, 1.0], [0.95, 0.97, 1.0]];
+/** A moon-crystal lamp (T130): { post (stone), dark (the unlit crystal), lit (the same crystal, moon-white) } geometries, local, standing on y = 0. */
+export function lampGeometry() {
+  const post = newGeo(), dark = newGeo(), lit = newGeo();
+  column(post, [[-0.2, 0.42, 0.2], [0.5, 0.36, 0.25], [0.85, 0.42, 0.1]], 6, (k, i) => STONE[(i + k) % STONE.length], [0, 0, 0], [0, 0.9, 0]);
+  for (const [g, C] of [[dark, LAMP_DARK], [lit, LAMP_LIT]]) {
+    column(g, [[0.8, 0.22, 0], [1.25, 0.3, 0.3], [1.6, 0.22, 0.1]], 6, (k, i) => C[(i + k) % 3], [0, 0, 0], [0, 2.0, 0]);
+    column(g, [[0.85, 0.11, 0.2], [1.2, 0.09, 0.4]], 5, (k, i) => C[(i + 1) % 3], [0.24, 0, 0.1], [0.4, 1.5, 0.18], 2);
+    column(g, [[0.85, 0.1, 0.1], [1.1, 0.08, 0.3]], 5, (k, i) => C[(i + 2) % 3], [-0.22, 0, -0.08], [-0.36, 1.4, -0.15], 4);
   }
-  for (let i = 0; i < 6; i++) face(crystal, rings[2][i], rings[2][(i + 1) % 6], tipP, ICE[i % ICE.length], C);
-  for (let i = 0; i < 6; i++) face(crystal, rings[0][(i + 1) % 6], rings[0][i], [0, 0.4, 0], ICE[2], C);
-  // the arrow on the base top: a flat gold arrow pointing forward, with a raised spine so it reads from the side
-  const y = 0.53, G = [1.0, 0.82, 0.3], Gd = [0.9, 0.62, 0.18], in0 = [0, y - 1, 0.4];
-  const P = (x, z, dy = 0) => [x, y + dy, z];
-  face(arrow, P(0, 1.05, 0.06), P(-0.34, 0.6), P(0.34, 0.6), G, in0, false); // the head
-  face(arrow, P(-0.12, 0.62), P(0.12, 0.62), P(0.12, 0.25), G, in0, false); face(arrow, P(-0.12, 0.62), P(0.12, 0.25), P(-0.12, 0.25), G, in0, false); // the shaft
-  face(arrow, P(0, 1.05, 0.06), P(0, 0.25, 0.1), P(-0.12, 0.62), Gd, [0.3, y - 1, 0.6], false); face(arrow, P(0, 1.05, 0.06), P(0.12, 0.62), P(0, 0.25, 0.1), Gd, [-0.3, y - 1, 0.6], false);
-  return { base, crystal, arrow };
-}
-/** The moonstone: a rounded rock with a glowing crystal cluster on top (local). */
-export function moonstoneGeometry() {
-  const rock = newGeo(), crystal = newGeo();
-  column(rock, [[-0.3, 1.0, 0], [0.4, 1.05, 0.3], [0.9, 0.7, 0.1]], 7, (k, i) => STONE[(i + k) % STONE.length], [0, 0, 0], [0.1, 1.15, 0]);
-  const MOON = [[1.0, 0.97, 0.8], [0.95, 0.92, 0.72], [1.0, 1.0, 0.9]];
-  column(crystal, [[0.85, 0.3, 0], [1.6, 0.24, 0.3]], 6, (k, i) => MOON[(i + k) % 3], [0, 0, 0], [0, 2.3, 0.05]);
-  column(crystal, [[0.85, 0.16, 0.2], [1.3, 0.12, 0.4]], 5, (k, i) => MOON[(i + 1) % 3], [0.3, 0, 0.15], [0.5, 1.75, 0.25], 2);
-  column(crystal, [[0.85, 0.15, 0.1], [1.2, 0.11, 0.3]], 5, (k, i) => MOON[(i + 2) % 3], [-0.28, 0, -0.1], [-0.45, 1.6, -0.2], 4);
-  return { rock, crystal };
+  return { post, dark, lit };
 }
 // the charge lane: a strip of length L (local +z), width W, chevrons every ARENA_VIEW.chevron m; `fill` vertices and chevron vertices marked
 export function laneGeometry(L, W, maxL = L) {
@@ -172,6 +150,7 @@ export function createWolfArena(scene, layout, opts = {}) {
   const glowMat = mk("wolf-arena-glow", (m) => { m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black(); m.emissiveColor = Color3.White(); m.disableLighting = true; m.zOffset = -2; });
   const beamMat = mk("wolf-arena-beam", (m) => { m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black(); m.emissiveColor = new Color3(1.0, 0.95, 0.72); m.disableLighting = true; });
   const zoneMat = mk("wolf-arena-zone", (m) => { m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black(); m.emissiveColor = new Color3(1, 0.12, 0.12); m.disableLighting = true; m.backFaceCulling = false; m.alpha = 0.4; m.zOffset = -3; });
+  const lampGlowMat = mk("wolf-arena-lampglow", (m) => { m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black(); m.emissiveColor = new Color3(0.85, 0.9, 1); m.disableLighting = true; m.backFaceCulling = false; m.alpha = 0.32; m.zOffset = -3; }); // T130: the lit lamp's glow pool on the ice
   const puffMat = mk("wolf-arena-breath", (m) => { m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black(); m.emissiveColor = new Color3(0.9, 0.97, 1); m.disableLighting = true; m.backFaceCulling = false; m.alpha = 0.5; });
   const overlay = (m, a = 0.55) => { m.overlayColor = new Color3(1, 1, 1); m.overlayAlpha = a; meshes.push(m); return m; };
 
@@ -231,28 +210,24 @@ export function createWolfArena(scene, layout, opts = {}) {
   };
   paintLane(0.4);
 
-  // ---- the moonstone ----
-  const ms = moonstoneGeometry();
-  const moonNode = new TransformNode("wolf-moonstone", scene); moonNode.parent = root; moonNode.position.set(def.moon.x, g0, def.moon.z); moonNode.rotation.y = def.moon.dir;
-  const moonRock = meshFrom(scene, "wolf-moonstone-rock", ms.rock, stoneMat, moonNode), moonCrystal = meshFrom(scene, "wolf-moonstone-crystal", ms.crystal, glowMat, moonNode);
-  meshes.push(moonRock, moonCrystal);
-
-  // ---- mirrors (both sets) ----
-  const mg = mirrorGeometry();
-  const mirrorViews = [];
-  [0, 1].forEach((set) => (set === 0 ? def.mirrors1 : def.mirrors2).forEach((m, i) => {
-    const node = new TransformNode("wolf-mirror", scene); node.parent = root; node.position.set(m.x, g0, m.z);
-    const turn = new TransformNode("wolf-mirror-turn", scene); turn.parent = node;
-    const base = meshFrom(scene, `wolf-mirror-base-${set}-${i}`, mg.base, stoneMat, node);
-    const crystal = overlay(meshFrom(scene, `wolf-mirror-crystal-${set}-${i}`, mg.crystal, iceMat, turn), 0.75);
-    const arrow = overlay(meshFrom(scene, `wolf-mirror-arrow-${set}-${i}`, mg.arrow, glowMat, turn), 0.75);
-    meshes.push(base);
+  // ---- the moon-crystal lamps (both sets, T130) ----
+  const lg = lampGeometry();
+  const lampViews = [];
+  [0, 1].forEach((set) => (set === 0 ? def.lamps1 : def.lamps2).slice(0, WOLF.maxLamps).forEach((l, i) => {
+    const node = new TransformNode("wolf-lamp", scene); node.parent = root; node.position.set(l.x, g0, l.z); node.rotation.y = (set * 4 + i) * 1.1;
+    const post = meshFrom(scene, `wolf-lamp-post-${set}-${i}`, lg.post, stoneMat, node);
+    const dark = meshFrom(scene, `wolf-lamp-dark-${set}-${i}`, lg.dark, stoneMat, node);
+    const litM = overlay(meshFrom(scene, `wolf-lamp-lit-${set}-${i}`, lg.lit, glowMat, node), 0.75); // moon-white (the beams are the warmer moonlight)
+    const glow = CreateDisc(`wolf-lamp-glow-${set}-${i}`, { radius: 1, tessellation: 20 }, scene);
+    glow.rotation.x = Math.PI / 2; glow.position.y = 0.04; glow.material = lampGlowMat; glow.parent = node; glow.isPickable = false;
+    meshes.push(post, dark, glow);
+    litM.setEnabled(false); glow.setEnabled(false);
     node.setEnabled(false);
-    mirrorViews.push({ set, i, node, turn, base, crystal, arrow, yaw: stepHeading(m.step || 0), grow: 0, shown: false, step: m.step || 0, frosted: false, flash: 0 });
+    lampViews.push({ set, i, node, post, dark, lit: litM, glow, grow: 0, shown: false, isLit: false, litT: 0, beam: 0, flash: 0 });
   }));
 
-  // ---- the moonbeam ----
-  const beamSegs = Array.from({ length: WOLF.maxBeamSegments }, (_, i) => {
+  // ---- the moonbeams (one per lit lamp) ----
+  const beamSegs = Array.from({ length: WOLF.maxLamps }, (_, i) => {
     const b = CreateCylinder("wolf-beam-" + i, { height: 1, diameter: ARENA_VIEW.beamD, tessellation: 6 }, scene);
     b.material = beamMat; b.parent = root; b.isPickable = false; b.setEnabled(false);
     meshes.push(b);
@@ -281,7 +256,7 @@ export function createWolfArena(scene, layout, opts = {}) {
   let yaw = 0, yawInit = false, time = 0, pose = null, bodyFlash = 0, crystalFlash = 0, crystalGrow = 1, crystalGone = 0, pop = 1;
   let shown = false, finished = false, lastX = null, lastZ = null;
   let friend = null; // T128: after the end scenes the wolf sits friendly at the lake side ({ x, z, heading }); everything else is gone
-  const prev = { pillars: def.pillars.map(() => false), cracks: 0, hits: 0, phase: "idle", round: 1, melt: 0, frost: [], state: "idle" };
+  const prev = { pillars: def.pillars.map(() => false), cracks: 0, hits: 0, phase: "idle", round: 1, melt: 0, melting: false, state: "idle" };
   const P3 = { x: 0, y: 0, z: 0 };
   // a pose point (wolfPoint: the root frame with the tilt) in world space: wolfPoint already contains the tilt, the root node adds the yaw and
   // the position of the tilt-free frame (placeWolf keeps `base` = the untilted root origin)
@@ -326,7 +301,7 @@ export function createWolfArena(scene, layout, opts = {}) {
     b.pillars.forEach((p, i) => {
       const v = pillars[i];
       if (p.alive && !prev.pillars[i]) { v.grow = 0; if (sparkles) sparkles.burst(p.x, g0 + 0.4, p.z, 6); }
-      if (!p.alive && prev.pillars[i] && (phase === "matador" || phase === "pause" || phase === "mirrors")) { // broken (or melted away for the mirror rounds)
+      if (!p.alive && prev.pillars[i] && (phase === "matador" || phase === "pause" || phase === "lamps")) { // broken (or melted away for the lamp rounds)
         const crash = phase === "matador";
         burstShards(p.x, g0 + (crash ? 1.5 : 0.6), p.z, crash ? 12 : 6, crash ? 4.5 : 1.8, crash ? 7 : 3);
         if (sparkles) sparkles.burst(p.x, g0 + 2, p.z, crash ? 14 : 5);
@@ -347,34 +322,40 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (Math.abs(lv - laneLevel) > 0.01) paintLane(lv);
       if (!laneMesh.isEnabled()) laneMesh.setEnabled(true);
     } else if (laneMesh.isEnabled()) laneMesh.setEnabled(false);
-    // --- mirrors ---
-    for (const v of mirrorViews) {
-      const m = b.mirrorSets[v.set][v.i], want = phase === "mirrors" && b.mirrors === b.mirrorSets[v.set];
-      if (want && !v.shown) { v.shown = true; v.grow = 0; v.node.setEnabled(true); v.yaw = stepHeading(m.step); if (sparkles) sparkles.burst(m.x, g0 + 1.2, m.z, 6); }
-      if (!want && v.shown) { v.shown = false; }
+    // --- the lamps: pop in with their round (unlit), light up on a shot, fade out after the round ---
+    for (const v of lampViews) {
+      const l = b.lampSets[v.set][v.i], want = phase === "lamps" && b.lamps === b.lampSets[v.set];
+      if (want && !v.shown) { v.shown = true; v.grow = 0; v.node.setEnabled(true); if (sparkles) sparkles.burst(l.x, g0 + 1.2, l.z, 6); }
+      if (!want && v.shown) v.shown = false;
       v.grow = Math.min(1, Math.max(0, v.grow + (v.shown ? dt : -dt) / ARENA_VIEW.popIn));
+      const litNow = l.lit && (v.shown || v.grow > 0); // a lit lamp stays lit while it fades out after its round
+      if (litNow && !v.isLit) { v.litT = 0; v.beam = 0; v.flash = ARENA_VIEW.flash * 2; if (sparkles) { sparkles.burst(l.x, g0 + 1.5, l.z, 14); } }
+      if (!litNow && v.isLit) v.beam = 0;
+      v.isLit = litNow;
       if (!v.shown && v.grow <= 0) { if (v.node.isEnabled()) v.node.setEnabled(false); continue; }
       const k = smooth(v.grow);
       v.node.scaling.set(k, k, k);
-      if (m.step !== v.step) { v.step = m.step; v.flash = ARENA_VIEW.flash; if (sparkles) sparkles.burst(m.x, g0 + 1.6, m.z, 4); }
-      if (m.frosted !== v.frosted) { if (sparkles) sparkles.burst(m.x, g0 + 1.4, m.z, m.frosted ? 8 : 5); if (!m.frosted) v.flash = ARENA_VIEW.flash; v.frosted = m.frosted; }
-      const goal = stepHeading(m.step), d = wrap(goal - v.yaw), mx = ARENA_VIEW.mirrorTurn * dt;
-      v.yaw = wrap(v.yaw + Math.max(-mx, Math.min(mx, d * Math.min(1, dt * 16)))); // a quick smooth turn
-      v.turn.rotation.y = v.yaw;
-      v.flash = Math.max(0, v.flash - dt);
-      const frost = m.frosted, fl = v.flash > 0;
-      for (const mm of [v.crystal, v.arrow]) {
-        mm.renderOverlay = frost || fl;
-        if (frost && !fl) { mm.overlayColor.set(0.94, 0.97, 1); mm.overlayAlpha = 0.78; } else { mm.overlayColor.set(1, 1, 1); mm.overlayAlpha = 0.55; }
+      if (v.dark.isEnabled() === v.isLit) v.dark.setEnabled(!v.isLit);
+      if (v.lit.isEnabled() !== v.isLit) v.lit.setEnabled(v.isLit);
+      if (v.glow.isEnabled() !== v.isLit) v.glow.setEnabled(v.isLit);
+      if (v.isLit) {
+        v.litT += dt;
+        v.beam = Math.min(1, v.beam + dt / ARENA_VIEW.beamGrow);
+        const pulse = 1 + 0.35 * (1 - smooth(v.litT / ARENA_VIEW.lampPulse)) + 0.05 * Math.sin(time * 3 + v.i); // a pop when it lights, then a soft breathing glow
+        v.lit.scaling.set(pulse, pulse, pulse);
+        const gr = ARENA_VIEW.lampGlowR * (0.6 + 0.4 * smooth(v.litT / ARENA_VIEW.lampPulse)) * (1 + 0.06 * Math.sin(time * 2.2 + v.i));
+        v.glow.scaling.set(gr, gr, gr);
+        if (sparkles && Math.floor(time * 0.7 + v.i * 0.3) !== Math.floor((time - dt) * 0.7 + v.i * 0.3)) sparkles.burst(l.x, g0 + 2.0, l.z, 2);
       }
+      v.flash = Math.max(0, v.flash - dt);
+      v.lit.renderOverlay = v.flash > 0;
     }
     // --- the wolf: position, heading, pose ---
     if (wolf) {
-      const fighting = phase === "matador" || phase === "mirrors" || phase === "pause" || phase === "defeated";
+      const fighting = phase === "matador" || phase === "lamps" || phase === "pause" || phase === "defeated";
       let st = phase === "idle" ? "idle" : phase === "defeated" ? "defeated" : phase === "pause" ? (w.t < 1.2 ? "recover" : "idle") : w.state;
-      if (phase === "mirrors" && st === "armoured" && b.melt <= 0) st = "armoured";
       if (!yawInit) { yaw = w.heading; yawInit = true; }
-      if (lastX !== null && Math.hypot(w.x - lastX, w.z - lastZ) > 3) { if (sparkles) { sparkles.burst(lastX, g0 + WOLF_TOP, lastZ, 12); sparkles.burst(w.x, g0 + WOLF_TOP, w.z, 16); } pop = 0; yaw = w.heading; } // a new spot (the mirror rounds): it pops over
+      if (lastX !== null && Math.hypot(w.x - lastX, w.z - lastZ) > 3) { if (sparkles) { sparkles.burst(lastX, g0 + WOLF_TOP, lastZ, 12); sparkles.burst(w.x, g0 + WOLF_TOP, w.z, 16); } pop = 0; yaw = w.heading; } // a new spot (the lamp rounds): it pops over
       lastX = w.x; lastZ = w.z;
       const fast = st === "charge" || st === "slide" || st === "crash";
       yaw = fast ? w.heading : turnToward(yaw, w.heading, dt, 3.5);
@@ -397,9 +378,10 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (crystalGrow < 1) { crystalGone += dt; const [d0, d1] = ARENA_VIEW.crystalRegrow; crystalGrow = smooth((crystalGone - d0) / (d1 - d0)); if (crystalGone > d1) crystalGrow = 1; }
       extras.setCrystal(crystalGrow);
       extras.setCracks(phase === "matador" ? b.crystalHits : 0);
-      // the armour: on in the mirror rounds, melting with the beam time; a burst of shards when it is gone
-      const armour = phase === "mirrors" ? b.melt / WOLF.meltTime : null;
-      if (prev.phase === "mirrors" && phase !== "mirrors") { poseWorld("Spine2", WOLF_PT.armour, P3); burstShards(P3.x, P3.y, P3.z, 14, 4, 5, 0.9); if (sparkles) sparkles.burst(P3.x, P3.y, P3.z, 18); }
+      // the armour: on in the lamp rounds, melting once every lamp is lit (sparkles drip off it); a burst of shards when it is gone
+      const armour = phase === "lamps" ? b.melt / WOLF.meltTime : null;
+      if (phase === "lamps" && b.melting && sparkles && Math.floor(time * 6) !== Math.floor((time - dt) * 6)) { poseWorld("Spine2", WOLF_PT.armour, P3); sparkles.burst(P3.x + (Math.random() - 0.5) * 1.6, P3.y + Math.random() * 0.8, P3.z + (Math.random() - 0.5) * 1.6, 3); }
+      if (prev.phase === "lamps" && phase !== "lamps") { poseWorld("Spine2", WOLF_PT.armour, P3); burstShards(P3.x, P3.y, P3.z, 14, 4, 5, 0.9); if (sparkles) sparkles.burst(P3.x, P3.y, P3.z, 18); }
       extras.setArmour(armour);
       bodyFlash = Math.max(0, bodyFlash - dt); crystalFlash = Math.max(0, crystalFlash - dt);
       for (const m of wolf.meshes) m.renderOverlay = bodyFlash > 0;
@@ -412,32 +394,33 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (phase === "defeated" && Math.floor(time * 2) !== Math.floor((time - dt) * 2) && sparkles) sparkles.burst(w.x, g0 + WOLF_SIT_TOP, w.z, 5);
       void fighting;
     }
-    // --- the beam ---
-    const beam = phase === "mirrors" ? b.beam : null, pts = beam ? beam.points : [];
-    for (let i = 0; i < beamSegs.length; i++) {
-      const sg = beamSegs[i], a = pts[i], c = pts[i + 1];
-      const on = !!(a && c);
-      if (sg.isEnabled() !== on) sg.setEnabled(on);
-      if (!on) continue;
-      const last = i === pts.length - 2 && beam.hitsWolf;
-      const ya = g0 + ARENA_VIEW.beamY, yc = last ? g0 + WOLF_CHEST : g0 + ARENA_VIEW.beamY;
-      const dx = c.x - a.x, dz = c.z - a.z, dy = yc - ya, len = Math.hypot(dx, dy, dz) || 0.01;
-      sg.position.set((a.x + c.x) / 2, (ya + yc) / 2, (a.z + c.z) / 2);
+    // --- the moonbeams: from each lit lamp's crystal to the wolf's chest (shooting out over ARENA_VIEW.beamGrow s) ---
+    const beamsOn = phase === "lamps";
+    let nBeam = 0;
+    if (beamsOn) for (const v of lampViews) {
+      if (!v.isLit || nBeam >= beamSegs.length) continue;
+      const l = b.lampSets[v.set][v.i], sg = beamSegs[nBeam++], k = smooth(v.beam);
+      const ax = l.x, az = l.z, ay = g0 + ARENA_VIEW.beamY + 0.4;
+      const cx = ax + (w.x - ax) * k, cz = az + (w.z - az) * k, cy = ay + (g0 + WOLF_CHEST - ay) * k;
+      const dx = cx - ax, dy = cy - ay, dz = cz - az, len = Math.hypot(dx, dy, dz) || 0.01;
+      if (!sg.isEnabled()) sg.setEnabled(true);
+      sg.position.set((ax + cx) / 2, (ay + cy) / 2, (az + cz) / 2);
       sg.rotation.set(Math.acos(Math.max(-1, Math.min(1, dy / len))), Math.atan2(dx, dz), 0);
-      const sh = 1 + 0.18 * Math.sin(time * 13 + i * 1.7);
+      const sh = 1 + 0.18 * Math.sin(time * 13 + v.i * 1.7);
       sg.scaling.set(sh, len, sh);
     }
-    const end = pts.length >= 2 ? pts[pts.length - 1] : null, sparkOn = !!end && (beam.hitsWolf || !!beam.blockedBy);
-    if (spark.isEnabled() !== sparkOn) spark.setEnabled(sparkOn);
-    if (sparkOn) {
-      const k = beam.hitsWolf ? 1 + 0.35 * Math.sin(time * 18) : 0.55 + 0.1 * Math.sin(time * 9);
-      spark.position.set(end.x, g0 + (beam.hitsWolf ? WOLF_CHEST : ARENA_VIEW.beamY), end.z);
+    for (let i = nBeam; i < beamSegs.length; i++) if (beamSegs[i].isEnabled()) beamSegs[i].setEnabled(false);
+    const reached = beamsOn && lampViews.some((v) => v.isLit && v.beam >= 1);
+    if (spark.isEnabled() !== reached) spark.setEnabled(reached);
+    if (reached) {
+      const k = (0.8 + 0.12 * nBeam) * (1 + 0.3 * Math.sin(time * 18));
+      spark.position.set(w.x, g0 + WOLF_CHEST, w.z);
       spark.scaling.setAll(k);
       spark.rotation.y = time * 3;
-      if (beam.hitsWolf && sparkles && Math.floor(time * 5) !== Math.floor((time - dt) * 5)) sparkles.burst(end.x, g0 + WOLF_CHEST, end.z, 3);
+      if (sparkles && Math.floor(time * 4) !== Math.floor((time - dt) * 4)) sparkles.burst(w.x, g0 + WOLF_CHEST, w.z, 2 + nBeam);
     }
     // --- the frost breath ---
-    const br = b.breath, zoneOn = br.active && phase === "mirrors";
+    const br = b.breath, zoneOn = br.active && phase === "lamps";
     if (zone.isEnabled() !== zoneOn) zone.setEnabled(zoneOn);
     if (zoneOn) {
       const wave = 0.5 + 0.5 * Math.sin(time * (6 + 16 * br.warn));
@@ -464,14 +447,14 @@ export function createWolfArena(scene, layout, opts = {}) {
   }
 
   return {
-    root, wolf, extras, pillars, mirrorViews,
+    root, wolf, extras, pillars, lampViews,
     update,
-    /** The fight starts: the wolf, the moonstone and the pillars appear with sparkles (a short pop-in). Stays shown afterwards. */
+    /** The fight starts: the wolf and the pillars appear with sparkles (a short pop-in). Stays shown afterwards. */
     show() {
       if (shown) return;
       shown = true; finished = false; pop = 0;
       root.setEnabled(true); showWolf(true);
-      if (sparkles) { sparkles.burst(def.wolfHome.x, g0 + WOLF_TOP, def.wolfHome.z, 16); sparkles.burst(def.moon.x, g0 + 1.5, def.moon.z, 8); }
+      if (sparkles) sparkles.burst(def.wolfHome.x, g0 + WOLF_TOP, def.wolfHome.z, 16);
     },
     /** Hide / show everything (a caller may hide the arena while Mikha is far away). */
     setVisible(on) { root.setEnabled(!!on && shown && (!finished || !!friend)); },
@@ -482,33 +465,31 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (!(opts.friend && wolf)) { root.setEnabled(false); return; }
       friend = { x: opts.friend.x, z: opts.friend.z, heading: opts.friend.heading || 0 };
       for (const v of pillars) v.mesh.setEnabled(false);
-      for (const v of mirrorViews) { v.shown = false; v.grow = 0; v.node.setEnabled(false); }
+      for (const v of lampViews) { v.shown = false; v.grow = 0; v.isLit = false; v.node.setEnabled(false); }
       for (const m of [laneMesh, spark, zone, cone, shardMesh]) m.setEnabled(false);
       for (const sg of beamSegs) sg.setEnabled(false);
-      moonNode.setEnabled(false);
       stars.update(0, false, P3);
       yaw = friend.heading; pop = 1;
       shown = true; root.setEnabled(true); showWolf(true);
       if (pose) placeWolf(friend.x, friend.z);
     },
-    /** Solid pieces for the collision world (stage pieces format): the standing pillars, the shown mirrors, the moonstone. */
+    /** Solid pieces for the collision world (stage pieces format): the standing pillars, the lamps of the running lamp round. */
     colliders(b) {
       const out = [];
       if (finished) return out; // T128: after the fight (the caller adds the friendly wolf's own collider)
       b.pillars.forEach((p) => { if (p.alive) out.push({ type: "disc", x: p.x, y: g0 + 2.2, z: p.z, r: p.r, h: 4.4, barrier: true, wolfPillar: true }); });
-      if (b.phase === "mirrors") for (const m of b.mirrors) out.push({ type: "disc", x: m.x, y: g0 + 1.1, z: m.z, r: 0.7, h: 2.2, barrier: true, wolfMirror: true });
-      if (shown) out.push({ type: "disc", x: def.moon.x, y: g0 + 1.0, z: def.moon.z, r: 0.95, h: 2.0, barrier: true, wolfMoonstone: true });
+      if (b.phase === "lamps") for (const l of b.lamps) out.push({ type: "disc", x: l.x, y: g0 + 1.0, z: l.z, r: 0.45, h: 2.0, barrier: true, wolfLamp: true });
       return out;
     },
     /** Changes whenever colliders() would (rebuild the collision world then, like the crystal puzzles' applyCrystalWorld). */
-    colliderKey(b) { return b.pillars.map((p) => (p.alive ? 1 : 0)).join("") + "|" + (b.phase === "mirrors" ? b.round : 0) + "|" + (shown ? 1 : 0); },
+    colliderKey(b) { return b.pillars.map((p) => (p.alive ? 1 : 0)).join("") + "|" + (b.phase === "lamps" ? b.round : 0) + "|" + (shown ? 1 : 0); },
     /** World point of the forehead crystal now (for the shot aim / the crystal target, T128). */
     crownPoint(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", CROWN.at, out) : out; },
     /** World point of the mouth now (the breath cone starts here). */
     mouthPoint(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", WOLF_PT.mouth, out) : out; },
     /** Where a progress bar could hang (over the wolf's head). */
     barAnchor(out = { x: 0, y: 0, z: 0 }) { return pose ? poseWorld("Head", WOLF_PT.bar, out) : out; },
-    /** A white flash: "body" (a shot bounced off the armour / fur), "crystal" (a star hit on the forehead crystal). */
+    /** A white flash: "body" (a shot bounced off the armour / fur), "crystal" (a star hit on the forehead crystal). A lamp flashes by itself when lit. */
     flash(kind = "body") { if (kind === "crystal") crystalFlash = ARENA_VIEW.flash; else bodyFlash = ARENA_VIEW.flash; },
     counts() {
       const on = scene.meshes.filter((m) => m.isEnabled() && m.isVisible && (m.isDescendantOf(root) || m === root)), tris = on.reduce((n, m) => n + (m.getTotalIndices ? m.getTotalIndices() / 3 : 0), 0);
@@ -526,29 +507,27 @@ export function createWolfArena(scene, layout, opts = {}) {
 }
 
 // ---- the ?wolfdemo preview bot (pure) ----
-/** Brute force: the mirror steps of the active set that put the beam on the wolf, fewest shots from now. null when none. */
-export function bestMirrorPlan(b) {
-  const set = b.mirrors, n = set.length;
-  if (!n) return null;
-  const ms = set.map((m) => ({ x: m.x, z: m.z, r: m.r, step: m.step, frosted: false }));
-  let best = null, cost = Infinity;
-  for (let c = 0; c < WOLF.mirrorSteps ** n; c++) {
-    let k = c, shots = 0;
-    for (let i = 0; i < n; i++) { ms[i].step = k % WOLF.mirrorSteps; k = Math.floor(k / WOLF.mirrorSteps); shots += (ms[i].step - set[i].step + WOLF.mirrorSteps) % WOLF.mirrorSteps; }
-    if (shots >= cost) continue;
-    if (traceBeamPath(b.def.moon, ms, b.wolf, b.def.arena).hitsWolf) { cost = shots; best = ms.map((m) => m.step); }
+/** Where to stand to light `lamp` (T130): toward the lake middle from it, `dist` m away, with a clear shot past the wolf (turned round the lamp
+ * when the wolf is in the way). */
+export function lampStandSpot(b, lamp, dist = 6) {
+  const A = b.def.arena, base = Math.atan2(A.x - lamp.x, A.z - lamp.z);
+  for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4]) {
+    const h = base + off, p = { x: lamp.x + Math.sin(h) * dist, z: lamp.z + Math.cos(h) * dist };
+    if (Math.hypot(p.x - A.x, p.z - A.z) > A.r - 2) continue;
+    if (Math.hypot(p.x - b.wolf.x, p.z - b.wolf.z) < WOLF.bodyRadius + 1.5) continue;
+    if (lampShotClear(p, lamp, { wolf: b.wolf, lamps: b.lamps, pillars: b.pillars })) return p;
   }
-  return best;
+  return { x: lamp.x + Math.sin(base) * dist, z: lamp.z + Math.cos(base) * dist };
 }
 
 /**
  * A scripted player for the ?wolfdemo preview: walks to stand in front of a pillar, steps aside when the lane locks, shoots the crystal while
- * the wolf is dizzy, turns the mirrors one shot at a time (frosted ones first) and steps out of the breath zone. Rules stay in wolfBoss.js.
+ * the wolf is dizzy, walks to the nearest unlit lamp and lights it (T130) and steps out of the breath zone. Rules stay in wolfBoss.js.
  * @returns {{step:(dt:number, feet:{x:number,y:number,z:number})=>{feet:{x:number,y:number,z:number}, face:{x:number,z:number}|null, shots:object[]}}}
  */
-export function createWolfDemoBot(b, { speed = 4.5, shotEvery = 0.45, mirrorEvery = 0.8, dizzyWait = 1.2 } = {}) {
+export function createWolfDemoBot(b, { speed = 4.5, shotEvery = 0.45, lampEvery = 0.8, lampWait = 2.0, dizzyWait = 1.2 } = {}) {
   const A = b.def.arena, g = b.def.groundY;
-  let goal = null, side = null, shotT = 0, lastState = "", plan = null;
+  let goal = null, side = null, shotT = 0, lastState = "", aimLamp = null, escaping = false, aimT = 0; // aimT: s in reach of the lamp (a calm player takes a moment to aim)
   const inside = (p, m = 2) => { const dx = p.x - A.x, dz = p.z - A.z, d = Math.hypot(dx, dz), lim = A.r - m; return d <= lim ? p : { x: A.x + (dx / d) * lim, z: A.z + (dz / d) * lim }; };
   const pickSpot = () => { // in front of the live pillar farthest from the wolf (at least 5 m), on the wolf's side of it
     const w = b.wolf;
@@ -562,7 +541,7 @@ export function createWolfDemoBot(b, { speed = 4.5, shotEvery = 0.45, mirrorEver
     step(dt, feet) {
       const f = { x: feet.x, y: g, z: feet.z }, shots = [];
       let face = { x: b.wolf.x, z: b.wolf.z };
-      const w = b.wolf, st = b.phase === "matador" || b.phase === "mirrors" ? w.state : b.phase;
+      const w = b.wolf, st = b.phase === "matador" || b.phase === "lamps" ? w.state : b.phase;
       if (st !== lastState) { if (st === "watch") { goal = pickSpot(); side = null; } lastState = st; shotT = 0; }
       shotT += dt;
       if (b.phase === "matador") {
@@ -573,22 +552,28 @@ export function createWolfDemoBot(b, { speed = 4.5, shotEvery = 0.45, mirrorEver
           } else goal = null; // stand still while it aims (moving re-aims)
         } else if (st === "dizzy" && w.t > dizzyWait && shotT >= shotEvery) { shots.push(b.crystalTarget); shotT = 0; }
         else if (st === "slide" || st === "recover") goal = null;
-      } else if (b.phase === "mirrors") {
+      } else if (b.phase === "lamps") {
         const br = b.breath;
-        if (br.active && Math.hypot(f.x - br.x, f.z - br.z) < br.r + 1.0) { // out of the red zone (it was put at her feet: step sideways, across the wolf's line)
-          let dx = f.x - br.x, dz = f.z - br.z, d = Math.hypot(dx, dz);
-          if (d < 0.3) { dx = -(br.z - w.z); dz = br.x - w.x; d = Math.hypot(dx, dz) || 1; }
-          goal = inside({ x: br.x + (dx / d) * (br.r + 2.5), z: br.z + (dz / d) * (br.r + 2.5) });
-        }
-        else if (!goal || Math.hypot(goal.x - f.x, goal.z - f.z) < 0.1) goal = null;
-        const frosted = b.mirrors.find((m) => m.frosted);
-        if (shotT >= mirrorEvery) {
-          if (frosted) { shots.push(frosted.target); face = { x: frosted.x, z: frosted.z }; shotT = 0; }
-          else if (!b.beam.hitsWolf) {
-            plan = bestMirrorPlan(b);
-            const i = plan ? plan.findIndex((s, k) => s !== b.mirrors[k].step) : -1;
-            if (i >= 0) { shots.push(b.mirrors[i].target); face = { x: b.mirrors[i].x, z: b.mirrors[i].z }; shotT = 0; }
+        if (!br.active) escaping = false;
+        if (br.active && (escaping || Math.hypot(f.x - br.x, f.z - br.z) < br.r + 1.0)) { // out of the red zone (it was put at her feet: step sideways, across the wolf's line), wait there
+          if (!escaping) {
+            let dx = f.x - br.x, dz = f.z - br.z, d = Math.hypot(dx, dz);
+            if (d < 0.3) { dx = -(br.z - w.z); dz = br.x - w.x; d = Math.hypot(dx, dz) || 1; }
+            goal = inside({ x: br.x + (dx / d) * (br.r + 2.5), z: br.z + (dz / d) * (br.r + 2.5) });
+            escaping = true;
           }
+        } else {
+          // the nearest unlit lamp: walk to its stand spot, then light it
+          let best = null, bd = Infinity;
+          for (const l of b.lamps) { if (l.lit) continue; const d = Math.hypot(l.x - f.x, l.z - f.z); if (d < bd) { bd = d; best = l; } }
+          if (best !== aimLamp || (best && !goal)) { aimLamp = best; goal = best ? inside(lampStandSpot(b, best)) : null; }
+          if (best) {
+            face = { x: best.x, z: best.z };
+            const clear = bd <= WOLF.lampReach - 0.3 && lampShotClear(f, best, { wolf: w, lamps: b.lamps, pillars: b.pillars });
+            aimT = clear ? aimT + dt : 0;
+            if (clear && aimT >= lampWait && shotT >= lampEvery) { shots.push(best.target); shotT = 0; aimT = 0; }
+          }
+          if (goal && Math.hypot(goal.x - f.x, goal.z - f.z) < 0.1) goal = null;
         }
       }
       if (goal) {

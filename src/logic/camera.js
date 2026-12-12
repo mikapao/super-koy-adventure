@@ -88,7 +88,7 @@ export const sledCameraSpec = (base, f = 0) => {
 };
 
 // ---- T128: the Ice Wolf fight camera (the summit lake, rail stage) ----
-// A higher, wider camera behind Mikha that turns round the lake by itself so the wolf (and, in the mirror rounds, the mirror she aims at) stays
+// A higher, wider camera behind Mikha that turns round the lake by itself so the wolf (and, in the lamp rounds, the lamp she is after, T130) stays
 // in front of her, also when the action is behind her (owner feedback 2026-12-12). It never snaps: the heading eases toward the wanted one and
 // its turn speed is capped (no motion sickness). The player can still turn it by hand (T82 controls: drag right half, Q / R, pad right stick):
 // a manual offset on top of the auto heading, which eases back to 0 after `manualHold` seconds without input.
@@ -119,7 +119,7 @@ export function wolfCameraInit(yaw = 0) {
  * One step of the fight camera.
  * @param {{yaw:number, offset:number, idle:number}} state from wolfCameraInit / the last call
  * @param {{player:{x:number,y:number,z:number}, interest:Array<{x:number,z:number,w?:number}>, turn?:number}} input  interest = points to keep in
- *   view (weighted; e.g. the wolf w 1, the aimed mirror w 0.8); turn = hand turning this frame in radians (right = positive)
+ *   view (weighted; e.g. the wolf w 1, the lamp she is after w 0.8); turn = hand turning this frame in radians (right = positive)
  * @param {number} dt seconds
  * @returns {{state:object, yaw:number, focus:{x:number,z:number}, position:{x:number,y:number,z:number}, lookAt:{x:number,y:number,z:number}}}
  */

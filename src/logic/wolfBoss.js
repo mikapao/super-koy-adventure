@@ -1,19 +1,21 @@
 // Snow Mountain boss fight rules: the Ice Wolf Guardian trial (T125). Pure logic: no Babylon, no DOM. Stepped per frame,
 // testable in Node. Design: team/01_plan.md "Snow Mountain boss: Ice Wolf Guardian trial".
-// Rounds (b.round): 1 matador, 2 matador, 3 mirrors, 4 mirrors -> defeated. A short pause between rounds.
-//   b.phase: "idle" | "matador" | "mirrors" | "pause" | "defeated"
+// Rounds (b.round): 1 matador, 2 matador, 3 lamps, 4 lamps -> defeated. A short pause between rounds.
+//   b.phase: "idle" | "matador" | "lamps" | "pause" | "defeated"
 //   Matador: watch (turn to Mikha) -> crouch (the lane locks on her; moving early re-aims; the last part is fixed) -> charge along
 //     the lane -> crash into the first pillar on it (pillar gone, dizzy: shoot the forehead crystal, 4 hits = a crack) or slide to
 //     the edge -> recover -> watch. 3 cracks end the round.
-//   Mirrors: the wolf stands armoured on wolfSpot1/2; a moonbeam from the moonstone runs mirror to mirror (8 steps, a shot turns one);
-//     the beam on the wolf melts the armour (kept when it leaves). A telegraphed frost breath now and then (-1 heart in its zone,
-//     frosts the first mirror on the beam; one shot defrosts).
-// Directions: heading 0 = +z, PI/2 = +x (as everywhere in the game); a mirror step s points at heading s * 45 degrees.
+//   Lamps (T130, owner change 2026-12-12; replaces the T125 mirrors): the wolf stands armoured on wolfSpot1/2 (shots bounce off it);
+//     moon-crystal lamps stand round the lake (lamps1: round 3, lamps2: round 4). One star shot lights a lamp; a lit lamp stays lit for
+//     the whole round and sends its own moonbeam to the wolf (b.beams). When every lamp of the round is lit, the armour melts (meltTime),
+//     then the round ends. A telegraphed frost breath now and then: dodge only (-1 heart in its red zone), it never touches the lamps.
+//     Lamps are unlit at the start of each lamp round and after a restart.
+// Directions: heading 0 = +z, PI/2 = +x (as everywhere in the game).
 
 /** Fight constants (all tunable here). */
 export const WOLF = {
   rounds: 4,
-  matadorRounds: 2,       // rounds 1..2 are matador, 3..4 mirrors
+  matadorRounds: 2,       // rounds 1..2 are matador, 3..4 lamps
   phasePause: 2.0,        // s between rounds
   // matador
   watch: 2.5,             // s the wolf stands and turns to face Mikha
@@ -34,12 +36,12 @@ export const WOLF = {
   recover: 1.0,           // s
   crackHits: 4,           // star hits on the crystal per crack (kept across dizzies)
   cracksPerRound: 3,
-  // mirrors
-  mirrorSteps: 8,
-  mirrorRadius: 0.9,      // m, a beam within this of a mirror's centre is redirected
-  wolfBeamRadius: 1.12,   // m, a beam within this of the wolf melts the armour (T125: 1.6)
-  maxBeamSegments: 12,
-  meltTime: 4.0,          // s of beam on the wolf in total
+  // lamps (T130)
+  maxLamps: 4,            // the most lamps in one round (the visuals build this many beams)
+  lampReach: 10,          // m: the shot lock reaches a lamp from this close (main.js aim): the lamps stand far enough apart that she walks to each
+  lampRadius: 0.6,        // m, the lamp's shot target (a crystal on a small stone post)
+  lampHeight: 1.9,        // m
+  meltTime: 3.5,          // s the armour melts once every lamp of the round is lit
   breathEvery: [7.0, 6.0],// s between breaths (rounds 3, 4)
   breathWindup: 1.5,      // s of red zone warning
   breathTime: 0.7,        // s the wolf breathes (after the hit check)
@@ -60,23 +62,17 @@ const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const smooth = (k) => { const u = Math.min(1, Math.max(0, k)); return u * u * (3 - 2 * u); };
 const wrapAngle = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 
-/** Heading (radians, 0 = +z, PI/2 = +x) of mirror step s. */
-export function stepHeading(step) {
-  return (((step % WOLF.mirrorSteps) + WOLF.mirrorSteps) % WOLF.mirrorSteps) * (2 * Math.PI / WOLF.mirrorSteps);
-}
-
-function makeMirrors(list, groundY) {
-  return (list || []).map((m, i) => ({
-    index: i, x: m.x, z: m.z, r: m.r || WOLF.mirrorRadius, startStep: m.step || 0, step: m.step || 0, frosted: false,
-    target: { wolf: "mirror", index: i, mirror: null, x: m.x, y: groundY, z: m.z, radius: 0.8, height: 2.0, alive: false },
-  })).map((m) => { m.target.mirror = m; return m; });
+function makeLamps(list, groundY) {
+  return (list || []).slice(0, WOLF.maxLamps).map((l, i) => ({
+    index: i, x: l.x, z: l.z, lit: false,
+    target: { wolf: "lamp", index: i, lamp: null, x: l.x, y: groundY, z: l.z, radius: WOLF.lampRadius, height: WOLF.lampHeight, alive: false },
+  })).map((l) => { l.target.lamp = l; return l; });
 }
 
 /**
  * Create a fight in the "idle" phase.
  * @param {{arena:{x:number,z:number,r:number}, groundY:number, wolfHome:{x:number,z:number}, pillars:Array<{x:number,z:number,r:number}>,
- *   moon:{x:number,z:number,dir:number}, mirrors1:Array<{x:number,z:number,step?:number,r?:number}>, mirrors2:Array<object>,
- *   wolfSpot1:{x:number,z:number}, wolfSpot2:{x:number,z:number}}} def `moon.dir` is a heading in radians.
+ *   lamps1:Array<{x:number,z:number}>, lamps2:Array<{x:number,z:number}>, wolfSpot1:{x:number,z:number}, wolfSpot2:{x:number,z:number}}} def
  * @param {() => number} [rng] returns [0,1) (kept for the API shape; the rules are deterministic)
  */
 export function createWolfBoss(def, rng = Math.random) {
@@ -89,7 +85,8 @@ export function createWolfBoss(def, rng = Math.random) {
     time: 0,            // s in the current phase / pause
     cracks: 0,
     crystalHits: 0,
-    melt: 0,            // s of beam on the wolf this round
+    melt: 0,            // s the armour has melted this round (only once every lamp is lit)
+    melting: false,     // every lamp of the round is lit: the armour is melting
     breathTimer: 0,
     chargeHit: false,
     pending: [],        // events made by damageWolfBoss, handed out by the next updateWolfBoss
@@ -97,29 +94,29 @@ export function createWolfBoss(def, rng = Math.random) {
     lane: { active: false, sx: 0, sz: 0, ex: 0, ez: 0, ux: 0, uz: 1, len: 0, width: WOLF.laneWidth, warn: 0, locked: false,
       aimX: 0, aimZ: 0, stopAt: 0, pillar: null },
     pillars: (def.pillars || []).map((p, i) => ({ index: i, x: p.x, z: p.z, r: p.r, alive: false })),
-    mirrorSets: [makeMirrors(def.mirrors1, g), makeMirrors(def.mirrors2, g)],
-    mirrors: [],
-    beam: { points: [], hitsWolf: false, used: [], blockedBy: null },
+    lampSets: [makeLamps(def.lamps1, g), makeLamps(def.lamps2, g)],
+    lamps: [],          // the active set ([] outside the lamp rounds)
+    beams: [],          // one per lit lamp: { lamp, x0, z0 (the lamp), x1, z1 (the wolf) }
     breath: { active: false, x: 0, z: 0, r: WOLF.breathRadius, warn: 0 },
     // Shot targets: created once, identity kept for the whole fight.
     bodyTarget: { wolf: "body", x: def.wolfHome.x, y: g, z: def.wolfHome.z, radius: WOLF.bodyRadius, height: WOLF.bodyHeight, alive: false },
     crystalTarget: { wolf: "crystal", x: def.wolfHome.x, y: g + WOLF.crystalY, z: def.wolfHome.z, radius: WOLF.crystalRadius, height: WOLF.crystalHeight, alive: false },
     targets: [],
   };
-  b.targets = [b.bodyTarget, b.crystalTarget, ...b.mirrorSets[0].map((m) => m.target), ...b.mirrorSets[1].map((m) => m.target)];
+  b.targets = [b.bodyTarget, b.crystalTarget, ...b.lampSets[0].map((l) => l.target), ...b.lampSets[1].map((l) => l.target)];
   b.wolf.heading = Math.atan2(def.arena.x - def.wolfHome.x, def.arena.z - def.wolfHome.z) || 0;
   syncTargets(b);
   return b;
 }
 
 function syncTargets(b) {
-  const w = b.wolf, fighting = b.phase === "matador" || b.phase === "mirrors";
+  const w = b.wolf, fighting = b.phase === "matador" || b.phase === "lamps";
   b.bodyTarget.x = w.x; b.bodyTarget.z = w.z;
   b.crystalTarget.x = w.x + Math.sin(w.heading) * WOLF.crystalAhead;
   b.crystalTarget.z = w.z + Math.cos(w.heading) * WOLF.crystalAhead;
   b.crystalTarget.alive = fighting && w.state === "dizzy";
   b.bodyTarget.alive = fighting && w.state !== "dizzy";
-  for (const set of b.mirrorSets) for (const m of set) m.target.alive = b.phase === "mirrors" && b.mirrors === set;
+  for (const set of b.lampSets) for (const l of set) l.target.alive = b.phase === "lamps" && b.lamps === set && !l.lit;
 }
 
 function setWolf(b, state) {
@@ -135,8 +132,8 @@ function clearBreath(b) {
   b.breath.active = false; b.breath.warn = 0;
 }
 
-function clearBeam(b) {
-  b.beam.points = []; b.beam.hitsWolf = false; b.beam.used = []; b.beam.blockedBy = null;
+function unlightAll(b) {
+  for (const set of b.lampSets) for (const l of set) l.lit = false;
 }
 
 function beginRound(b, round) {
@@ -146,34 +143,34 @@ function beginRound(b, round) {
   b.cracks = 0;
   b.crystalHits = 0;
   b.melt = 0;
+  b.melting = false;
   b.chargeHit = false;
   clearLane(b);
   clearBreath(b);
-  clearBeam(b);
   if (round <= WOLF.matadorRounds) {
     b.phase = "matador";
     for (const p of b.pillars) p.alive = true; // they grow back between the matador rounds
-    b.mirrors = [];
+    b.lamps = [];
     b.wolf.x = def.wolfHome.x; b.wolf.z = def.wolfHome.z;
     setWolf(b, "watch");
   } else {
-    b.phase = "mirrors";
+    b.phase = "lamps";
     for (const p of b.pillars) p.alive = false;
-    const set = b.mirrorSets[round - WOLF.matadorRounds - 1];
-    for (const m of set) { m.step = m.startStep; m.frosted = false; }
-    b.mirrors = set;
+    const set = b.lampSets[round - WOLF.matadorRounds - 1];
+    unlightAll(b); // every lamp round starts dark
+    b.lamps = set;
     const spot = round === WOLF.matadorRounds + 1 ? def.wolfSpot1 : def.wolfSpot2;
     b.wolf.x = spot.x; b.wolf.z = spot.z;
     b.breathTimer = WOLF.breathEvery[round - WOLF.matadorRounds - 1];
     setWolf(b, "armoured");
-    traceBeam(b);
   }
+  syncBeams(b);
   syncTargets(b);
 }
 
 function resetAll(b) {
   b.pending.length = 0;
-  for (const set of b.mirrorSets) for (const m of set) { m.step = m.startStep; m.frosted = false; }
+  unlightAll(b);
   for (const p of b.pillars) p.alive = false;
 }
 
@@ -201,11 +198,12 @@ export function resetWolfBoss(b) {
   b.cracks = 0;
   b.crystalHits = 0;
   b.melt = 0;
+  b.melting = false;
   b.chargeHit = false;
   clearLane(b);
   clearBreath(b);
-  clearBeam(b);
-  b.mirrors = [];
+  b.lamps = [];
+  syncBeams(b);
   b.wolf.x = b.def.wolfHome.x; b.wolf.z = b.def.wolfHome.z;
   setWolf(b, "idle");
   syncTargets(b);
@@ -222,21 +220,22 @@ function rayExit(px, pz, ux, uz, cx, cz, r) {
   return Math.max(0, -bb + Math.sqrt(disc));
 }
 
-/** Entry distance along a unit ray into a circle, or Infinity when the ray misses it (or the circle is behind). */
-function rayEnter(px, pz, ux, uz, cx, cz, r) {
-  const ox = cx - px, oz = cz - pz;
-  const along = ox * ux + oz * uz;
-  if (along <= 0) return Infinity;
-  const perp2 = ox * ox + oz * oz - along * along;
-  if (perp2 > r * r) return Infinity;
-  return Math.max(0, along - Math.sqrt(r * r - perp2));
-}
-
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
   let k = l2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0;
   k = Math.min(1, Math.max(0, k));
   return Math.hypot(px - (ax + dx * k), pz - (az + dz * k));
+}
+
+/**
+ * Is the straight shot from `from` to the lamp free? Blocked by the wolf's body (bodyRadius round `wolf`), another lamp of `lamps`
+ * (lampRadius) or a standing pillar of `pillars` (only `alive` ones). 2D on the lake.
+ */
+export function lampShotClear(from, lamp, { wolf = null, lamps = [], pillars = [] } = {}) {
+  if (wolf && segDist(wolf.x, wolf.z, from.x, from.z, lamp.x, lamp.z) < WOLF.bodyRadius) return false;
+  for (const l of lamps) if (l !== lamp && !(l.x === lamp.x && l.z === lamp.z) && segDist(l.x, l.z, from.x, from.z, lamp.x, lamp.z) < WOLF.lampRadius) return false;
+  for (const p of pillars) if (p.alive && segDist(p.x, p.z, from.x, from.z, lamp.x, lamp.z) < p.r) return false;
+  return true;
 }
 
 function clampToArena(b, x, z) {
@@ -375,53 +374,23 @@ function updateMatador(b, dt, feet, playerRadius, events) {
   }
 }
 
-// ---------- mirrors ----------
+// ---------- lamps ----------
 
-/**
- * Trace the moonbeam in 2D on the lake: from the moonstone in moon.dir; a mirror redirects it (leaves from its centre in its
- * step's heading, each mirror at most once); it stops at a frosted mirror, the wolf or the arena edge.
- * @returns {{points:Array<{x:number,z:number}>, hitsWolf:boolean, used:Array<object>, blockedBy:object|null}}
- */
-export function traceBeamPath(moon, mirrors, wolf, arena) {
-  const out = { points: [{ x: moon.x, z: moon.z }], hitsWolf: false, used: [], blockedBy: null };
-  let px = moon.x, pz = moon.z, ux = Math.sin(moon.dir), uz = Math.cos(moon.dir);
-  let from = null;
-  for (let seg = 0; seg < WOLF.maxBeamSegments; seg++) {
-    let best = rayExit(px, pz, ux, uz, arena.x, arena.z, arena.r), hit = null;
-    if (wolf) {
-      const t = rayEnter(px, pz, ux, uz, wolf.x, wolf.z, WOLF.wolfBeamRadius);
-      if (t < best) { best = t; hit = "wolf"; }
-    }
-    for (const m of mirrors) {
-      if (m === from || out.used.includes(m)) continue;
-      const t = rayEnter(px, pz, ux, uz, m.x, m.z, m.r);
-      if (t < best) { best = t; hit = m; }
-    }
-    if (hit === null) { out.points.push({ x: px + ux * best, z: pz + uz * best }); return out; }
-    if (hit === "wolf") { out.points.push({ x: wolf.x, z: wolf.z }); out.hitsWolf = true; return out; }
-    out.points.push({ x: hit.x, z: hit.z });
-    if (hit.frosted) { out.blockedBy = hit; return out; }
-    out.used.push(hit);
-    from = hit;
-    px = hit.x; pz = hit.z;
-    const h = stepHeading(hit.step);
-    ux = Math.sin(h); uz = Math.cos(h);
-  }
-  return out;
-}
+function lampsLit(b) { let n = 0; for (const l of b.lamps) if (l.lit) n++; return n; }
 
-function traceBeam(b) {
-  if (b.phase !== "mirrors") { clearBeam(b); return b.beam; }
-  b.beam = traceBeamPath(b.def.moon, b.mirrors, b.wolf, b.def.arena);
-  return b.beam;
+/** The moonbeams: one from each lit lamp of the round to the wolf (lamp + wolf points, for the visuals and the camera). */
+function syncBeams(b) {
+  b.beams.length = 0;
+  if (b.phase !== "lamps") return;
+  for (const l of b.lamps) if (l.lit) b.beams.push({ lamp: l, x0: l.x, z0: l.z, x1: b.wolf.x, z1: b.wolf.z });
 }
 
 function endRound(b, events) {
   clearLane(b);
   clearBreath(b);
+  b.melting = false;
   if (b.round >= WOLF.rounds) {
     b.phase = "defeated";
-    clearBeam(b);
     setWolf(b, "defeated");
     events.push({ type: "phaseDone", round: b.round });
     events.push({ type: "defeated" });
@@ -429,24 +398,23 @@ function endRound(b, events) {
     events.push({ type: "phaseDone", round: b.round });
     b.phase = "pause";
     b.time = 0;
-    clearBeam(b);
     setWolf(b, "recover");
   }
+  syncBeams(b);
   syncTargets(b);
 }
 
-function updateMirrors(b, dt, feet, events) {
+function updateLamps(b, dt, feet, events) {
   const w = b.wolf, br = b.breath;
   w.t += dt;
-  traceBeam(b);
-  if (b.beam.hitsWolf) {
-    b.melt += dt;
+  if (b.melting) { // every lamp is lit: the moonbeams melt the armour, then the round ends (no breath meanwhile)
+    if (finite(feet.x) && finite(feet.z)) turnToward(w, feet.x, feet.z, WOLF.turnSpeed * dt);
+    b.melt = Math.min(WOLF.meltTime, b.melt + dt);
     if (b.melt >= WOLF.meltTime) {
-      b.melt = WOLF.meltTime;
       events.push({ type: "armourMelt" });
       endRound(b, events);
-      return;
     }
+    return;
   }
   if (w.state === "armoured") {
     if (finite(feet.x) && finite(feet.z)) turnToward(w, feet.x, feet.z, WOLF.turnSpeed * dt);
@@ -464,14 +432,8 @@ function updateMirrors(b, dt, feet, events) {
       if (Math.hypot(feet.x - br.x, feet.z - br.z) < br.r && Math.abs(feet.y - b.def.groundY) < WOLF.breathHitY) {
         events.push({ type: "hit", source: "breath" });
       }
-      const first = b.beam.used[0];
-      if (first && !first.frosted) {
-        first.frosted = true;
-        events.push({ type: "frost", mirror: first });
-        traceBeam(b);
-      }
       br.warn = 1;
-      setWolf(b, "breath");
+      setWolf(b, "breath"); // dodge only: the breath never touches the lamps
     }
   } else if (w.state === "breath") {
     if (w.t >= WOLF.breathTime) {
@@ -492,7 +454,7 @@ function updateMirrors(b, dt, feet, events) {
  * @param {number} playerRadius
  * @returns {Array<object>} events: hit {source: "charge"|"breath"}, crouch, reaim, charge, crash {pillar}, pillarBreak {pillar},
  *   slide, dizzy, wake, pillarsBack, crack {cracks}, phaseDone {round}, phase {round}, breathWindup {x, z}, breath {x, z},
- *   frost {mirror}, armourMelt, defeated
+ *   lampLit {lamp, lit, total}, allLit {round}, armourMelt, defeated
  */
 export function updateWolfBoss(b, dt, feet, playerRadius) {
   const events = b.pending.splice(0);
@@ -510,17 +472,19 @@ export function updateWolfBoss(b, dt, feet, playerRadius) {
       events.push({ type: "phase", round: b.round });
     }
   } else if (b.phase === "matador") updateMatador(b, dt, f, pr, events);
-  else if (b.phase === "mirrors") updateMirrors(b, dt, f, events);
+  else if (b.phase === "lamps") updateLamps(b, dt, f, events);
+  syncBeams(b);
   syncTargets(b);
   return events;
 }
 
 /**
  * One magic shot hit a wolf-fight target.
- * @returns {"hit"|"bounce"|"turn"|"defrost"|"ignored"} a crack (4th crystal hit) is "hit" plus a "crack" event at the next update
+ * @returns {"hit"|"bounce"|"lit"|"ignored"} a crack (4th crystal hit) is "hit" plus a "crack" event at the next update; "lit" = a lamp lit
+ *   (a "lampLit" event, and "allLit" when it was the last one, at the next update)
  */
 export function damageWolfBoss(b, target) {
-  if (!target || !target.alive || (b.phase !== "matador" && b.phase !== "mirrors")) return "ignored";
+  if (!target || !target.alive || (b.phase !== "matador" && b.phase !== "lamps")) return "ignored";
   if (target === b.bodyTarget) return "bounce";
   if (target === b.crystalTarget && b.phase === "matador" && b.wolf.state === "dizzy") {
     b.crystalHits += 1;
@@ -533,12 +497,20 @@ export function damageWolfBoss(b, target) {
     }
     return "hit";
   }
-  if (target.wolf === "mirror" && b.phase === "mirrors" && b.mirrors.includes(target.mirror)) {
-    const m = target.mirror;
-    if (m.frosted) { m.frosted = false; traceBeam(b); return "defrost"; }
-    m.step = (m.step + 1) % WOLF.mirrorSteps;
-    traceBeam(b);
-    return "turn";
+  if (target.wolf === "lamp" && b.phase === "lamps" && b.lamps.includes(target.lamp) && !target.lamp.lit && !b.melting) {
+    target.lamp.lit = true;
+    const lit = lampsLit(b), total = b.lamps.length;
+    b.pending.push({ type: "lampLit", lamp: target.lamp, lit, total });
+    if (lit >= total) { // the last lamp: the armour melts now (the breath stops)
+      b.melting = true;
+      b.melt = 0;
+      clearBreath(b);
+      if (b.wolf.state !== "armoured") setWolf(b, "armoured");
+      b.pending.push({ type: "allLit", round: b.round });
+    }
+    syncBeams(b);
+    syncTargets(b);
+    return "lit";
   }
   return "ignored";
 }
@@ -548,6 +520,7 @@ export function wolfBar(b) {
   if (b.phase === "idle") return 0;
   if (b.phase === "defeated") return 1;
   if (b.phase === "pause") return b.round / WOLF.rounds;
-  const frac = b.phase === "matador" ? b.cracks / WOLF.cracksPerRound : b.melt / WOLF.meltTime;
+  const n = b.lamps.length;
+  const frac = b.phase === "matador" ? b.cracks / WOLF.cracksPerRound : n ? (lampsLit(b) + b.melt / WOLF.meltTime) / (n + 1) : 0;
   return Math.min(1, (b.round - 1 + frac) / WOLF.rounds);
 }

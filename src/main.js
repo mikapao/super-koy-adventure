@@ -228,7 +228,7 @@ async function boot() {
   // T128: the Ice Wolf trial on the Snow Mountain summit lake (null elsewhere and with ?wolfdemo): { WB (logic/wolfBoss.js), layout, lake, fight,
   // actor (the wolf model), arena (actors/boss/wolfArena.js), storyDone, starting, end (s of happy wolf left before the end scenes), done (the end
   // scenes are over: the wolf sits friendly, the gate works), cam (the fight camera state), knock (the knock-back push after a hit), startRound (dev),
-  // breathWind (the whoosh level), beamOn, friend, lock }
+  // breathWind (the whoosh level), friend, lock }
   let wolfRun = null;
   let botInput = null; // T128 (?stats drives only): fn(input) -> input
   let wolfDemo = null; // T127 dev preview (?stage=snow&dev&cp=arena&wolfdemo): { layout, fight, arena, bot, wolf, freeze, startIn } on the summit lake; no hearts, no story
@@ -582,7 +582,7 @@ async function boot() {
       wolfRun = {
         WB, layout, lake: assembled.wolfLake, fight, actor, arena: createWolfArena(scene, layout, { wolf: actor, sparkles }),
         storyDone: false, starting: false, end: 0, done: false, cam: null, knock: { x: 0, z: 0, t: 0 }, startRound: Math.max(1, Math.min(4, wolfRound | 0 || 1)),
-        breathWind: 0, beamOn: false, lock: null, friend: { x: fp.x, z: fp.z, heading: Math.atan2(fl.x - fp.x, fl.z - fp.z) },
+        breathWind: 0, lock: null, friend: { x: fp.x, z: fp.z, heading: Math.atan2(fl.x - fp.x, fl.z - fp.z) },
       };
     }
     player.setEnabled(true);
@@ -781,7 +781,7 @@ async function boot() {
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
       wolfDemo: () => wolfDemo, // T127: { layout, fight, arena, bot, freeze, drive } (?wolfdemo)
       wolf: () => wolfRun, // T128: the real trial ({ fight, arena, layout, done, end, cam, lock, ... })
-      wolfInfo: () => (wolfRun ? { phase: wolfRun.fight.phase, round: wolfRun.fight.round, state: wolfRun.fight.wolf.state, done: wolfRun.done, end: wolfRun.end, starting: wolfRun.starting, hearts: health.hearts, cam: wolfRun.cam ? { ...wolfRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), lock: wolfRun.lock ? wolfRun.lock.wolf : null, bar: wolfRun.WB.wolfBar(wolfRun.fight), bossMusic: wolfMusic.info(), stageMusic: music.info(), busy } : null),
+      wolfInfo: () => (wolfRun ? { phase: wolfRun.fight.phase, round: wolfRun.fight.round, state: wolfRun.fight.wolf.state, done: wolfRun.done, end: wolfRun.end, starting: wolfRun.starting, hearts: health.hearts, cam: wolfRun.cam ? { ...wolfRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), lock: wolfRun.lock ? wolfRun.lock.wolf : null, lamps: wolfRun.fight.lamps.map((l) => (l.lit ? 1 : 0)).join(""), melt: wolfRun.fight.melt, bar: wolfRun.WB.wolfBar(wolfRun.fight), bossMusic: wolfMusic.info(), stageMusic: music.info(), busy } : null),
       setBotInput: (fn) => { botInput = fn || null; }, // T128 drives: fn(input) -> input (the stick / buttons of a bot, through the real game)
       camera: () => ({ x: cam.position.x, y: cam.position.y, z: cam.position.z, lx: camLook.x, ly: camLook.y, lz: camLook.z }),
       scene: () => scene, // bird's-eye map shots
@@ -864,15 +864,19 @@ async function boot() {
     Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: head.x, my: head.y, mz: head.z, feetY: pp.y - half });
   }
 
-  // T128: the Ice Wolf fight camera (logic/camera.js stepWolfCamera): higher and wider, behind Mikha, turning by itself so the wolf (and the mirror she
-  // aims at in the mirror rounds) stays in view; hand turning (drag right half, Q / R, pad) adds an offset that eases back. Starts from the rail
+  // T128: the Ice Wolf fight camera (logic/camera.js stepWolfCamera): higher and wider, behind Mikha, turning by itself so the wolf (and, T130, in the
+  // lamp rounds the lamp she aims at, else the nearest unlit one) stays in view; hand turning (drag right half, Q / R, pad) adds an offset that eases back. Starts from the rail
   // camera's heading (no snap) and follows with the rail camera's smoothing.
   function updateWolfCamera(dt) {
     const W = wolfRun, b = W.fight, pp = player.position, feet = { x: pp.x, y: pp.y - half, z: pp.z };
     const sdt = Math.max(dt, Math.min(0.25, frameDt)); // the turn and the hand-turn pause run on the real frame time (updateCamera gets it cut to 0.05 s)
     if (!W.cam) W.cam = wolfCameraInit(Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z));
     const interest = [{ x: b.wolf.x, z: b.wolf.z, w: 1 }];
-    if (b.phase === "mirrors" && W.lock && W.lock.wolf === "mirror") interest.push({ x: W.lock.x, z: W.lock.z, w: 0.8 });
+    if (b.phase === "lamps") { // T130: aim between the wolf and the lamp she is after
+      let lamp = W.lock && W.lock.wolf === "lamp" ? W.lock : null;
+      if (!lamp) { let bd = Infinity; for (const l of b.lamps) { if (l.lit) continue; const d = Math.hypot(l.x - pp.x, l.z - pp.z); if (d < bd) { bd = d; lamp = l; } } }
+      if (lamp) interest.push({ x: lamp.x, z: lamp.z, w: 0.8 });
+    }
     const r = stepWolfCamera(W.cam, { player: feet, interest, turn: (camTurnIn * Math.PI) / 180 }, sdt);
     camTurnIn = 0;
     W.cam = r.state;
@@ -889,25 +893,25 @@ async function boot() {
   function wolfFighting() {
     if (!wolfRun || wolfRun.done) return false;
     const ph = wolfRun.fight.phase;
-    return ph === "matador" || ph === "mirrors" || ph === "pause" || ph === "defeated";
+    return ph === "matador" || ph === "lamps" || ph === "pause" || ph === "defeated";
   }
   const wolfCamOn = () => wolfFighting();
-  // T128: the shot target in front of her: the crystal while the wolf is dizzy, else (mirror rounds) the mirror she faces most closely, else the
-  // wolf's body (a shot bounces off). Wider than the normal aim (the lake is 36 m across).
+  // T128: the shot target in front of her: the crystal while the wolf is dizzy, else (T130, lamp rounds) the unlit lamp she faces most closely within
+  // WOLF.lampReach (she walks to each lamp), else the wolf's body (a shot bounces off). Wider than the normal aim (the lake is 36 m across).
   const WOLF_AIM = { range: 24, cos: Math.cos(Math.PI / 4) };
   function pickWolfTarget(feet, facing) {
     const b = wolfRun.fight, fx = Math.sin(facing), fz = Math.cos(facing);
     let best = null, bestCos = WOLF_AIM.cos;
-    const consider = (t) => {
+    const consider = (t, range = WOLF_AIM.range) => {
       if (!t || !t.alive) return;
       const dx = t.x - feet.x, dz = t.z - feet.z, d = Math.hypot(dx, dz);
-      if (d > WOLF_AIM.range) return;
+      if (d > range) return;
       const c = d > 1e-6 ? (dx * fx + dz * fz) / d : 1;
       if (c >= bestCos) { bestCos = c; best = t; }
     };
     consider(b.crystalTarget);
     if (best) return best;
-    for (const m of b.mirrors) consider(m.target);
+    for (const l of b.lamps) consider(l.target, wolfRun.WB.WOLF.lampReach);
     if (best) return best;
     consider(b.bodyTarget);
     return best;
@@ -923,7 +927,7 @@ async function boot() {
     const targets0 = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
     const targets1 = () => (crystalRun ? targets0().concat(crystalRun.all) : targets0()); // T113: the crystals (alive = not solved yet) are shot targets too
     const targets2 = () => (icicleRun ? targets1().concat(icicleRun.targets) : targets1()); // T114: the hanging cave icicles (alive = not dropped yet)
-    const targets = () => (wolfRun && wolfFighting() ? targets2().concat(wolfRun.fight.targets) : targets2()); // T128: the wolf's body, crystal and the mirrors
+    const targets = () => (wolfRun && wolfFighting() ? targets2().concat(wolfRun.fight.targets) : targets2()); // T128: the wolf's body, crystal and (T130) the lamps
     // T113: a crystal in front of her wins over the nearest enemy: the one she faces most closely (the crystals stand in a row)
     const wolfLock = wolfRun && wolfFighting() ? pickWolfTarget(feet, yaw) : null; // T128
     if (wolfRun) wolfRun.lock = wolfLock;
@@ -1668,7 +1672,7 @@ async function boot() {
     wolfMusic.start(); // no-op when the story already started it
     takeShootPress();
     setState("playing");
-    W.arena.show(); // the wolf, the moonstone and the pillars appear (behind the black when a story played)
+    W.arena.show(); // the wolf and the pillars appear (behind the black when a story played)
     W.cam = null;
     if (hasStory) {
       await nextFrames(2);
@@ -1687,14 +1691,14 @@ async function boot() {
     W.starting = false;
     if (statLog) statLog(`[wolf] fight start (story ${hasStory ? "played" : "skipped"}, round ${jump ? W.fight.round + 1 : 1})`);
   }
-  // A magic shot reached a wolf-fight target (logic/wolfBoss.js damageWolfBoss): the crystal (dizzy), a mirror (turns one step / defrosts), the
-  // wolf's body or armour (bounces: a small tink and a spark).
+  // A magic shot reached a wolf-fight target (logic/wolfBoss.js damageWolfBoss): the crystal (dizzy), a lamp (T130: lights up with a rising chime:
+  // the 1st, 2nd, 3rd ... lamp of the round sound higher), the wolf's body or armour (bounces: a small tink and a spark).
   function wolfShot(e) {
     const W = wolfRun, r = W.WB.damageWolfBoss(W.fight, e);
     if (r === "hit") { W.arena.flash("crystal"); sfx.hit(); }
     else if (r === "bounce") { W.arena.flash("body"); sfx.icicleShake(); sparkles.burst(e.x, e.y + 1.2, e.z, 4); }
-    else if (r === "turn" || r === "defrost") sfx.crystal(e.index);
-    if (statLog && r !== "ignored") statLog(`[wolf] shot ${e.wolf}${e.wolf === "mirror" ? " " + e.index : ""}: ${r}`);
+    else if (r === "lit") { const n = W.fight.lamps.filter((l) => l.lit).length; sfx.crystal(n - 1); sparkles.burst(e.x, e.y + 1.6, e.z, 10); }
+    if (statLog && r !== "ignored") statLog(`[wolf] shot ${e.wolf}${e.wolf === "lamp" ? " " + e.index : ""}: ${r}`);
     return r;
   }
   // Once per frame while playing: the rules, the events (hits, sounds), the visuals, the crystal target on the forehead, the end timer.
@@ -1713,20 +1717,18 @@ async function boot() {
           if (state !== "playing" || r === "depleted") return;
         }
         else if (ev.type === "crash") sfx.rockCrush();
-        else if (ev.type === "pillarBreak" || ev.type === "crack" || ev.type === "frost") sfx.icicleCrack();
+        else if (ev.type === "pillarBreak" || ev.type === "crack") sfx.icicleCrack();
         else if (ev.type === "phase") sfx.roar();
         else if (ev.type === "phaseDone") sfx.crystalDone();
         else if (ev.type === "breathWindup") sfx.icicleShake();
         else if (ev.type === "breath") W.breathWind = 0.9;
         else if (ev.type === "charge") W.breathWind = Math.max(W.breathWind, 0.5);
         else if (ev.type === "slide") sfx.land();
+        else if (ev.type === "allLit") sfx.crystalDone(); // T130: every lamp lit: the armour starts to melt
         else if (ev.type === "armourMelt") { sfx.poof(); }
         else if (ev.type === "pillarsBack") sfx.crystal(0);
         else if (ev.type === "defeated" && W.end <= 0) W.end = WOLF_END;
       }
-    }
-    if (!W.done) {
-      if (b.phase === "mirrors" && b.beam.hitsWolf !== W.beamOn) { W.beamOn = b.beam.hitsWolf; if (W.beamOn) sfx.crystal(2); } // the moonbeam reaches the wolf: a chime
     }
     W.arena.update(dt, b, feet);
     if (!W.done && b.wolf.state === "dizzy") { // the crystal target sits on the drawn forehead crystal (T127 / T129)
@@ -1734,7 +1736,7 @@ async function boot() {
       const t = b.crystalTarget;
       t.x = wolfCrown.x; t.z = wolfCrown.z; t.y = wolfCrown.y - 0.6; // bolts home at y + 0.6
     }
-    applyCrystalWorld(); // the seals / pillars / mirrors in the collision world (rebuilt only when they change)
+    applyCrystalWorld(); // the seals / pillars / lamps in the collision world (rebuilt only when they change)
     if (W.end > 0) { W.end -= dt; if (W.end <= 0) { W.end = 0; endWolfFight(); } }
   }
   // The knock-back of a hit: the charge throws her sideways off the lane (and a little along it), the breath out of its zone.
@@ -1922,7 +1924,7 @@ async function boot() {
   }
 
   // The walkable world = the stage pieces + the gate + the grown ice bridge segments + the doors still shut. Rebuilt only when that changes.
-  // T128: + the Ice Wolf trial: the two lake seals while it runs, the standing pillars / shown mirrors / moonstone, the friendly wolf afterwards.
+  // T128: + the Ice Wolf trial: the two lake seals while it runs, the standing pillars / the round's lamps (T130), the friendly wolf afterwards.
   function applyCrystalWorld() {
     const sg = (crystalRun ? worldSignature(crystalRun) : "") + "|" + wolfWorldKey();
     if (sg === crystalSig) return;

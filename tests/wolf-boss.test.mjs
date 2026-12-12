@@ -1,19 +1,19 @@
-// Ice Wolf Guardian trial rules in src/logic/wolfBoss.js (T125). Pure logic, stepped in Node. Nothing is drawn.
+// Ice Wolf Guardian trial rules in src/logic/wolfBoss.js (T125; T130: the lamp rounds replace the mirror rounds). Pure logic, stepped in Node.
+// Nothing is drawn.
 // Run: node --test tests/wolf-boss.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   WOLF, createWolfBoss, startWolfBoss, restartWolfBoss, resetWolfBoss, updateWolfBoss, damageWolfBoss, wolfBar,
-  traceBeamPath, stepHeading,
+  lampShotClear,
 } from "../src/logic/wolfBoss.js";
 
 const DT = 1 / 60;
 const RADIUS = 0.35; // Mikha's radius (src/config.json)
 const WALK = 4; // m/s (src/config.json walkSpeed)
 
-// Test layout: a round frozen lake r 18 at the origin, the wolf at the north side, 6 pillars on a ring of 7 m, the moonstone
-// at the south edge shining north. Phase 3: moon -> A (0,-8) -> B (10,-8) -> wolf (10,6). Phase 4: moon -> A (0,-8) ->
-// B (-10,-8) -> C (-10,4) -> wolf (-4,10). One decoy mirror in each set.
+// Test layout: a round frozen lake r 18 at the origin, the wolf at the north side, 6 pillars on a ring of 7 m. Round 3: 3 lamps
+// round the edge, the wolf at (10, 6); round 4: 4 lamps, the wolf at (-4, 10).
 const PILLARS = [0, 60, 120, 180, 240, 300].map((deg) => {
   const a = (deg * Math.PI) / 180;
   return { x: Math.round(Math.cos(a) * 7 * 100) / 100, z: Math.round(Math.sin(a) * 7 * 100) / 100, r: 1.0 };
@@ -23,9 +23,8 @@ const DEF = {
   groundY: 0,
   wolfHome: { x: 0, z: 12 },
   pillars: PILLARS,
-  moon: { x: 0, z: -17, dir: 0 },
-  mirrors1: [{ x: 0, z: -8, step: 0 }, { x: 10, z: -8, step: 6 }, { x: -8, z: 0, step: 3 }],
-  mirrors2: [{ x: 0, z: -8, step: 0 }, { x: -10, z: -8, step: 2 }, { x: -10, z: 4, step: 4 }, { x: 4, z: -4, step: 5 }],
+  lamps1: [{ x: -12, z: 8 }, { x: -6, z: -14 }, { x: 14, z: -6 }],
+  lamps2: [{ x: 14, z: 4 }, { x: 4, z: -14 }, { x: -14, z: -4 }, { x: -9, z: 12 }],
   wolfSpot1: { x: 10, z: 6 },
   wolfSpot2: { x: -4, z: 10 },
 };
@@ -56,40 +55,26 @@ function until(b, pred, feet, limit = 60 * 120) {
   return events;
 }
 
-// Brute force over the mirror steps: the solutions (step vectors) that put the beam on the wolf.
-function solutions(mirrorDefs, wolf) {
-  const ms = mirrorDefs.map((m) => ({ x: m.x, z: m.z, r: WOLF.mirrorRadius, step: 0, frosted: false }));
-  const out = [];
-  for (let c = 0; c < WOLF.mirrorSteps ** ms.length; c++) {
-    let k = c;
-    for (const m of ms) { m.step = k % WOLF.mirrorSteps; k = Math.floor(k / WOLF.mirrorSteps); }
-    const t = traceBeamPath(DEF.moon, ms, wolf, DEF.arena);
-    if (t.hitsWolf) out.push({ steps: ms.map((m) => m.step), used: t.used.length });
+// Where the bot stands to light a lamp: 6 m from it toward the lake middle (turned when the wolf is in the way).
+function lampSpot(b, l) {
+  const base = Math.atan2(-l.x, -l.z);
+  for (const off of [0, 0.5, -0.5, 1, -1]) {
+    const p = { x: l.x + Math.sin(base + off) * 6, z: l.z + Math.cos(base + off) * 6 };
+    if (lampShotClear(p, l, { wolf: b.wolf, lamps: b.lamps })) return p;
   }
-  return out;
-}
-
-// The fewest shots from the current steps to a solution.
-function bestSolution(b) {
-  const spot = b.round === 3 ? DEF.wolfSpot1 : DEF.wolfSpot2;
-  const defs = b.round === 3 ? DEF.mirrors1 : DEF.mirrors2;
-  let best = null, cost = Infinity;
-  for (const s of solutions(defs, spot)) {
-    const c = s.steps.reduce((n, st, i) => n + ((st - b.mirrors[i].step + 8) % 8), 0);
-    if (c < cost) { cost = c; best = s.steps; }
-  }
-  return best;
+  return null;
 }
 
 /**
  * A scripted player. Walks at 4 m/s. Matador: stands in front of a pillar (between it and the wolf), keeps still while the
- * lane can re-aim, steps aside in the fixed part, shoots the crystal while dizzy. Mirrors: defrosts, turns mirrors to a
- * solution, walks out of breath zones. `shotEvery` = s between shots; `think` = s it waits before acting after a change.
+ * lane can re-aim, steps aside in the fixed part, shoots the crystal while dizzy. Lamps: walks to the nearest unlit lamp and
+ * lights it from within WOLF.lampReach with a clear line, walks out of breath zones. `shotEvery` = s between shots; `think` = s it
+ * waits before acting after a change.
  */
 function playBot(b, { shotEvery = 0.4, think = 0, limit = 60 * 60 * 15, stopAt = (x) => x.phase === "defeated" } = {}) {
   const feet = { x: 0, y: 0, z: 0 };
   const log = { time: 0, hits: [], events: [], results: [], bars: [], crashes: 0, slides: 0 };
-  let shotCd = 0, stand = null, standKey = -1, waitT = 0, solution = null, solRound = 0, wasState = "";
+  let shotCd = 0, stand = null, standKey = -1, waitT = 0, wasState = "";
   const moveTo = (x, z, dt) => {
     const dx = x - feet.x, dz = z - feet.z, d = Math.hypot(dx, dz);
     const s = Math.min(d, WALK * dt);
@@ -129,19 +114,20 @@ function playBot(b, { shotEvery = 0.4, think = 0, limit = 60 * 60 * 15, stopAt =
         log.results.push(damageWolfBoss(b, b.crystalTarget));
         shotCd = shotEvery;
       }
-    } else if (b.phase === "mirrors") {
-      if (solRound !== b.round) { solRound = b.round; solution = bestSolution(b); }
+    } else if (b.phase === "lamps") {
       const br = b.breath;
       if (br.active && Math.hypot(feet.x - br.x, feet.z - br.z) < br.r + 1.0) {
         let dx = feet.x - br.x, dz = feet.z - br.z, d = Math.hypot(dx, dz);
         if (d < 1e-6) { dx = -b.wolf.x; dz = -b.wolf.z; d = Math.hypot(dx, dz) || 1; } // zone right on her: walk away from the wolf
         moveTo(br.x + (dx / d) * (br.r + 1.5), br.z + (dz / d) * (br.r + 1.5), DT);
+      } else if (!br.active && waitT <= 0) {
+        const l = b.lamps.filter((x) => !x.lit).sort((p, q) => Math.hypot(p.x - feet.x, p.z - feet.z) - Math.hypot(q.x - feet.x, q.z - feet.z))[0];
+        const spot = l && lampSpot(b, l);
+        if (spot) moveTo(spot.x, spot.z, DT);
       }
       if (shotCd <= 0 && waitT <= 0) {
-        const frosted = b.mirrors.find((m) => m.frosted);
-        const wrong = b.mirrors.find((m, k) => m.step !== solution[k]);
-        const m = frosted || (!b.beam.hitsWolf ? wrong : null);
-        if (m) { log.results.push(damageWolfBoss(b, m.target)); shotCd = shotEvery; }
+        const l = b.lamps.find((x) => !x.lit && Math.hypot(x.x - feet.x, x.z - feet.z) <= WOLF.lampReach && lampShotClear(feet, x, { wolf: b.wolf, lamps: b.lamps }));
+        if (l) { log.results.push(damageWolfBoss(b, l.target)); shotCd = shotEvery; }
       }
     }
     const ev = step(b, feet);
@@ -179,7 +165,7 @@ function toRound(b, n) {
 
 // ---------- full fight ----------
 
-test("bot plays the whole fight: matador, matador, mirrors, mirrors -> defeated, never hit", () => {
+test("bot plays the whole fight: matador, matador, lamps, lamps -> defeated, never hit", () => {
   const b = fresh();
   const targets = b.targets.slice();
   const body = b.bodyTarget, crystal = b.crystalTarget;
@@ -199,7 +185,9 @@ test("bot plays the whole fight: matador, matador, mirrors, mirrors -> defeated,
   const phases = [];
   for (const e of log.events) if (e === "phase") phases.push(e);
   assert.equal(phases.length, 3, "three 'phase' events: rounds 2, 3, 4 start");
-  assert.equal(log.results.filter((r) => r === "turn").length >= 4 + 5, true, "the mirrors were turned");
+  assert.equal(log.results.filter((r) => r === "lit").length, 3 + 4, "every lamp lit once");
+  assert.equal(log.events.filter((e) => e === "lampLit").length, 7);
+  assert.equal(log.events.filter((e) => e === "allLit").length, 2);
   // identity kept, all targets dead at the end, no more hits
   assert.deepEqual(b.targets, targets);
   assert.equal(b.bodyTarget, body);
@@ -403,66 +391,78 @@ test("shots: bounce off the wolf when not dizzy; crack after 4 crystal hits; par
   assert.ok(wolfBar(b) > 0 && wolfBar(b) < 0.25);
 });
 
-test("mirrors: the armoured wolf bounces shots; a shot turns a mirror one step; frosted mirror: one shot defrosts", () => {
+test("lamps: the armoured wolf bounces shots; one shot lights a lamp; a lit lamp is no target any more", () => {
   const b = toRound(fresh(), 3);
-  assert.equal(b.phase, "mirrors");
+  assert.equal(b.phase, "lamps");
   assert.equal(b.wolf.state, "armoured");
   assert.deepEqual({ x: b.wolf.x, z: b.wolf.z }, DEF.wolfSpot1);
   assert.ok(b.pillars.every((p) => !p.alive), "pillars are gone");
+  assert.equal(b.lamps.length, 3);
+  assert.ok(b.lamps.every((l) => !l.lit && l.target.alive), "round 3 starts with every lamp dark and shootable");
+  assert.ok(b.lampSets[1].every((l) => !l.target.alive), "round-4 lamps not yet active");
   assert.equal(damageWolfBoss(b, b.bodyTarget), "bounce");
   assert.equal(damageWolfBoss(b, b.crystalTarget), "ignored");
-  const m = b.mirrors[1];
-  assert.ok(m.target.alive);
-  assert.ok(b.mirrorSets[1].every((x) => !x.target.alive), "phase-4 mirrors not yet active");
-  assert.equal(damageWolfBoss(b, m.target), "turn");
-  assert.equal(m.step, 7);
-  assert.equal(damageWolfBoss(b, m.target), "turn");
-  assert.equal(m.step, 0);
-  m.frosted = true;
-  assert.equal(damageWolfBoss(b, m.target), "defrost");
-  assert.equal(m.frosted, false);
-  assert.equal(m.step, 0, "defrost does not turn");
+  const L = b.lamps[1];
+  assert.equal(damageWolfBoss(b, L.target), "lit");
+  assert.equal(L.lit, true);
+  assert.equal(L.target.alive, false, "a lit lamp is no target");
+  assert.equal(damageWolfBoss(b, L.target), "ignored", "a second shot does nothing");
+  assert.deepEqual(b.beams.map((x) => x.lamp), [L], "its own moonbeam at once");
+  assert.deepEqual([b.beams[0].x1, b.beams[0].z1], [b.wolf.x, b.wolf.z], "the beam ends at the wolf");
+  const ev = step(b, { x: -15, y: 0, z: 0 });
+  assert.deepEqual(ev.filter((e) => e.type === "lampLit").map((e) => [e.lamp, e.lit, e.total]), [[L, 1, 3]]);
+  assert.equal(b.melt, 0, "no melting before all are lit");
+  assert.equal(damageWolfBoss(b, b.lampSets[1][0].target), "ignored", "another round's lamp");
 });
 
-// ---------- beam ----------
-
-test("beam: traced through redirectors onto the wolf; blocked by frost; melting kept when the beam leaves", () => {
+test("a lit lamp stays lit through breaths and the whole round; the breath never changes the lamps", () => {
   const b = toRound(fresh(), 3);
-  const [A, B] = b.mirrors;
-  const far = { x: -12, y: 0, z: -2 };
-  step(b, far);
-  assert.equal(b.beam.hitsWolf, false, "starts unsolved");
-  assert.deepEqual(b.beam.points[0], { x: 0, z: -17 });
-  assert.deepEqual(b.beam.used, [A], "the moon line reaches A first");
-  // A -> east (step 2), B -> north (step 0)
-  damageWolfBoss(b, A.target); damageWolfBoss(b, A.target);
-  assert.equal(A.step, 2);
-  damageWolfBoss(b, B.target); damageWolfBoss(b, B.target);
-  assert.equal(B.step, 0);
-  assert.equal(b.beam.hitsWolf, true);
-  assert.deepEqual(b.beam.used, [A, B]);
-  assert.deepEqual(b.beam.points, [{ x: 0, z: -17 }, { x: 0, z: -8 }, { x: 10, z: -8 }, { x: 10, z: 6 }]);
-  // melt for ~2 s, then frost B: beam blocked, melting kept
-  until(b, (x) => x.melt >= 2, far);
-  B.frosted = true;
-  step(b, far);
-  assert.equal(b.beam.hitsWolf, false);
-  assert.equal(b.beam.blockedBy, B);
-  assert.equal(b.beam.points.at(-1).x, 10);
-  const kept = b.melt;
-  for (let i = 0; i < 120; i++) step(b, far);
-  assert.equal(b.melt, kept, "melting kept while the beam is off");
-  assert.equal(damageWolfBoss(b, B.target), "defrost");
-  assert.equal(b.beam.hitsWolf, true);
-  const ev = until(b, (x) => x.phase !== "mirrors", far);
+  damageWolfBoss(b, b.lamps[0].target);
+  damageWolfBoss(b, b.lamps[2].target);
+  const snap = () => b.lamps.map((l) => l.lit).join();
+  const want = snap();
+  assert.equal(want, "true,false,true");
+  let breaths = 0, hits = 0;
+  for (let i = 0; i < Math.round(40 / DT); i++) { // stand in every zone: 40 s, several breaths, hits
+    for (const e of step(b, { x: -15, y: 0, z: 0 })) { if (e.type === "breath") breaths++; if (e.type === "hit") hits++; assert.notEqual(e.type, "frost"); }
+    assert.equal(snap(), want, "lamps unchanged");
+    assert.equal(b.beams.length, 2);
+  }
+  assert.ok(breaths >= 4 && hits >= 4, `breaths ${breaths}, hits ${hits}`);
+  assert.equal(b.phase, "lamps");
+  assert.equal(b.melt, 0, "two of three lamps: no melting");
+});
+
+test("the armour melts only when every lamp is lit (meltTime), then the round ends; no breath while it melts", () => {
+  const b = toRound(fresh(), 4);
+  assert.equal(b.lamps.length, 4);
+  const at = { x: 0, y: 0, z: -2 };
+  for (const l of b.lamps.slice(0, 3)) assert.equal(damageWolfBoss(b, l.target), "lit");
+  for (let i = 0; i < 300; i++) step(b, at);
+  assert.equal(b.melt, 0);
+  assert.equal(b.melting, false);
+  const bar3 = wolfBar(b);
+  assert.ok(bar3 > 0.75 && bar3 < 1, `bar ${bar3}`);
+  until(b, (x) => x.wolf.state === "breathWindup", at);
+  assert.equal(damageWolfBoss(b, b.lamps[3].target), "lit");
+  assert.equal(b.melting, true);
+  assert.equal(b.breath.active, false, "the last lamp stops the breath");
+  assert.equal(b.wolf.state, "armoured");
+  let ev = step(b, at);
+  assert.ok(ev.some((e) => e.type === "allLit" && e.round === 4));
+  ev = until(b, (x) => x.melt >= WOLF.meltTime - 0.05, at);
+  assert.equal(b.phase, "lamps");
+  assert.ok(!ev.some((e) => e.type === "breathWindup" || e.type === "hit"), "no breath while it melts");
+  assert.ok(!ev.some((e) => e.type === "armourMelt"));
+  ev = until(b, (x) => x.phase === "defeated", at, 30);
   assert.ok(ev.some((e) => e.type === "armourMelt"));
-  assert.equal(b.phase, "pause");
-  assert.ok(Math.abs(wolfBar(b) - 0.75) < 1e-9);
+  assert.ok(ev.some((e) => e.type === "defeated"));
+  assert.ok(Math.abs(WOLF.meltTime - 3.5) < 1, "about 3-4 s");
+  assert.equal(wolfBar(b), 1);
 });
 
-test("frost breath: red zone at her feet, hit only inside it, frosts the first mirror on the beam", () => {
+test("frost breath: red zone at her feet, hit only inside it, dodge only", () => {
   const b = toRound(fresh(), 3);
-  const [A] = b.mirrors;
   const at = { x: -12, y: 0, z: -2 };
   let ev = until(b, (x) => x.wolf.state === "breathWindup", at);
   assert.ok(ev.some((e) => e.type === "breathWindup"));
@@ -472,9 +472,7 @@ test("frost breath: red zone at her feet, hit only inside it, frosts the first m
   // inside the zone: hit
   ev = until(b, (x) => x.wolf.state === "breath", { x: at.x + 1.5, y: 0, z: at.z });
   assert.deepEqual(ev.filter((e) => e.type === "hit"), [{ type: "hit", source: "breath" }]);
-  assert.ok(ev.some((e) => e.type === "frost" && e.mirror === A), "frosts the first mirror on the beam");
-  assert.equal(A.frosted, true);
-  assert.equal(b.beam.blockedBy, A);
+  assert.ok(b.lamps.every((l) => !l.lit));
   // next breath: outside the zone, no hit; a jump high above the zone is also safe
   until(b, (x) => x.wolf.state === "armoured", at);
   until(b, (x) => x.wolf.state === "breathWindup", at);
@@ -505,40 +503,33 @@ test("breath comes every ~7 s in round 3 and ~6 s in round 4, with a rising warn
   }
 });
 
-test("both mirror layouts are solvable, start unsolved and need 2 / 3 mirrors", () => {
-  for (const [defs, spot, need] of [[DEF.mirrors1, DEF.wolfSpot1, 2], [DEF.mirrors2, DEF.wolfSpot2, 3]]) {
-    const sols = solutions(defs, spot);
-    assert.ok(sols.length > 0, "a solution exists");
-    assert.equal(Math.min(...sols.map((s) => s.used)), need, `needs ${need} mirrors`);
-    const start = traceBeamPath(DEF.moon, defs.map((m) => ({ ...m, r: WOLF.mirrorRadius, frosted: false })), spot, DEF.arena);
-    assert.equal(start.hitsWolf, false, "starts unsolved");
-  }
-  // and in the fight, each mirror round starts unsolved
-  for (const n of [3, 4]) {
-    const b = toRound(fresh(), n);
-    assert.equal(b.beam.hitsWolf, false);
-    assert.equal(b.melt, 0);
-  }
+test("each lamp round starts with every lamp dark (round 4 too, after round 3 was lit)", () => {
+  const b = fresh();
+  startWolfBoss(b);
+  playBot(b, { stopAt: (x) => x.round === 3 && x.phase === "pause" });
+  assert.ok(b.lampSets[0].every((l) => l.lit), "round 3 was lit");
+  playBot(b, { stopAt: (x) => x.round === 4 && x.phase === "lamps" });
+  assert.ok(b.lamps.every((l) => !l.lit && l.target.alive));
+  assert.equal(b.beams.length, 0);
+  assert.equal(b.melt, 0);
 });
 
-test("beam: no loops, ends at the arena edge, step headings are 45 degrees apart", () => {
-  assert.ok(Math.abs(stepHeading(2) - Math.PI / 2) < 1e-12);
-  assert.ok(Math.abs(stepHeading(9) - Math.PI / 4) < 1e-12);
-  // two mirrors pointing at each other: a ping-pong is cut (each mirror once)
-  const ms = [{ x: 0, z: -8, r: 0.9, step: 0, frosted: false }, { x: 0, z: 0, r: 0.9, step: 4, frosted: false }];
-  const t = traceBeamPath(DEF.moon, ms, null, DEF.arena);
-  assert.ok(t.points.length <= WOLF.maxBeamSegments + 1);
-  assert.equal(t.used.length, 2);
-  const last = t.points.at(-1);
-  assert.ok(Math.abs(Math.hypot(last.x, last.z) - DEF.arena.r) < 1e-6, "ends at the arena edge");
+test("lampShotClear: the wolf's body, another lamp or a standing pillar on the line blocks the shot", () => {
+  const lamp = { x: 10, z: 0 };
+  assert.equal(lampShotClear({ x: 0, z: 0 }, lamp), true);
+  assert.equal(lampShotClear({ x: 0, z: 0 }, lamp, { wolf: { x: 5, z: 0.5 } }), false);
+  assert.equal(lampShotClear({ x: 0, z: 0 }, lamp, { wolf: { x: 5, z: 3 } }), true);
+  assert.equal(lampShotClear({ x: 0, z: 0 }, lamp, { lamps: [lamp, { x: 4, z: 0.2 }] }), false);
+  assert.equal(lampShotClear({ x: 0, z: 0 }, lamp, { pillars: [{ x: 4, z: 0, r: 1, alive: false }] }), true);
+  assert.equal(lampShotClear({ x: 0, z: 0 }, lamp, { pillars: [{ x: 4, z: 0, r: 1, alive: true }] }), false);
 });
 
 // ---------- restart, bar, dt ----------
 
-test("restartWolfBoss returns to round 1 with a clean state; resetWolfBoss goes idle", () => {
+test("restartWolfBoss returns to round 1 with a clean state (all lamps dark); resetWolfBoss goes idle", () => {
   const b = toRound(fresh(), 4);
-  damageWolfBoss(b, b.mirrors[0].target);
-  b.mirrors[1].frosted = true;
+  damageWolfBoss(b, b.lamps[0].target);
+  damageWolfBoss(b, b.lamps[1].target);
   for (let i = 0; i < 100; i++) step(b, { x: 0, y: 0, z: 0 });
   restartWolfBoss(b);
   assert.equal(b.phase, "matador");
@@ -549,8 +540,9 @@ test("restartWolfBoss returns to round 1 with a clean state; resetWolfBoss goes 
   assert.equal(b.wolf.state, "watch");
   assert.deepEqual({ x: b.wolf.x, z: b.wolf.z }, DEF.wolfHome);
   assert.ok(b.pillars.every((p) => p.alive));
-  assert.deepEqual(b.mirrors, []);
-  for (const set of b.mirrorSets) for (const m of set) { assert.equal(m.step, m.startStep); assert.equal(m.frosted, false); assert.equal(m.target.alive, false); }
+  assert.deepEqual(b.lamps, []);
+  assert.deepEqual(b.beams, []);
+  for (const set of b.lampSets) for (const l of set) { assert.equal(l.lit, false); assert.equal(l.target.alive, false); }
   assert.equal(b.breath.active, false);
   assert.equal(b.lane.active, false);
   assert.equal(wolfBar(b), 0);
@@ -581,7 +573,7 @@ test("wolfBar: 0 idle, quarters per round, 1 at the end", () => {
   assert.equal(wolfBar(b), 0);
   playBot(b, { stopAt: (x) => x.phase === "pause" });
   assert.equal(wolfBar(b), 0.25);
-  playBot(b, { stopAt: (x) => x.round === 3 && x.phase === "mirrors" });
+  playBot(b, { stopAt: (x) => x.round === 3 && x.phase === "lamps" });
   assert.equal(wolfBar(b), 0.5);
   playBot(b);
   assert.equal(wolfBar(b), 1);

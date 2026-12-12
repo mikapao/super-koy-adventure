@@ -54,7 +54,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
         addGo(row, "Start", { checkpoint: -1 });
         for (let i = 0; i < info.checkpoints; i++) addGo(row, `CP${i + 1}`, { checkpoint: i });
         addGo(row, "End zone", { endZone: true });
-        if (info.wolf && info.checkpoints) { // T128: the Ice Wolf trial: its arena checkpoint, and straight into the mirror rounds (no boss story)
+        if (info.wolf && info.checkpoints) { // T128: the Ice Wolf trial: its arena checkpoint, and straight into the lamp rounds (T130; no boss story)
           const at = info.checkpoints - 1;
           addGo(row, "Wolf arena", { checkpoint: at });
           addGo(row, "Wolf round 3", { checkpoint: at, wolfRound: 3 });

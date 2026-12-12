@@ -7,16 +7,16 @@
 //   * the bank: a ring of invisible collider oboxes (barrier + wall: not drawn, not ground) round the lake from r to r + bankW, `bankH` m tall
 //     (higher than a jump), with two openings: the arrival (the cursor side) and the far exit (the goal pad side).
 //   * the rail runs straight through the middle; the exit cursor is the far edge of the plateau (the goal pad and the gate follow).
-//   The frame is turned to the nearest 45 degrees (heading), so the mirror steps of the fight (absolute: step s = heading s x 45 degrees) stay
-//   whole steps in the lake's own frame. Put a bend before it that ends on a multiple of 45 degrees (snow.json does), else the ribbon starts with a
-//   small kink.
+//   The frame is turned to the nearest 45 degrees (heading) (T127: for the mirror steps of the first fight design; kept so the layout does not
+//   move). Put a bend before it that ends on a multiple of 45 degrees (snow.json does), else the ribbon starts with a small kink.
 //   Output: the usual piece fields plus `wolfLake` = { x, y, z (lake centre, ice top), yaw (the frame's heading), r, plateau, bank: { r0, r1, h },
 //   gaps: [{ heading, half }] (world headings of the two openings), seal: [obox] (one collider across each opening, NOT in `pieces`: the fight
 //   wiring adds them while the fight runs), entry / exit: { x, z } (the middle of each opening at the lake edge) }. assemble.js collects it.
 //   params: radius (18), plateau (22), bankW (1.6), bankH (3.2), segs (40), gap (half width of each opening, 4.2), width (exit width, 7).
 //
 // wolfArenaLayout(lake, spec) turns the stage file's `wolfArena` entry (lake-local metres: x = right of the arrival direction, z = forward, toward
-// the far side; headings and mirror steps in the same frame) into the T125 fight `def` in world coordinates, plus what the visuals need.
+// the far side) into the T125 fight `def` in world coordinates, plus what the visuals need. T130: the moon-crystal lamps (lamps1 / lamps2) replace
+// the mirrors and the moonstone.
 import { clamp, num, round } from "./util.js";
 import { createTracer, frame2 } from "./path.js";
 
@@ -65,14 +65,13 @@ export function wolfLake(params, cursor) {
 // ---- the fight layout ----
 const pt = (v, d = [0, 0]) => (Array.isArray(v) ? { x: num(v[0], d[0]), z: num(v[1], d[1]) } : v && typeof v === "object" ? { x: num(v.x, d[0]), z: num(v.z, d[1]) } : { x: d[0], z: d[1] });
 
-/** The default fight layout (lake-local; T125's test layout with the mirror puzzles turned 45 degrees (heading + 45, every step + 1), so the moonstone stands on the
- * south-west edge, beside the arrival opening instead of in it). */
+/** The default fight layout (lake-local). T130: the lamps stand 15 m out from the middle, spread evenly round the lake (round 3: every 120 degrees,
+ * round 4: every 90 degrees), more than 2 x WOLF.lampReach apart, so each lamp needs its own walk; none in the two openings. */
 export const WOLF_ARENA_DEFAULT = {
   wolfHome: { x: 0, z: 12 },
   pillars: { ring: 7, count: 6, r: 1.2, start: 0 },
-  moon: { x: -12.02, z: -12.02, dir: 45 },
-  mirrors1: [{ x: -5.66, z: -5.66, step: 1 }, { x: 1.41, z: -12.73, step: 7 }, { x: -5.66, z: 5.66, step: 4 }],
-  mirrors2: [{ x: -5.66, z: -5.66, step: 1 }, { x: -12.73, z: 1.41, step: 3 }, { x: -4.24, z: 9.9, step: 5 }, { x: 0, z: -5.66, step: 6 }],
+  lamps1: [{ x: 9.64, z: 11.49 }, { x: -14.77, z: 2.6 }, { x: 5.13, z: -14.1 }],
+  lamps2: [{ x: 14.1, z: 5.13 }, { x: -5.13, z: 14.1 }, { x: -14.1, z: -5.13 }, { x: 5.13, z: -14.1 }],
   wolfSpot1: { x: 11.31, z: -2.83 },
   wolfSpot2: { x: 4.24, z: 9.9 },
   sky: { ahead: 240, up: 105, r: 26 },
@@ -82,7 +81,7 @@ export const WOLF_ARENA_DEFAULT = {
  * @param {{x:number,y:number,z:number,yaw:number,r:number}} lake the assembled stage's `wolfLake`
  * @param {object} [spec] the stage file's `wolfArena` entry (lake-local; missing fields fall back to WOLF_ARENA_DEFAULT)
  * @returns {{lake:object, groundY:number, fwd:{x:number,z:number}, right:{x:number,z:number}, stepOffset:number, toWorld:Function, headingToWorld:Function,
- *   def:object, pillars:Array<object>, moonSky:{x:number,y:number,z:number,r:number}, trigger:{x:number,z:number,dx:number,dz:number}}}
+ *   def:object, pillars:Array<object>, lamps:Array<object>, moonSky:{x:number,y:number,z:number,r:number}, trigger:{x:number,z:number,dx:number,dz:number}}}
  */
 export function wolfArenaLayout(lake, spec = {}) {
   const S = { ...WOLF_ARENA_DEFAULT, ...(spec || {}) };
@@ -98,17 +97,14 @@ export function wolfArenaLayout(lake, spec = {}) {
     const n = clamp(Math.round(num(pr.count, 6)), 0, 12), ring = num(pr.ring, 7), start = (num(pr.start, 0) * Math.PI) / 180;
     pillarsLocal = Array.from({ length: n }, (_, i) => { const a = start + (i * 2 * Math.PI) / n; return { x: round(Math.cos(a) * ring), z: round(Math.sin(a) * ring), r: num(pr.r, 1.2) }; });
   }
-  const mirrors = (list) => (list || []).map((m) => ({ ...toWorld(m), step: (((num(m.step, 0) + stepOffset) % 8) + 8) % 8 }));
-  const moonL = pt(S.moon, [0, -(R - 1)]);
-  const moonDir = (num(S.moon && S.moon.dir, 0) * Math.PI) / 180;
+  const lamps = (list) => (Array.isArray(list) ? list : []).map((l) => toWorld(l));
   const def = {
     arena: { x: lake.x, z: lake.z, r: R },
     groundY: lake.y,
     wolfHome: toWorld(S.wolfHome),
     pillars: pillarsLocal.map((p) => ({ ...toWorld(p), r: p.r })),
-    moon: { ...toWorld(moonL), dir: round(headingToWorld(moonDir)) },
-    mirrors1: mirrors(S.mirrors1),
-    mirrors2: mirrors(S.mirrors2),
+    lamps1: lamps(S.lamps1),
+    lamps2: lamps(S.lamps2),
     wolfSpot1: toWorld(S.wolfSpot1),
     wolfSpot2: toWorld(S.wolfSpot2),
   };
@@ -117,6 +113,7 @@ export function wolfArenaLayout(lake, spec = {}) {
   return {
     lake, groundY: lake.y, fwd, right, stepOffset, toWorld, headingToWorld, def,
     pillars: def.pillars,
+    lamps: [...def.lamps1, ...def.lamps2],
     moonSky: { x: round(lake.x + fwd.x * sky.ahead), y: round(lake.y + sky.up), z: round(lake.z + fwd.z * sky.ahead), r: sky.r },
     trigger: { x: ent.x, z: ent.z, dx: fwd.x, dz: fwd.z }, // the arrival opening at the lake edge, facing in (crossing it = on the ice)
   };

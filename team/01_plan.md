@@ -299,3 +299,12 @@ No new libraries; the village reuses the game's existing stack and patterns.
   the frozen lake (snow.json end section, pillars, mirrors, moonbeam, fence/hidden until the fight) + wolf poses (crouch,
   charge, slide, dizzy, breath, friendly sit) -> T127 wiring in main.js (story, music, bar, hearts, restart, outro,
   gate) -> owner phone check.
+
+### Change 2026-12-12 (owner, after the T128 phone test): moonlight rounds = light the lamps
+> The moonlight reflecting stage was too hard, every breath attack resetted the stone. Lets think of a way to keep the
+> phase mechanism more simple and easily understood.
+
+Cause: the breath froze the first mirror on the beam, so the whole beam went dark at the moonstone (looked like a reset).
+Owner decisions: **light the lamps** (no mirror angles): shoot 3 moon-crystal lamps round the lake (4 in round 4); when all
+are lit the moonbeam shines on the wolf and melts the armour. **Breath = dodge only** (never touches lamps). **All hearts
+lost -> round 1, as now.** Task T130.

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assembleStage } from "../src/world/assemble.js";
 import { wolfLake, wolfArenaLayout, snap45, LAKE, WOLF_ARENA_DEFAULT } from "../src/world/setpieces/wolfLake.js";
-import { WOLF, createWolfBoss, startWolfBoss, updateWolfBoss, damageWolfBoss, traceBeamPath, stepHeading } from "../src/logic/wolfBoss.js";
+import { WOLF, createWolfBoss, startWolfBoss, updateWolfBoss, damageWolfBoss, lampShotClear } from "../src/logic/wolfBoss.js";
 import { snowDecorPlan, buildCell, summitRimY, CELL } from "../src/world/decorSnowPlan.js";
 import { moonGeometry } from "../src/world/decorSnowPlan.js";
 import { createWorld } from "../src/world/collision.js";
@@ -71,49 +71,54 @@ test("snow.json: the summit lake ends the stage after a climb, with its checkpoi
   assert.ok(near > 120, `other paths ${near.toFixed(0)} m away`);
 });
 
-test("summit fight layout: the T125 def in world space; pillars on a 7 m ring, the moonstone on the edge, every spot inside the lake", () => {
+test("summit fight layout: the T125 def in world space; pillars on a 7 m ring, the lamps round the edge (T130), every spot inside the lake", () => {
   const d = layout.def;
   assert.deepEqual(d.arena, { x: lake.x, z: lake.z, r: 18 });
   assert.equal(d.groundY, lake.y);
   assert.equal(d.pillars.length, 6);
   for (const p of d.pillars) { assert.ok(Math.abs(dist(p, lake) - 7) < 0.01); assert.equal(p.r, 1.2); }
-  const md = dist(d.moon, lake);
-  assert.ok(md > 15 && md < 18, `moonstone ${md.toFixed(1)} m out`);
-  for (const p of [d.wolfHome, d.wolfSpot1, d.wolfSpot2, ...d.mirrors1, ...d.mirrors2]) assert.ok(dist(p, lake) < 16.5, "inside the lake, off the bank");
-  for (const m of [...d.mirrors1, ...d.mirrors2]) assert.ok(Number.isInteger(m.step) && m.step >= 0 && m.step < 8);
-  // the moonstone is not in the arrival opening
-  const ent = lake.entry;
-  assert.ok(dist(d.moon, ent) > 8, `moonstone ${dist(d.moon, ent).toFixed(1)} m from the arrival`);
+  assert.equal(d.lamps1.length, 3, "3 lamps in round 3");
+  assert.equal(d.lamps2.length, 4, "4 lamps in round 4");
+  assert.equal(d.moon, undefined, "no moonstone any more");
+  assert.equal(d.mirrors1, undefined);
+  for (const p of [d.wolfHome, d.wolfSpot1, d.wolfSpot2, ...d.lamps1, ...d.lamps2]) assert.ok(dist(p, lake) < 16.5, "inside the lake, off the bank");
+  for (const l of [...d.lamps1, ...d.lamps2]) {
+    assert.ok(dist(l, lake) > 12, "round the edge");
+    assert.ok(dist(l, lake.entry) > 5 && dist(l, lake.exit) > 5, "not in an opening");
+  }
+  for (const [set, spot] of [[d.lamps1, d.wolfSpot1], [d.lamps2, d.wolfSpot2]]) for (const l of set) assert.ok(dist(l, spot) > 6, "away from the wolf");
   // the moon hangs over the far side, high up
   assert.ok(layout.moonSky.y - lake.y > 60);
-  // a frame turned by any multiple of 45 degrees gives the same puzzle (whole steps)
-  for (const yaw of [0, Math.PI / 4, Math.PI / 2, -3 * Math.PI / 4]) {
-    const l2 = wolfArenaLayout({ ...lake, x: 0, z: 0, yaw }, json.wolfArena);
-    assert.equal(solutions(l2.def, 1).length, solutions(layout.def, 1).length);
+});
+
+// T130: sample points on the lake (where Mikha can stand during the fight) on a 0.5 m grid
+function lakePoints() {
+  const out = [], lim = lake.r - cfg.player.radius;
+  for (let x = -lim; x <= lim; x += 0.5) for (let z = -lim; z <= lim; z += 0.5) if (Math.hypot(x, z) <= lim) out.push({ x: lake.x + x, z: lake.z + z });
+  return out;
+}
+const blockers = (d, set) => ({ wolf: set === d.lamps1 ? d.wolfSpot1 : d.wolfSpot2, lamps: set, pillars: [] }); // the pillars are gone in the lamp rounds
+const reach = (p, l, d, set) => dist(p, l) <= WOLF.lampReach && dist(p, l) > 1.2 && dist(p, blockers(d, set).wolf) > WOLF.bodyRadius + 0.5 && lampShotClear(p, l, blockers(d, set));
+
+test("T130 lamps: every lamp has a clear shot line from some point on the lake (the wolf does not hide it from every side)", () => {
+  const d = layout.def, pts = lakePoints();
+  for (const set of [d.lamps1, d.lamps2]) for (const l of set) {
+    const n = pts.filter((p) => reach(p, l, d, set)).length;
+    assert.ok(n > 200, `lamp at ${l.x}, ${l.z}: ${n} spots with a clear shot`);
+    // and even with a standing pillar ring (should they ever stay), a clear spot exists
+    const withPillars = pts.filter((p) => reach(p, l, d, set) && lampShotClear(p, l, { pillars: d.pillars.map((q) => ({ ...q, alive: true })) })).length;
+    assert.ok(withPillars > 50, `lamp with pillars: ${withPillars}`);
   }
 });
 
-// brute force over the mirror steps (T125's search)
-function solutions(def, set) {
-  const list = set === 1 ? def.mirrors1 : def.mirrors2, spot = set === 1 ? def.wolfSpot1 : def.wolfSpot2;
-  const ms = list.map((m) => ({ x: m.x, z: m.z, r: WOLF.mirrorRadius, step: 0, frosted: false })), out = [];
-  for (let c = 0; c < WOLF.mirrorSteps ** ms.length; c++) {
-    let k = c;
-    for (const m of ms) { m.step = k % WOLF.mirrorSteps; k = Math.floor(k / WOLF.mirrorSteps); }
-    const t = traceBeamPath(def.moon, ms, spot, def.arena);
-    if (t.hitsWolf) out.push({ steps: ms.map((m) => m.step), used: t.used.length });
-  }
-  return out;
-}
-
-test("summit fight layout keeps the T125 solvability: both mirror rounds solvable, start unsolved, need 2 / 3 mirrors", () => {
-  for (const [set, min] of [[1, 2], [2, 3]]) {
-    const sols = solutions(layout.def, set);
-    assert.ok(sols.length > 0, `round ${set + 2} solvable`);
-    assert.equal(Math.min(...sols.map((s) => s.used)), min, `round ${set + 2} needs ${min} mirrors`);
-    const list = set === 1 ? layout.def.mirrors1 : layout.def.mirrors2;
-    const start = traceBeamPath(layout.def.moon, list.map((m) => ({ ...m, r: WOLF.mirrorRadius, frosted: false })), set === 1 ? layout.def.wolfSpot1 : layout.def.wolfSpot2, layout.def.arena);
-    assert.equal(start.hitsWolf, false, "starts unsolved");
+test("T130 lamps: spread out, not all shootable from one spot (she walks round the lake: one lamp per spot)", () => {
+  const d = layout.def, pts = lakePoints();
+  for (const set of [d.lamps1, d.lamps2]) {
+    let most = 0;
+    for (const p of pts) most = Math.max(most, set.filter((l) => reach(p, l, d, set)).length);
+    assert.ok(most < set.length, `at most ${most} of ${set.length} from one spot`);
+    assert.equal(most, 1, "one lamp per spot");
+    for (let i = 0; i < set.length; i++) for (let j = i + 1; j < set.length; j++) assert.ok(dist(set[i], set[j]) > 2 * WOLF.lampReach, "more than 2 x the shot reach apart");
   }
 });
 
@@ -256,7 +261,7 @@ test("T129 gallop: rotary footfalls (hind L, hind R, front R, front L, then a fl
 
 test("T129 size: the wolf is 0.7x (ears 4.2 m), the rule sizes follow it, the crystal target sits on the forehead crystal in the dizzy sit", () => {
   assert.ok(Math.abs(Math.max(...Array.from({ length: MODEL.positions.length / 3 }, (_, i) => MODEL.positions[i * 3 + 1])) - 4.2) < 0.03);
-  assert.ok(Math.abs(WOLF.laneWidth - 2.6 * 0.7) < 1e-9 && Math.abs(WOLF.noseReach - 2.0 * 0.7) < 1e-9 && Math.abs(WOLF.wolfBeamRadius - 1.6 * 0.7) < 1e-9);
+  assert.ok(Math.abs(WOLF.laneWidth - 2.6 * 0.7) < 1e-9 && Math.abs(WOLF.noseReach - 2.0 * 0.7) < 1e-9); // T130: wolfBeamRadius went with the mirrors
   for (let time = 0; time < 6; time += 0.1) {
     const p = WP.wolfPose({ state: "dizzy", t: time, time }), c = WP.wolfPoint(p, "Head", WP.CROWN.at), y = c[1] + WP.groundOffset(p);
     assert.ok(Math.hypot(c[0], c[2] - WOLF.crystalAhead) <= WOLF.crystalRadius, `crown ${c[0].toFixed(2)}, ${c[2].toFixed(2)} off the target`);
@@ -300,11 +305,11 @@ test("wolfPose: the poser crossfades (no jump at a state change), turnToward is 
 });
 
 // ---- the arena visuals (Babylon NullEngine) ----
-test("wolfArena: builds hidden, draws a whole demo-bot fight on the real layout (pillars break and regrow, lane, mirrors turn, beam, breath, armour, sit)", async () => {
+test("wolfArena: builds hidden, draws a whole demo-bot fight on the real layout (pillars break and regrow, lane, lamps light, beams, breath, armour, sit)", async () => {
   const env = await loadMikoyEnv();
   const engine = new env.NullEngine(), scene = new env.Scene(engine);
   const { createWolf } = await import("../src/actors/boss/wolf.js");
-  const { createWolfArena, createWolfDemoBot, laneGeometry, pillarGeometry } = await import("../src/actors/boss/wolfArena.js");
+  const { createWolfArena, createWolfDemoBot, laneGeometry, pillarGeometry, lampGeometry } = await import("../src/actors/boss/wolfArena.js");
   const wolf = createWolf(scene);
   const sparkles = { n: 0, burst() { this.n++; } };
   const matsBefore = scene.materials.length;
@@ -316,24 +321,37 @@ test("wolfArena: builds hidden, draws a whole demo-bot fight on the real layout 
   assert.ok(arena.extras.tris > 100 && arena.extras.tris < 700, `extras ${arena.extras.tris} tris`);
   assert.ok(pillarGeometry(0).indices.length / 3 < 160);
   assert.ok(laneGeometry(30, 2.6).indices.length / 3 < 80);
+  { const lg = lampGeometry(); assert.ok((lg.post.indices.length + lg.dark.indices.length) / 3 < 160, "a lamp is small"); assert.equal(lg.dark.indices.length, lg.lit.indices.length); }
+  assert.equal(arena.lampViews.length, 7, "3 + 4 lamps");
+  assert.ok(arena.lampViews.every((v) => !v.node.isEnabled()), "lamps hidden until their round");
   const b = createWolfBoss(layout.def), bot = createWolfDemoBot(b);
   startWolfBoss(b); arena.show();
   assert.equal(arena.root.isEnabled(), true);
   let feet = { x: lake.entry.x, y: lake.y, z: lake.entry.z };
   const seen = new Set(), pillarOff = new Set();
-  let hits = 0, laneOn = false, beamOn = false, zoneOn = false, coneOn = false, armourOn = false, frosted = false, sparkOn = false, starsOn = false, turns = 0, keyChanges = new Set();
+  let hits = 0, laneOn = false, beamOn = false, zoneOn = false, coneOn = false, armourOn = false, sparkOn = false, starsOn = false, lits = 0, keyChanges = new Set(), maxBeams = 0;
+  let litDrawn = true, darkDrawn = true;
   const dt = 1 / 30;
   for (let i = 0; i < 30 * 400 && b.phase !== "defeated"; i++) {
     const r = bot.step(dt, feet);
     feet = r.feet;
-    for (const tg of r.shots) if (damageWolfBoss(b, tg) === "turn") turns++;
+    for (const tg of r.shots) if (damageWolfBoss(b, tg) === "lit") lits++;
     for (const e of updateWolfBoss(b, dt, feet, cfg.player.radius)) if (e.type === "hit") hits++;
     arena.update(dt, b, feet);
     seen.add(b.wolf.state);
     keyChanges.add(arena.colliderKey(b));
     const on = (name) => scene.getMeshByName(name) && scene.getMeshByName(name).isEnabled();
     laneOn ||= on("wolf-lane"); beamOn ||= on("wolf-beam-0") && on("wolf-beam-1"); zoneOn ||= on("wolf-breath-zone"); coneOn ||= on("wolf-breath-cone");
-    armourOn ||= arena.extras.armour.isEnabled(); sparkOn ||= on("wolf-beam-spark"); frosted ||= b.mirrors.some((m) => m.frosted);
+    armourOn ||= arena.extras.armour.isEnabled(); sparkOn ||= on("wolf-beam-spark");
+    if (b.phase === "lamps") {
+      maxBeams = Math.max(maxBeams, [0, 1, 2, 3].filter((k) => on("wolf-beam-" + k)).length);
+      assert.ok([0, 1, 2, 3].filter((k) => on("wolf-beam-" + k)).length <= b.beams.length, "no more beams than lit lamps");
+      for (const v of arena.lampViews.filter((v) => v.shown && v.grow >= 1)) {
+        const l = b.lampSets[v.set][v.i];
+        litDrawn &&= v.lit.isEnabled() === l.lit && v.glow.isEnabled() === l.lit;
+        darkDrawn &&= v.dark.isEnabled() === !l.lit;
+      }
+    }
     starsOn ||= scene.meshes.some((m) => m.name.startsWith("bear-dizzy-star") && m.isEnabled());
     arena.pillars.forEach((p, k) => { if (!p.mesh.isEnabled() && b.phase === "matador") pillarOff.add(k); });
     const cols = arena.colliders(b);
@@ -343,15 +361,15 @@ test("wolfArena: builds hidden, draws a whole demo-bot fight on the real layout 
   assert.equal(hits, 0, "the bot steps aside and out of the breath zone: no hits");
   for (const s of ["watch", "crouch", "charge", "crash", "dizzy", "recover", "armoured", "breathWindup", "breath", "defeated"]) assert.ok(seen.has(s), `state ${s} drawn`);
   assert.ok(laneOn && beamOn && zoneOn && coneOn && armourOn && sparkOn && starsOn, JSON.stringify({ laneOn, beamOn, zoneOn, coneOn, armourOn, sparkOn, starsOn }));
-  assert.ok(frosted, "a mirror was frosted");
-  assert.ok(turns >= 4, `mirror turns ${turns}`);
+  assert.equal(lits, 7, "every lamp lit once");
+  assert.ok(litDrawn && darkDrawn, "lit lamps drawn lit, unlit ones dark");
+  assert.equal(maxBeams, 4, "four beams with four lit lamps");
   assert.ok(pillarOff.size >= 3, "broken pillars are gone");
-  assert.ok(keyChanges.size >= 4, "the collider key changes with the pillars and the mirror rounds");
+  assert.ok(keyChanges.size >= 4, "the collider key changes with the pillars and the lamp rounds");
   for (let i = 0; i < 60; i++) arena.update(dt, b, feet);
   assert.equal(arena.extras.armour.isEnabled(), false, "no armour at the end");
   assert.ok(sparkles.n > 20);
-  // mirrors: the turn node ends on the step's heading
-  for (const v of arena.mirrorViews.filter((v) => v.shown)) assert.ok(Math.abs(Math.atan2(Math.sin(v.turn.rotation.y - stepHeading(b.mirrorSets[v.set][v.i].step)), Math.cos(v.turn.rotation.y - stepHeading(b.mirrorSets[v.set][v.i].step)))) < 0.02);
+  assert.ok(arena.lampViews.every((v) => !v.node.isEnabled()), "the lamps are gone after the fight");
   arena.finish();
   assert.equal(arena.root.isEnabled(), false);
   arena.dispose(); wolf.dispose();
@@ -359,6 +377,8 @@ test("wolfArena: builds hidden, draws a whole demo-bot fight on the real layout 
 });
 
 test("WOLF_ARENA_DEFAULT is the stage file's layout (the decor's moon and the fight agree)", () => {
-  for (const k of ["wolfHome", "moon", "mirrors1", "mirrors2", "wolfSpot1", "wolfSpot2", "sky"]) assert.deepEqual(json.wolfArena[k], WOLF_ARENA_DEFAULT[k], k);
+  for (const k of ["wolfHome", "lamps1", "lamps2", "wolfSpot1", "wolfSpot2", "sky"]) assert.deepEqual(json.wolfArena[k], WOLF_ARENA_DEFAULT[k], k);
+  assert.equal(json.wolfArena.moon, undefined);
+  assert.equal(json.wolfArena.mirrors1, undefined);
   assert.equal(LAKE.r, 18);
 });

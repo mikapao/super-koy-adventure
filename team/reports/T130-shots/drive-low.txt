@@ -1,0 +1,32 @@
+{"s":7.1,"state":"playing","phase":"idle","round":1,"lamps":"","done":false,"hearts":3,"story":false,"fps":4}
+{"s":9.6,"state":"playing","phase":"lamps","round":3,"lamps":"000","done":false,"hearts":3,"story":false,"fps":7}
+round 3: 3 dark lamps round the lake, the armoured wolf {"tris":22939,"draws":49} {"lamps":"000","beams":0,"melt":0}
+{"s":16.4,"state":"playing","phase":"lamps","round":3,"lamps":"001","done":false,"hearts":3,"story":false,"fps":5}
+round 3: one lamp lit, its moonbeam on the wolf {"tris":22649,"draws":58} {"lamps":"001","beams":1,"melt":0}
+the frost breath zone while lamps are lit (they stay lit) {"tris":19738,"draws":38} {"lamps":"001","beams":1,"melt":0}
+{"s":24.1,"state":"playing","phase":"lamps","round":3,"lamps":"001","done":false,"hearts":2,"story":false,"fps":4}
+breath {"round":3,"before":"001","litDrawnBefore":1,"after":"001","litDrawnAfter":1}
+breath {"round":3,"before":"001","litDrawnBefore":1,"after":"001","litDrawnAfter":1}
+{"s":34.8,"state":"playing","phase":"lamps","round":3,"lamps":"011","done":false,"hearts":2,"story":false,"fps":10}
+{"s":40.1,"state":"playing","phase":"lamps","round":3,"lamps":"111","done":false,"hearts":2,"story":false,"fps":10}
+round 3: all 3 lamps lit, three beams, the armour melting {"tris":28367,"draws":89} {"lamps":"111","beams":3,"melt":2.84}
+{"s":44.8,"state":"playing","phase":"pause","round":3,"lamps":"111","done":false,"hearts":2,"story":false,"fps":6}
+{"s":46.9,"state":"playing","phase":"lamps","round":4,"lamps":"0000","done":false,"hearts":2,"story":false,"fps":6}
+{"s":49.1,"state":"playing","phase":"lamps","round":4,"lamps":"1000","done":false,"hearts":2,"story":false,"fps":9}
+round 4: the 4 lamps start dark again, one lit {"tris":22448,"draws":60} {"lamps":"1000","beams":1,"melt":0}
+breath {"round":4,"before":"1000","litDrawnBefore":1,"after":"1000","litDrawnAfter":1}
+{"s":61.1,"state":"playing","phase":"lamps","round":4,"lamps":"1100","done":false,"hearts":2,"story":false,"fps":10}
+breath {"round":4,"before":"1100","litDrawnBefore":2,"after":"1100","litDrawnAfter":2}
+{"s":69.5,"state":"playing","phase":"lamps","round":4,"lamps":"1110","done":false,"hearts":2,"story":false,"fps":9}
+breath {"round":4,"before":"1110","litDrawnBefore":3,"after":"1110","litDrawnAfter":3}
+{"s":76.4,"state":"playing","phase":"lamps","round":4,"lamps":"1111","done":false,"hearts":2,"story":false,"fps":9}
+round 4: all 4 lamps lit, four beams, the armour melting {"tris":26997,"draws":88} {"lamps":"1111","beams":0,"melt":3.5}
+{"s":80.3,"state":"playing","phase":"defeated","round":4,"lamps":"1111","done":false,"hearts":2,"story":false,"fps":7}
+won: the happy wolf {"tris":22393,"draws":52} {"lamps":"1111","beams":0,"melt":3.5}
+{"s":83.7,"state":"paused","phase":"defeated","round":4,"lamps":"1111","done":false,"hearts":2,"story":false,"fps":4}
+{"s":84.5,"state":"paused","phase":"defeated","round":4,"lamps":"1111","done":true,"hearts":2,"story":true,"fps":4}
+{"s":92.4,"state":"playing","phase":"defeated","round":4,"lamps":"1111","done":true,"hearts":2,"story":false,"fps":9}
+after the end scenes: at the stone gate {"tris":18336,"draws":40} {"lamps":"1111","beams":0,"melt":3.5}
+{"s":105.3,"state":"clear","phase":"defeated","round":4,"lamps":"1111","done":true,"hearts":2,"story":false,"fps":8}
+the stage clear menu {"tris":18336,"draws":40} {"lamps":"1111","beams":0,"melt":3.5}
+compiles after the first play frame: 0 logs 0 breaths 5

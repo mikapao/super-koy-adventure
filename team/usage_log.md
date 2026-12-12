@@ -271,3 +271,5 @@
 | 2026-12-12 | T129 PASS; commit | - | - |
 | 2026-12-12 | T128 Coder (Opus) start (cleared 5 GB of old headless Chrome profiles in /tmp/ska) | 19% | 59% |
 | 2026-12-12 | T128 done + committed (99f1237) | 52% | 64% |
+| 2026-12-12 | T130 Coder (Opus) start | 62% | 65% |
+| 2026-12-12 | T130 done + committed | - | - |
