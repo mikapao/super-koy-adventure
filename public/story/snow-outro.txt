@@ -9,13 +9,23 @@
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
 
-# ---- Commander PLACEHOLDER lines and pictures (2026-12-12): the owner's key art of Mikha and the friendly wolf (snow_outro01-03) and dialog come later. ----
-# Picture placeholder: snow-scene07. Replace with [scene snow_outro01] etc.
-[scene snow-scene07]
-narrator: Cahaya bulan mencairkan sihir gelap di tubuh Acicot. Matanya kembali biru.
+# ---- Owner's pictures snow_outro01-03 (2026-12-12). Dialog lines are still Commander PLACEHOLDERS for the owner. ----
+[scene snow_outro01]
+narrator: Mikha mengangkat tongkat bintangnya tinggi-tinggi. Cahaya emas berputar di sekelilingnya.
+mikha: Sihir gelap, pergilah! Lepaskan Acicot!
+[shake]
+[wait 2]
+
+[scene snow_outro02]
+narrator: Cahaya emas mencairkan sihir gelap di tubuh Acicot. Serigala itu berbaring dengan tenang.
+mikha: Acicot... kamu tidak apa-apa?
 ice_wolf: Mikha... kamu menyelamatkanku dari sihir Magic Puppupping. Terima kasih.
-mikha: Hore! Terima kasih, Acicot! Jadi... kita berteman sekarang?
-ice_wolf: Ya, kita berteman. Pintu batu di seberang danau akan terbuka untukmu.
+mikha: Sama-sama! Kita berteman sekarang, ya?
+ice_wolf: Ya, kita berteman. Bawalah kristal merah ini ke gerbang batu.
+[wait 2]
+
+[scene snow_outro03]
+narrator: Kristal merah bersinar, dan gerbang batu mulai berputar dengan cahaya ajaib.
 ice_wolf: Lanjutkan perjalananmu. Papa dan mamamu menunggumu!
 mikha: Terima kasih, Acicot! Aku akan kembali lagi!
 [wait 2]
