@@ -86,3 +86,79 @@ export const sledCameraSpec = (base, f = 0) => {
   for (const key of Object.keys(SLED_AIR_CAMERA)) out[key] = SLED_CAMERA[key] !== undefined ? SLED_CAMERA[key] + (SLED_AIR_CAMERA[key] - SLED_CAMERA[key]) * k : out[key] + (SLED_AIR_CAMERA[key] - out[key]) * k;
   return out;
 };
+
+// ---- T128: the Ice Wolf fight camera (the summit lake, rail stage) ----
+// A higher, wider camera behind Mikha that turns round the lake by itself so the wolf (and, in the mirror rounds, the mirror she aims at) stays
+// in front of her, also when the action is behind her (owner feedback 2026-12-12). It never snaps: the heading eases toward the wanted one and
+// its turn speed is capped (no motion sickness). The player can still turn it by hand (T82 controls: drag right half, Q / R, pad right stick):
+// a manual offset on top of the auto heading, which eases back to 0 after `manualHold` seconds without input.
+// Headings as everywhere: 0 = looking toward +z, PI/2 = +x. Pure: no Babylon, no DOM.
+export const WOLF_CAMERA = {
+  distance: 7.5,     // m behind Mikha (grows with the spread up to maxDistance)
+  height: 6.0,       // m over her feet (grows with the distance; high enough to look over the 4.2 m ice pillars)
+  spread: 0.16,      // extra metres back per metre between her and the point of interest
+  maxDistance: 10.5,
+  lookHeight: 1.0,   // the look point: over her feet ...
+  lead: 0.3,         // ... moved ahead along the view by this share of her distance to the point of interest ...
+  maxLead: 5,        // ... at most this far
+  turnEase: 2.5,     // 1/s: how fast the heading closes the gap to the wanted one
+  turnRate: 1.6,     // rad/s: the most it ever turns (about 90 degrees a second: half round in about 2.5 s)
+  near: 3.0,         // m: closer than this the point of interest does not steer (it would swing round her)
+  manualHold: 2.5,   // s without hand turning before the camera eases back to auto
+  manualReturn: 0.8, // rad/s: the most the hand offset eases back per second
+};
+
+const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** A fresh fight camera looking along `yaw` (radians; e.g. the rail camera's heading at the fight start, so nothing snaps). */
+export function wolfCameraInit(yaw = 0) {
+  return { yaw: wrapPi(yaw || 0), offset: 0, idle: 0 };
+}
+
+/**
+ * One step of the fight camera.
+ * @param {{yaw:number, offset:number, idle:number}} state from wolfCameraInit / the last call
+ * @param {{player:{x:number,y:number,z:number}, interest:Array<{x:number,z:number,w?:number}>, turn?:number}} input  interest = points to keep in
+ *   view (weighted; e.g. the wolf w 1, the aimed mirror w 0.8); turn = hand turning this frame in radians (right = positive)
+ * @param {number} dt seconds
+ * @returns {{state:object, yaw:number, focus:{x:number,z:number}, position:{x:number,y:number,z:number}, lookAt:{x:number,y:number,z:number}}}
+ */
+export function stepWolfCamera(state, input, dt, spec = {}) {
+  const s = { ...WOLF_CAMERA, ...spec };
+  const p = input.player, t = Math.max(0, Number.isFinite(dt) ? dt : 0);
+  let yaw = Number.isFinite(state.yaw) ? state.yaw : 0, offset = Number.isFinite(state.offset) ? state.offset : 0, idle = state.idle || 0;
+  // the point of interest: the weighted middle of the interest points
+  let cx = 0, cz = 0, sw = 0;
+  for (const q of input.interest || []) { const w = q.w ?? 1; if (!(w > 0) || !Number.isFinite(q.x) || !Number.isFinite(q.z)) continue; cx += q.x * w; cz += q.z * w; sw += w; }
+  const focus = sw > 0 ? { x: cx / sw, z: cz / sw } : { x: p.x + Math.sin(yaw), z: p.z + Math.cos(yaw) };
+  const dx = focus.x - p.x, dz = focus.z - p.z, d = sw > 0 ? Math.hypot(dx, dz) : 0;
+  // auto heading: from behind her toward the point of interest; eased, capped; weaker while it is close to her
+  if (d > 1e-6) {
+    const want = Math.atan2(dx, dz), gap = wrapPi(want - yaw);
+    const u = Math.max(0, Math.min(1, (d - s.near) / s.near)), weight = u * u * (3 - 2 * u);
+    const cap = s.turnRate * t;
+    yaw = wrapPi(yaw + Math.max(-cap, Math.min(cap, gap * (1 - Math.exp(-s.turnEase * t)) * weight)));
+  }
+  // hand turning: an offset that eases back to 0 after a pause
+  const turn = Number.isFinite(input.turn) ? input.turn : 0;
+  if (turn !== 0) { offset = wrapPi(offset + turn); idle = 0; }
+  else {
+    idle += t;
+    if (idle > s.manualHold && offset !== 0) {
+      const back = Math.min(Math.abs(offset), Math.min(s.manualReturn * t, Math.max(Math.abs(offset) * (1 - Math.exp(-1.5 * t)), 0.05 * t)));
+      offset -= Math.sign(offset) * back;
+      if (Math.abs(offset) < 1e-4) offset = 0;
+    }
+  }
+  const view = wrapPi(yaw + offset), fx = Math.sin(view), fz = Math.cos(view);
+  const dist = Math.max(s.distance, Math.min(s.maxDistance, s.distance + s.spread * d));
+  const height = s.height * (dist / s.distance);
+  const lead = Math.min(s.maxLead, s.lead * d);
+  return {
+    state: { yaw, offset, idle },
+    yaw: view,
+    focus,
+    position: { x: p.x - fx * dist, y: p.y + height, z: p.z - fz * dist },
+    lookAt: { x: p.x + fx * lead, y: p.y + s.lookHeight, z: p.z + fz * lead },
+  };
+}

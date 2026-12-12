@@ -19,3 +19,6 @@ elder_woman = Granny        | Nenek         | #d9a9c0
 adult_man   = Woodcutter    | Penebang Kayu | #e0905f
 adult_woman = Villager      | Penduduk Desa | #e0c060
 child       = Little Villager | Anak Desa   | #ff8a80
+
+# T128: the Ice Wolf Guardian of the Snow Mountain summit (public/story/snow-boss.txt, snow-outro.txt)
+ice_wolf = Acicot | Raja Serigala Kutub | #8fd8ff

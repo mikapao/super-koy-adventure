@@ -1,0 +1,44 @@
+A playing idle r1 playing  hearts 3  fps 4
+A paused idle r1   hearts 3  fps 7
+A paused idle r1   hearts 3 story fps 11
+A the boss story (snow-boss.txt, placeholder picture) {"tris":20397,"draws":41}
+A playing idle r1 playing  hearts 3  fps 12
+A playing matador r1 playing  hearts 3  fps 9
+A the fight starts: wolf, pillars, bar, the fight camera {"tris":22973,"draws":53}
+A crouch: the lane {"tris":23121,"draws":61}
+A dizzy: star shots on the forehead crystal, the bar {"tris":25281,"draws":67}
+A charge {"tris":25139,"draws":66}
+A playing pause r1 playing  hearts 3  fps 9
+A playing matador r2 playing  hearts 3  fps 9
+A the camera turned to the wolf after its charge {"tris":21411,"draws":56}
+A playing pause r2 playing  hearts 3  fps 9
+A playing mirrors r3 playing  hearts 3  fps 9
+A the frost breath warning zone {"tris":23982,"draws":73}
+A round 3: the moonbeam on the wolf {"tris":24137,"draws":63}
+A a hand camera turn (Q) {"tris":21097,"draws":43}
+A playing mirrors r4 playing  hearts 3  fps 10
+A round 4: the armour melting {"tris":26303,"draws":80}
+A playing defeated r4 playing  hearts 3  fps 5
+A won: the happy wolf, the full bar {"tris":21817,"draws":48}
+A paused defeated r4   hearts 3  fps 4
+A paused defeated r4  done hearts 3 story fps 4
+A the end scenes (snow-outro.txt, placeholder picture) {"tris":21817,"draws":48}
+A playing defeated r4 playing done hearts 3  fps 11
+A after the end scenes: the friendly wolf sitting at the lake side (a view from the lake) {"tris":14031,"draws":13}
+A at the stone gate: the interact button {"tris":18336,"draws":40}
+A clear defeated r4  done hearts 3  fps 15
+A the stage clear menu {"tris":18336,"draws":40}
+A compiles after the first play frame: 0 wolf in view {"samples":873,"within35deg":860} logs 0
+B playing|idle|1|3|false
+B paused|idle|1|3|false
+B paused|idle|1|3|true
+B playing|idle|1|3|false
+B playing|matador|1|3|false
+B playing|matador|1|2|false
+B a charge hit: -1 heart, knock-back {"tris":25549,"draws":56}
+B playing|matador|1|1|false
+B playing|idle|1|3|false
+B all hearts lost: back at the arena checkpoint, full hearts, the trial waits {"tris":22021,"draws":49}
+B playing|matador|1|3|false
+B walked in again: round 1, all pillars, no story {"tris":22867,"draws":51}
+B {"depleted":true,"restarted":true,"storyAfterRestart":false} compiles 0

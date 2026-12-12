@@ -5,8 +5,8 @@ import { STAGE_INFO } from "./title.js";
 // opts: {
 //   options: { skipStory, invincible, fps }   the live dev options object (the panel changes it in place)
 //   onOptions()                               called after a toggle (main.js saves them)
-//   loadInfo(stageId) -> Promise<{ checkpoints: n }>   rejects when the stage cannot be loaded
-//   onGo(stageId, { checkpoint?, endZone? }) -> false when busy (the panel then stays open)
+//   loadInfo(stageId) -> Promise<{ checkpoints: n, wolf? }>   rejects when the stage cannot be loaded (T128: wolf = it has the Ice Wolf arena)
+//   onGo(stageId, { checkpoint?, endZone?, wolfRound? }) -> false when busy (the panel then stays open)
 //   onUnlockAll(), onReset(), getFps(), onClose()
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 // }
@@ -54,6 +54,12 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
         addGo(row, "Start", { checkpoint: -1 });
         for (let i = 0; i < info.checkpoints; i++) addGo(row, `CP${i + 1}`, { checkpoint: i });
         addGo(row, "End zone", { endZone: true });
+        if (info.wolf && info.checkpoints) { // T128: the Ice Wolf trial: its arena checkpoint, and straight into the mirror rounds (no boss story)
+          const at = info.checkpoints - 1;
+          addGo(row, "Wolf arena", { checkpoint: at });
+          addGo(row, "Wolf round 3", { checkpoint: at, wolfRound: 3 });
+          addGo(row, "Wolf round 4", { checkpoint: at, wolfRound: 4 });
+        }
         menu.open();
       }).catch(() => {
         row.btns.textContent = "";

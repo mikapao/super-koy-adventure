@@ -280,6 +280,7 @@ export function createWolfArena(scene, layout, opts = {}) {
   const tmpV = new Vector3();
   let yaw = 0, yawInit = false, time = 0, pose = null, bodyFlash = 0, crystalFlash = 0, crystalGrow = 1, crystalGone = 0, pop = 1;
   let shown = false, finished = false, lastX = null, lastZ = null;
+  let friend = null; // T128: after the end scenes the wolf sits friendly at the lake side ({ x, z, heading }); everything else is gone
   const prev = { pillars: def.pillars.map(() => false), cracks: 0, hits: 0, phase: "idle", round: 1, melt: 0, frost: [], state: "idle" };
   const P3 = { x: 0, y: 0, z: 0 };
   // a pose point (wolfPoint: the root frame with the tilt) in world space: wolfPoint already contains the tilt, the root node adds the yaw and
@@ -302,8 +303,22 @@ export function createWolfArena(scene, layout, opts = {}) {
   showWolf(false);
   root.setEnabled(false);
 
+  // T128: the friendly sit after the fight: only the wolf, sitting at friend.x / z, the defeated pose (head tilted, tail wag), sparkles now and then
+  function updateFriend(dt, feet) {
+    let look = 0;
+    if (feet) look = wrap(Math.atan2(feet.x - friend.x, feet.z - friend.z) - yaw);
+    pose = poser.step(dt, "defeated", look, time);
+    placeWolf(friend.x, friend.z);
+    wolf.root.scaling.set(1, 1, 1);
+    extras.setCrystal(1); extras.setCracks(0); extras.setArmour(null);
+    for (const m of wolf.meshes) m.renderOverlay = false;
+    extras.armour.renderOverlay = false; extras.crystal.renderOverlay = false;
+    if (sparkles && Math.floor(time * 0.8) !== Math.floor((time - dt) * 0.8)) sparkles.burst(friend.x, g0 + WOLF_SIT_TOP, friend.z, 4);
+  }
+
   function update(dt, b, feet) {
     time += dt;
+    if (friend && wolf) { updateFriend(dt, feet); return; }
     if (!shown || finished) return;
     pop = Math.min(1, pop + dt / ARENA_VIEW.popIn);
     const phase = b.phase, w = b.wolf;
@@ -459,12 +474,27 @@ export function createWolfArena(scene, layout, opts = {}) {
       if (sparkles) { sparkles.burst(def.wolfHome.x, g0 + WOLF_TOP, def.wolfHome.z, 16); sparkles.burst(def.moon.x, g0 + 1.5, def.moon.z, 8); }
     },
     /** Hide / show everything (a caller may hide the arena while Mikha is far away). */
-    setVisible(on) { root.setEnabled(!!on && (shown || finished)); },
-    /** The end scenes are done: everything of the fight is gone for good (the wolf too: the outro owns the friendly wolf). */
-    finish() { finished = true; root.setEnabled(false); },
+    setVisible(on) { root.setEnabled(!!on && shown && (!finished || !!friend)); },
+    /** The end scenes are done: everything of the fight is gone for good (the wolf too: the outro owns the friendly wolf).
+     *  T128: opts.friend = { x, z, heading }: the wolf stays, sitting friendly there (the defeated pose); only the fight pieces go. */
+    finish(opts = {}) {
+      finished = true;
+      if (!(opts.friend && wolf)) { root.setEnabled(false); return; }
+      friend = { x: opts.friend.x, z: opts.friend.z, heading: opts.friend.heading || 0 };
+      for (const v of pillars) v.mesh.setEnabled(false);
+      for (const v of mirrorViews) { v.shown = false; v.grow = 0; v.node.setEnabled(false); }
+      for (const m of [laneMesh, spark, zone, cone, shardMesh]) m.setEnabled(false);
+      for (const sg of beamSegs) sg.setEnabled(false);
+      moonNode.setEnabled(false);
+      stars.update(0, false, P3);
+      yaw = friend.heading; pop = 1;
+      shown = true; root.setEnabled(true); showWolf(true);
+      if (pose) placeWolf(friend.x, friend.z);
+    },
     /** Solid pieces for the collision world (stage pieces format): the standing pillars, the shown mirrors, the moonstone. */
     colliders(b) {
       const out = [];
+      if (finished) return out; // T128: after the fight (the caller adds the friendly wolf's own collider)
       b.pillars.forEach((p) => { if (p.alive) out.push({ type: "disc", x: p.x, y: g0 + 2.2, z: p.z, r: p.r, h: 4.4, barrier: true, wolfPillar: true }); });
       if (b.phase === "mirrors") for (const m of b.mirrors) out.push({ type: "disc", x: m.x, y: g0 + 1.1, z: m.z, r: 0.7, h: 2.2, barrier: true, wolfMirror: true });
       if (shown) out.push({ type: "disc", x: def.moon.x, y: g0 + 1.0, z: def.moon.z, r: 0.95, h: 2.0, barrier: true, wolfMoonstone: true });

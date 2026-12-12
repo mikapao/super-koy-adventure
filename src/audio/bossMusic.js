@@ -8,10 +8,12 @@ export const BOSS_TRACK = "forest-boss";
 export const BOSS_FADE_IN = 1.5;
 export const BOSS_FADE_OUT = 1;
 
-export function bossTrackUrl(base = "/") { return `${base}audio/story/${BOSS_TRACK}.mp3`; }
+export function bossTrackUrl(base = "/", track = BOSS_TRACK) { return `${base}audio/story/${track}.mp3`; }
 
 // sfx = createSfx object. log = optional (text) => void for the ?stats console log.
-export function createBossMusic(sfx, base = "/", log = null) {
+// T128: opts.track = the track name (default forest-boss); opts.fallback = a track played instead when that file does not exist
+// (the Ice Wolf trial: snow-boss, else forest-boss).
+export function createBossMusic(sfx, base = "/", log = null, { track = BOSS_TRACK, fallback = null } = {}) {
   let want = false; // should exist (started and not faded out)
   let paused = false;
   let token = 0;
@@ -19,7 +21,7 @@ export function createBossMusic(sfx, base = "/", log = null) {
   let cur = null; // { gain, src, startedAt }
   let offset = 0;
   let sources = 0; // how many playbacks were started since the last start() (stays 1 when it is never restarted)
-  const say = (t) => { if (log) log(`[boss music] ${t}`); };
+  const say = (t) => { if (log) log(`[boss music${track === BOSS_TRACK ? "" : " " + track}] ${t}`); };
 
   function begin(fade) {
     const ctx = sfx.getContext();
@@ -64,12 +66,14 @@ export function createBossMusic(sfx, base = "/", log = null) {
         ctx = sfx.getContext();
       }
       if (!ctx) return;
-      if (!buffer) {
+      for (const name of fallback ? [track, fallback] : [track]) {
+        if (buffer) break;
         try {
-          const res = await fetch(bossTrackUrl(base));
+          const res = await fetch(bossTrackUrl(base, name));
           const type = res.headers.get("content-type") || "";
-          if (res.ok && !type.includes("text/html")) buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+          if (res.ok && !type.includes("text/html")) { buffer = await ctx.decodeAudioData(await res.arrayBuffer()); say(`track ${name}`); }
         } catch (e) { buffer = null; }
+        if (my !== token) return;
       }
       if (my !== token || !buffer) return;
       if (want && !paused) begin(BOSS_FADE_IN);

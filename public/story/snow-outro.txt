@@ -1,4 +1,6 @@
 # Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+# T128: plays after the Ice Wolf trial is won (fade to black, then these scenes, then back to play: the wolf sits by the lake and Mikha walks to
+# the stone gate). Not played again at the gate.
 #   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
 #   mikha: Hello!            one dialog box (who must be in cast.txt)
 #   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
@@ -6,4 +8,14 @@
 #   [wait 2]                 pause 2 seconds      [shake]  small screen shake
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
-# (empty for now: no scenes are shown here until you add lines)
+
+# ---- Commander PLACEHOLDER lines and pictures (2026-12-12): the owner's key art of Mikha and the friendly wolf (snow_outro01-03) and dialog come later. ----
+# Picture placeholder: snow-scene07. Replace with [scene snow_outro01] etc.
+[scene snow-scene07]
+narrator: Cahaya bulan mencairkan es di tubuh Acicot. Serigala itu duduk dengan tenang.
+ice_wolf: Kamu sabar, pintar, dan berani. Kamu lulus ujianku, Mikha.
+mikha: Hore! Terima kasih, Acicot! Jadi... kita berteman sekarang?
+ice_wolf: Ya, kita berteman. Pintu batu di seberang danau akan terbuka untukmu.
+ice_wolf: Lanjutkan perjalananmu. Papa dan mamamu menunggumu!
+mikha: Terima kasih, Acicot! Aku akan kembali lagi!
+[wait 2]
