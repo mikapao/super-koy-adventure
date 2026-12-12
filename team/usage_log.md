@@ -270,3 +270,4 @@
 | 2026-12-12 | owner feedback: wolf -30%, gallop (T129), camera (into T128); T129 Coder (Opus) start | 0% | 57% |
 | 2026-12-12 | T129 PASS; commit | - | - |
 | 2026-12-12 | T128 Coder (Opus) start (cleared 5 GB of old headless Chrome profiles in /tmp/ska) | 19% | 59% |
+| 2026-12-12 | T128 done + committed (99f1237) | 52% | 64% |
