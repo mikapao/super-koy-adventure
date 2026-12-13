@@ -17,7 +17,7 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow } from "./logic/camera.js";
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook, onWindDeck } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
@@ -30,7 +30,7 @@ import { buildCrystalView } from "./world/crystals.js";
 import { caveSpan, caveLight, railBox, layoutIcicles, createIcicleRun, stepIcicles, knockIcicle } from "./logic/icicles.js"; // T114: the crystal ice cave and its falling icicles
 import { buildIcicleView } from "./world/icicles.js";
 import { createSafeGround, noteGrounded, safePoint, resetSafeGround } from "./logic/safeGround.js";
-import { createHealth, hit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
+import { createHealth, hazardHit, fall, refill, grantInvuln, isInvulnerable } from "./logic/health.js";
 import { nearGate, gateOpening, gatePieces } from "./logic/gate.js";
 import { createBoss, startBoss, resetBoss, updateBoss, damageBoss, keepBack, bossBar } from "./logic/boss.js";
 import { createShooter, shootTick, pickTarget, AIM } from "./logic/shot.js";
@@ -456,7 +456,7 @@ async function boot() {
   // skipStory: no intro scenes (Continue and the dev jumps; the dev Skip story option also skips them).
   let iceMap = null; // T109: surface lookup of the stage's ice ribbons (logic/ice.js), null when it has none
   let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
-  let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged)
+  let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged); T131: no stage does any more
   let gemsGot = new Set(); // T80: indices of the gems collected this run
   async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1 } = {}) {
     if (busy) return;
@@ -487,7 +487,7 @@ async function boot() {
     LIGHT_FX.dapple = data.dapple !== false; // T108 pass 2: the snow stage has no dappled leaf light
     climbCam = data.climbCamera === true; // T110
     cam.maxZ = climbCam ? 420 : 200; // T110: the cliff top looks down on the frozen lake far away (the haze hides the rest)
-    fallFree = data.fallCostsHeart === false; // T108: the Snow Mountain falls cost no heart
+    fallFree = data.fallCostsHeart === false; // T108 (T131: the owner wants every fall to cost a heart; snow.json no longer sets it)
     unloadStage();
     // Music starts loading now (silent, held) while the stage builds. Without an audio context yet (no tap so far) it
     // would only wait for one, so it is not waited for.
@@ -739,8 +739,7 @@ async function boot() {
     if (state !== "playing" || !stage) return "ignored";
     if (bossEnd > 0) return "ignored"; // T71: the bear is celebrating
     if (wolfRun && wolfRun.end > 0) return "ignored"; // T128: the trial is won
-    if (devOpts.invincible) return "ignored"; // T66 dev: Can't get hurt
-    const result = hit(health, gameTime);
+    const result = hazardHit(health, gameTime, devOpts.invincible); // T66 dev: Can't get hurt; T131: every hazard goes through this one rule
     if (result === "hurt") hurtTime = 0.4;
     if (result === "hurt" || result === "depleted") sfx.hurt();
     applyHealthResult(result);
@@ -815,6 +814,8 @@ async function boot() {
     return d;
   }
 
+  // T131: on the summit lake (outside the fight: the fight has its own camera) the follow camera stays straight behind her (logic/camera.js lakeLateralFollow)
+  const lakeCameraSpec = (pp) => { const lf = wolfRun ? lakeLateralFollow(config.camera.lateralFollow, pp, wolfRun.lake) : config.camera.lateralFollow; return lf === config.camera.lateralFollow ? config.camera : { ...config.camera, lateralFollow: lf }; };
   const caveCameraSpec = (spec) => (caveState && caveState.f > 0 ? { ...spec, lookHeight: spec.lookHeight + 1.7 * caveState.f, height: spec.height + 0.35 * caveState.f } : spec);
   function updateCamera(dt) {
     const pp = player.position;
@@ -833,7 +834,7 @@ async function boot() {
     }
     if (wolfRun && wolfCamOn()) { updateWolfCamera(dt); return; } // T128: the fight camera turns round the lake by itself
     const riding = !!sledRide && sledRide.phase === "riding"; // T117: while it sinks into a pit the camera follows it down a little. T111: the sled camera: behind and above the sled, the next curve visible
-    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? (sledRide.fall ? ridePose(sledRide).gy + ridePose(sledRide).h * 0.45 : ridePose(sledRide).gy) : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera, sledRide.camF) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, config.camera)) : config.camera); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
+    const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? (sledRide.fall ? ridePose(sledRide).gy + ridePose(sledRide).h * 0.45 : ridePose(sledRide).gy) : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera, sledRide.camF) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, lakeCameraSpec(pp))) : lakeCameraSpec(pp)); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
     const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
 
@@ -969,7 +970,7 @@ async function boot() {
         if (sr === "defeated") { sfx.poof(); sparkles.burst(e.x, e.cy, e.z, 16); }
         return sr;
       }
-      if (e.icicle) { // T114: a magic shot knocks a hanging icicle down early (harmless: the landing event has no hit)
+      if (e.icicle) { // T114: a magic shot knocks a hanging icicle down early (T131: it hurts like a normal one if it lands on her)
         const kr = knockIcicle(e.ic);
         if (kr === "knocked") sfx.hit();
         return kr;
@@ -1777,6 +1778,8 @@ async function boot() {
     music.resume();
     takeShootPress();
     takeInteractPress();
+    W.cam = null;
+    snapCamera = true; // T131: the first play frame is the normal follow camera behind her at once (no glide from the fight camera's angle)
     setState("playing");
     await nextFrames(2);
     await fader.fadeIn(FADE_MS);
@@ -1816,6 +1819,7 @@ async function boot() {
     takeShootPress();
     takeInteractPress();
     bossDone = true;
+    snapCamera = true; // T131: the follow camera is locked on her at once after the end scenes (same rule as the wolf)
     setState("playing");
     await nextFrames(2);
     await fader.fadeIn(FADE_MS);

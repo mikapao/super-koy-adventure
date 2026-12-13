@@ -1,0 +1,45 @@
+{
+ "part": "bridges",
+ "bridges": {
+  "shots": [
+   {
+    "file": "b4-landing.png",
+    "zone": 1,
+    "phase": 1.2,
+    "blow": "0.84,-0.55",
+    "wind": {
+     "look": 1,
+     "push": 0,
+     "zone": 1
+    }
+   },
+   {
+    "file": "b5-landing.png",
+    "zone": 3,
+    "phase": 3.4,
+    "blow": "-0.36,0.93",
+    "wind": {
+     "look": 1,
+     "push": 0,
+     "zone": 3
+    }
+   }
+  ],
+  "blowOff": {
+   "heartsBefore": 3,
+   "heartsAfter": 2,
+   "backAt": {
+    "x": 649.3497017942364,
+    "y": -31,
+    "z": -1077.3621644108919
+   },
+   "deck": {
+    "x": 642.522146,
+    "z": -1087.832813,
+    "hl": 5.5
+   }
+  },
+  "compilesAfterPlay": 0,
+  "logs": []
+ }
+}

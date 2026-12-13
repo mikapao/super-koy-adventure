@@ -75,6 +75,21 @@ export function climbCameraSpec(points, pos, spec, opts = CLIMB_CAMERA) {
   return { ...spec, distance: spec.distance + o.pull * f, height: spec.height + o.lift * f, lookHeight: spec.lookHeight + o.lookUp * f, lookAhead: spec.lookAhead + o.ahead * f, f };
 }
 
+// ---- T131: the follow camera on the summit lake (outside the Ice Wolf fight) ----
+// The lake is a wide open round arena: with the normal lateralFollow (0.5) the rail camera leaves Mikha at the screen edge when she walks far
+// off the rail (owner 2026-12-13: after the fight the camera must lock on her). On the plateau the camera follows her sideways in full
+// (lateralFollow 1: straight behind her, still looking along the rail); over LAKE_FOLLOW.ramp m beyond the plateau's edge it eases back to `base`.
+// lake = { x, z, plateau } (assemble.js wolfLake); feet = { x, z }. Pure.
+export const LAKE_FOLLOW = { full: 1, ramp: 6 };
+export function lakeLateralFollow(base, feet, lake) {
+  if (!lake || !Number.isFinite(lake.x) || !Number.isFinite(lake.z)) return base;
+  const r = Number.isFinite(lake.plateau) ? lake.plateau : lake.r || 0;
+  const d = Math.hypot(feet.x - lake.x, feet.z - lake.z);
+  if (d <= r) return LAKE_FOLLOW.full;
+  if (d >= r + LAKE_FOLLOW.ramp) return base;
+  return LAKE_FOLLOW.full + ((base - LAKE_FOLLOW.full) * (d - r)) / LAKE_FOLLOW.ramp;
+}
+
 // ---- T111: the sled ride camera (rail stages) ----
 // Behind and a little above the sled, looking well down the lane so the next curve is visible. The same rail camera rule as the walk
 // (rail.js cameraTarget), with these amounts instead of the config's: base = config.camera.

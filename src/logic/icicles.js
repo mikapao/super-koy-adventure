@@ -3,7 +3,7 @@
 // (the exit back to the dusk light). Inside, hazard icicles hang over the path in four rows with safe lanes between them:
 //   hanging -> Mikha comes within ICICLE.trigger m -> warning (the icicle shakes for ICICLE.shake s, an icy ring on the floor pulses for
 //   ICICLE.warn s) -> it drops (ICICLE.fall s) and shatters. Standing inside the ring at the impact = -1 heart (the bear's rocks, logic/boss.js).
-// A magic shot at a hanging or warning icicle knocks it down at once and harmlessly. Each icicle drops once per run (a fall / respawn does not
+// A magic shot at a hanging or warning icicle knocks it down at once (T131, owner: it hurts like a normal one when it lands on her). Each icicle drops once per run (a fall / respawn does not
 // re-arm it; a fresh stage start makes a fresh run). Layout, cave span and cave light factor are here too so the decor, the view and the tests
 // share one set of numbers.
 import { closestOnRail } from "./rail.js";
@@ -159,7 +159,7 @@ export function stepIcicles(run, dt, feet, playerRadius = 0.35, opts = {}) {
     if (ic.state === "warn" && ic.t >= ICICLE.warn) { ic.state = "fall"; ic.t -= ICICLE.warn; ic.early = false; }
     if (ic.state === "fall" && ic.t >= ICICLE.fall) {
       const d = Math.hypot(feet.x - ic.x, feet.z - ic.z);
-      const hitPlayer = !ic.early && !opts.invincible && d < ICICLE.radius + playerRadius && Math.abs(feet.y - ic.y) <= ICICLE.hitY;
+      const hitPlayer = !opts.invincible && d < ICICLE.radius + playerRadius && Math.abs(feet.y - ic.y) <= ICICLE.hitY;
       ic.state = "gone"; ic.t = 0;
       events.push({ type: "land", icicle: ic, hitPlayer, early: ic.early });
     }
@@ -169,7 +169,8 @@ export function stepIcicles(run, dt, feet, playerRadius = 0.35, opts = {}) {
   return events;
 }
 
-// A magic shot hit an icicle that still hangs: it drops at once, harmlessly (the landing event has early = true, hitPlayer = false).
+// A magic shot hit an icicle that still hangs: it drops at once (the landing event has early = true). T131 (owner 2026-12-13: every falling
+// obstacle counts): it hurts like a normal falling icicle when it lands on her; the ring shows for the whole drop.
 export function knockIcicle(ic) {
   if (!ic || (ic.state !== "hang" && ic.state !== "warn")) return "ignored";
   ic.state = "fall"; ic.t = 0; ic.early = true;
@@ -178,11 +179,11 @@ export function knockIcicle(ic) {
 }
 
 // ---- looks (read by the Babylon view) ----
-export const hasRing = (ic) => ic.state === "warn" || (ic.state === "fall" && !ic.early);
+export const hasRing = (ic) => ic.state === "warn" || ic.state === "fall"; // T131: also a knocked (early) icicle: it can hurt too
 // 0 at the trigger .. 1 at the impact (the ring's pulse and fade)
 export function ringPulse(ic) {
   if (ic.state === "warn") return Math.min(1, ic.t / (ICICLE.warn + ICICLE.fall));
-  if (ic.state === "fall") return Math.min(1, (ICICLE.warn + ic.t) / (ICICLE.warn + ICICLE.fall));
+  if (ic.state === "fall") return ic.early ? 1 : Math.min(1, (ICICLE.warn + ic.t) / (ICICLE.warn + ICICLE.fall));
   return 0;
 }
 // the sideways shake of a warning icicle (metres, damped over ICICLE.shake)

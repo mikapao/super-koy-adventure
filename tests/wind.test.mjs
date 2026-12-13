@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { assembleStage } from "../src/world/assemble.js";
 import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
-import { createHealth } from "../src/logic/health.js";
+import { createHealth, fall } from "../src/logic/health.js";
 import { createSafeGround, noteGrounded, safePoint, MIN_EDGE } from "../src/logic/safeGround.js";
 import { createSfx } from "../src/audio/sfx.js";
 import { WIND, WIND_PERIOD, windCycle, windPush, windLook, inZone, onWindDeck } from "../src/logic/wind.js";
@@ -20,9 +20,9 @@ const fwd = (z) => [Math.sin(z.yaw), Math.cos(z.yaw)];
 // A point on the zone's centre line at s metres along the path from the start of the deck (0 .. 2 * hl; < 0 = the landing before it), lat to the right.
 const at = (z, s, lat = 0) => { const f = fwd(z), r = [Math.cos(z.yaw), -Math.sin(z.yaw)], d = s - z.hl; return { x: z.x + f[0] * d + r[0] * lat, y: z.y, z: z.z + f[1] * d + r[1] * lat }; };
 
-test("stage (T116): three wind zones on the bridge decks only, no rails, no shelters, own phases", () => {
-  assert.equal(zones.length, 3);
-  assert.equal(new Set(zones.map((z) => z.phase)).size, 3);
+test("stage (T116, T131: six bridges): six wind zones on the bridge decks only, no rails, no shelters, own phases, both blow directions", () => {
+  assert.equal(zones.length, 6);
+  assert.equal(new Set(zones.map((z) => z.phase)).size, 6);
   for (const z of zones) {
     assert.ok(z.hl * 2 <= 12 && z.hl * 2 >= 6, "the zone is the deck: 6-12 m");
     assert.equal(z.bridgeFrom, 0); assert.equal(z.bridgeTo, z.hl * 2);
@@ -36,7 +36,8 @@ test("stage (T116): three wind zones on the bridge decks only, no rails, no shel
   // no wall pieces next to the bridges, and the bridge ribbons have both edges open along the deck
   assert.equal(stage.pieces.filter((p) => p.shelter).length, 0);
   const sections = json.sections.filter((x) => x.type === "windBridge");
-  assert.equal(sections.length, 3);
+  assert.equal(sections.length, 6);
+  assert.equal(sections.filter((x) => x.blow === "left").length, 3, "T131: three blow left, three right");
   for (const z of zones) {
     const deck = stage.pieces.find((p) => p.type === "ribbon" && p.bridge && Math.hypot(p.points[0].x - z.x, p.points[0].z - z.z) < z.hl + 1.5);
     assert.ok(deck, "the deck ribbon");
@@ -127,9 +128,8 @@ const latOf = (z, p) => (p.x - z.x) * Math.cos(z.yaw) - (p.z - z.z) * Math.sin(z
 const full = (z) => 2.0 - z.phase + WIND_PERIOD * 3; // game time of the middle of a gust
 const fellOff = (r, z) => r.pos.y < z.y - 1;
 
-test("open deck: standing still through a full gust blows her off, from the middle and from the windward edge; hearts unchanged", () => {
-  assert.equal(json.fallCostsHeart, false);
-  const health = createHealth(), hearts0 = health.hearts;
+test("open deck: standing still through a full gust blows her off, from the middle and from the windward edge", () => {
+  assert.notEqual(json.fallCostsHeart, false, "T131: falls cost a heart on Snow Mountain too");
   for (const z of zones) {
     const up = z.dirX * Math.cos(z.yaw) - z.dirZ * Math.sin(z.yaw); // + = the wind blows to the right of the path
     for (const lat of [0, -1.3 * Math.sign(up)]) {
@@ -140,7 +140,6 @@ test("open deck: standing still through a full gust blows her off, from the midd
       assert.ok(off, `zone ${zones.indexOf(z)} lat ${lat}: still on the deck after one gust`);
     }
   }
-  assert.equal(health.hearts, hearts0);
 });
 
 test("open deck: steering against the wind she crosses every deck at every point of the cycle", () => {
@@ -169,9 +168,9 @@ test("open deck: starting at the beginning of a calm, a normal walk (no steering
   }
 });
 
-test("blown off: the last safe spot is on a landing (the deck takes no safe spot), calm air, the same level; no heart lost", () => {
-  const health = createHealth(), hearts0 = health.hearts;
+test("blown off: the last safe spot is on a landing (the deck takes no safe spot), calm air, the same level; T131: it costs one heart", () => {
   for (const z of zones) {
+    const health = createHealth(), hearts0 = health.hearts;
     const f = fwd(z), r = rig(z, -4);
     const t0 = WIND_PERIOD * 3 - z.phase; // a warning is about to start
     let fell = false, i = 0;
@@ -185,6 +184,10 @@ test("blown off: the last safe spot is on a landing (the deck takes no safe spot
       if (fellOff(r, z)) fell = true;
     }
     assert.ok(fell, `zone ${zones.indexOf(z)}: never blown off`);
+    // main.js: a fall is fall(health) unless the stage file says "fallCostsHeart": false (T131: Snow Mountain no longer does)
+    const res = json.fallCostsHeart === false ? "respawn" : fall(health, 0);
+    assert.equal(res, "respawn", "back to the last safe spot");
+    assert.equal(health.hearts, hearts0 - 1, "T131: blown off a wind bridge costs one heart");
     const sp = safePoint(r.sg);
     assert.ok(sp, "no safe spot stored");
     assert.ok(Math.abs(sp.y - z.y) < 0.05, "the safe spot is at the bridge level");
@@ -197,7 +200,6 @@ test("blown off: the last safe spot is on a landing (the deck takes no safe spot
     for (let k = 0; k < 60 * WIND_PERIOD; k++) tick(q, { moveX: 0, moveY: 0 }, k * DT);
     assert.ok(!fellOff(q, z));
   }
-  assert.equal(health.hearts, hearts0);
 });
 
 test("sfx: the wind whoosh is a safe no-op without audio", async () => {

@@ -51,8 +51,8 @@ test("under every bridge, crystal bridge and stepping stone the ground is at lea
       assert.ok(H(x, z) <= d.y - 15, `deck at ${d.x.toFixed(0)},${d.z.toFixed(0)}: ground ${H(x, z).toFixed(1)} vs deck ${d.y}`);
     }
   }
-  // the three rope bridges and the two crystal bridges are among them
-  assert.equal(stage.pieces.filter((p) => p.type === "ribbon" && p.bridge).length, 3);
+  // the six wind bridges (T131: 3 -> 6) and the two crystal bridges are among them
+  assert.equal(stage.pieces.filter((p) => p.type === "ribbon" && p.bridge).length, 6);
   assert.equal(stage.crystals.filter((c) => c.kind === "bridge").length, 2);
   assert.ok(DECK_GAP >= 15);
 });

@@ -7,11 +7,11 @@ import { assembleStage } from "../../src/world/assemble.js";
 const json = JSON.parse(readFileSync(new URL("../../public/stages/snow.json", import.meta.url), "utf8"));
 const stage = assembleStage(json);
 
-test("snow.json: v2 sections, snow theme, falls cost no heart, no decor, uses only known section types", () => {
+test("snow.json: v2 sections, snow theme, T131: falls cost a heart (no fallCostsHeart: false), uses only known section types", () => {
   assert.equal(json.id, "snow");
   assert.equal(json.version, 2);
   assert.equal(json.theme, "snow");
-  assert.equal(json.fallCostsHeart, false);
+  assert.notEqual(json.fallCostsHeart, false);
   assert.ok(stage.rail.length > 100 && stage.goal && stage.spawn);
 });
 

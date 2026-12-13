@@ -79,22 +79,22 @@ test("she can step out of the ring during the warning and is safe; stepping in l
   assert.equal(hitP, true, "stepped in at the last moment");
 });
 
-test("a magic shot knocks a hanging or warning icicle down early and harmlessly (even right under it)", () => {
+test("a magic shot knocks a hanging or warning icicle down early; T131: it hurts like a normal one when it lands on her (ring shown)", () => {
   const r = one(), ic = r.icicles[0];
   assert.ok(ic.target.alive && ic.target.icicle && ic.target.ic === ic, "a shot target while it hangs");
   assert.equal(knockIcicle(ic), "knocked");
   assert.ok(!ic.target.alive, "no second hit");
   assert.equal(knockIcicle(ic), "ignored");
+  assert.ok(hasRing(ic), "T131: the ring shows while the knocked icicle falls");
   const ev = run(r, { x: 0, y: 0, z: 0 }, 1);
   const land = ev.find((e) => e.type === "land");
-  assert.ok(land && land.early && !land.hitPlayer, "it falls early and does not hurt");
+  assert.ok(land && land.early && land.hitPlayer, "it falls early and hurts when it lands on her (T131)");
   assert.ok(land.at < ICICLE.warn, "earlier than the normal drop");
-  assert.ok(!hasRing(ic));
+  assert.ok(!hasRing(ic), "no ring once it has shattered");
   const r2 = one(); run(r2, { x: 3, y: 0, z: 0 }, 0.5); // warning
   assert.equal(r2.icicles[0].state, "warn"); assert.equal(knockIcicle(r2.icicles[0]), "knocked");
-  assert.ok(!hasRing(r2.icicles[0]), "no ring once knocked");
-  const ev2 = run(r2, { x: 0, y: 0, z: 0 }, 1);
-  assert.ok(!ev2.find((e) => e.type === "land").hitPlayer);
+  const ev2 = run(r2, { x: 3, y: 0, z: 0 }, 1);
+  assert.equal(ev2.find((e) => e.type === "land").hitPlayer, false, "knocked down while she stands clear: no hit");
 });
 
 test("each icicle drops once per run: coming back or a respawn does not re-arm it; a fresh run does", () => {

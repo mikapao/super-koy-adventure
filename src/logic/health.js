@@ -18,6 +18,13 @@ export function hit(h, now) {
   return h.hearts === 0 ? "depleted" : "hurt";
 }
 
+// T131: a hazard (enemy, rolling log or snowball, falling icicle, the bear's rock, the wolf's charge / breath) actually reached her:
+// the same rule for all of them. invincible = the dev "Can't get hurt" switch. "ignored" | "hurt" | "depleted".
+export function hazardHit(h, now, invincible = false) {
+  if (invincible) return "ignored";
+  return hit(h, now);
+}
+
 // Fell below the kill plane: -1 heart (even while invulnerable), caller respawns at the checkpoint.
 export function fall(h, now) {
   h.hearts = Math.max(0, h.hearts - 1);
