@@ -50,7 +50,7 @@ Open items parked by the owner, to pick up later. Newest first.
 - [ ] Owner writes the real NPC dialog in public/story/village-<npc>.txt (placeholders now); key-NPC quest (elder_man isKeyStoryNpc) not built yet.
 
 ## Village quests (T100)
-- [ ] Owner: key art for the elder scenes (village-elder-quest.txt / village-elder-done.txt use forest_scene placeholders) and the real quest dialog lines.
+- [x] Owner: key art for the elder scenes (done 2026-12-13: snow-scene06-10, village_elder04-05) and the real quest dialog lines.
 - [ ] Gate clear menu: add "Snow Mountain coming soon" text (stageClear.js).
 - [ ] T107 cave: path level (not uphill), no "Gunung Salju" sign, clear title "Stage clear!" in the coming-soon case; snow switch untested until snow.json exists.
 
