@@ -14,20 +14,22 @@
 
 # 1: Mikha steps out of the magic gate into the snow
 [scene snow-scene01]
-narrator: Super Koy melangkah keluar dari gerbang ajaib... dan tiba di negeri yang penuh salju!
-mikha: Wah, dingin sekali di sini!
+narrator: Super Koy melangkah keluar dari gerbang ajaib... dan tiba di hutan yang dikelilingi gunung dan hamparan salju!
+mikha: Wah, inikah negeri es? Indah sekali!
 
 # 2: she sneezes
 [scene snow-scene02]
+[shake]
 mikha: Ha... ha... HACHIII!
-narrator: Brrr! Angin dingin berhembus kencang.
+narrator: Brrr! Angin dingin berhembus kencang dan membuat Mikha menggigil kedinginan.
+mikha: A..aduh.. dingin sekali!
 
 # 3: alone on a log in the snow, she cries and remembers playing in the snow with Mama and Papa
 [scene snow-scene03]
-narrator: Mikha duduk sendirian di atas batang kayu. Salju turun pelan-pelan.
+narrator: Mikha duduk sendirian di atas batang kayu yang dingin dan kering. Ia teringat papa & mamanya.
 mikha: Aku kangen Mama dan Papa...
-narrator: Ia teringat saat mereka bermain salju bersama, membuat boneka salju sambil tertawa.
-mikha: Mama... Papa... apa kalian baik-baik saja di istana Akamin?
+narrator: Ia teringat saat mereka bermain salju bersama di taman salju, membuat boneka salju sambil tertawa.
+mikha: Mama... Papa... apa kalian baik-baik saja disana?
 
 # 4: footprints across the snowfield
 [scene snow-scene04]
@@ -36,4 +38,5 @@ mikha: Aku tidak boleh menyerah. Tunggu aku, Mama, Papa! Aku pasti menyelamatkan
 
 # 5: the lights of the village below the mountains
 [scene snow-scene05]
-mikha: Lihat! Ada desa di bawah sana. Mungkin mereka tahu jalan ke istana Akamin. Ayo ke sana!
+mikha: Lihat! Ada desa di bawah sana!
+mikha: Mungkin mereka tahu bagaimana aku bisa bertemu dengan Acicot, si penjaga negeri Es. Ayo ke sana!

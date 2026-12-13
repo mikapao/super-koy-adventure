@@ -7,12 +7,14 @@
 [scene snow-scene06]
 narrator: Mikha tiba di Desa Salju. Lampu-lampu rumah bersinar hangat di bawah bulan sabit.
 elder_man: Wah, ada tamu kecil! Selamat datang di Desa Salju, Nak. Siapa namamu?
-mikha: Halo, Kakek! Namaku Mikha. Aku sedang mencari istana penyihir Akamin.
+mikha: Halo, Kakek! Namaku Mikha. Aku sedang mencari Acicot, sang penjaga negeri ini.
+elder_man: Acicot sang penjaga negeri Es? Mengapa kamu mencarinya?
+mikha: Aku perlu bantuannya untuk menyelamatkan papa & mamaku!
 
 # 7: the elder tells about the ice wolf of the mountain
 [scene snow-scene07]
-elder_man: Istana Akamin? Jalannya ada di balik Gunung Salju, lewat gerbang utara desa ini.
-elder_man: Tapi hati-hati, Nak. Gunung itu dijaga oleh Serigala Es yang sangat kuat.
+elder_man: Acicot adalah serigala sakti yang tinggal jauh di pegunungan.
+elder_man: Untuk bertemu dengannya itu tidak mudah! Kamu harus melalui gunung yang dipenuhi halangan dan monster salju.
 mikha: Aku tidak takut! Akamin menculik Mama dan Papaku. Aku harus menyelamatkan mereka!
 
 # 8: Mikha sneezes in the cold
@@ -27,8 +29,9 @@ mikha: Wah, hangat sekali! Terima kasih banyak, Kakek!
 
 # 10: the villagers gather round: they need help before the north gate can be opened
 [scene snow-scene10]
-elder_man: Tapi gerbang utara masih tertutup. Badai kemarin merusak desa kami, dan warga butuh bantuan.
-elder_man: Penebang kayu, Nenek, anak-anak, dan ibu di dapur, masing-masing punya tugas untukmu.
-mikha: Siap, Kakek! Aku akan membantu semuanya!
+elder_man: Tapi sebenarnya kami sedang kesulitan! Badai kemarin merusak desa kami, dan warga butuh bantuan.
+mikha: Apa yang kalian butuhkan?
+elder_man: Penebang kayu, Nenek, anak-anak sekolah, dan ibu di dapur, masing-Semuanya memiliki masalah yang perlu bantuan.
+mikha: Siap, Kakek! Aku akan membantu semuanya sebelum aku pergi!
 elder_man: Bicaralah dengan mereka satu per satu. Kalau semua selesai, datanglah lagi padaku. Aku akan membuka gerbangnya.
 narrator: Mikha mengangguk mantap. Petualangan di Desa Salju pun dimulai!

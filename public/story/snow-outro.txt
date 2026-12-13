@@ -20,12 +20,13 @@ mikha: Sihir gelap, pergilah! Lepaskan Acicot!
 narrator: Cahaya emas mencairkan sihir gelap di tubuh Acicot. Serigala itu berbaring dengan tenang.
 mikha: Acicot... kamu tidak apa-apa?
 ice_wolf: Mikha... kamu menyelamatkanku dari sihir Magic Puppupping. Terima kasih.
-mikha: Sama-sama! Kita berteman sekarang, ya?
-ice_wolf: Ya, kita berteman. Bawalah kristal merah ini ke gerbang batu.
+mikha: Sama-sama! Kemanakah Magic Puppupping pergi? Dia menghilang!
+ice_wolf: Sepertinya dia sudah kabur. Biarkan saja! Bawalah kristal merah ini ke gerbang batu.
 [wait 2]
 
 [scene snow_outro03]
 narrator: Kristal merah bersinar, dan gerbang batu mulai berputar dengan cahaya ajaib.
-ice_wolf: Lanjutkan perjalananmu. Papa dan mamamu menunggumu!
+ice_wolf: Lanjutkan perjalananmu ke negeri permen!
+ice_wolf: Jika kamu bisa mengalahkan Puppupping, mungkin dia akan memberitahumu jalan ke istana Akamin!
 mikha: Terima kasih, Acicot! Aku akan kembali lagi!
 [wait 2]

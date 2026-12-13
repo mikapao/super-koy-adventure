@@ -2,6 +2,7 @@
 # Pictures: the owner's village_elder04 (the village cheers) and village_elder05 (the elder opens the north gate), 2026-12-13.
 # Keep each dialog line under 140 characters.
 [scene village_elder04]
+narrator: Setelah usai membantu semua masalah warga, semuanya berkumpul di depan balai desa.
 elder_man: Mikha! Semua orang bercerita betapa baiknya kamu.
 elder_man: Kayu sudah ada, ikan sudah ada, anak-anak pintar berhitung, dan sup hangat sudah siap. Desa ini berutang budi padamu.
 [scene village_elder05]

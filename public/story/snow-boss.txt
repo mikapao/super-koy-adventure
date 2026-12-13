@@ -12,12 +12,12 @@
 # Story (owner): the wolf tests Mikha, calms down and shows the red crystal; Magic Puppupping curses it, and the cursed
 # wolf is the one Mikha fights. Beating it frees Acicot (snow-outro).
 [scene snow_boss01]
-narrator: Di puncak gunung salju, ada sebuah danau beku yang berkilau di bawah bulan.
+narrator: Di puncak gunung salju, Mikha menemukan sebuah danau beku yang berkilau di bawah bulan.
 mikha: Wah, indah sekali... Ada gerbang batu di seberang danau!
 [wait 2]
 
 [scene snow_boss02]
-narrator: Tiba-tiba terdengar lolongan yang panjang dari atas gunung.
+narrator: Tiba-tiba terdengar lolongan yang panjang dari atas gunung. Auuuuuu!
 [shake]
 mikha: Su.. suara apa itu?
 [wait 2]
@@ -25,37 +25,44 @@ mikha: Su.. suara apa itu?
 [scene snow_boss03]
 [music snow-boss]
 narrator: Di atas tebing, seekor serigala es yang besar melolong ke arah bulan.
+narrator: Serigala es itu melompat turun dan menggeram di depan Mikha.
 [wait 2]
 
 [scene snow_boss04]
 [shake]
-narrator: Serigala es itu melompat turun dan menggeram di depan Mikha.
 ice_wolf: Berhenti, anak kecil! Akulah Acicot, penjaga gunung salju ini.
-mikha: Aku tidak mau bertengkar! Aku hanya ingin melewati gerbang itu.
+ice_wolf: Apa yang hendak kamu lakukan disini? Apakah kamu orang jahat?
+mikha: Tidak, aku bukan anak jahat! Aku hanya ingin meminta tolong padamu.
 [wait 1]
 
 [scene snow_boss05]
 narrator: Acicot menatap mata Mikha lama sekali. Lalu geramannya berhenti.
-ice_wolf: Hatimu jujur. Lihat, ini kristal merah, penjaga gerbang batu itu.
+ice_wolf: Hatimu jujur. Apa yang kamu inginkan?
+mikha: Aku membutuhkan bantuanmu untuk menemukan orang tuaku yang diculik oleh Akamin si penyihir jahat!
+ice_wolf: Hmmm.. istana akamin masih cukup jauh! Kamu perlu mengguanakan gerbang ajaib ini untuk mengunjungi negeri berikutnya.
+ice_wolf: Aku berikan kristal ajaib ini untukmu, agar kamu bisa memakai gerbang ajaibnya!
 mikha: Cantik sekali! Terima kasih, Acicot!
+narrator: Tiba-tiba terdengar tawa yang aneh dari langit.
 [wait 1]
 
 [scene snow_boss06]
-narrator: Tiba-tiba terdengar tawa yang aneh dari langit.
-puppupping: Hihihi! Kristal itu milikku!
+puppupping: Hihihi!
 mikha: Siapa kamu?
-puppupping: Akulah Magic Puppupping! Dan serigala ini sekarang akan menjadi pelayanku!
+puppupping: Akulah Magic Puppupping! Aku adalah penguasa negeri permen! Aku dikirim oleh Tuan Akamin untuk mengalahkanmu!
 [wait 1]
 
 [scene snow_boss07]
+puppupping: serigala ini sekarang akan menjadi pelayanku!
 [shake]
 narrator: Magic Puppupping menembakkan sihir gelap ke arah Acicot!
 mikha: Acicot! Awas!
 [shake]
+ice_wolf: Auuuuu!
 [wait 1]
 
 [scene snow_boss08]
 narrator: Mata Acicot berubah merah. Retakan gelap menjalar di tubuhnya.
 puppupping: Hihihi! Serang anak itu, serigalaku!
+ice_wolf: Grrrr! Aku akan memakanmu!
 mikha: Acicot, sadarlah! Aku akan menolongmu!
 [wait 2]
