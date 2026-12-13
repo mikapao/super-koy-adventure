@@ -934,7 +934,7 @@ async function boot() {
     if (wolfRun) wolfRun.lock = wolfLock;
     const lockTarget = wolfLock || (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM) || (icicleRun && pickTarget(feet, yaw, icicleRun.targets, AIM)) || null; // the target the next shot would hit (T114: a hanging icicle when nothing else is in front)
     lockMarker.update(lockTarget, dt);
-    const sledding = !!sledRide && sledRide.phase === "riding"; // T111: on the sled: no shooting, nothing hurts
+    const sledding = !!sledRide && sledRide.phase === "riding"; // T111: on the sled: no shooting, enemies do not touch her (T132: bumps / pit falls hurt, see rideStep)
     const shootPress = takeShootPress();
     if (!sledding && shootTick(shooter, gameTime, shootHeld, shootPress)) {
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -1039,7 +1039,9 @@ async function boot() {
     mikoy.update(dt, speed / P.sprintSpeed);
   }
 
-  // T111: one fixed step on the sled. The ride logic moves the sled along the lane; Mikoy sits on it; a bump only slows it (poof, no heart).
+  // T111: one fixed step on the sled. The ride logic moves the sled along the lane; Mikoy sits on it; a bump slows it (poof).
+  // T132: a bump and a pit fall each cost 1 heart through damagePlayer() (the T131 hazardHit rule: blink, sound, dev "Can't get hurt").
+  // The last heart lost on the sled = back at the checkpoint (respawnAt resets the ride): the rest of this step's events are dropped.
   function rideStep(inp, dt) {
     const events = stepRide(sledRide, { steer: inp.x, jumpPressed: inp.jumpPressed }, dt);
     const p = ridePose(sledRide);
@@ -1057,9 +1059,10 @@ async function boot() {
         if (e.soft) { sledView.squash(); sfx.poof(); sparkles.burst(p.x, p.gy + 0.3, p.z, 12); if (statLog) statLog(`[sled] soft landing, ${e.pit ? "pit s=" + e.pit.s0 : ""} (hearts ${health.hearts})`); }
       } else if (e.type === "ramp") { if (statLog) statLog(`[sled] on the ramp at pit s=${e.pit.s0}`); }
       else if (e.type === "launch") { sfx.jump(); if (statLog) statLog(`[sled] launch over pit s=${e.pit.s0}, air ${e.T.toFixed(2)} s (hearts ${health.hearts})`); }
-      else if (e.type === "pitfall") { // T117: missed the ramp: the sled drops into the pit behind a quick fade; no heart is lost
+      else if (e.type === "pitfall") { // T117: missed the ramp: the sled drops into the pit behind a quick fade. T132: -1 heart
         sfx.poof();
         sparkles.burst(p.x, p.gy, p.z, 14);
+        if (e.damage > 0 && damagePlayer() === "depleted") { if (statLog) statLog(`[sled] pitfall at pit s=${e.pit.s0}: last heart, back at the checkpoint`); return; }
         pitFade = true; // the sled sinks for a moment in view, then the screen fades (the fade is undone at the respawn below)
         setTimeout(() => { if (pitFade && sledRide && sledRide.fall) fader.fadeOut(400); }, 350);
         if (statLog) statLog(`[sled] pitfall at pit s=${e.pit.s0} (hearts ${health.hearts})`);
@@ -1069,10 +1072,11 @@ async function boot() {
         fader.fadeIn(450);
         if (statLog) statLog(`[sled] back on the lane at s=${e.s.toFixed(1)} (hearts ${health.hearts})`);
       }
-      else if (e.type === "bump") { // snow poof + soft sound, the obstacle is gone; hearts unchanged
+      else if (e.type === "bump") { // snow poof + soft sound, the obstacle is gone. T132: -1 heart
         sfx.poof();
         sparkles.burst(e.obstacle.x, e.obstacle.y + (e.obstacle.kind === "snowman" ? 1.0 : 0.3), e.obstacle.z, 14);
         sledView.hideObstacle(e.obstacle.id);
+        if (e.damage > 0 && damagePlayer() === "depleted") { if (statLog) statLog(`[sled] bump ${e.obstacle.kind} #${e.obstacle.id}: last heart, back at the checkpoint`); return; }
         if (statLog) statLog(`[sled] bump ${e.obstacle.kind} #${e.obstacle.id} (hearts ${health.hearts})`);
       } else if (e.type === "end") { // stopped on the run-out: Mikoy hops off, the sled stays parked
         const d = dismountPoint(sledRide);

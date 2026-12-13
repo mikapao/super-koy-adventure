@@ -274,3 +274,4 @@
 | 2026-12-12 | T130 Coder (Opus) start | 62% | 65% |
 | 2026-12-12 | T130 done + committed | - | - |
 | 2026-12-13 | T131 Coder (Opus) start | 8% | 70% |
+| 2026-12-13 | T132 Coder (Opus) start | - | - |

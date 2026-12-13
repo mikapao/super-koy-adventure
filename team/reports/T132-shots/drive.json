@@ -1,0 +1,22 @@
+{
+ "log": [
+  "ride start: hearts 3, s=5.39, lat=0, bumps 0, pitfalls 0, fall false",
+  "bump snowman at s=63.8: hearts 2, s=63.81, lat=0.76, bumps 1, pitfalls 0, fall false",
+  "pitfall at pit s=100.0 (hearts before 2): hearts 1, s=100.47, lat=0.3, bumps 1, pitfalls 1, fall true",
+  "back on the lane: hearts 1, s=70.95, lat=0.23, bumps 1, pitfalls 1, fall false"
+ ],
+ "heartsStart": 3,
+ "bump": {
+  "kind": "snowman",
+  "heartsAfter": 2,
+  "hud": 2
+ },
+ "pit": {
+  "heartsBefore": 2,
+  "heartsAfter": 1,
+  "phase": "riding",
+  "hud": 1
+ },
+ "compilesAfterPlay": 0,
+ "errors": []
+}

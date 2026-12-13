@@ -1,7 +1,8 @@
 // T111: the Snow Mountain sled ride. Pure: no Babylon, no DOM, testable in Node.
 // While she rides, the sled moves along the lane's centre line (`def.line`, [[x, y, z], ...], arc length = horizontal length) on its
-// own; the stick only steers left / right inside the lane; jump = a small hop. Snowmen and small rocks (obstacles) in the lane only
-// SLOW the sled for about a second and make a poof: there is no health in this module on purpose, a bump never hurts.
+// own; the stick only steers left / right inside the lane; jump = a small hop. Snowmen and small rocks (obstacles) in the lane
+// SLOW the sled for about a second and make a poof. T132: a bump and a pit fall each carry `damage: 1` (one event per obstacle / per
+// fall); main.js turns that into one damagePlayer() (logic/health.js hazardHit). This module itself still holds no health.
 //   createLine(points)            -> { points, cum, length, at(s) }   at(s) = { x, y, z, tx, tz, slope } (slope > 0 = downhill)
 //   createRide(def, spec?)        -> ride state, phase "ready" (the sled waits at the pad)
 //   startRide(ride)               "ready" -> "riding"
@@ -15,7 +16,7 @@
 // ramp.s0 rides the ramp (locked to its sides, h rises to ramp.h) and at the lip LAUNCHES: an air phase of T seconds (T = (w + landAfter) / v,
 // clamped to airMin..airMax) in which h(t) = ramp.h + vy t - airGravity t^2 / 2 lands it landAfter metres past the far lip; the stick steers
 // at half strength, the hop does nothing. Anything else that is over the gap (no launch, a hop, a short flight) is a PITFALL: the sled
-// sinks for fallSecs, then comes back riding respawnBack m before that ramp at respawnV m/s (no heart: this module has no health at all).
+// sinks for fallSecs, then comes back riding respawnBack m before that ramp at respawnV m/s (T132: the pitfall event has damage: 1).
 // def (made by setpieces/sled.js): { line, width, padS, endS, length, obstacles: [{ kind, s, lat, x, y, z, r, h }], pits }
 export const SLED = {
   vMin: 7,          // m/s on a gentle slope
@@ -171,7 +172,7 @@ export function stepRide(ride, input, dt) {
     for (const pit of ride.pits) if (ride.s > pit.s0 + S.lipGrace && ride.s < pit.s1) { startFall(ride, pit, events); break; } // over the gap without a launch (a hop does not carry it over)
   }
   if (ride.fall) { camBlend(ride, dt); return events; }
-  // bumps: snowmen and rocks (on the ground). A hop over a low rock clears it. No damage, ever.
+  // bumps: snowmen and rocks (on the ground). A hop over a low rock clears it. T132: a bump costs 1 heart (o.hit: one event per obstacle).
   if (!ride.air && !ride.onRamp) for (const o of ride.obstacles) {
     if (o.hit || Math.abs(o.s - ride.s) > o.r + S.bodyR + 0.5) continue;
     if (Math.hypot(o.s - ride.s, o.lat - ride.lat) >= o.r + S.bodyR) continue;
@@ -179,7 +180,7 @@ export function stepRide(ride, input, dt) {
     o.hit = true;
     ride.bumpT = S.bumpSecs;
     ride.bumps++;
-    events.push({ type: "bump", obstacle: o, damage: 0 });
+    events.push({ type: "bump", obstacle: o, damage: 1 });
   }
   // the end: stopped on the flat run-out
   if (ride.endS - ride.s <= S.stopDist) {
@@ -198,7 +199,7 @@ function camBlend(ride, dt) { // 0 on the ground, up to 1 in a flight: the camer
 function startFall(ride, pit, events) {
   ride.fall = { pit, t: 0, vy: 0 };
   ride.air = null; ride.onRamp = null; ride.vy = 0; ride.pitfalls++;
-  events.push({ type: "pitfall", pit });
+  events.push({ type: "pitfall", pit, damage: 1 }); // T132: a missed ramp costs 1 heart
 }
 
 // The sled sinks into the pit; after fallSecs it is back on the lane before the ramp, riding at respawnV.

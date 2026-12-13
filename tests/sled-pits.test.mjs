@@ -125,7 +125,7 @@ test("natural speed: every pit's flight lasts 0.9-1.25 s and the vertical boost 
   }
 });
 
-test("off the ramp = pitfall: the sled drops, comes back riding 25 m before that ramp at reduced speed, no damage, the ride goes on", () => {
+test("off the ramp = pitfall: the sled drops, comes back riding 25 m before that ramp at reduced speed, the pitfall carries damage 1 (T132), the ride goes on", () => {
   for (let k = 0; k < pits.length; k++) {
     const p = pits[k], side = p.ramp.lat1 + 0.5 <= def.width / 2 - SLED.margin ? p.ramp.lat1 + 0.5 : p.ramp.lat0 - 0.5;
     const { r, evs } = approach(k, side, { until: (q, all) => types(all, "respawn").length > 0 });
@@ -141,7 +141,7 @@ test("off the ramp = pitfall: the sled drops, comes back riding 25 m before that
     assert.equal(r.fall, null);
     assert.equal(r.h, 0);
     assert.equal(r.pitfalls, 1);
-    for (const e of evs) assert.ok(!("damage" in e) || e.damage === 0, "an event with damage");
+    for (const e of evs) assert.ok(e.type === "pitfall" ? e.damage === 1 : !("damage" in e) || e.damage === 0, `${e.type}: damage ${e.damage}`); // T132: only the pitfall costs a heart
     assert.equal(Object.keys(r).includes("hearts"), false, "the ride has no health at all");
     // and the second try from the respawn onto the ramp works
     for (let i = 0; i < 60 * 14 && !types(evs, "launch").length; i++) evs.push(...stepRide(r, { steer: Math.max(-1, Math.min(1, (rampMid(p) - r.lat) * 2)), jumpPressed: false }, DT));

@@ -156,7 +156,7 @@ test("jump = a small hop: up about 1 m and back down in about 0.7 s; no double h
   assert.equal(bumps, 1, "a snowman is bumped even with a hop");
 });
 
-test("a bump slows the sled for about a second, hurts nobody (no damage in the event) and can be steered round", () => {
+test("a bump slows the sled for about a second, carries damage 1 (T132: one heart, the ride holds no health) and can be steered round", () => {
   const man = { kind: "snowman", s: def.padS + 40, lat: 0, x: 0, y: 0, z: 0, r: 0.5, h: 1.9 };
   const r = createRide({ ...flat, obstacles: [man] }); startRide(r);
   let before = 0, ev = [], bumpAt = -1, minV = 99, t = 0;
@@ -167,7 +167,7 @@ test("a bump slows the sled for about a second, hurts nobody (no damage in the e
   }
   assert.ok(bumpAt > 0, "bumped");
   const b = ev.find((x) => x.type === "bump");
-  assert.equal(b.damage, 0);
+  assert.equal(b.damage, 1); // T132: a bump costs 1 heart (main.js damagePlayer)
   assert.equal(Object.keys(b).includes("hearts"), false);
   assert.ok(minV < SLED.vMin * 0.5, `speed dropped to ${minV}`);
   assert.equal(r.obstacles[0].hit, true);
@@ -207,12 +207,12 @@ test("the ride ends on the flat run-out: the sled stops, then dismount lands ahe
   assert.equal(startRide(r), false, "already riding");
 });
 
-test("a complete ride with random steering and hops never leaves the lane, never gives damage and always ends", () => {
+test("a complete ride with random steering and hops never leaves the lane, each bump carries damage 1 and it always ends", () => {
   let seed = 7;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const { r, events } = ride(def, (q, t) => (def.pits.some((p) => q.s > p.ramp.s0 - 22 && q.s < p.s1 + 4) ? rampSteer(q) : Math.sin(t * 0.9) * (rnd() < 0.2 ? 0 : 1)), { jump: () => rnd() < 0.02 });
   assert.equal(r.phase, "stopped");
-  assert.ok(events.filter((e) => e.type === "bump").every((e) => e.damage === 0));
+  assert.ok(events.filter((e) => e.type === "bump").every((e) => e.damage === 1)); // T132
   assert.ok(r.maxLat === undefined);
 });
 
