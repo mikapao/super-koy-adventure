@@ -152,8 +152,12 @@ window.addEventListener("pointerup", release);
 window.addEventListener("pointercancel", release);
 
 // No scroll, zoom, context menu or selection.
+// Exception: a finger drag inside a scrolling panel (the dev panel on a phone) may scroll it.
 for (const type of ["touchmove", "gesturestart", "contextmenu", "selectstart", "dblclick"]) {
-  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener(type, (e) => {
+    if (type === "touchmove" && e.target instanceof Element && e.target.closest(".dev-box")) return;
+    e.preventDefault();
+  }, { passive: false });
 }
 
 const touchHeld = (name) => [...touch.buttons.values()].includes(name);
