@@ -1,7 +1,6 @@
 // T123: which outfit Mikoy wears. Pure rule (no Babylon / DOM), tested in tests/outfit.test.mjs.
 // outfitFor(progress, stageId) -> "dress" | "winter"
-//   - once Snow Mountain is completed (completeStage("snow") recorded it in progress.cleared) -> "dress" everywhere;
-//   - stage "snow" (the real Snow Mountain map) -> "winter";
+//   - stage "snow" (the real Snow Mountain map) -> "winter", always (owner 2026-12-16: also when replayed after it was completed);
 //   - stage "village" after the elder's first talk (the village quests have started) -> "winter";
 //   - everything else (forest, candy, the village before the elder's first talk, unknown ids) -> "dress".
 // outfitOverride(search) -> "dress" | "winter" | null: the dev URL option ?outfit=dress|winter (not saved).
@@ -15,7 +14,6 @@ export function snowCompleted(progress) {
 }
 
 export function outfitFor(progress, stageId) {
-  if (snowCompleted(progress)) return "dress";
   if (stageId === "snow") return "winter";
   if (stageId === "village") {
     const q = progress && progress.villageQuests;

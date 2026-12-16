@@ -497,6 +497,7 @@ async function boot() {
     clearScreen.hide();
     hud.hidePause();
     stage = buildStage(scene, data, config.player);
+    if (id === "village") { fishMeterKeep = 0; resetVillageQuests(progress); } // owner 2026-12-16: every village start is a fresh visit (elder talk + quests again, Koy in her dress)
     applyOutfit(); // T123: dress / winter jacket for this stage (every route into a stage comes through here)
     iceMap = stage.kind === "area" ? null : createSurfaceMap(stage.pieces); // T109: slippery ice ribbons (null = none)
     areaYaw = { yaw: 0, target: 0 }; camTurnIn = 0; // T82: a stage starts looking north

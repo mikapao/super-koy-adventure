@@ -38,15 +38,16 @@ test("Snow Mountain: winter (even before the village quests)", () => {
   assert.equal(outfitFor(fresh(), "snow"), "winter");
 });
 
-test("after Snow Mountain is completed: dress everywhere", () => {
+test("after Snow Mountain is completed: Snow Mountain still winter, other stages dress (owner 2026-12-16)", () => {
   const p = fresh();
-  startQuests(getVillageQuests(p));
   completeStage(p, "forest");
   assert.equal(snowCompleted(p), false);
-  assert.equal(outfitFor(p, "snow"), "winter");
   completeStage(p, "snow");
   assert.equal(snowCompleted(p), true);
-  for (const id of ["snow", "village", "candy", "forest"]) assert.equal(outfitFor(p, id), "dress", id);
+  assert.equal(outfitFor(p, "snow"), "winter");
+  for (const id of ["village", "candy", "forest"]) assert.equal(outfitFor(p, id), "dress", id);
+  startQuests(getVillageQuests(p)); // a new village visit: the elder hands out the jacket again
+  assert.equal(outfitFor(p, "village"), "winter");
 });
 
 test("the rule survives a reload (saved progress)", () => {
@@ -56,7 +57,7 @@ test("the rule survives a reload (saved progress)", () => {
   completeStage(p, "forest"); // saves (quests included)
   assert.equal(outfitFor(createProgress(s), "village"), "winter");
   completeStage(p, "snow");
-  assert.equal(outfitFor(createProgress(s), "village"), "dress");
+  assert.equal(outfitFor(createProgress(s), "snow"), "winter");
 });
 
 test("bad progress objects never throw: dress (snow: winter)", () => {
@@ -137,5 +138,5 @@ test("Unlock all (every stage unlocked) does not count as Snow Mountain complete
   assert.equal(outfitFor(p, "village"), "winter");
   assert.equal(outfitFor(createProgress(s), "village"), "winter");
   completeStage(p, "snow");
-  assert.equal(outfitFor(createProgress(s), "village"), "dress");
+  assert.equal(outfitFor(createProgress(s), "snow"), "winter"); // owner 2026-12-16: Snow Mountain always in the jacket
 });
