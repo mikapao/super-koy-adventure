@@ -274,3 +274,46 @@
 
 /* T107: the stage clear menu's line when Snow Mountain is not built yet (entering the cave) */
 .screen.clear .clear-soon { margin: 0; font-size: 28px; font-weight: bold; text-align: center; color: var(--ui-stage, #cd0076); }
+
+/* Landscape phones (iPhone 16 393 px, Galaxy S23 360 px tall; owner 2026-12-16): menus, panels and HUD about 25% smaller.
+   Tablets (landscape height >= 700 px) are not touched. Touch targets stay >= 44 px. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* HUD */
+  #ui .hearts { font-size: 34px; gap: 4px; }
+  #ui .gemcount { top: calc(max(12px, env(safe-area-inset-top)) + 42px); font-size: 24px; padding: 2px 12px 2px 8px; }
+  #ui .gemcount .gem-icon { font-size: 24px; }
+  #ui .questlist { top: calc(max(12px, env(safe-area-inset-top)) + 44px); }
+  #ui .btn.pause { width: 60px; height: 60px; min-width: 60px; min-height: 60px; font-size: 22px; }
+  /* title */
+  #ui .title .title-main { gap: 10px; bottom: max(18px, env(safe-area-inset-bottom)); }
+  #ui .btn.gold.big { min-width: 160px; min-height: 52px; font-size: 24px; }
+  #ui .title .btn.gold:not(.big) { min-height: 48px; font-size: 20px; }
+  #ui .title .btn.gold { padding: 0 20px; border-width: 3px; }
+  #ui .title .btn.gold.dev-btn { min-height: 46px; font-size: 18px; padding: 0 16px; }
+  /* stages panel */
+  #ui .title .stage-panel { padding: 8px 10px; gap: 6px; border-radius: 24px; border-width: 4px; }
+  #ui .title .stage-group { gap: 6px; }
+  #ui .title .cp-row { gap: 6px; }
+  #ui .title .stage-group .stage { min-width: 170px; min-height: 46px; font-size: 18px; padding: 0 12px; }
+  #ui .btn.gold.stage .emoji { font-size: 26px; }
+  #ui .btn.gold.cp { min-width: 46px; min-height: 46px; font-size: 19px; padding: 0 10px; }
+  #ui .title .stage-panel .btn.gold.back { min-height: 46px; min-width: 130px; font-size: 19px; justify-self: end; }
+  /* pause menu */
+  #ui .screen.pause { gap: 6px; }
+  #ui .screen.pause h1 { font-size: 26px; }
+  #ui .screen.pause .btn { min-height: 46px; font-size: 17px; padding: 0 22px; }
+  #ui .screen.pause .btn.big { min-width: 150px; font-size: 21px; }
+  /* stage clear menu and other plain screens */
+  #ui .screen.clear { gap: 10px; }
+  #ui .screen.clear h1 { font-size: 34px; margin: 0; }
+  #ui .screen.clear .btn { min-height: 52px; font-size: 20px; padding: 0 26px; }
+  #ui .screen.clear .btn.big { min-width: 180px; font-size: 24px; }
+  #ui .screen.clear .note, .screen.clear .clear-soon { font-size: 18px; }
+  /* dev panel */
+  #ui .dev-box { padding: 6px 12px 8px; font-size: 15px; border-radius: 22px; }
+  #ui .dev-box h2 { font-size: 18px; }
+  #ui .dev-box h3 { font-size: 15px; margin: 4px 0; }
+  #ui .dev-label { flex-basis: 130px; font-size: 14px; }
+  #ui .dev-box .btn { min-width: 44px; min-height: 44px; font-size: 15px; padding: 0 10px; }
+  #ui .dev-panel .btn.dev-close-x { width: 46px; height: 46px; min-width: 46px; font-size: 21px; }
+}

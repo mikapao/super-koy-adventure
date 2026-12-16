@@ -28,6 +28,15 @@
     #btn-interact.on { background: rgba(255,244,190,.98); }
     #btn-interact .ico-talk, #btn-interact .ico-fish, #btn-interact .ico-sled, #btn-interact.talk .ico-gate, #btn-interact.fish .ico-gate, #btn-interact.sled .ico-gate { display: none; }
     #btn-interact.talk .ico-talk, #btn-interact.fish .ico-fish, #btn-interact.sled .ico-sled { display: inline; }
+    /* Landscape phones (iPhone 16, Galaxy S23; owner 2026-12-16): touch buttons about 25% smaller. Tablets unchanged. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      #btn-jump { width: 82px; height: 82px; right: max(18px, env(safe-area-inset-right)); bottom: 20px; }
+      #btn-jump svg { width: 50px; height: 50px; }
+      #btn-shoot { width: 72px; height: 72px; right: calc(max(18px, env(safe-area-inset-right)) + 96px); bottom: 26px; }
+      #btn-shoot svg { width: 44px; height: 44px; }
+      #btn-interact { width: 72px; height: 72px; right: calc(max(18px, env(safe-area-inset-right)) + 5px); bottom: 114px; }
+      #btn-interact svg { width: 48px; height: 48px; }
+    }
   </style>
 </head>
 <body>
