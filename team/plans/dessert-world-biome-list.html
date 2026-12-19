@@ -175,6 +175,36 @@ svg.sheet .d { font-family: var(--display); }
       `<polygon points="${e[0] + Math.cos(ang) * h},${e[1] + Math.sin(ang) * h} ${e[0] + Math.cos(ang + 2.3) * h},${e[1] + Math.sin(ang + 2.3) * h} ${e[0] + Math.cos(ang - 2.3) * h},${e[1] + Math.sin(ang - 2.3) * h}" fill="${col}"/>`;
   }
 
+  // ---------- floor bits: thin-instanced sprinkles (01 slab), crumbs (10 crumb slab), mini mallows (03 cylinder) ----------
+  function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const clear = (x, y, avoid) => !avoid.some(([ax, ay, ar]) => Math.hypot(x - ax, y - ay) < ar);
+  function sprinkles(x0, y0, x1, y1, z, n, mats, seed, L = 0.55, Wd = 0.15, avoid = []) {
+    const r = rng(seed); let s = "";
+    for (let i = 0; i < n; i++) {
+      const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), a = r() * Math.PI, m = mats[i % mats.length];
+      if (!clear(x, y, avoid)) continue;
+      const dx = (Math.cos(a) * L) / 2, dy = (Math.sin(a) * L) / 2, nx = (-Math.sin(a) * Wd) / 2, ny = (Math.cos(a) * Wd) / 2;
+      s += dec([[x - dx - nx, y - dy - ny, z], [x + dx - nx, y + dy - ny, z], [x + dx + nx, y + dy + ny, z], [x - dx + nx, y - dy + ny, z]], top(m));
+    }
+    return s;
+  }
+  function crumbItems(x0, y0, x1, y1, z, n, mats, seed, sz = 0.26, avoid = []) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), a = r() * 1.6, k = 0.7 + r() * 0.6, h = sz * (0.35 + r() * 0.45), m = mats[i % mats.length];
+      if (!clear(x, y, avoid)) continue;
+      const w = (sz * k) / 2, F = [[-w, -w * 0.8], [w, -w * 0.6], [w * 0.8, w], [-w * 0.9, w * 0.7]].map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]);
+      out.push([x + y, prism(F, z, z + h, m)]);
+    }
+    return out;
+  }
+  const crumbs = (...a) => sortByKey(crumbItems(...a));
+  function mallowItems(x0, y0, x1, y1, z, n, seed, avoid = []) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), q = r(); if (!clear(x, y, avoid)) continue; out.push([x + y, cyl(x, y, 0.2, z, z + 0.26, 6, MT.marsh, MT.marsh, q)]); }
+    return out;
+  }
+
   // ---------- shared materials (one vertex-color palette per biome) ----------
   const MT = {
     wafer: M("#F6E3B4", "#CFAE78"), waferL: M("#EBC47E", "#B98F50"), waferTan: M("#D9A45B", "#9A6A31"),
@@ -187,11 +217,11 @@ svg.sheet .d { font-family: var(--display); }
 
   // ---------- kit props (local coords, metres) ----------
   const P = {
-    tile: () => bx(0, 0, 2, 2, 0, 0.35, MT.waferTan, MT.wafer) + checker(0, 0, 2, 2, 0.35, 4, 4, "", top(MT.waferL)),
+    tile: () => bx(0, 0, 2, 2, 0, 0.35, MT.waferTan, MT.wafer) + checker(0, 0, 2, 2, 0.35, 4, 4, "", top(MT.waferL)) + sprinkles(0.15, 0.15, 1.85, 1.85, 0.352, 12, [MT.straw, MT.mint, MT.cherry], 61, 0.34, 0.1),
     tree: () => cyl(0, 0, 0.36, 0, 0.22, 6, MT.waferTan, MT.wafer) + cyl(0, 0, 0.09, 0.22, 2.4, 6, MT.stick) + swirl([0, 0, 2.95], 0.8, MT.straw, MT.pepW),
     step: () => bx(0, 0, 2.2, 0.8, 0, 1.0, MT.waferTan, MT.wafer) + quad(0, 0.68, 2.2, 0.8, 1.0, top(MT.straw)) + bx(0, 0.8, 2.2, 1.7, 0, 0.5, MT.waferTan, MT.wafer) + quad(0, 1.58, 2.2, 1.7, 0.5, top(MT.straw)),
     border: () => bx(0, 0, 1.8, 0.7, 0, 0.6, MT.waferTan, MT.wafer) + quad(0, 0.58, 1.8, 0.7, 0.6, top(MT.mint)) + ball(0.9, 0.35, 0.92, 0.32, 7, MT.mint, 1, 3) + ball(0.9, 0.35, 1.32, 0.12, 5, MT.cherry, 1, 2),
-    river: () => bx(0, 0, 3.4, 1.6, 0, 0.12, MT.caramel, MT.caramel) + [[0.4, 0.3, 1.2], [1.6, 0.9, 1.0], [2.5, 0.4, 0.7], [0.8, 1.15, 0.6]].map(([x, y, l]) => dec([[x, y, 0.121], [x + l, y, 0.121], [x + l - 0.2, y + 0.14, 0.121], [x - 0.2, y + 0.14, 0.121]], top(MT.caramelL))).join(""),
+    river: () => bx(0, 0, 3.4, 1.6, 0, 0.12, MT.caramel, MT.caramel) + [[0.4, 0.3, 1.2], [1.6, 0.9, 1.0], [2.5, 0.4, 0.7], [0.8, 1.15, 0.6]].map(([x, y, l]) => dec([[x, y, 0.121], [x + l, y, 0.121], [x + l - 0.2, y + 0.14, 0.121], [x - 0.2, y + 0.14, 0.121]], top(MT.caramelL))).join("") + sprinkles(0.2, 0.15, 3.2, 1.45, 0.122, 7, [MT.biscuit, MT.crust], 62, 0.22, 0.18),
     hollow: () => log("x", 0, 2.6, 0, 0.5, 0.5, 8, MT.biscuit),
     segmented: () => log("x", 0, 2.8, 0, 0.42, 0.42, 7, MT.toasted, 3, 0.14),
     curb: () => solid([
@@ -208,13 +238,13 @@ svg.sheet .d { font-family: var(--display); }
     wall: () => frustum(0, 0, 1.5, 1.3, 0, 0.9, 6, MT.meadow, { rot: 0.3 }) + frustum(0.1, -0.1, 1.2, 1.0, 0.9, 1.8, 6, MT.lav, { rot: 0.5 }) + frustum(0.15, -0.15, 0.85, 0.5, 1.8, 2.3, 6, MT.marsh, { rot: 0.2 }),
     sponge: () => bx(0, 0, 2, 1.4, 0, 0.75, MT.cocoa) + bx(0, 0, 2, 1.4, 0.75, 0.9, MT.van) + bx(0, 0, 2, 1.4, 0.9, 1.6, MT.cocoa, MT.cocoaD)
       + [[0.35, 0.3], [1.1, 0.5], [1.6, 0.2], [0.7, 1.2], [1.4, 1.3]].map(([a, z]) => dec([[a, 1.401, z], [a + 0.14, 1.401, z], [a + 0.14, 1.401, z + 0.1], [a, 1.401, z + 0.1]], dk(MT.cocoa.s, 0.8))).join(""),
-    ledge: () => bx(0, 0, 2.2, 0.5, 0, 1.6, MT.cocoa, MT.cocoaD) + bx(0, 0.5, 2.2, 1.6, 0.9, 1.15, MT.waferB) + [0.55, 1.1, 1.65].map((x) => quad(x - 0.04, 0.5, x + 0.04, 1.6, 1.151, top(MT.waferTan))).join("") + quad(0, 1.03, 2.2, 1.09, 1.151, top(MT.waferTan)),
-    cap: () => bx(0, 0, 2, 1.2, 0, 0.8, MT.cocoa) + bx(0, 0, 2, 1.2, 0.8, 1.1, MT.frost) + drips([0, 1.21], [2, 1.21], 1.1, 0.55, MT.frost, [0, 1, 0], 4) + drips([2.01, 1.2], [2.01, 0], 1.1, 0.55, MT.frost, [1, 0, 0], 3),
+    ledge: () => bx(0, 0, 2.2, 0.5, 0, 1.6, MT.cocoa, MT.cocoaD) + bx(0, 0.5, 2.2, 1.6, 0.9, 1.15, MT.waferB) + [0.55, 1.1, 1.65].map((x) => quad(x - 0.04, 0.5, x + 0.04, 1.6, 1.151, top(MT.waferTan))).join("") + quad(0, 1.03, 2.2, 1.09, 1.151, top(MT.waferTan)) + crumbs(0.15, 0.65, 2.05, 1.5, 1.15, 6, [MT.cocoa, MT.cocoaD], 63, 0.2),
+    cap: () => bx(0, 0, 2, 1.2, 0, 0.8, MT.cocoa) + bx(0, 0, 2, 1.2, 0.8, 1.1, MT.frost) + sprinkles(0.15, 0.12, 1.85, 1.08, 1.101, 10, [MT.van, MT.cocoaD, MT.waferB], 66, 0.3, 0.09) + drips([0, 1.21], [2, 1.21], 1.1, 0.55, MT.frost, [0, 1, 0], 4) + drips([2.01, 1.2], [2.01, 0], 1.1, 0.55, MT.frost, [1, 0, 0], 3),
     crown: () => frustum(0, 0, 0.75, 1.0, 0, 1.0, 12, MT.van, { alt: [MT.frost, MT.van] }) + frustum(0, 0, 1.08, 0.82, 1.0, 1.4, 9, MT.frost) + frustum(0, 0, 0.78, 0.42, 1.4, 1.8, 9, MT.frost, { rot: 0.35 }) + frustum(0, 0, 0.38, 0.02, 1.8, 2.2, 9, MT.frost) + ball(0, 0, 2.36, 0.2, 6, MT.cherry, 1, 3),
     slab: () => prism([[0, 0], [2.4, 0], [2.4, 1.1], [2.0, 1.5], [0, 1.5]], 0.9, 1.25, MT.graham)
       + holes(0.15, 0.15, 1.9, 1.35, 1.251, 5, 3, top(MT.grahamD), 0.06)
       + dec([[0.9, 0, 1.252], [1.05, 0.45, 1.252], [0.85, 0.8, 1.252], [1.1, 1.5, 1.252], [1.0, 1.5, 1.252], [0.75, 0.8, 1.252], [0.95, 0.45, 1.252], [0.8, 0, 1.252]], top(MT.grahamD))
-      + bx(2.2, 1.25, 2.42, 1.47, 0.45, 0.67, MT.graham) + bx(1.7, 1.45, 1.86, 1.61, 0.1, 0.26, MT.graham) + bx(2.45, 0.9, 2.58, 1.03, 0.2, 0.33, MT.graham),
+      + crumbs(0.2, 0.2, 1.9, 1.3, 1.25, 6, [MT.grahamD, MT.aged, MT.pepR], 64, 0.2) + bx(2.2, 1.25, 2.42, 1.47, 0.45, 0.67, MT.graham) + bx(1.7, 1.45, 1.86, 1.61, 0.1, 0.26, MT.graham) + bx(2.45, 0.9, 2.58, 1.03, 0.2, 0.33, MT.graham),
     pinwheel: () => [0, 1, 2, 3, 4, 5].map((i) => cyl(0, 0, 0.08, i * 0.4, (i + 1) * 0.4, 6, i % 2 ? MT.pepR : MT.pepW)).join("") + blades([0, 0, 2.75], 0.95, MT.pepR, MT.pepW) + ball(0, 0, 2.75, 0.12, 6, MT.pepW, 1, 2) + spinArc([0, 0, 2.75], 1.22, TEAL),
     pillar: () => {
       const R = ring(0, 0, 0.6, 8), zt = [2.3, 2.6, 2.15, 2.45, 2.05, 2.35, 2.55, 2.2];
@@ -229,14 +259,15 @@ svg.sheet .d { font-family: var(--display); }
     },
     bridge: () => bx(0, 0, 1.4, 1.4, 0, 0.4, MT.graham) + holes(0.1, 0.1, 1.3, 1.3, 0.401, 3, 3, top(MT.grahamD), 0.06)
       + prism([[1.58, 0], [3.0, 0], [3.0, 1.4], [1.72, 1.4], [1.62, 0.8]], -0.22, 0.18, MT.graham) + holes(1.8, 0.1, 2.9, 1.3, 0.181, 3, 3, top(MT.grahamD), 0.06)
-      + bx(0.1, 0, 0.3, 0.2, 0.4, 0.95, MT.aged) + bx(2.75, 0, 2.95, 0.2, 0.18, 0.73, MT.aged),
+      + crumbs(0.2, 0.3, 1.25, 1.3, 0.4, 4, [MT.grahamD, MT.aged], 65, 0.2) + bx(0.1, 0, 0.3, 0.2, 0.4, 0.95, MT.aged) + bx(2.75, 0, 2.95, 0.2, 0.18, 0.73, MT.aged),
   };
 
   // ---------- dioramas ----------
   function sortByKey(items) { return items.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(""); }
   const D = {
     plaza: () => {
-      let s = bx(0, 0, 10, 10, -1, 0, MT.waferTan, MT.wafer) + checker(0, 0, 10, 10, 0, 8, 8, "", top(MT.waferL));
+      let s = bx(0, 0, 10, 10, -1, 0, MT.waferTan, MT.wafer) + checker(0, 0, 10, 10, 0, 8, 8, "", top(MT.waferL))
+        + sprinkles(0.3, 0.3, 9.1, 9.7, 0.002, 95, [MT.straw, MT.mint, MT.cherry], 11, 0.6, 0.16, [[5, 5, 1.7]]);
       const items = [
         [4, at([2, 2], () => P.tree())], [10, at([2.4, 7.6], () => P.tree())], [10.2, at([7.8, 2.4], () => P.tree())],
         [10.1, cyl(5, 5, 1.5, 0, 0.3, 8, MT.straw, MT.van) + frustum(5, 5, 0.5, 1.0, 0.3, 1.2, 8, MT.waferB) + ball(5, 5, 1.6, 0.68, 8, MT.straw, 0.85) + ball(5, 5, 2.3, 0.52, 7, MT.mint, 0.85) + ball(5, 5, 2.88, 0.2, 6, MT.cherry, 1, 3)],
@@ -247,19 +278,20 @@ svg.sheet .d { font-family: var(--display); }
       return s;
     },
     river: () => {
-      let s = bx(0, 0, 12, 3.4, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 0.2, 11.7, 2.4, 0.001, 12, 2, top(MT.toasted), 0.1);
+      let s = bx(0, 0, 12, 3.4, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 0.2, 11.7, 2.4, 0.001, 12, 2, top(MT.toasted), 0.1) + crumbs(0.3, 0.3, 11.7, 2.6, 0, 30, [MT.crust, MT.toasted, MT.crust], 21, 0.32);
       for (let x = 0; x < 12; x += 1.6) s += bx(x + 0.05, 2.8, x + 1.45, 3.4, 0, 0.32, MT.toasted, MT.caramel);
       s += bx(0, 3.4, 12, 6.2, -1.3, -0.6, MT.caramel, MT.caramel);
       for (const [x, y, l] of [[1, 4, 2], [4.5, 5.3, 1.6], [7, 4.2, 1.2], [9.6, 5.5, 1.6], [2.6, 5.6, 0.9]]) s += dec([[x, y, -0.599], [x + l, y, -0.599], [x + l - 0.25, y + 0.18, -0.599], [x - 0.25, y + 0.18, -0.599]], top(MT.caramelL));
+      s += sprinkles(0.5, 3.7, 11.5, 6.0, -0.598, 16, [MT.biscuit, MT.crust], 23, 0.32, 0.26);
       s += at([2.2, 0, 0], () => log("x", 0, 3.0, 4.8, -0.5, 0.34, 7, MT.toasted, 3, 0.12));
-      s += bx(0, 6.2, 12, 9, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 7.0, 11.7, 8.8, 0.001, 12, 2, top(MT.toasted), 0.1);
+      s += bx(0, 6.2, 12, 9, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 7.0, 11.7, 8.8, 0.001, 12, 2, top(MT.toasted), 0.1) + crumbs(0.3, 7.0, 11.7, 8.8, 0, 30, [MT.crust, MT.toasted, MT.crust], 22, 0.32);
       s += log("y", 2.4, 7.2, 8.6, 0.45, 0.45, 8, MT.biscuit);
       for (let x = 0; x < 12; x += 1.6) if (x < 7.6 || x > 9.2) s += bx(x + 0.05, 6.2, x + 1.45, 6.8, 0, 0.32, MT.toasted, MT.caramel);
       return s;
     },
     canyon: () => {
       let s = bx(0, 0, 12, 8, -0.8, 0, MT.lav, MT.meadow);
-      for (const [x, y] of [[4, 3], [6.5, 5], [9, 6.5], [10.5, 4], [5.5, 7], [8, 2.6]]) s += quad(x, y, x + 0.35, y + 0.35, 0.001, top(MT.marsh));
+      s += sprinkles(2.4, 2.4, 11.8, 7.8, 0.002, 70, [MT.lime, MT.mag, MT.marsh], 31, 0.55, 0.15);
       s += bx(0, 0, 12, 2.2, 0, 1.4, MT.meadow, MT.meadow) + bx(0, 0, 12, 1.5, 1.4, 2.6, MT.lav, MT.lav) + bx(0.8, 0, 11, 0.8, 2.6, 3.4, MT.marsh, MT.marsh);
       s += bx(0, 2.2, 2.2, 8, 0, 1.4, MT.meadow, MT.meadow) + bx(0, 2.2, 1.5, 8, 1.4, 2.6, MT.lav, MT.lav);
       const items = [
@@ -267,17 +299,20 @@ svg.sheet .d { font-family: var(--display); }
         [9.6, at([4.6, 4.2], () => bx(0, 0, 1.2, 1.2, 0, 0.9, MT.lime, MT.lime) + quad(0.2, 0.2, 1.0, 1.0, 0.9, mix("#FFFFFF", MT.lime.c, 0.55)) + chevrons([0.6, 0.6, 1.55], 0.36, MT.lime.s))],
         [14.2, at([7.6, 5.4], () => bx(0, 0, 1.2, 1.2, 0, 0.9, MT.mag, MT.mag) + quad(0.2, 0.2, 1.0, 1.0, 0.9, mix("#FFFFFF", MT.mag.c, 0.6)) + chevrons([0.6, 0.6, 1.55], 0.36, MT.mag.s))],
         [12.6, ball(9.8, 2.8, 0.62, 0.75, 7, MT.marsh, 0.82)], [13.4, ball(5.6, 7.0, 0.45, 0.55, 6, MT.marsh, 0.85)], [16.5, ball(10.6, 5.9, 0.35, 0.42, 6, MT.marsh, 0.85)],
+        ...mallowItems(3.6, 2.6, 11.7, 7.8, 0, 16, 32, [[5.2, 4.8, 1.1], [8.2, 6, 1.1], [9.8, 2.8, 1.0], [5.6, 7, 0.75], [10.6, 5.9, 0.6]]),
       ];
       return s + sortByKey(items);
     },
     cliffs: () => {
       let s = bx(0, 0, 12, 8, -0.6, 0, MT.waferB) + checker(0, 0, 12, 8, 0, 12, 8, "", top(MT.waferL));
+      const SPR = [MT.van, MT.cocoaD, MT.waferB];
       const tier = (y1, z0, h, x1 = 12) => bx(0, 0, x1, y1, z0, z0 + h, MT.cocoa) + bx(0, 0, x1, y1, z0 + h, z0 + h + 0.16, MT.van) + bx(0, 0, x1, y1, z0 + h + 0.16, z0 + h + 0.36, MT.frost)
         + drips([0, y1 + 0.01], [x1, y1 + 0.01], z0 + h + 0.36, z0 + h - 0.1, MT.frost, [0, 1, 0], 8) + drips([x1 + 0.01, y1], [x1 + 0.01, 0], z0 + h + 0.36, z0 + h - 0.1, MT.frost, [1, 0, 0], 4);
       const ledge = (x0, x1, y, z) => bx(x0, y, x1, y + 1.1, z, z + 0.24, MT.waferB) + [0.33, 0.66].map((f) => quad(x0 + (x1 - x0) * f - 0.04, y, x0 + (x1 - x0) * f + 0.04, y + 1.1, z + 0.241, top(MT.waferTan))).join("");
-      s += tier(5.4, 0, 1.5) + ledge(2, 4.2, 5.4, 0.75) + ledge(7, 9, 5.4, 0.35);
-      s += tier(3.2, 1.86, 1.4) + ledge(3.5, 5.5, 3.2, 2.55);
-      s += tier(1.2, 3.62, 1.3, 7.2);
+      s += crumbs(0.3, 6.7, 11.7, 7.9, 0, 20, [MT.cocoa, MT.cocoaD], 41, 0.3);
+      s += tier(5.4, 0, 1.5) + sprinkles(0.3, 3.4, 11.7, 5.2, 1.861, 46, SPR, 42, 0.42, 0.13) + ledge(2, 4.2, 5.4, 0.75) + ledge(7, 9, 5.4, 0.35);
+      s += tier(3.2, 1.86, 1.4) + sprinkles(0.3, 1.3, 11.7, 3.0, 3.621, 36, SPR, 43, 0.42, 0.13, [[9.6, 1.6, 1.25]]) + ledge(3.5, 5.5, 3.2, 2.55);
+      s += tier(1.2, 3.62, 1.3, 7.2) + sprinkles(0.2, 0.1, 7.0, 1.1, 5.281, 16, SPR, 44, 0.42, 0.13);
       s += at([9.6, 1.6, 3.62], () => P.crown());
       return s;
     },
@@ -288,11 +323,11 @@ svg.sheet .d { font-family: var(--display); }
       s += at([1.8, 3, -2.4], () => cyl(0, 0, 0.75, 0, 1.9, 8, MT.aged, MT.graham));
       s += at([6.9, 3.4, -2.4], () => P.pillar());
       s += at([12, 3, -2.4], () => cyl(0, 0, 0.75, 0, 1.9, 8, MT.aged, MT.graham));
-      s += bx(0, 2, 4, 4, -0.5, 0, MT.graham) + holes(0.2, 2.2, 3.8, 3.8, 0.001, 6, 2, top(MT.grahamD), 0.08);
-      s += at([4.6, 2.1, -0.75], () => prism([[0, 0], [1.6, 0.1], [1.5, 1.8], [0.1, 1.7]], 0, 0.45, MT.graham) + holes(0.2, 0.25, 1.4, 1.6, 0.451, 2, 2, top(MT.grahamD), 0.08));
-      s += at([6.6, 2.0, -0.25], () => prism([[0, 0], [1.7, 0.15], [1.6, 2.0], [0.15, 1.9]], 0, 0.45, MT.graham) + holes(0.25, 0.3, 1.5, 1.8, 0.451, 2, 2, top(MT.grahamD), 0.08)
+      s += bx(0, 2, 4, 4, -0.5, 0, MT.graham) + holes(0.2, 2.2, 3.8, 3.8, 0.001, 6, 2, top(MT.grahamD), 0.08) + crumbs(0.3, 2.3, 3.7, 3.8, 0, 12, [MT.grahamD, MT.aged, MT.pepR, MT.pepW], 51, 0.24, [[0.6, 2.25, 0.4]]);
+      s += at([4.6, 2.1, -0.75], () => prism([[0, 0], [1.6, 0.1], [1.5, 1.8], [0.1, 1.7]], 0, 0.45, MT.graham) + holes(0.2, 0.25, 1.4, 1.6, 0.451, 2, 2, top(MT.grahamD), 0.08) + crumbs(0.2, 0.2, 1.4, 1.6, 0.45, 5, [MT.grahamD, MT.aged], 53, 0.22));
+      s += at([6.6, 2.0, -0.25], () => prism([[0, 0], [1.7, 0.15], [1.6, 2.0], [0.15, 1.9]], 0, 0.45, MT.graham) + holes(0.25, 0.3, 1.5, 1.8, 0.451, 2, 2, top(MT.grahamD), 0.08) + crumbs(0.2, 0.2, 1.5, 1.8, 0.45, 5, [MT.grahamD, MT.pepR], 54, 0.22)
         + bx(0.6, 1.8, 0.8, 2.0, -0.6, -0.4, MT.graham) + bx(1.1, 2.0, 1.25, 2.15, -1.2, -1.05, MT.graham));
-      s += bx(9, 2, 14, 4, -0.5, 0, MT.graham) + holes(9.2, 2.2, 13.8, 3.8, 0.001, 7, 2, top(MT.grahamD), 0.08);
+      s += bx(9, 2, 14, 4, -0.5, 0, MT.graham) + holes(9.2, 2.2, 13.8, 3.8, 0.001, 7, 2, top(MT.grahamD), 0.08) + crumbs(9.3, 2.3, 13.8, 3.8, 0, 14, [MT.grahamD, MT.aged, MT.pepR, MT.pepW], 52, 0.24, [[13.2, 2.25, 0.4]]);
       s += at([0.6, 2.25, 0], () => P.pinwheel().replace(/<polyline[\s\S]*$/, "")) + at([13.2, 2.25, 0], () => P.pinwheel().replace(/<polyline[\s\S]*$/, ""));
       return s;
     },
@@ -328,6 +363,7 @@ svg.sheet .d { font-family: var(--display); }
   html += T(X0, 130, "SUPER KOY ADVENTURE · STAGE 3 DESSERT TOWN · 5 SUB-ZONES · ONE SHARED LOW-POLY KIT", { size: 12.5, w: 600, fill: MUTED, ls: "0.08em" });
   html += T(X1, 86, "SHARED BASE KIT · 10 MESHES", { size: 11, w: 700, fill: TEAL, anchor: "end", ls: "0.1em" });
   html += T(X1, 106, "01 SLAB · 02 PLANE · 03 FACET CYLINDER · 04 TIER FRUSTUM · 05 FACET BALL", { size: 11, w: 500, fill: MUTED, anchor: "end", ls: "0.04em" });
+  html += T(X1, 142, "FLOOR BITS (THIN INSTANCES, ROW PALETTE): SPRINKLE = 01 · CRUMB = 10 · MINI MALLOW = 03", { size: 10, w: 600, fill: TEAL, anchor: "end", ls: "0.04em" });
   html += T(X1, 124, "06 BOUNCE CUBE · 07 SWIRL DISC · 08 STICK · 09 DRIP CAP · 10 CRUMB SLAB", { size: 11, w: 500, fill: MUTED, anchor: "end", ls: "0.04em" });
   const hy = ROW0 - 8;
   html += T(COL.label, hy, "SUB-ZONE", { size: 10.5, w: 700, fill: MUTED, ls: "0.12em" });
