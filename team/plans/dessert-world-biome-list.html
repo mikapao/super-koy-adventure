@@ -1,0 +1,409 @@
+<meta charset="utf-8">
+<title>Dessert World Biome List</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one 16:9 presentation sheet (SVG 1920 x 1080), 6% blank margin. Header band / 5 sub-zone rows
+   (label | isometric diorama swatch | 4 kit prop callouts | palette chips + surface share) / footer badge strip.
+   Deliberately single light theme: it is a print-style art reference sheet, matching the Stage 3 flow map. */
+:root {
+  --board: #F9F8F6; --panel: #F0EEEA; --rule: #D9DCE1; --ink: #2F3442; --muted: #6E7380; --teal: #0E7F90;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+html, body { background: var(--board); color: var(--ink); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; }
+.frame { overflow-x: auto; }
+svg.sheet { display: block; width: 100%; min-width: 1100px; max-width: 1920px; height: auto; margin: 0 auto; }
+svg.sheet text { font-family: var(--body); }
+svg.sheet .d { font-family: var(--display); }
+</style>
+
+<div class="wrap"><div class="frame">
+  <svg id="sheet" class="sheet" viewBox="0 0 1920 1080" role="img" aria-label="Dessert World biome design list for Super Koy Adventure: five sub-zones, each with an isometric low-poly diorama swatch, modular kit props and a color palette"></svg>
+</div></div>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const sheet = document.getElementById("sheet");
+  const BOARD = "#F9F8F6", PANEL = "#F0EEEA", RULE = "#D9DCE1", INK = "#2F3442", MUTED = "#6E7380", TEAL = "#0E7F90";
+
+  // ---------- low-poly 3D: isometric-style projection (20 deg), flat-shaded hard facets, painter's order ----------
+  const A = (20 * Math.PI) / 180, CA = Math.cos(A), SA = Math.sin(A);
+  const nrm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const VIEW = nrm([1, 1, 2 * SA]), LIGHT = nrm([0.45, 0.1, 1]);
+  let OFF = [0, 0, 0];
+  const W3 = (p) => [p[0] + OFF[0], p[1] + OFF[1], p[2] + OFF[2]];
+  const pr = (p) => [+((p[0] - p[1]) * CA).toFixed(3), +((p[0] + p[1]) * SA - p[2]).toFixed(3)];
+  const pts2 = (P) => P.map((p) => pr(p).join(",")).join(" ");
+  function at(o, fn) { const keep = OFF; OFF = [keep[0] + o[0], keep[1] + o[1], keep[2] + (o[2] || 0)]; const r = fn(); OFF = keep; return r; }
+
+  const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const dk = (h, f) => "#" + hex(h).map((x) => Math.round(x * f).toString(16).padStart(2, "0")).join("");
+  const mix = (a, b, t) => { const X = hex(a), Y = hex(b); return `rgb(${X.map((x, i) => Math.round(x + (Y[i] - x) * t)).join(",")})`; };
+  const M = (c, s) => ({ c, s: s || dk(c, 0.62) });
+  const lit = (m, n) => mix(m.s, m.c, 0.35 + 0.65 * Math.max(0, dot(n, LIGHT)));
+  const top = (m) => lit(m, [0, 0, 1]);
+
+  function newell(P) {
+    const n = [0, 0, 0];
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    return nrm(n);
+  }
+  const avg = (P) => { const s = [0, 0, 0]; for (const p of P) { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; } return s.map((x) => x / P.length); };
+  // faces: [{P, m, hint?}] in local coords -> one convex-ish solid, back faces culled, sorted by depth
+  function solid(faces) {
+    const all = faces.flatMap((f) => f.P), ctr = avg(all), out = [];
+    for (const f of faces) {
+      let n = newell(f.P);
+      const ref = f.hint || (() => { const c = avg(f.P); return [c[0] - ctr[0], c[1] - ctr[1], c[2] - ctr[2]]; })();
+      if (dot(n, ref) < 0) n = [-n[0], -n[1], -n[2]];
+      if (dot(n, VIEW) < 0.015) continue;
+      out.push({ d: dot(avg(f.P), VIEW), s: `<polygon points="${pts2(f.P.map(W3))}" fill="${f.col || lit(f.m, n)}"/>` });
+    }
+    out.sort((a, b) => a.d - b.d);
+    return out.map((o) => o.s).join("");
+  }
+  const dec = (P, col, extra = "") => `<polygon points="${pts2(P.map(W3))}" fill="${col}" ${extra}/>`;
+  // prism over an xy footprint (any winding), with optional top material
+  function prism(F, z0, z1, m, mt) {
+    let area = 0; for (let i = 0; i < F.length; i++) { const a = F[i], b = F[(i + 1) % F.length]; area += a[0] * b[1] - b[0] * a[1]; }
+    if (area < 0) F = F.slice().reverse();
+    const faces = [];
+    for (let i = 0; i < F.length; i++) {
+      const a = F[i], b = F[(i + 1) % F.length];
+      faces.push({ P: [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], m, hint: [b[1] - a[1], -(b[0] - a[0]), 0] });
+    }
+    faces.push({ P: F.map((p) => [p[0], p[1], z1]), m: mt || m, hint: [0, 0, 1] });
+    return solid(faces);
+  }
+  const bx = (x0, y0, x1, y1, z0, z1, m, mt) => prism([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1, m, mt);
+  const ring = (cx, cy, r, n, rot = 0) => Array.from({ length: n }, (_, i) => { const t = rot + (i * 2 * Math.PI) / n; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; });
+  const cyl = (cx, cy, r, z0, z1, n, m, mt, rot = 0) => prism(ring(cx, cy, r, n, rot), z0, z1, m, mt);
+  // loft between rings of 3D points (same count); alt = alternate side materials (pleats); caps on both ends
+  function loft(R, m, opt = {}) {
+    const faces = [];
+    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < R[k].length; i++) {
+      const j = (i + 1) % R[k].length;
+      faces.push({ P: [R[k][i], R[k][j], R[k + 1][j], R[k + 1][i]], m: opt.alt ? opt.alt[i % opt.alt.length] : (opt.bands ? opt.bands[k] : m) });
+    }
+    faces.push({ P: R[R.length - 1].slice(), m: opt.capTop || m });
+    faces.push({ P: R[0].slice(), m: opt.capBot || m });
+    return solid(faces);
+  }
+  const ringZ = (cx, cy, z, r, n, rot = 0) => ring(cx, cy, r, n, rot).map(([x, y]) => [x, y, z]);
+  function frustum(cx, cy, r0, r1, z0, z1, n, m, opt = {}) { return loft([ringZ(cx, cy, z0, r0, n, opt.rot || 0), ringZ(cx, cy, z1, r1, n, opt.rot || 0)], m, opt); }
+  function ball(cx, cy, cz, r, n, m, squash = 1, bands = 4) {
+    const R = [];
+    for (let k = 0; k <= bands; k++) {
+      const la = -Math.PI / 2 + (k * Math.PI) / bands, rr = Math.max(0.0001, r * Math.cos(la));
+      R.push(ringZ(cx, cy, cz + r * squash * Math.sin(la), rr, n, k % 2 ? Math.PI / n : 0));
+    }
+    return loft(R, m);
+  }
+  // horizontal log along x or y: rings in the cross plane
+  function log(axis, a0, a1, c1, c2, r, n, m, segs = 1, gap = 0) {
+    let s = "";
+    const L = (a1 - a0 - gap * (segs - 1)) / segs;
+    for (let k = 0; k < segs; k++) {
+      const s0 = a0 + k * (L + gap), s1 = s0 + L;
+      const rr = (t) => Array.from({ length: n }, (_, i) => { const q = (i * 2 * Math.PI) / n + Math.PI / n; const u = c1 + r * Math.cos(q), z = c2 + r * Math.sin(q); return axis === "x" ? [t, u, z] : [u, t, z]; });
+      s += loft([rr(s0), rr(s1)], m);
+      // hollow end facing the camera
+      const hole = rr(s1).map((p) => { const q = axis === "x" ? [p[0] + 0.01, c1 + (p[1] - c1) * 0.55, c2 + (p[2] - c2) * 0.55] : [c1 + (p[0] - c1) * 0.55, p[1] + 0.01, c2 + (p[2] - c2) * 0.55]; return q; });
+      s += dec(hole, dk(m.s, 0.75));
+    }
+    return s;
+  }
+  // camera-facing plane basis (a circle in this plane draws as a circle on screen)
+  const U = [1 / (2 * CA), -1 / (2 * CA), 0], WZ = [0, 0, 1];
+  const cp = (c, a, b) => [c[0] + a * U[0] + b * WZ[0], c[1] + a * U[1] + b * WZ[1], c[2] + a * U[2] + b * WZ[2]];
+  function swirl(c, r, mA, mB, n = 8) {
+    const fA = top(mA), fB = top(mB), back = [c[0] - 0.09, c[1] - 0.09, c[2]];
+    let s = dec(Array.from({ length: n }, (_, i) => { const t = (i * 2 * Math.PI) / n; return cp(back, r * Math.cos(t), r * Math.sin(t) - 0.03); }), dk(mA.s, 0.9));
+    const wedge = (rad, rot, flip) => { let o = ""; for (let i = 0; i < n; i++) { const t0 = rot + (i * 2 * Math.PI) / n, t1 = rot + ((i + 1) * 2 * Math.PI) / n; o += dec([cp(c, 0, 0), cp(c, rad * Math.cos(t0), rad * Math.sin(t0)), cp(c, rad * Math.cos(t1), rad * Math.sin(t1))], (i % 2) ^ flip ? fA : fB); } return o; };
+    s += wedge(r, 0, 0) + wedge(r * 0.64, Math.PI / n, 1) + wedge(r * 0.3, 0, 0);
+    return s;
+  }
+  function blades(c, r, mA, mB) {
+    let s = "";
+    for (let i = 0; i < 4; i++) {
+      const t = (i * Math.PI) / 2 + 0.3;
+      const tip = [r * Math.cos(t), r * Math.sin(t)], side = [r * 0.62 * Math.cos(t + 0.95), r * 0.62 * Math.sin(t + 0.95)];
+      s += dec([cp(c, 0, 0), cp(c, ...tip), cp(c, ...side)], top(i % 2 ? mA : mB));
+      s += dec([cp(c, 0, 0), cp(c, ...side), cp(c, r * 0.55 * Math.cos(t + 1.57), r * 0.55 * Math.sin(t + 1.57))], lit(i % 2 ? mA : mB, [0.3, 0.3, 0.2]));
+    }
+    return s;
+  }
+  // icing drips hanging off a top edge (p0 -> p1, xy) facing normal n
+  function drips(p0, p1, zTop, zBot, m, n, k = 4) {
+    const L = [0.55, 0.95, 0.4, 1.1, 0.7, 0.5], q = (f, z) => [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, z];
+    const P = [q(0, zTop), q(1, zTop)];
+    for (let i = k; i >= 0; i--) { P.push(q(i / k, zBot - (i === 0 || i === k ? 0 : L[(i + Math.round(p0[0] * 3)) % L.length] * (zTop - zBot)))); if (i > 0) P.push(q((i - 0.5) / k, zBot)); }
+    return dec(P, lit(m, n));
+  }
+  function checker(x0, y0, x1, y1, z, nx, ny, cA, cB) {
+    let s = ""; const dx = (x1 - x0) / nx, dy = (y1 - y0) / ny;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if ((i + j) % 2) s += dec([[x0 + i * dx, y0 + j * dy, z], [x0 + (i + 1) * dx, y0 + j * dy, z], [x0 + (i + 1) * dx, y0 + (j + 1) * dy, z], [x0 + i * dx, y0 + (j + 1) * dy, z]], cB);
+    return s;
+  }
+  const quad = (x0, y0, x1, y1, z, col) => dec([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], col);
+  function holes(x0, y0, x1, y1, z, nx, ny, col, h = 0.09) {
+    let s = "";
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = x0 + ((i + 0.5) * (x1 - x0)) / nx, y = y0 + ((j + 0.5) * (y1 - y0)) / ny; s += quad(x - h, y - h, x + h, y + h, z, col); }
+    return s;
+  }
+  function chevrons(p, w, col, nUp = 2) {
+    let s = ""; const c = pr(W3(p));
+    for (let i = 0; i < nUp; i++) {
+      const y = c[1] - i * w * 0.62;
+      s += `<polygon points="${c[0] - w},${y} ${c[0]},${y - w * 0.62} ${c[0] + w},${y} ${c[0] + w},${y + w * 0.3} ${c[0]},${y - w * 0.32} ${c[0] - w},${y + w * 0.3}" fill="${col}"/>`;
+    }
+    return s;
+  }
+  function spinArc(c, r, col) {
+    const P = []; for (let i = 0; i <= 10; i++) { const t = 0.35 + (i / 10) * 1.6; P.push(pr(W3(cp(c, r * Math.cos(t), r * Math.sin(t))))); }
+    const e = P[P.length - 1], f = P[P.length - 2], ang = Math.atan2(e[1] - f[1], e[0] - f[0]), h = r * 0.32;
+    return `<polyline points="${P.map((p) => p.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` +
+      `<polygon points="${e[0] + Math.cos(ang) * h},${e[1] + Math.sin(ang) * h} ${e[0] + Math.cos(ang + 2.3) * h},${e[1] + Math.sin(ang + 2.3) * h} ${e[0] + Math.cos(ang - 2.3) * h},${e[1] + Math.sin(ang - 2.3) * h}" fill="${col}"/>`;
+  }
+
+  // ---------- shared materials (one vertex-color palette per biome) ----------
+  const MT = {
+    wafer: M("#F6E3B4", "#CFAE78"), waferL: M("#EBC47E", "#B98F50"), waferTan: M("#D9A45B", "#9A6A31"),
+    straw: M("#F49AB9", "#C7668B"), mint: M("#A6E3CC", "#6AAE96"), cherry: M("#D9333F", "#931A27"), stick: M("#FFF6E8", "#D6C6B0"),
+    caramel: M("#E7A042", "#AE6C20"), caramelL: M("#F3C36B", "#C08E3A"), toasted: M("#C47A2C", "#87501B"), crust: M("#8A5530", "#5A341C"), biscuit: M("#E0B57A", "#A67B4A"),
+    marsh: M("#FFFDF8", "#CFC3E2"), meadow: M("#F8C9DA", "#D394B0"), lav: M("#E4D3F2", "#AE98CB"), lime: M("#A6DB52", "#689A26"), mag: M("#E25AB5", "#A3337B"),
+    cocoa: M("#6B3E2A", "#41241A"), cocoaD: M("#4E2B1E", "#2E1912"), waferB: M("#E2B370", "#A87C43"), frost: M("#F49AB9", "#C7668B"), van: M("#FFF4E0", "#D8C5A8"),
+    graham: M("#D8A066", "#9D6C3C"), grahamD: M("#B07A45", "#7A5028"), aged: M("#CDBFA6", "#988A72"), pepR: M("#E03B4B", "#A22232"), pepW: M("#FFFFFF", "#D3CEDA"),
+  };
+
+  // ---------- kit props (local coords, metres) ----------
+  const P = {
+    tile: () => bx(0, 0, 2, 2, 0, 0.35, MT.waferTan, MT.wafer) + checker(0, 0, 2, 2, 0.35, 4, 4, "", top(MT.waferL)),
+    tree: () => cyl(0, 0, 0.36, 0, 0.22, 6, MT.waferTan, MT.wafer) + cyl(0, 0, 0.09, 0.22, 2.4, 6, MT.stick) + swirl([0, 0, 2.95], 0.8, MT.straw, MT.pepW),
+    step: () => bx(0, 0, 2.2, 0.8, 0, 1.0, MT.waferTan, MT.wafer) + quad(0, 0.68, 2.2, 0.8, 1.0, top(MT.straw)) + bx(0, 0.8, 2.2, 1.7, 0, 0.5, MT.waferTan, MT.wafer) + quad(0, 1.58, 2.2, 1.7, 0.5, top(MT.straw)),
+    border: () => bx(0, 0, 1.8, 0.7, 0, 0.6, MT.waferTan, MT.wafer) + quad(0, 0.58, 1.8, 0.7, 0.6, top(MT.mint)) + ball(0.9, 0.35, 0.92, 0.32, 7, MT.mint, 1, 3) + ball(0.9, 0.35, 1.32, 0.12, 5, MT.cherry, 1, 2),
+    river: () => bx(0, 0, 3.4, 1.6, 0, 0.12, MT.caramel, MT.caramel) + [[0.4, 0.3, 1.2], [1.6, 0.9, 1.0], [2.5, 0.4, 0.7], [0.8, 1.15, 0.6]].map(([x, y, l]) => dec([[x, y, 0.121], [x + l, y, 0.121], [x + l - 0.2, y + 0.14, 0.121], [x - 0.2, y + 0.14, 0.121]], top(MT.caramelL))).join(""),
+    hollow: () => log("x", 0, 2.6, 0, 0.5, 0.5, 8, MT.biscuit),
+    segmented: () => log("x", 0, 2.8, 0, 0.42, 0.42, 7, MT.toasted, 3, 0.14),
+    curb: () => solid([
+      { P: [[0, 0, 0], [1.8, 0, 0], [1.8, 0.9, 0], [0, 0.9, 0]], m: MT.biscuit },
+      { P: [[1.8, 0, 0], [1.8, 0.9, 0], [1.8, 0.9, 0.35], [1.8, 0.6, 0.6], [1.8, 0, 0.6]], m: MT.biscuit },
+      { P: [[0, 0.9, 0], [1.8, 0.9, 0], [1.8, 0.9, 0.35], [0, 0.9, 0.35]], m: MT.biscuit },
+      { P: [[0, 0.9, 0.35], [1.8, 0.9, 0.35], [1.8, 0.6, 0.6], [0, 0.6, 0.6]], m: MT.caramel },
+      { P: [[0, 0.6, 0.6], [1.8, 0.6, 0.6], [1.8, 0, 0.6], [0, 0, 0.6]], m: MT.biscuit },
+      { P: [[0, 0, 0], [0, 0.9, 0], [0, 0.9, 0.35], [0, 0.6, 0.6], [0, 0, 0.6]], m: MT.biscuit },
+    ]) + holes(0.1, 0.05, 1.7, 0.55, 0.601, 4, 2, top(MT.crust), 0.06),
+    boulder: () => ball(0, 0, 0.7, 0.85, 7, MT.marsh, 0.82, 4) + ball(1.25, 0.55, 0.38, 0.42, 6, MT.marsh, 0.85, 3),
+    jelly: () => bx(0, 0, 1.3, 1.3, 0, 1.0, MT.lime, MT.lime) + quad(0.22, 0.22, 1.08, 1.08, 1.0, mix("#FFFFFF", MT.lime.c, 0.55)) + chevrons([0.65, 0.65, 1.7], 0.42, MT.lime.s),
+    steps: () => bx(0, 0, 1, 1, 0, 1.5, MT.lav, MT.marsh) + bx(1, 0, 2, 1, 0, 1.0, MT.meadow, MT.marsh) + bx(2, 0, 3, 1, 0, 0.5, MT.lav, MT.marsh),
+    wall: () => frustum(0, 0, 1.5, 1.3, 0, 0.9, 6, MT.meadow, { rot: 0.3 }) + frustum(0.1, -0.1, 1.2, 1.0, 0.9, 1.8, 6, MT.lav, { rot: 0.5 }) + frustum(0.15, -0.15, 0.85, 0.5, 1.8, 2.3, 6, MT.marsh, { rot: 0.2 }),
+    sponge: () => bx(0, 0, 2, 1.4, 0, 0.75, MT.cocoa) + bx(0, 0, 2, 1.4, 0.75, 0.9, MT.van) + bx(0, 0, 2, 1.4, 0.9, 1.6, MT.cocoa, MT.cocoaD)
+      + [[0.35, 0.3], [1.1, 0.5], [1.6, 0.2], [0.7, 1.2], [1.4, 1.3]].map(([a, z]) => dec([[a, 1.401, z], [a + 0.14, 1.401, z], [a + 0.14, 1.401, z + 0.1], [a, 1.401, z + 0.1]], dk(MT.cocoa.s, 0.8))).join(""),
+    ledge: () => bx(0, 0, 2.2, 0.5, 0, 1.6, MT.cocoa, MT.cocoaD) + bx(0, 0.5, 2.2, 1.6, 0.9, 1.15, MT.waferB) + [0.55, 1.1, 1.65].map((x) => quad(x - 0.04, 0.5, x + 0.04, 1.6, 1.151, top(MT.waferTan))).join("") + quad(0, 1.03, 2.2, 1.09, 1.151, top(MT.waferTan)),
+    cap: () => bx(0, 0, 2, 1.2, 0, 0.8, MT.cocoa) + bx(0, 0, 2, 1.2, 0.8, 1.1, MT.frost) + drips([0, 1.21], [2, 1.21], 1.1, 0.55, MT.frost, [0, 1, 0], 4) + drips([2.01, 1.2], [2.01, 0], 1.1, 0.55, MT.frost, [1, 0, 0], 3),
+    crown: () => frustum(0, 0, 0.75, 1.0, 0, 1.0, 12, MT.van, { alt: [MT.frost, MT.van] }) + frustum(0, 0, 1.08, 0.82, 1.0, 1.4, 9, MT.frost) + frustum(0, 0, 0.78, 0.42, 1.4, 1.8, 9, MT.frost, { rot: 0.35 }) + frustum(0, 0, 0.38, 0.02, 1.8, 2.2, 9, MT.frost) + ball(0, 0, 2.36, 0.2, 6, MT.cherry, 1, 3),
+    slab: () => prism([[0, 0], [2.4, 0], [2.4, 1.1], [2.0, 1.5], [0, 1.5]], 0.9, 1.25, MT.graham)
+      + holes(0.15, 0.15, 1.9, 1.35, 1.251, 5, 3, top(MT.grahamD), 0.06)
+      + dec([[0.9, 0, 1.252], [1.05, 0.45, 1.252], [0.85, 0.8, 1.252], [1.1, 1.5, 1.252], [1.0, 1.5, 1.252], [0.75, 0.8, 1.252], [0.95, 0.45, 1.252], [0.8, 0, 1.252]], top(MT.grahamD))
+      + bx(2.2, 1.25, 2.42, 1.47, 0.45, 0.67, MT.graham) + bx(1.7, 1.45, 1.86, 1.61, 0.1, 0.26, MT.graham) + bx(2.45, 0.9, 2.58, 1.03, 0.2, 0.33, MT.graham),
+    pinwheel: () => [0, 1, 2, 3, 4, 5].map((i) => cyl(0, 0, 0.08, i * 0.4, (i + 1) * 0.4, 6, i % 2 ? MT.pepR : MT.pepW)).join("") + blades([0, 0, 2.75], 0.95, MT.pepR, MT.pepW) + ball(0, 0, 2.75, 0.12, 6, MT.pepW, 1, 2) + spinArc([0, 0, 2.75], 1.22, TEAL),
+    pillar: () => {
+      const R = ring(0, 0, 0.6, 8), zt = [2.3, 2.6, 2.15, 2.45, 2.05, 2.35, 2.55, 2.2];
+      let s = cyl(0, 0, 0.75, 0, 0.3, 8, MT.aged);
+      const faces = [];
+      for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; faces.push({ P: [[...R[i], 0.3], [...R[j], 0.3], [...R[j], zt[j]], [...R[i], zt[i]]], m: MT.aged }); }
+      for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; faces.push({ P: [[0, 0, 2.3], [...R[i], zt[i]], [...R[j], zt[j]]], m: MT.graham }); }
+      s += solid(faces);
+      const a = R[0], b = R[1], f = (t, z) => [a[0] + (b[0] - a[0]) * t + 0.01, a[1] + (b[1] - a[1]) * t + 0.01, z];
+      s += dec([f(0.42, 2.25), f(0.6, 1.8), f(0.44, 1.35), f(0.58, 0.9), f(0.52, 0.9), f(0.37, 1.35), f(0.53, 1.8), f(0.35, 2.25)], dk(MT.aged.s, 0.8));
+      return s;
+    },
+    bridge: () => bx(0, 0, 1.4, 1.4, 0, 0.4, MT.graham) + holes(0.1, 0.1, 1.3, 1.3, 0.401, 3, 3, top(MT.grahamD), 0.06)
+      + prism([[1.58, 0], [3.0, 0], [3.0, 1.4], [1.72, 1.4], [1.62, 0.8]], -0.22, 0.18, MT.graham) + holes(1.8, 0.1, 2.9, 1.3, 0.181, 3, 3, top(MT.grahamD), 0.06)
+      + bx(0.1, 0, 0.3, 0.2, 0.4, 0.95, MT.aged) + bx(2.75, 0, 2.95, 0.2, 0.18, 0.73, MT.aged),
+  };
+
+  // ---------- dioramas ----------
+  function sortByKey(items) { return items.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(""); }
+  const D = {
+    plaza: () => {
+      let s = bx(0, 0, 10, 10, -1, 0, MT.waferTan, MT.wafer) + checker(0, 0, 10, 10, 0, 8, 8, "", top(MT.waferL));
+      const items = [
+        [4, at([2, 2], () => P.tree())], [10, at([2.4, 7.6], () => P.tree())], [10.2, at([7.8, 2.4], () => P.tree())],
+        [10.1, cyl(5, 5, 1.5, 0, 0.3, 8, MT.straw, MT.van) + frustum(5, 5, 0.5, 1.0, 0.3, 1.2, 8, MT.waferB) + ball(5, 5, 1.6, 0.68, 8, MT.straw, 0.85) + ball(5, 5, 2.3, 0.52, 7, MT.mint, 0.85) + ball(5, 5, 2.88, 0.2, 6, MT.cherry, 1, 3)],
+      ];
+      for (const y of [1, 3.2, 5.4, 7.6]) items.push([9.6 + y, bx(9.3, y, 10, y + 1.2, 0, 0.45, MT.waferTan, MT.wafer) + ball(9.65, y + 0.6, 0.62, 0.2, 6, MT.mint, 1, 2)]);
+      s += sortByKey(items);
+      s += bx(3, 10, 7, 10.8, -1, -0.34, MT.waferTan, MT.wafer) + quad(3, 10.7, 7, 10.8, -0.34, top(MT.straw)) + bx(3, 10.8, 7, 11.6, -1, -0.67, MT.waferTan, MT.wafer) + quad(3, 11.5, 7, 11.6, -0.67, top(MT.straw));
+      return s;
+    },
+    river: () => {
+      let s = bx(0, 0, 12, 3.4, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 0.2, 11.7, 2.4, 0.001, 12, 2, top(MT.toasted), 0.1);
+      for (let x = 0; x < 12; x += 1.6) s += bx(x + 0.05, 2.8, x + 1.45, 3.4, 0, 0.32, MT.toasted, MT.caramel);
+      s += bx(0, 3.4, 12, 6.2, -1.3, -0.6, MT.caramel, MT.caramel);
+      for (const [x, y, l] of [[1, 4, 2], [4.5, 5.3, 1.6], [7, 4.2, 1.2], [9.6, 5.5, 1.6], [2.6, 5.6, 0.9]]) s += dec([[x, y, -0.599], [x + l, y, -0.599], [x + l - 0.25, y + 0.18, -0.599], [x - 0.25, y + 0.18, -0.599]], top(MT.caramelL));
+      s += at([2.2, 0, 0], () => log("x", 0, 3.0, 4.8, -0.5, 0.34, 7, MT.toasted, 3, 0.12));
+      s += bx(0, 6.2, 12, 9, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 7.0, 11.7, 8.8, 0.001, 12, 2, top(MT.toasted), 0.1);
+      s += log("y", 2.4, 7.2, 8.6, 0.45, 0.45, 8, MT.biscuit);
+      for (let x = 0; x < 12; x += 1.6) if (x < 7.6 || x > 9.2) s += bx(x + 0.05, 6.2, x + 1.45, 6.8, 0, 0.32, MT.toasted, MT.caramel);
+      return s;
+    },
+    canyon: () => {
+      let s = bx(0, 0, 12, 8, -0.8, 0, MT.lav, MT.meadow);
+      for (const [x, y] of [[4, 3], [6.5, 5], [9, 6.5], [10.5, 4], [5.5, 7], [8, 2.6]]) s += quad(x, y, x + 0.35, y + 0.35, 0.001, top(MT.marsh));
+      s += bx(0, 0, 12, 2.2, 0, 1.4, MT.meadow, MT.meadow) + bx(0, 0, 12, 1.5, 1.4, 2.6, MT.lav, MT.lav) + bx(0.8, 0, 11, 0.8, 2.6, 3.4, MT.marsh, MT.marsh);
+      s += bx(0, 2.2, 2.2, 8, 0, 1.4, MT.meadow, MT.meadow) + bx(0, 2.2, 1.5, 8, 1.4, 2.6, MT.lav, MT.lav);
+      const items = [
+        [7, at([2.2, 3.6], () => bx(0, 0, 1.1, 1.1, 0, 1.9, MT.lav, MT.marsh))], [8.5, at([2.2, 4.9], () => bx(0, 0, 1.1, 1.1, 0, 1.25, MT.meadow, MT.marsh))], [10, at([2.2, 6.2], () => bx(0, 0, 1.1, 1.1, 0, 0.6, MT.lav, MT.marsh))],
+        [9.6, at([4.6, 4.2], () => bx(0, 0, 1.2, 1.2, 0, 0.9, MT.lime, MT.lime) + quad(0.2, 0.2, 1.0, 1.0, 0.9, mix("#FFFFFF", MT.lime.c, 0.55)) + chevrons([0.6, 0.6, 1.55], 0.36, MT.lime.s))],
+        [14.2, at([7.6, 5.4], () => bx(0, 0, 1.2, 1.2, 0, 0.9, MT.mag, MT.mag) + quad(0.2, 0.2, 1.0, 1.0, 0.9, mix("#FFFFFF", MT.mag.c, 0.6)) + chevrons([0.6, 0.6, 1.55], 0.36, MT.mag.s))],
+        [12.6, ball(9.8, 2.8, 0.62, 0.75, 7, MT.marsh, 0.82)], [13.4, ball(5.6, 7.0, 0.45, 0.55, 6, MT.marsh, 0.85)], [16.5, ball(10.6, 5.9, 0.35, 0.42, 6, MT.marsh, 0.85)],
+      ];
+      return s + sortByKey(items);
+    },
+    cliffs: () => {
+      let s = bx(0, 0, 12, 8, -0.6, 0, MT.waferB) + checker(0, 0, 12, 8, 0, 12, 8, "", top(MT.waferL));
+      const tier = (y1, z0, h, x1 = 12) => bx(0, 0, x1, y1, z0, z0 + h, MT.cocoa) + bx(0, 0, x1, y1, z0 + h, z0 + h + 0.16, MT.van) + bx(0, 0, x1, y1, z0 + h + 0.16, z0 + h + 0.36, MT.frost)
+        + drips([0, y1 + 0.01], [x1, y1 + 0.01], z0 + h + 0.36, z0 + h - 0.1, MT.frost, [0, 1, 0], 8) + drips([x1 + 0.01, y1], [x1 + 0.01, 0], z0 + h + 0.36, z0 + h - 0.1, MT.frost, [1, 0, 0], 4);
+      const ledge = (x0, x1, y, z) => bx(x0, y, x1, y + 1.1, z, z + 0.24, MT.waferB) + [0.33, 0.66].map((f) => quad(x0 + (x1 - x0) * f - 0.04, y, x0 + (x1 - x0) * f + 0.04, y + 1.1, z + 0.241, top(MT.waferTan))).join("");
+      s += tier(5.4, 0, 1.5) + ledge(2, 4.2, 5.4, 0.75) + ledge(7, 9, 5.4, 0.35);
+      s += tier(3.2, 1.86, 1.4) + ledge(3.5, 5.5, 3.2, 2.55);
+      s += tier(1.2, 3.62, 1.3, 7.2);
+      s += at([9.6, 1.6, 3.62], () => P.crown());
+      return s;
+    },
+    ruins: () => {
+      let s = "";
+      for (const [x, y, r] of [[-1, 0, 2.4], [5, -1, 2], [9, 1.5, 2.8], [14, 0, 2], [3, 6, 2.6], [11, 6.5, 2.2]]) s += dec(ring(x, y, r, 10).map(([a, b]) => [a, b, -2.4]), "#E9ECF3");
+      // pillars below the spans
+      s += at([1.8, 3, -2.4], () => cyl(0, 0, 0.75, 0, 1.9, 8, MT.aged, MT.graham));
+      s += at([6.9, 3.4, -2.4], () => P.pillar());
+      s += at([12, 3, -2.4], () => cyl(0, 0, 0.75, 0, 1.9, 8, MT.aged, MT.graham));
+      s += bx(0, 2, 4, 4, -0.5, 0, MT.graham) + holes(0.2, 2.2, 3.8, 3.8, 0.001, 6, 2, top(MT.grahamD), 0.08);
+      s += at([4.6, 2.1, -0.75], () => prism([[0, 0], [1.6, 0.1], [1.5, 1.8], [0.1, 1.7]], 0, 0.45, MT.graham) + holes(0.2, 0.25, 1.4, 1.6, 0.451, 2, 2, top(MT.grahamD), 0.08));
+      s += at([6.6, 2.0, -0.25], () => prism([[0, 0], [1.7, 0.15], [1.6, 2.0], [0.15, 1.9]], 0, 0.45, MT.graham) + holes(0.25, 0.3, 1.5, 1.8, 0.451, 2, 2, top(MT.grahamD), 0.08)
+        + bx(0.6, 1.8, 0.8, 2.0, -0.6, -0.4, MT.graham) + bx(1.1, 2.0, 1.25, 2.15, -1.2, -1.05, MT.graham));
+      s += bx(9, 2, 14, 4, -0.5, 0, MT.graham) + holes(9.2, 2.2, 13.8, 3.8, 0.001, 7, 2, top(MT.grahamD), 0.08);
+      s += at([0.6, 2.25, 0], () => P.pinwheel().replace(/<polyline[\s\S]*$/, "")) + at([13.2, 2.25, 0], () => P.pinwheel().replace(/<polyline[\s\S]*$/, ""));
+      return s;
+    },
+  };
+
+  // ---------- sheet content ----------
+  const ROWS = [
+    { eyebrow: "HUB · TIERS 1–3", name: ["WAFER PLAINS"], sub: "GRAND SUNDAE PLAZA", feel: "Bright flat plateau, open sightlines", dio: "plaza",
+      props: [["tile", "CHECKER WAFER TILE", "01 SLAB", 28], ["tree", "SWIRL LOLLIPOP TREE", "07 SWIRL + 08 STICK", 52], ["step", "PLAZA STEP BLOCK", "01 SLAB", 24], ["border", "SCOOP BORDER BLOCK", "01 SLAB + 05 BALL", 60]],
+      chips: [["#F6E3B4", "WAFER CREAM", "GROUND", 44], ["#D9A45B", "TOASTED TAN", "TRIM", 24], ["#F49AB9", "STRAWBERRY", "ACCENT", 14], ["#A6E3CC", "MINT SCOOP", "ACCENT", 12], ["#D9333F", "CHERRY", "FOCAL", 6]] },
+    { eyebrow: "SPOKE 1 · RAFT RIVER", name: ["CARAMEL", "RIVERBANK"], feel: "Flat river planes, chunky banks", dio: "river",
+      props: [["river", "CARAMEL RIVER PLANE", "02 PLANE", 8], ["hollow", "HOLLOW BISCUIT LOG", "03 FACET CYLINDER", 40], ["segmented", "SEGMENTED LOG", "03 FACET CYLINDER", 36], ["curb", "RIVERBANK CURB", "01 SLAB", 20]],
+      chips: [["#E7A042", "AMBER CARAMEL", "RIVER", 34], ["#F3C36B", "LIGHT CARAMEL", "RIPPLE", 8], ["#C47A2C", "TOASTED CARAMEL", "CURB", 14], ["#8A5530", "CRUST BROWN", "BANK WALL", 18], ["#E0B57A", "BISCUIT", "BANK TOP", 26]] },
+    { eyebrow: "SPOKE 2 · BOUNCE ISLANDS", name: ["MARSHMALLOW", "MEADOW"], sub: "JELLY CANYON", feel: "Soft canyon shelves, bouncy floor", dio: "canyon",
+      props: [["boulder", "MALLOW BOULDER", "05 FACET BALL", 56], ["jelly", "JELLY BOUNCE CUBE", "06 BOUNCE CUBE", 12, "BOUNCE PAD"], ["steps", "CANYON STEP BLOCKS", "01 SLAB", 36], ["wall", "CANYON WALL TIER", "04 TIER FRUSTUM", 60]],
+      chips: [["#FFFDF8", "MARSH- MALLOW", "BOULDERS", 22], ["#E4D3F2", "LAVENDER", "CANYON", 30], ["#F8C9DA", "MEADOW PINK", "FLOOR", 30], ["#A6DB52", "JELLY LIME", "BOUNCE", 9], ["#E25AB5", "JELLY BERRY", "BOUNCE", 9]] },
+    { eyebrow: "SPOKE 3 · SWITCHBACK CLIMB", name: ["CUPCAKE CLIFFS"], feel: "Stepped sponge tiers, flat ledges", dio: "cliffs",
+      props: [["sponge", "SPONGE CLIFF MODULE", "01 SLAB", 12], ["ledge", "JUTTING WAFER LEDGE", "01 SLAB", 24], ["cap", "FROSTING CAP RIM", "09 DRIP CAP", 30], ["crown", "CUPCAKE CROWN", "04 TIER FRUSTUM", 110]],
+      chips: [["#6B3E2A", "COCOA SPONGE", "CLIFF FACE", 46], ["#4E2B1E", "DARK COCOA", "SHADOW SIDE", 10], ["#E2B370", "WAFER BISCUIT", "LEDGES", 18], ["#F49AB9", "FROSTING PINK", "CAP RIM", 16], ["#FFF4E0", "VANILLA CREAM", "FILLING", 10]] },
+    { eyebrow: "SPOKES 4–5 · COLLAPSE + DECKS", name: ["CRUMBLY BISCUIT", "RUINS"], sub: "SKY-BRIDGE", feel: "Broken spans, separated slabs", dio: "ruins",
+      props: [["slab", "GRAHAM RUIN SLAB", "10 CRUMB SLAB", 34, "TIMED CRUMBLE"], ["pinwheel", "PEPPERMINT PINWHEEL", "07 SWIRL + 08 STICK", 44, "SPINNER"], ["pillar", "CRACKED PILLAR", "03 FACET CYLINDER", 40], ["bridge", "BRIDGE SEGMENT", "01 SLAB", 26]],
+      chips: [["#D8A066", "GRAHAM GOLD", "SLABS", 40], ["#B07A45", "GRAHAM CRUST", "EDGES", 14], ["#CDBFA6", "AGED BISCUIT", "PILLARS", 26], ["#E03B4B", "PEPPERMINT RED", "SPINNERS", 10], ["#FFFFFF", "PEPPERMINT WHITE", "SPINNERS", 10]] },
+  ];
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 12}" font-weight="${o.w || 400}" fill="${o.fill || INK}"${o.anchor ? ` text-anchor="${o.anchor}"` : ""}${o.ls ? ` letter-spacing="${o.ls}"` : ""}${o.d ? ' class="d"' : ""}>${esc(s)}</text>`;
+
+  // geometry of the sheet: 6% margins (x 115..1805, y 65..1015)
+  const X0 = 115, X1 = 1805, ROW0 = 168, RH = 154;
+  const COL = { label: 115, dio: 345, dioW: 420, props: 790, propW: 150, pal: 1428 };
+  let html = `<rect width="1920" height="1080" fill="${BOARD}"/>`;
+  html += T(X0, 102, "DESSERT WORLD — BIOME DESIGN LIST", { size: 36, w: 700, d: 1, ls: "0.01em" });
+  html += T(X0, 130, "SUPER KOY ADVENTURE · STAGE 3 DESSERT TOWN · 5 SUB-ZONES · ONE SHARED LOW-POLY KIT", { size: 12.5, w: 600, fill: MUTED, ls: "0.08em" });
+  html += T(X1, 86, "SHARED BASE KIT · 10 MESHES", { size: 11, w: 700, fill: TEAL, anchor: "end", ls: "0.1em" });
+  html += T(X1, 106, "01 SLAB · 02 PLANE · 03 FACET CYLINDER · 04 TIER FRUSTUM · 05 FACET BALL", { size: 11, w: 500, fill: MUTED, anchor: "end", ls: "0.04em" });
+  html += T(X1, 124, "06 BOUNCE CUBE · 07 SWIRL DISC · 08 STICK · 09 DRIP CAP · 10 CRUMB SLAB", { size: 11, w: 500, fill: MUTED, anchor: "end", ls: "0.04em" });
+  const hy = ROW0 - 8;
+  html += T(COL.label, hy, "SUB-ZONE", { size: 10.5, w: 700, fill: MUTED, ls: "0.12em" });
+  html += T(COL.dio, hy, "DIORAMA SWATCH", { size: 10.5, w: 700, fill: MUTED, ls: "0.12em" });
+  html += T(COL.props, hy, "MODULAR KIT PROPS · BASE MESH · TRI BUDGET", { size: 10.5, w: 700, fill: MUTED, ls: "0.12em" });
+  html += T(COL.pal, hy, "COLOR ARCHITECTURE · SURFACE SHARE", { size: 10.5, w: 700, fill: MUTED, ls: "0.12em" });
+  html += `<rect x="${X0}" y="${ROW0 - 1}" width="${X1 - X0}" height="2" fill="${INK}"/>`;
+
+  ROWS.forEach((r, i) => {
+    const y = ROW0 + i * RH;
+    if (i) html += `<rect x="${X0}" y="${y}" width="${X1 - X0}" height="1" fill="${RULE}"/>`;
+    // label column
+    let ly = y + 30;
+    html += T(COL.label, ly, r.eyebrow, { size: 10.5, w: 700, fill: TEAL, ls: "0.1em" }); ly += 28;
+    for (const n of r.name) { html += T(COL.label, ly, n, { size: 21, w: 700, d: 1 }); ly += 24; }
+    if (r.sub) { html += T(COL.label, ly - 2, r.sub, { size: 13, w: 600, d: 1, fill: INK, ls: "0.04em" }); ly += 20; }
+    html += T(COL.label, ly + 2, r.feel, { size: 12, fill: MUTED });
+    // diorama swatch
+    html += `<rect x="${COL.dio}" y="${y + 10}" width="${COL.dioW}" height="${RH - 20}" rx="8" fill="${PANEL}"/>`;
+    html += `<g data-fit="${COL.dio + 14},${y + 16},${COL.dioW - 28},${RH - 32},${r.dio === "ruins" ? 62 : 40},c">${D[r.dio]()}</g>`;
+    // props
+    r.props.forEach(([key, name, kit, tris, aff], k) => {
+      const x = COL.props + k * COL.propW;
+      html += `<g data-fit="${x + 12},${y + 12},${COL.propW - 34},84,30,b">${P[key]()}</g>`;
+      html += T(x + 4, y + 116, name, { size: 11, w: 700, ls: "0.01em" });
+      html += T(x + 4, y + 131, `KIT ${kit.match(/\d\d/g).join(" + ")} · ≤ ${tris} TRIS`, { size: 9.5, w: 500, fill: MUTED, ls: "0.03em" });
+      if (aff) html += `<g data-pill="${x + 4},${y + 138}" data-fill="${aff === "BOUNCE PAD" ? MT.lime.s : aff === "SPINNER" ? TEAL : MT.grahamD.s}">${T(0, 0, aff, { size: 9, w: 700, fill: "#FFFFFF", ls: "0.1em" })}</g>`;
+    });
+    // palette chips + surface share
+    let bxX = COL.pal;
+    r.chips.forEach(([c, name, role, share], k) => {
+      const x = COL.pal + k * 77;
+      html += `<rect x="${x}" y="${y + 16}" width="64" height="50" rx="5" fill="${c}" stroke="${RULE}" stroke-width="1"/>`;
+      const words = name.split(" ");
+      html += T(x, y + 82, words[0], { size: 9, w: 700, ls: "0.02em" });
+      if (words[1]) html += T(x, y + 94, words.slice(1).join(" "), { size: 9, w: 700, ls: "0.02em" });
+      html += T(x, y + 108, `${role}`, { size: 8.5, w: 500, fill: MUTED, ls: "0.04em" });
+      html += T(x, y + 120, `${share}%`, { size: 9, w: 700, fill: INK });
+      const w = (share / 100) * 372;
+      html += `<rect x="${bxX}" y="${y + 128}" width="${Math.max(1, w - 2)}" height="9" fill="${c}" stroke="${RULE}" stroke-width="0.8"/>`;
+      bxX += w;
+    });
+  });
+
+  // footer badges
+  const BADGES = ["PS2 LOW-POLY", "FLAT-DIFFUSE VERTEX COLORS", "HARD FACETED NORMALS", "ZERO PBR MAPS", "BABYLON.JS THIN-INSTANCED KIT", "~8–10 BASE MESHES", "SHARED MATERIALS"];
+  const FY = ROW0 + 5 * RH + 18;
+  html += `<rect x="${X0}" y="${FY - 10}" width="${X1 - X0}" height="2" fill="${INK}"/>`;
+  html += `<g id="badges">${BADGES.map((b) => `<g data-badge="1">${T(0, 0, b, { size: 11.5, w: 700, ls: "0.08em" })}</g>`).join("")}</g>`;
+  sheet.innerHTML = html;
+
+  // fit 3D groups into their cells
+  sheet.querySelectorAll("g[data-fit]").forEach((g) => {
+    const [x, y, w, h, maxS, mode] = g.dataset.fit.split(",");
+    const b = g.getBBox(), s = Math.min(+w / b.width, +h / b.height, +maxS);
+    const tx = +x + (+w - b.width * s) / 2 - b.x * s;
+    const ty = mode === "b" ? +y + +h - b.height * s - b.y * s : +y + (+h - b.height * s) / 2 - b.y * s;
+    g.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${s.toFixed(3)})`);
+  });
+  // affordance pills
+  sheet.querySelectorAll("g[data-pill]").forEach((g) => {
+    const [x, y] = g.dataset.pill.split(",").map(Number), t = g.querySelector("text"), w = t.getComputedTextLength() + 16;
+    t.setAttribute("x", 8); t.setAttribute("y", 12.5);
+    g.insertAdjacentHTML("afterbegin", `<rect width="${w}" height="17" rx="8.5" fill="${g.dataset.fill}"/>`);
+    g.setAttribute("transform", `translate(${x},${y})`);
+  });
+  // footer badge strip, centred, equal gaps
+  const glyphs = [MT.waferTan.c, MT.straw.c, MT.lav.s, MT.caramel.c, TEAL, MT.lime.c, MT.cocoa.c];
+  const bs = [...sheet.querySelectorAll("g[data-badge]")], widths = bs.map((g) => g.querySelector("text").getComputedTextLength() + 52);
+  const gap = Math.max(10, (X1 - X0 - widths.reduce((a, b) => a + b, 0)) / (bs.length - 1));
+  let bx0 = X0;
+  bs.forEach((g, i) => {
+    const t = g.querySelector("text"); t.setAttribute("x", 36); t.setAttribute("y", 22);
+    g.insertAdjacentHTML("afterbegin", `<rect width="${widths[i]}" height="34" rx="17" fill="${PANEL}"/><polygon points="16,9 25,13.5 25,22.5 16,27 7,22.5 7,13.5" fill="${glyphs[i]}"/><polygon points="16,9 25,13.5 16,18 7,13.5" fill="#FFFFFF" opacity="0.35"/>`);
+    g.setAttribute("transform", `translate(${bx0.toFixed(1)},${FY + 8})`);
+    bx0 += widths[i] + gap;
+  });
+})();
+</script>
