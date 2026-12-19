@@ -13,6 +13,8 @@ import { createDecor } from "./decor/index.js";
 import { createWalkTest } from "./decor/edging.js";
 import { createSnowDecor } from "./decorSnow.js"; // T108
 import { buildSnowfall } from "./village/snowfall.js"; // T108
+import { assembleHub, clampToHub } from "./dessert/hubPlan.js"; // T133: the Dessert Town hub
+import { buildHubLook } from "./dessert/hubGeo.js"; // T133
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -30,6 +32,7 @@ export async function fetchStage(id) {
 // rail = [[x, y, z], ...] for logic/rail.js; checkpoints = [{ x, y, z, radius, lit, setLit(on) }];
 // goal = { x, y, z, radius, height }; enemyDefs = the stage's enemy spawn definitions (built in T08).
 export function buildStage(scene, stageJson, playerSpec) {
+  if (stageJson && stageJson.kind === "hub") return buildHubStage(scene, assembleHub(stageJson), stageJson, playerSpec); // T133
   const isArea = !!stageJson && stageJson.kind === "area"; // T81: an area stage (the snow village), not a rail path
   const stage = isArea ? assembleArea(stageJson) : assembleStage(stageJson); // `sections` stages -> pieces/rail/...; raw `pieces` stages unchanged
   let theme = resolveTheme(stage.theme); // name or old object form -> full theme
@@ -146,6 +149,48 @@ function buildAreaStage(scene, stage, theme, playerSpec) {
     gemDefs: [],
     animalDefs: [],
     moverDefs: [],
+    rollerDefs: [],
+    update() {},
+    chunkCounts: () => null,
+    decorCounts: () => null,
+    tris: look.tris,
+    dispose() { look.dispose(); },
+  };
+}
+
+// T133: the Dessert Town hub ("kind": "hub", world/dessert/hubPlan.js): 3 walkable tiers, the entry bridge, the tier rides, 5 spoke gates.
+// Drawn by dessert/hubGeo.js (one material, made here before the shader warm-up), no chunks, no decor, no goal. The world holds the lift
+// cabin as its one moving platform (main.js drives its time through logic/hubRides.js). Same fields as an area stage (the area camera, the
+// clamp) plus `spawns` (named spawn spots), `hub` (ride defs and landmarks) and `look` (setJelly / setCabin / setCogs for the moving parts).
+// The stage file may set "fog" { color, density } (exp2), "light" {...} and "sky" [top, bottom] like the other stages.
+function buildHubStage(scene, stage, stageJson, playerSpec) {
+  let theme = resolveTheme(stage.theme);
+  const fog = stageJson.fog && stageJson.fog.color ? { fog: stageJson.fog.color, fogMode: "exp2", fogDensity: stageJson.fog.density ?? 0.0045 } : null;
+  const light = stageJson.light ? { light: { ...theme.light, ...stageJson.light } } : null;
+  const sky = Array.isArray(stageJson.sky) && stageJson.sky.length === 2 ? { sky: stageJson.sky } : null;
+  theme = { ...theme, ...(fog || {}), ...(light || {}), ...(sky || {}) };
+  const look = buildHubLook(scene, stage);
+  return {
+    id: stage.id,
+    name: stage.name,
+    kind: "hub",
+    theme,
+    spawn: stage.spawn,
+    spawns: stage.spawns,
+    killY: stage.killY,
+    rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
+    pieces: stage.pieces,
+    world: createWorld({ player: playerSpec, pieces: stage.pieces, movers: [stage.hub.lift.mover] }),
+    checkpoints: [],
+    goal: null,
+    camera: stage.camera,
+    hub: stage.hub,
+    look,
+    clamp: (pos, radius) => clampToHub(pos, stage.bounds, radius),
+    enemyDefs: [],
+    gemDefs: [],
+    animalDefs: [],
+    moverDefs: [], // the lift cabin is drawn by the hub look, not by actors/hazards.js
     rollerDefs: [],
     update() {},
     chunkCounts: () => null,

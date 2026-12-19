@@ -1,0 +1,309 @@
+// T133: the Dessert Town hub (`"kind": "hub"`, public/stages/candy.json). Pure: no Babylon, no DOM, testable in Node.
+// assembleHub(json) turns the `hub` block of the stage file (defaults below) into the stage shape the game already uses
+// ({ pieces, rail, spawn, killY, checkpoints: [], goal: null, ... }) plus `spawns`, `bounds` (the clamp) and `hub` (the ride defs
+// and the landmarks that hubGeo.js draws and logic/hubRides.js moves).
+//
+// World axes: x = east, z = north, y = up; metres. Bearings (degrees) are measured from +x toward +z: polar(r, b) = (r cos b, r sin b).
+// A yaw (radians, like Babylon rotation.y) faces along (sin yaw, cos yaw).
+//
+// Collision uses the usual pieces (collision.js): a regular n-gon tier is n / 2 oboxes through the centre (each spans two opposite faces:
+// 2 x inradius long, one side length wide); their union is exactly the polygon. Tops are walkable, sides are solid. Height links:
+//   Tier 1 (y 0)  -> Tier 2 (y 12): the Jelly Bounce Drum (scripted arc) onto the Chocolate-Bar Drawbridge (a ramp up to the rim);
+//   Tier 2 -> Tier 3 (y 28): the Sundae Lift (a moving platform in its shaft, driven by logic/hubRides.js);
+//   Tier 2 -> Tier 1: the Syrup Spiral Slide (scripted ride; its low end is a trough no one walks up, and a short walkable run-out).
+// The edge of the hub is a clamp (clampToHub): Tier 1's circle, the bridge corridor and the portal pad. Tier edges are physics: a fall from
+// Tier 2 or 3 lands on the tier below; a fall off Tier 1 or the bridge goes below killY and comes back on safe ground (no heart lost).
+import { gatePieces } from "../../logic/gate.js";
+
+const DEG = Math.PI / 180;
+export const polar = (r, deg) => ({ x: r * Math.cos(deg * DEG), z: r * Math.sin(deg * DEG) });
+export const bearingOf = (x, z) => Math.atan2(z, x) / DEG;
+export const GATE_SINK = 0.72; // the hub gates stand sunk into the floor: both base slabs are hidden, the pillars and the arch stand on the tier floor
+
+// Defaults (candy.json "hub" may override any top-level key with a whole object).
+export const HUB_DEFAULTS = {
+  tier1: { r: 16, n: 8, rot: 22.5, top: 0, bottom: -2.5 },
+  tier2: { r: 10, n: 12, rot: 15, top: 12, bottom: 0 },
+  tier3: { r: 6, n: 12, rot: 15, top: 28, bottom: 12 },
+  cherry: { x: 0, y: 28, z: 0.5, r: 1.4, h: 2.4 },
+  portal: { x: 0, z: -38.8, r: 4.4, top: 0, bottom: -2.5, archZ: -39.2, spawnZ: -36.4 },
+  bridge: { z0: -34.8, z1: -15.4, segs: 10, crest: 3.4, w: 4.4, guard: 0.3 },
+  stream: { y: -2.5, z0: -30.4, z1: -20.2, w: 26 },
+  arch: { z: -16.6, postX: 2.9 },
+  drum: { x: -6.2, z: -12.2, r: 2.0, top: 0.35, step: { bearing: 0, depth: 1.0, w: 1.6 } },
+  deck: { y0: 10, y1: 12, w: 2.8, lowS: -0.5, landIn: 0.6 },
+  bounce: { apex: 11, back: 3.5, time: 1.1 },
+  lift: { x: 6.9, z: -2.2, w: 2.4, y0: 12, y1: 29, cupR: 0.95, floorStep: 0.12, wall: 0.15, openH: 2.6 },
+  slide: { b0: -60, b1: 210, r: 10.4, w: 1.3, y0: 12, y1: 0.3, runout: 16, startR: 9.0, time: 5 },
+  gates: [
+    { id: "S1", tier: 1, bearing: 191, r: 13.6 },
+    { id: "S2", tier: 1, bearing: -11, r: 13.6 },
+    { id: "S3", tier: 2, bearing: 149, r: 8.6 },
+    { id: "S4", tier: 2, bearing: 31, r: 8.6 },
+    { id: "S5", tier: 3, x: 0, z: 5.2, bearing: 90 },
+  ],
+  // T133: the Tier 3 key gate moved from (1.8, 28, 4.6) (it touched the S5 gate) to (-3.2, 28, 2.6); the Tier 1 pedestal from (-12.8, 0, -5.8)
+  // to (-12.6, 0, -6.2) (0.6 m clear of the S1 gate's pillar)
+  pedestals: [
+    { id: "T1", x: -12.6, y: 0, z: -6.2, r: 1.4, h: 1.6, label: "2" },
+    { id: "T2", x: 5.4, y: 12, z: -6.4, r: 1.1, h: 1.4, label: "4" },
+    { id: "T3", x: -3.2, y: 28, z: 2.6, r: 0.9, h: 1.2, label: "" },
+  ],
+  killY: -2,
+  clampR: 17.5,
+};
+
+const num = (v, d) => (Number.isFinite(v) ? v : d);
+
+/** Vertices [[x, z], ...] of a regular n-gon of circumradius r, the first vertex at bearing rot (degrees), counter-clockwise. */
+export function regularPoly(r, n, rot) {
+  const out = [];
+  for (let k = 0; k < n; k++) { const p = polar(r, rot + (k * 360) / n); out.push([p.x, p.z]); }
+  return out;
+}
+export const inradius = (t) => t.r * Math.cos(Math.PI / t.n);
+
+/** The n / 2 oboxes whose union is the regular polygon (vertices at rot + k * 360 / n), from y0 to y1. */
+export function polyBoxes(t, y0, y1, tag) {
+  const a = inradius(t), side = 2 * t.r * Math.sin(Math.PI / t.n), step = 360 / t.n;
+  const out = [];
+  for (let k = 0; k < t.n / 2; k++) {
+    const b = (t.rot + step / 2 + k * step) * DEG; // a face normal
+    out.push({ type: "obox", x: 0, z: 0, y: (y0 + y1) / 2, h: y1 - y0, w: 2 * a, d: side, yaw: -b, tag });
+  }
+  return out;
+}
+
+/** Signed distance from (x, z) to the regular polygon's edge (negative inside). */
+export function polyEdgeDist(t, x, z) {
+  const a = inradius(t), step = 360 / t.n;
+  let best = -Infinity;
+  for (let k = 0; k < t.n; k++) {
+    const b = (t.rot + step / 2 + k * step) * DEG;
+    best = Math.max(best, x * Math.cos(b) + z * Math.sin(b) - a);
+  }
+  return best;
+}
+
+const TOE = { run: 0.6, rise: 0.2 };
+// Point at distance s along the deck axis (from the drum centre toward the Tier 2 wall) and its deck height.
+function deckFrame(drum, deck, tier2) {
+  const bC = bearingOf(drum.x, drum.z), step = 360 / tier2.n, off = tier2.rot + step / 2;
+  const nb = Math.round((bC - off) / step) * step + off; // the drum faces this Tier 2 face (outward normal bearing)
+  const o = polar(1, nb), n = { x: -o.x, z: -o.z }, lat = { x: n.z, z: -n.x };
+  const sTop = drum.x * o.x + drum.z * o.z - inradius(tier2); // the Tier 2 rim along the axis
+  // The deck is two ramps: the long bar, then a gentler "toe" (TOE.run m rising TOE.rise) onto the rim, so that her footprint reaching the
+  // Tier 2 top is never more than collision.js's LEDGE (0.15 m) below it (a steeper ramp end would leave a step she cannot walk).
+  const sKnee = sTop - TOE.run, yKnee = deck.y1 - TOE.rise, run = sTop - deck.lowS;
+  const kA = (yKnee - deck.y0) / (sKnee - deck.lowS), kB = TOE.rise / TOE.run;
+  const at = (s, t = 0) => ({ x: drum.x + n.x * s + lat.x * t, z: drum.z + n.z * s + lat.z * t });
+  const yAt = (s) => (s <= sKnee ? deck.y0 + (s - deck.lowS) * kA : Math.min(deck.y1, yKnee + (s - sKnee) * kB));
+  return { n, lat, sTop, sKnee, yKnee, run, at, yAt, slopeDeg: Math.atan(kA) / DEG, faceBearing: nb };
+}
+
+// Slide centreline height at bearing b (degrees, b0..b1 then the run-out).
+function slideY(sl, b) {
+  if (b <= sl.b1) return sl.y0 + ((b - sl.b0) / (sl.b1 - sl.b0)) * (sl.y1 - sl.y0);
+  return Math.max(0, sl.y1 * (1 - (b - sl.b1) / sl.runout));
+}
+
+export function assembleHub(json) {
+  const H = { ...HUB_DEFAULTS, ...((json && json.hub) || {}) };
+  const pieces = [];
+  const push = (p) => { pieces.push(p); return p; };
+  const obox = (x, z, y0, y1, w, d, yaw, tag) => push({ type: "obox", x, z, y: (y0 + y1) / 2, h: y1 - y0, w, d, yaw, tag });
+
+  // -- tiers --
+  pieces.push(...polyBoxes(H.tier1, H.tier1.bottom, H.tier1.top, "tier1"));
+  pieces.push(...polyBoxes(H.tier2, H.tier2.bottom, H.tier2.top, "tier2"));
+  pieces.push(...polyBoxes(H.tier3, H.tier3.bottom, H.tier3.top, "tier3"));
+  const ch = H.cherry;
+  push({ type: "disc", x: ch.x, z: ch.z, r: ch.r, y: ch.y + ch.h / 2, h: ch.h, tag: "cherry" });
+
+  // -- the south portal pad, the humped bridge, the threshold onto Tier 1, the welcome arch --
+  const P = H.portal;
+  push({ type: "disc", x: P.x, z: P.z, r: P.r, y: (P.top + P.bottom) / 2, h: P.top - P.bottom, tag: "portal-pad" });
+  [-1, 1].forEach((sd) => obox(sd * 3, P.archZ, P.top, P.top + 3.6, 1.2, 1.2, 0, "portal-post"));
+  const B = H.bridge;
+  const bridgeY = (z) => { const t = (z - B.z0) / (B.z1 - B.z0); return t <= 0 || t >= 1 ? 0 : B.crest * Math.sin(Math.PI * t); };
+  const bridgeSegs = [];
+  for (let i = 0; i < B.segs; i++) {
+    const za = B.z0 + ((B.z1 - B.z0) * i) / B.segs, zb = B.z0 + ((B.z1 - B.z0) * (i + 1)) / B.segs;
+    const ya = bridgeY(za), yb = bridgeY(zb);
+    // each ramp reaches 3 cm into its neighbours (no zero-width seam between two ramps)
+    const ext = 0.03, k = (yb - ya) / (zb - za);
+    push({ type: "ramp", from: { x: 0, y: ya - k * ext, z: za - ext }, to: { x: 0, y: yb + k * ext, z: zb + ext }, w: B.w, tag: "bridge" });
+    bridgeSegs.push({ za, zb, ya, yb });
+    for (const sd of [-1, 1]) { // low invisible edge guards (0.3 m over the deck)
+      const lo = Math.min(ya, yb), hi = Math.max(ya, yb);
+      obox(sd * (B.w / 2 + 0.1), (za + zb) / 2, lo - 0.6, hi + B.guard, 0.2, zb - za + 0.02, 0, "bridge-guard");
+    }
+  }
+  const tier1In = inradius(H.tier1);
+  obox(0, (B.z1 - 0.25 + -tier1In + 0.3) / 2, H.tier1.bottom, 0, B.w, Math.abs(-tier1In + 0.3 - (B.z1 - 0.25)), 0, "threshold");
+  const A = H.arch;
+  [-1, 1].forEach((sd) => obox(sd * A.postX, A.z, H.stream.y, 4.4, 1, 1, 0, "arch-post"));
+
+  // -- the Jelly Bounce Drum, its macaron step, the Chocolate-Bar Drawbridge --
+  const D = H.drum, DK = H.deck, T2 = H.tier2;
+  push({ type: "disc", x: D.x, z: D.z, r: D.r, y: (D.top - 0.1) / 2, h: D.top + 0.1, tag: "drum" });
+  const stepDir = polar(1, D.step.bearing);
+  const stepA = { x: D.x + stepDir.x * (D.r + D.step.depth + 0.1), z: D.z + stepDir.z * (D.r + D.step.depth + 0.1) };
+  const stepB = { x: D.x + stepDir.x * (D.r - 0.1), z: D.z + stepDir.z * (D.r - 0.1) };
+  push({ type: "ramp", from: { x: stepA.x, y: 0, z: stepA.z }, to: { x: stepB.x, y: D.top, z: stepB.z }, w: D.step.w, tag: "macaron-step" });
+  const F = deckFrame(D, DK, T2);
+  const deckLow = F.at(DK.lowS), deckTop = F.at(F.sTop);
+  const deckKnee = F.at(F.sKnee), ext = 0.03;
+  const kneeA = F.at(F.sKnee + ext), kneeB = F.at(F.sKnee - ext);
+  push({ type: "ramp", from: { x: deckLow.x, y: DK.y0, z: deckLow.z }, to: { x: kneeA.x, y: F.yAt(F.sKnee) + ext * Math.tan(F.slopeDeg * DEG), z: kneeA.z }, w: DK.w, tag: "deck" });
+  push({ type: "ramp", from: { x: kneeB.x, y: F.yKnee - ext * (TOE.rise / TOE.run), z: kneeB.z }, to: { x: deckTop.x, y: DK.y1, z: deckTop.z }, w: DK.w, tag: "deck" });
+  const deckYaw = Math.atan2(F.n.x, F.n.z); // obox yaw whose local z runs along the deck (local x = across)
+  { // lip at the lower end, side guards (wafer-stick rails, 0.3 m over the deck)
+    const lip = F.at(DK.lowS - 0.08);
+    obox(lip.x, lip.z, DK.y0 - 0.6, DK.y0 + 0.3, DK.w + 0.4, 0.16, deckYaw, "deck-lip");
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const s0 = DK.lowS + (F.run * i) / n, s1 = DK.lowS + (F.run * (i + 1)) / n;
+      for (const sd of [-1, 1]) {
+        const c = F.at((s0 + s1) / 2, sd * (DK.w / 2 + 0.1));
+        obox(c.x, c.z, F.yAt(s0) - 0.6, F.yAt(s1) + 0.3, 0.2, s1 - s0 + 0.02, deckYaw, "deck-guard");
+      }
+    }
+  }
+  const towers = [-1, 1].map((sd) => { const p = F.at(F.sTop + 0.7, sd * (DK.w / 2 + 0.75)); return { x: p.x, z: p.z, y: T2.top, r: 0.6, h: 2.4 }; });
+  towers.forEach((t) => push({ type: "disc", x: t.x, z: t.z, r: t.r, y: t.y + t.h / 2, h: t.h, tag: "gumdrop-tower" }));
+  const landS = DK.lowS + DK.landIn;
+  const landP = F.at(landS);
+  const ctrlP = F.at(-H.bounce.back);
+  const bounce = {
+    launch: { x: D.x, y: D.top, z: D.z }, land: { x: landP.x, y: F.yAt(landS), z: landP.z }, ctrl: { x: ctrlP.x, z: ctrlP.z },
+    apex: H.bounce.apex, time: H.bounce.time, drumR: D.r,
+  };
+
+  // -- the Sundae Lift --
+  const L = H.lift, hw = L.w / 2, wt = L.wall;
+  const x0 = L.x - hw, x1 = L.x + hw, z0 = L.z - hw, z1 = L.z + hw, wallTop = L.y1 + 0.5;
+  obox(L.x, z1 - wt / 2, L.y0, wallTop, L.w, wt, 0, "lift-wall");             // north (back)
+  obox(x1 - wt / 2, L.z, L.y0, wallTop, wt, L.w, 0, "lift-wall");             // east
+  obox(x0 + wt / 2, L.z, L.y0, H.tier3.top, wt, L.w, 0, "lift-wall");         // west: up to the gangplank (open above, toward Tier 3)
+  obox(L.x, z0 + wt / 2, L.y0 + L.openH, wallTop, L.w, wt, 0, "lift-wall");   // south: the opening toward the Tier 2 walkway below it
+  const cup = L.cupR * 2;
+  const bottomTop = L.y0 + L.floorStep, topTop = H.tier3.top;
+  const mover = { from: { x: L.x, y: bottomTop, z: L.z }, to: { x: L.x, y: topTop, z: L.z }, w: cup, d: cup, h: 0.3, period: 10, pause: 1, tag: "lift-cabin" };
+  const plankX0 = 5.15, plankX1 = x0 + 0.26;
+  obox((plankX0 + plankX1) / 2, L.z, topTop - 0.3, topTop, plankX1 - plankX0, 1.2, 0, "gangplank");
+  const lift = {
+    x: L.x, z: L.z, w: L.w, y0: L.y0, y1: L.y1, wallTop, cupR: L.cupR, bottomTop, topTop, openH: L.openH, wall: wt,
+    mover, gangplank: { x0: plankX0, x1: plankX1, z: L.z, w: 1.2, y: topTop }, split: (bottomTop + topTop) / 2,
+    shaft: { x0, x1, z0, z1 },
+  };
+
+  // -- the Syrup Spiral Slide: ride path, the trough (no one walks up it) and the walkable run-out --
+  const S = H.slide;
+  const pts = [];
+  const sp = polar(S.startR, S.b0);
+  pts.push([sp.x, S.y0, sp.z]);
+  const nPts = Math.ceil((S.b1 + S.runout - S.b0) / 3);
+  for (let i = 0; i <= nPts; i++) { const b = S.b0 + ((S.b1 + S.runout - S.b0) * i) / nPts, p = polar(S.r, b); pts.push([p.x, slideY(S, b), p.z]); }
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+  const troughFrom = 150, troughTo = 207, tStep = 6;
+  for (let b = troughFrom; b < troughTo - 1e-9; b += tStep) {
+    const bb = Math.min(troughTo, b + tStep), m = (b + bb) / 2, c = polar(S.r - 0.05, m);
+    const chord = 2 * (S.r + S.w / 2) * Math.sin(((bb - b) / 2) * DEG) + 0.08;
+    obox(c.x, c.z, 0, slideY(S, b) + 0.15, S.w + 0.15, chord, -m * DEG, "slide-trough"); // local x = radial (yaw -m), local z = along the chute
+  }
+  const roB = [troughTo, (troughTo + S.b1 + S.runout) / 2, S.b1 + S.runout];
+  for (let i = 0; i < roB.length - 1; i++) {
+    const a = polar(S.r, roB[i]), b = polar(S.r, roB[i + 1]);
+    push({ type: "ramp", from: { x: a.x, y: slideY(S, roB[i]), z: a.z }, to: { x: b.x, y: slideY(S, roB[i + 1]), z: b.z }, w: S.w, tag: "slide-runout" });
+  }
+  const endP = polar(S.r, S.b1 + S.runout);
+  const slide = {
+    ...S, pts, cum, length: cum[cum.length - 1], start: { x: sp.x, y: S.y0, z: sp.z },
+    end: { x: endP.x, y: 0, z: endP.z }, canopy: { ...polar((inradius(T2) + S.r) / 2, S.b0), y: S.y0 },
+    trough: { from: troughFrom, to: troughTo }, yAt: (b) => slideY(S, b),
+  };
+
+  // -- the 5 spoke gates (stone-gate arches, sunk; no trigger yet) and their spawn spots --
+  const tierTop = { 1: H.tier1.top, 2: H.tier2.top, 3: H.tier3.top };
+  const gates = H.gates.map((g) => {
+    const p = Number.isFinite(g.x) ? { x: g.x, z: g.z } : polar(g.r, g.bearing);
+    const u = polar(1, g.bearing), y = tierTop[g.tier];
+    const goal = { x: p.x, y: y - GATE_SINK, z: p.z, yaw: Math.atan2(u.x, u.z) }; // local +z = outward, along the spoke
+    gatePieces(goal).forEach((q, i) => { if (i > 1) push({ ...q, tag: "gate-pillar" }); }); // both slabs are buried: the two pillars are solid
+    const sp2 = { x: p.x - 2 * u.x, y, z: p.z - 2 * u.z, yaw: Math.atan2(-u.x, -u.z) };
+    return { id: g.id, tier: g.tier, x: p.x, y, z: p.z, bearing: g.bearing, goal, spawn: sp2 };
+  });
+
+  // -- key pedestals (static) --
+  const pedestals = H.pedestals.map((q) => ({ ...q }));
+  pedestals.forEach((q) => push({ type: "disc", x: q.x, z: q.z, r: q.r, y: q.y + q.h / 2, h: q.h, tag: "pedestal" }));
+
+  // -- spawns --
+  const spawns = {
+    portal: { x: P.x, y: P.top, z: P.spawnZ, yaw: 0 },
+    t2: { x: F.at(F.sTop + 0.9).x, y: T2.top, z: F.at(F.sTop + 0.9).z, yaw: Math.atan2(F.n.x, F.n.z) },
+    t3: { x: (plankX0 + plankX1) / 2 - 0.1, y: topTop, z: L.z, yaw: -Math.PI / 2 },
+  };
+  gates.forEach((g, i) => { spawns[`gate${i + 1}`] = g.spawn; });
+
+  const bounds = {
+    circles: [{ x: 0, z: 0, r: num(H.clampR, 17.5) }, { x: P.x, z: P.z, r: P.r + 0.2 }],
+    rects: [{ x0: -(B.w / 2 + 0.25), x1: B.w / 2 + 0.25, z0: P.z, z1: -tier1In + 1 }],
+  };
+
+  return {
+    ...json,
+    kind: "hub",
+    decor: false,
+    pieces,
+    rail: [{ x: P.x, y: 0, z: P.spawnZ }, { x: 0, y: 0, z: -tier1In + 1 }],
+    spawn: spawns.portal, spawns,
+    killY: num(json && json.killY, H.killY),
+    checkpoints: [], goal: null, enemies: [], gems: [], movers: [], rollers: [],
+    bounds,
+    camera: (json && json.camera) || null,
+    hub: {
+      H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY }, stream: H.stream, arch: A,
+      drum: { ...D, stepA, stepB, stepDir }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals,
+    },
+  };
+}
+
+// ---- the boundary clamp ----
+// Keeps the feet centre inside the union of the circles and rects of `bounds` (each shrunk by r). Inside any region: untouched; else moved to
+// the nearest point of the nearest region. Returns true when it moved her.
+export function clampToHub(pos, bounds, r = 0) {
+  let best = null;
+  for (const c of bounds.circles) {
+    const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), R = c.r - r;
+    if (d <= R + 1e-9) return false;
+    const k = R / d, e = d - R;
+    if (!best || e < best.d) best = { d: e, x: c.x + dx * k, z: c.z + dz * k };
+  }
+  for (const q of bounds.rects) {
+    const cx = Math.max(q.x0 + r, Math.min(q.x1 - r, pos.x)), cz = Math.max(q.z0, Math.min(q.z1, pos.z));
+    const e = Math.hypot(pos.x - cx, pos.z - cz);
+    if (e <= 1e-9) return false;
+    if (!best || e < best.d) best = { d: e, x: cx, z: cz };
+  }
+  if (!best) return false;
+  pos.x = best.x; pos.z = best.z;
+  return true;
+}
+
+// Where Mikoy stands for the rides (main.js): on the drum top, in the lift cup, at the slide canopy.
+export function onDrum(hub, feet, radius = 0) {
+  const d = hub.drum;
+  return Math.hypot(feet.x - d.x, feet.z - d.z) <= d.r + radius && Math.abs(feet.y - d.top) < 0.08;
+}
+export function atSlideTop(hub, feet) {
+  const s = hub.slide.start;
+  return Math.hypot(feet.x - s.x, feet.z - s.z) < 1.4 && Math.abs(feet.y - s.y) < 0.3;
+}
+// Inside the shaft's walls (x/z only), widened by r.
+export function inShaft(hub, feet, r = 0) {
+  const s = hub.lift.shaft, w = hub.lift.wall;
+  return feet.x > s.x0 + w - r && feet.x < s.x1 - w + r && feet.z > s.z0 + w - r && feet.z < s.z1 - w + r;
+}

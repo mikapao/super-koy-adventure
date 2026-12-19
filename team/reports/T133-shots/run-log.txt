@@ -1,0 +1,38 @@
+playing at frame 9; hub {"ride":null,"lift":{"phase":"bottom","k":0,"y":12.12,"rider":false,"armed":true},"spawns":{"portal":{"x":0,"y":0,"z":-36.4,"yaw":0},"t2":{"x":-3.746874168360268,"y":12,"z":-7.9510614222403255,"yaw":0.5235987755982987},"t3":{"x":5.455,"y":28,"z":-2.2,"yaw":-1.5707963267948966},"gate1":{"x":-11.386875327992902,"y":0,"z":-2.213384346367919,"yaw":1.3788101090755205},"gate2":{"x":11.386875327992902,"y":0,"z":-2.2133843463679197,"yaw":-1.3788101090755205},"gate3":{"x":-5.657304184633941,"y":12,"z":3.3992512944063593,"yaw":2.111848394913139},"gate4":{"x":5.657304184633942,"y":12,"z":3.3992512944063566,"yaw":-2.111848394913139},"gate5":{"x":-1.2246467991473532e-16,"y":28,"z":3.2,"yaw":-3.141592653589793}},"drumT":0,"hold":false}
+stats: draw calls 60; meshes 32; triangles 19710; shadows high 1024: 28 casters, 0 receivers
+shot 01-overview-from-portal
+bridge crest: reached {"x":0,"y":3.3899926553936908,"z":-25.21666666666657}
+crest y 3.39
+courtyard: reached {"x":-0.8985214641395622,"y":0,"z":-12.228658794239351}
+bounce started at {"x":-4.448434804396459,"y":0.35,"z":-12.20385402320461}
+mid-bounce {"x":-6.054749920983986,"y":6.806007955028057,"z":-13.456263197857217}
+shot 02-drum-mid-bounce
+landed {"x":-6.15,"y":10.296479882274992,"z":-12.113397459621556}
+mid deck: reached {"x":-5.253603705027918,"y":11.0905297157194,"z":-10.591035875282472}
+shot 03-drawbridge
+shot 03b-drawbridge-side
+tier 2: reached {"x":-2.7213905114776815,"y":12,"z":-6.7488640637038095}
+tier 2 y 12.00
+lift cup: reached {"x":6.899299718007349,"y":12.12,"z":-2.168062954190931}
+lift {"phase":"moving","k":0.4412313012710795,"y":19.097327800094323,"rider":true,"armed":true} at {"x":6.898690782442854,"y":19.09732780009432,"z":-2.1402918516606046}
+shot 04-lift-rising
+top: {"x":6.898690782442854,"y":28,"z":-2.1402918516606046}
+tier 3: reached {"x":0.1173783908174294,"y":28,"z":-3.3557677457324804}
+tier 3 y 28.00
+shot 05-tier3-north-S5
+lift cup (top): reached {"x":6.922931129690285,"y":28,"z":-2.2002193802291377}
+bottom: {"x":6.964595889697976,"y":12.12,"z":-2.2006179835566186}
+slide canopy: reached {"x":4.478870251310021,"y":12,"z":-7.750586644867771}
+interact shown: true
+mid-slide {"x":8.090410563171597,"y":7.713736220448778,"z":6.531321469566857}
+shot 06-slide-mid-ride
+slide end {"x":-7.235044280994615,"y":0.00024687979025042606,"z":-7.487252236088056}
+shot 07-gate-S1
+shot 07-gate-S2
+shot 07-gate-S3
+shot 07-gate-S4
+shot 07-gate-S5
+shot 08-hub-from-east-courtyard
+shader links: 13 total, 0 after the first play frame []
+max frame gap 267 ms over 1126 frames
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [Super Koy] t=809ms start: loading","log: [Super Koy] t=1628ms start: ready","log: [Super Koy] t=2359ms start: fade in done","log: [hub] bounce start","log: [hub] bounce end at (-6.15, 10.30, -12.11)","log: [hub] slide start","log: [hub] slide end at (-7.22, 0.02, -7.48)"]

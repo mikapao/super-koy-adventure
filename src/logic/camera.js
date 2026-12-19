@@ -5,6 +5,9 @@
 // damping (`damping` per second). Movement stays screen-relative: stick up = along `yaw` = away from the camera.
 import { closestOnRail } from "./rail.js";
 export const AREA_CAMERA = { yaw: 0, distance: 7.2, height: 3.4, fov: 55, deadzone: 1.2, damping: 6, lookHeight: 1.7, turnDamping: 8 };
+// T133: the Dessert Town hub preset (on top of AREA_CAMERA): further back and a little higher, looking a bit higher, so a 12 m tier wall
+// in front of her reads as a wall with its top in view, and a ride (the 11 m bounce, the lift) stays framed while the focus follows y.
+export const HUB_CAMERA = { distance: 9.5, height: 4.6, lookHeight: 2.2, fov: 55, deadzone: 1.0, damping: 5 };
 
 // playerPos = Mikoy's feet { x, y, z }. prev = the focus returned last time ({ x, y, z }) or null (first frame / after a
 // respawn: the camera snaps). spec = AREA_CAMERA values (missing keys use the defaults). dt = seconds since the last call.

@@ -950,17 +950,17 @@ All values are in metres. The flow map's `u` (east) is world `+X` and `v` (north
 | `TIER1` | floor y 0. Walkable ring between the Tier-2 drum (12-gon, r 10, rotated 15°) and the octagon rim (r 16, rotated 22.5°). | Wafer Courtyard |
 | `TIER2` | floor y +12. Ring between the summit column (12-gon, r 6) and the terrace rim (12-gon, r 10). | Frosting Terrace |
 | `TIER3` | floor y +28. Disc inside the summit rim (12-gon, r 6). | Cherry Summit |
-| `BOUNCE_PAD` | centre (−6.2, 0.6, −12.2), radius 2.0. Pad top y 0.6. | Bounce Pad + Drawbridge |
-| `KEY_PEDESTAL_T1` | (−12.8, 0, −5.8), radius 1.4 | "2 keys → Tier 2" pedestal |
+| `BOUNCE_PAD` | centre (−6.2, 0.35, −12.2), radius 2.0. Drum top y 0.35 (T133). | Jelly Bounce Drum + Chocolate-Bar Drawbridge |
+| `KEY_PEDESTAL_T1` | (−12.6, 0, −6.2), radius 1.4 (moved in T133, clear of gate S1) | "2 keys → Tier 2" pedestal |
 | `SPAWN_ARRIVAL` | (0, 0, −14.0), radius 2.0 | where the entry bridge enters the courtyard |
 | `ELEVATOR_PEDESTAL` | (5.4, 12, −6.4), radius 1.1 | "4-key elevator" pedestal |
 | `ELEVATOR_SHAFT` | box x 5.7…8.1, z −3.4…−1.0, y 12…29 | wafer elevator |
 | `CHERRY_LANDMARK` | (0, 28, 0.5), radius 1.4 | summit cherry |
-| `KEY_GATE_PEDESTAL_T3` | (1.8, 28, 4.6), radius 0.9 | summit key-gate pedestal |
-| `ELEVATOR_LANDING` | (5.0, 28, −1.6), radius 1.2 | where the elevator lets Mikoy off |
+| `KEY_GATE_PEDESTAL_T3` | (−3.2, 28, 2.6), radius 0.9 (moved in T133, clear of gate S5) | summit key-gate pedestal |
+| `ELEVATOR_LANDING` | (5.0, 28, −1.6), radius 1.2; gangplank x 5.15–5.96 at z −2.2 (T133) | where the Sundae Lift lets Mikoy off |
 | `ROOFTOP_SECRET` | (6.9, 29, −2.2) | "rooftop secret" marker on the elevator roof |
 
-**Clearance rules** (enforced by test P8, §13.1). Waypoints keep at least `colliderRadius + 0.6 m` from every tier edge. Walking segments, sampled at 20 points each, keep at least `colliderRadius + 0.3 m`. Waypoints and segments keep at least `keepOutRadius + colliderRadius + 0.4 m` from every landmark above. HOP segments are exempt while airborne. The Child's pad endpoints are the only points allowed on the bounce pad.
+**Clearance rules** (enforced by test P8, §13.1). Waypoints keep at least `colliderRadius + 0.6 m` from every tier edge. Walking segments, sampled at 20 points each, keep at least `colliderRadius + 0.3 m`. Waypoints and segments keep at least `keepOutRadius + colliderRadius + 0.4 m` from every landmark above. HOP segments are exempt while airborne. The Child's pad endpoints are the only points allowed on the bounce pad. Note: the Child's HOP and the pad top (0.6) in §11.5 predate T133; when the NPCs are built, use the drum top 0.35 and the T133 bounce arc, and route the Elder against the moved Tier 3 pedestal.
 
 ### 11.5 Patrol routes (closed loops)
 
@@ -1000,16 +1000,19 @@ Clearance (generator): nearest band edge 0.72 m, nearest landmark keep-out 0.43 
 | 6 | -0.63 | 12 | -7.17 | 0 | — | — | WALK → 0 |
 Clearance (generator): nearest band edge 0.56 m, nearest landmark keep-out 2.65 m (both measured from the collider surface).
 
-**Elder** (Tier 3, Cherry Summit). Circles the cherry. Dwells facing the key-gate pedestal (lore) and facing south over the sky-bridge.
+**Elder** (Tier 3, Cherry Summit). Re-routed after T133 moved the key-gate pedestal to (−3.2, 28, 2.6). It walks an east-side loop that never passes between the pedestal and the cherry. It dwells facing the pedestal (lore), then facing north toward the Sky-Bridge.
 
 | # | x | y | z | dwellSec | tag | lookYaw (rad) | segment mode → next |
 | ---: | ---: | ---: | ---: | ---: | :--- | ---: | :--- |
-| 0 | -3 | 28 | 3.2 | 3 | PEDESTAL_LORE | 1.29 | WALK → 1 |
-| 1 | -3.8 | 28 | -1 | 0 | — | — | WALK → 2 |
-| 2 | -1 | 28 | -3.8 | 0 | — | — | WALK → 3 |
-| 3 | 2.4 | 28 | -2.8 | 2 | SKYBRIDGE_VIEW | 3.14 | WALK → 4 |
-| 4 | 3.4 | 28 | 2.2 | 0 | — | — | WALK → 0 |
-Clearance (generator): nearest band edge 1.20 m, nearest landmark keep-out 0.48 m (both measured from the collider surface).
+| 0 | -0.6 | 28 | 3.4 | 3 | PEDESTAL_LORE | -1.87 | WALK → 1 |
+| 1 | 2.2 | 28 | 2.6 | 2 | SKYBRIDGE_VIEW | -0.19 | WALK → 2 |
+| 2 | 2.9 | 28 | -1 | 0 | — | — | WALK → 3 |
+| 3 | 0.6 | 28 | -3.1 | 0 | — | — | WALK → 4 |
+| 4 | -2.6 | 28 | -1.8 | 0 | — | — | WALK → 5 |
+| 5 | 0.9 | 28 | -3.9 | 0 | — | — | WALK → 6 |
+| 6 | 3.4 | 28 | 0.4 | 0 | — | — | WALK → 7 |
+| 7 | 2 | 28 | 3.4 | 0 | — | — | WALK → 0 |
+Clearance (generator): nearest band edge 1.53 m, nearest landmark keep-out 0.66 m (both measured from the collider surface).
 
 **Child** (Tier 1 ↔ Tier 2 roamer). A Tier-1 south arc, then the bounce pad, a **HOP** up to Tier 2, a dwell pointing at the rooftop secret, a **HOP** back down onto the pad, and a Tier-1 east arc to the shop window. The HOP segments are a placeholder tier link: when the final hub has stairs or awnings, replace them with WALK waypoints and keep the dwell spots.
 

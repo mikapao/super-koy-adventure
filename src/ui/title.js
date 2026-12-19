@@ -3,7 +3,7 @@ import { el, UI_ROOT, createMenu } from "./util.js";
 export const STAGE_INFO = [
   { id: "forest", name: "Magical Forest", emoji: "🌲" },
   { id: "snow", name: "Snow Mountain", emoji: "⛄" },
-  { id: "candy", name: "Candyland", emoji: "🍭" },
+  { id: "candy", name: "Dessert Town", emoji: "🍭" }, // T133: the id stays candy
 ];
 
 // Title screen (T57): full-screen key art with a gold Start button and a Stages button in the bottom-right corner.

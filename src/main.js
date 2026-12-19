@@ -17,7 +17,7 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow } from "./logic/camera.js";
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook, onWindDeck } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
@@ -75,6 +75,8 @@ import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShader
 import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
+import { assembleHub, onDrum, atSlideTop, inShaft } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub
+import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath } from "./logic/hubRides.js"; // T133
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { PALETTES, resolveTheme } from "./world/themes.js";
 
@@ -242,6 +244,7 @@ async function boot() {
   let snowRun = null, snowView = null, signList = null, signView = null, signTalk = false; // T116: the climb's snowballs (logic/snowballs.js) + meshes, the stage's sign posts + mesh, a sign dialog is open
   let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
   let pitFade = false; // T117: a pit fall is showing its fade (undone at the respawn or when the ride is reset)
+  let hubRun = null; // T133: the Dessert Town hub rides ({ lift, ride: null | { kind: "bounce" | "slide", t, start }, drumT, squashT, hold }); null in the other stages
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
   const barPoint = new Vector3();
@@ -280,10 +283,10 @@ async function boot() {
     devPanel = createDevPanel({
       options: devOpts,
       onOptions: () => saveDevOpts(storage, devOpts),
-      loadInfo: async (id) => { const a = assembleStage(await fetchStage(id)); return { checkpoints: (a.checkpoints || []).length, wolf: !!a.wolfLake }; }, // T128: wolf = the Ice Wolf arena buttons
+      loadInfo: async (id) => { const j = await fetchStage(id); if (j && j.kind === "hub") return { checkpoints: 0, spawns: Object.keys(assembleHub(j).spawns) }; const a = assembleStage(j); return { checkpoints: (a.checkpoints || []).length, wolf: !!a.wolfLake }; }, // T128: wolf = the Ice Wolf arena buttons; T133: spawns = the hub's spawn spots
       onGo: (id, spec) => {
         if (busy) return false;
-        startStage(id, { skipStory: true, checkpoint: spec.checkpoint ?? -1, endZone: !!spec.endZone, rawId: id === "snow", wolfRound: spec.wolfRound || 1 });
+        startStage(id, { skipStory: true, checkpoint: spec.checkpoint ?? -1, endZone: !!spec.endZone, rawId: id === "snow", wolfRound: spec.wolfRound || 1, spawn: spec.spawn || null });
         return true;
       },
       onUnlockAll: () => { unlockAll(progress); title.refresh(); },
@@ -372,6 +375,7 @@ async function boot() {
     if (wolfRun) { wolfRun.arena.dispose(); wolfRun.actor.dispose(); wolfRun = null; } // T128
     if (sledView) { sledView.dispose(); sledView = null; }
     sledRide = null; pitFade = false;
+    hubRun = null; // T133
     if (windStreaks) { windStreaks.dispose(); windStreaks = null; }
     windZones = null; sfx.wind(0);
     if (snowView) { snowView.dispose(); snowView = null; } // T116
@@ -458,7 +462,7 @@ async function boot() {
   let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged); T131: no stage does any more
   let gemsGot = new Set(); // T80: indices of the gems collected this run
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1 } = {}) {
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...)
     if (busy) return;
     if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
     busy = true;
@@ -499,10 +503,11 @@ async function boot() {
     stage = buildStage(scene, data, config.player);
     if (id === "village") { fishMeterKeep = 0; resetVillageQuests(progress); } // owner 2026-12-16: every village start is a fresh visit (elder talk + quests again, Koy in her dress)
     applyOutfit(); // T123: dress / winter jacket for this stage (every route into a stage comes through here)
-    iceMap = stage.kind === "area" ? null : createSurfaceMap(stage.pieces); // T109: slippery ice ribbons (null = none)
+    iceMap = stage.kind === "area" || stage.kind === "hub" ? null : createSurfaceMap(stage.pieces); // T109: slippery ice ribbons (null = none)
     areaYaw = { yaw: 0, target: 0 }; camTurnIn = 0; // T82: a stage starts looking north
     renderInfo.setStage(stage);
-    cam.fov = (((stage.kind === "area" && stage.camera && stage.camera.fov) || (stage.kind === "area" ? AREA_CAMERA.fov : config.camera.fov)) * Math.PI) / 180; // T81: area stages have their own field of view
+    const areaCam = stage.kind === "area" || stage.kind === "hub"; // T133: the hub uses the area camera (HUB_CAMERA preset)
+    cam.fov = (((areaCam && stage.camera && stage.camera.fov) || (stage.kind === "hub" ? HUB_CAMERA.fov : areaCam ? AREA_CAMERA.fov : config.camera.fov)) * Math.PI) / 180; // T81: area stages have their own field of view
     applyTheme(stage.theme, scene);
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
@@ -510,6 +515,7 @@ async function boot() {
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
+    if (stage.kind === "hub") hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; // T133
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
     if (stage.kind === "area") { // T101: the quest trees + bundles (2 meshes, hidden) are built here, before the shader warm-up
       const land = stage.areaBounds.rects.find((r) => r.name === "landing");
@@ -611,6 +617,13 @@ async function boot() {
     } else if (startCp >= 0) respawn(startCp);
     else respawn(-1);
     faceAlongRail(); // spawn facing follows the rail (m2a-test starts along +x)
+    if (stage.kind === "hub") { // T133: a named hub spawn (dev ?spawn= / the dev panel; later the spoke gates), facing its own way; the camera looks the same way
+      const sp = (spawn && stage.spawns[spawn]) || stage.spawn;
+      resetSafeGround(safeGround);
+      respawnAt(sp);
+      yaw = sp.yaw || 0; player.rotation.y = yaw;
+      areaYaw = { yaw: (yaw * 180) / Math.PI, target: (yaw * 180) / Math.PI };
+    }
     if (crystalRun) { solveBefore(crystalRun, stage.rail, pos); applyCrystalWorld(); } // T113: puzzles behind the start (a checkpoint jump / the end zone) count as solved; a fresh run has none
     else if (wolfRun) applyCrystalWorld(); // T128: the same world rebuild (the lake seal and the fight pieces)
     stage.update(pos.x, pos.z);
@@ -626,7 +639,7 @@ async function boot() {
     }
     const samples = [];
     try {
-      for (const p of stage.kind === "area" ? [] : chunkSamplePieces(stage.pieces)) { // T81: an area stage has no chunks
+      for (const p of stage.kind === "area" || stage.kind === "hub" ? [] : chunkSamplePieces(stage.pieces)) { // T81: an area stage has no chunks
         const built = buildPiece(scene, p, stage.theme, -1, {});
         for (const m of Array.isArray(built) ? built : [built]) {
           if (!m) continue;
@@ -787,6 +800,10 @@ async function boot() {
       scene: () => scene, // bird's-eye map shots
       outfit: () => mikoy.outfit(), // T123
       setOutfit: (o) => mikoy.setOutfit(o), // T123 shots: swap in play (compile check)
+      hub: () => (hubRun ? { ride: hubRun.ride ? { ...hubRun.ride } : null, lift: { phase: hubRun.lift.phase, k: hubRun.lift.k, y: liftHeight(hubRun.lift), rider: hubRun.lift.rider, armed: hubRun.lift.armed }, spawns: stage.spawns, drumT: hubRun.drumT, hold: hubRun.hold } : null), // T133
+      hubRide: (kind) => (hubRun ? startHubRide(kind) : false), // T133 shots: start the bounce (she must stand on the drum) or the slide
+      hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
+      camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
     };
   }
 
@@ -820,8 +837,8 @@ async function boot() {
   const caveCameraSpec = (spec) => (caveState && caveState.f > 0 ? { ...spec, lookHeight: spec.lookHeight + 1.7 * caveState.f, height: spec.height + 0.35 * caveState.f } : spec);
   function updateCamera(dt) {
     const pp = player.position;
-    if (stage.kind === "area") { // T81: the fixed 3/4 camera (never turns; the see-through shader clears buildings in the way)
-      const aspec = { ...AREA_CAMERA, ...(stage.camera || {}) };
+    if (stage.kind === "area" || stage.kind === "hub") { // T81: the fixed 3/4 camera (never turns; the see-through shader clears buildings in the way)
+      const aspec = { ...AREA_CAMERA, ...(stage.kind === "hub" ? HUB_CAMERA : {}), ...(stage.camera || {}) }; // T133: the hub preset
       areaYaw = stepAreaYaw(areaYaw, camTurnIn, dt, aspec.turnDamping);
       camTurnIn = 0;
       const t = areaCameraTarget({ x: pp.x, y: pp.y - half, z: pp.z }, snapCamera ? null : areaFocus, { ...aspec, yaw: areaYaw.yaw }, dt);
@@ -1029,6 +1046,7 @@ async function boot() {
     hurtTime = Math.max(0, hurtTime - dt);
     shootTime = Math.max(0, shootTime - dt);
     if (sledRide && sledRide.phase === "riding") { mikoy.setState("sit"); mikoy.update(dt, 0); return; } // T111
+    if (hubRun && hubRun.ride) { mikoy.setState(hubRun.ride.kind === "slide" ? "sit" : hubRun.ride.t < stage.hub.bounce.time * 0.72 ? "jump" : "fall"); mikoy.update(dt, 0); return; } // T133
     const speed = Math.hypot(ctrl.vx, ctrl.vz);
     let anim;
     if (hurtTime > 0) anim = "hurt";
@@ -1093,6 +1111,45 @@ async function boot() {
     }
   }
 
+  // T133: start a hub ride (bounce: from where she stands on the drum; slide: from the canopy). Input is locked and collision is off until it ends.
+  function startHubRide(kind) {
+    if (!hubRun || hubRun.ride) return false;
+    hubRun.ride = { kind, t: 0, start: kind === "bounce" ? bounceStart(stage.hub.bounce, pos) : null };
+    hubRun.drumT = 0;
+    ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false;
+    gateUi(false);
+    if (kind === "bounce") { hubRun.squashT = 0; sfx.jump(); sparkles.burst(stage.hub.drum.x, stage.hub.drum.top + 0.3, stage.hub.drum.z, 10); }
+    else sfx.checkpoint();
+    if (statLog) statLog(`[hub] ${kind} start`);
+    return true;
+  }
+  // One fixed step of a bounce / slide: the pose comes from logic/hubRides.js; at the end she stands on the deck / on Tier 1.
+  function hubRideStep(dt) {
+    const R = hubRun.ride;
+    if (!hubRun.hold) R.t += dt;
+    const p = R.kind === "bounce" ? bounceArc(stage.hub.bounce, R.t, R.start) : slidePath(stage.hub.slide, R.t);
+    pos.x = p.x; pos.y = p.y; pos.z = p.z;
+    ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false;
+    airTime = R.kind === "bounce" ? 1 : 0; wasAir = 0; wasJumping = false;
+    yaw = p.yaw; player.rotation.y = yaw;
+    player.position.set(pos.x, pos.y + half, pos.z);
+    if (!p.done) return;
+    hubRun.ride = null;
+    pos.y += 0.02; player.position.y = pos.y + half;
+    resetSafeGround(safeGround);
+    sfx.land();
+    if (R.kind === "slide") sparkles.burst(pos.x, pos.y + 0.4, pos.z, 10);
+    if (statLog) statLog(`[hub] ${R.kind} end at (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})`);
+  }
+  // T133: the Syrup Spiral Slide's canopy on the Tier 2 rim: the interact button (the sled icon) starts the slide.
+  function updateSlideTop() {
+    const near = hubRun && !hubRun.ride && state === "playing" && !busy && stage.world.groundedAt(pos) && atSlideTop(stage.hub, pos);
+    if (!near) return false;
+    gateUi(true, null, "sled");
+    if (takeInteractPress()) startHubRide("slide");
+    return true;
+  }
+
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
     if (botInput) inp = botInput(inp); // T128: ?stats drives only (a bot's stick / buttons through the real game)
@@ -1100,6 +1157,16 @@ async function boot() {
     if (!clockHold) gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     if (sledRide && sledRide.phase === "riding") { rideStep(inp, dt); return; } // T111: the sled rides itself; the stick steers, jump hops
+    if (hubRun) { // T133: the hub rides. The lift steps first (its cabin is the world's moving platform); a bounce / slide moves her by itself.
+      const L = hubRun.lift, feetIn = stage.world.onMover(pos);
+      const evs = stepLift(L, hubRun.hold && L.rider ? 0 : dt, { inCup: !hubRun.ride && feetIn, level: pos.y > L.def.split ? "top" : "bottom", blocked: liftBlocked(L, pos, inShaft(stage.hub, pos, P.radius), P.height) });
+      for (const e of evs) {
+        if (e.type === "start" && e.rider) { sfx.checkpoint(); sparkles.burst(L.def.x, liftHeight(L) + 2.4, L.def.z, 8); } // the bell dings
+        else if (e.type === "arrive" && e.rider) { sfx.land(); resetSafeGround(safeGround); }
+      }
+      if (hubRun.ride) { shootHeld = false; hubRideStep(dt); return; }
+      if (L.phase === "moving" && L.rider) { shootHeld = false; inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; } // riding the cup: hands off
+    }
     // Camera-relative movement: stick up = away from camera.
     let fx = camLook.x - cam.position.x, fz = camLook.z - cam.position.z;
     const fl = Math.hypot(fx, fz) || 1;
@@ -1107,8 +1174,8 @@ async function boot() {
     const mx = fx * inp.y + fz * inp.x;
     const mz = fz * inp.y - fx * inp.x;
 
-    // Moving platforms slide to the current time and carry Mikoy when she rides one.
-    stage.world.update(gameTime, pos);
+    // Moving platforms slide to the current time and carry Mikoy when she rides one. (T133: the hub's one platform is the lift cabin: its own clock.)
+    stage.world.update(hubRun ? liftMoverTime(hubRun.lift) : gameTime, pos);
     const grounded = stage.world.groundedAt(pos);
     airTime = grounded ? 0 : airTime + dt;
     let push = windZones ? windPush(windZones, pos, gameTime) : null;
@@ -1122,6 +1189,12 @@ async function boot() {
     if (villagers) pushOut(pos, P.radius, villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her
     if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing
     player.position.set(pos.x, pos.y + half, pos.z);
+    if (hubRun && !busy) { // T133: the Jelly Bounce Drum: standing on it for BOUNCE.dwell s, or landing on it, launches her
+      if (stage.world.groundedAt(pos) && onDrum(stage.hub, pos, P.radius)) {
+        hubRun.drumT += dt;
+        if (hubRun.drumT >= BOUNCE.dwell || airTime > 0.2) { startHubRide("bounce"); return; }
+      } else hubRun.drumT = 0;
+    }
     if (wolfRun && !wolfRun.done) { // T128: on the lake while the trial runs (the bank + the two seals hold her; this keeps her off the snow bank too)
       const L = wolfRun.lake;
       if (wolfFighting() || wolfRun.starting) {
@@ -1161,7 +1234,7 @@ async function boot() {
     // Fall: -1 heart, back to the last safe ground (to the checkpoint with full hearts when hearts run out).
     // (T66 dev Can't get hurt: the fall still respawns at the safe ground, but no heart is lost.)
     // T115: on the snow stage the drawn ground (visual only) can lie far above killY: reset as soon as she sinks 1.5 m into it.
-    if (player.position.y < stage.killY || (stage.groundAt && player.position.y < stage.groundAt(player.position.x, player.position.z) - 1.5)) applyHealthResult(devOpts.invincible || fallFree ? "respawn" : fall(health, gameTime));
+    if (player.position.y < stage.killY || (stage.groundAt && player.position.y < stage.groundAt(player.position.x, player.position.z) - 1.5)) applyHealthResult(devOpts.invincible || fallFree || stage.kind === "hub" ? "respawn" : fall(health, gameTime)); // T133: a fall in the hub costs no heart
 
     // Checkpoints: light and store
     const feetY = player.position.y - half;
@@ -1963,7 +2036,7 @@ async function boot() {
     if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
-    { const turned = takeCamTurn(); if (stage.kind === "area" || (wolfRun && wolfCamOn())) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera)
+    { const turned = takeCamTurn(); if (stage.kind === "area" || stage.kind === "hub" || (wolfRun && wolfCamOn())) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera)
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);
@@ -1973,7 +2046,7 @@ async function boot() {
     if (wolfDemo) updateWolfDemo(dt); // T127
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss || !!wolfRun); return; } } // T128: the snow outro already played after the trial
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
-    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
+    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad() && !updateSlideTop()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") { updateWood(dt); playThanks(); } // T101; T126: a filled quest's thanks play at once
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);
@@ -2001,6 +2074,13 @@ async function boot() {
       }
     }
     animateMikoy(dt);
+    if (hubRun) { // T133: the moving parts of the hub look: the lift cup and its cogs, the drum's jelly (breathing; squash at a launch)
+      const L = hubRun.lift;
+      stage.look.setCabin(liftHeight(L));
+      stage.look.setCogs(L.cogs);
+      hubRun.squashT += dt;
+      stage.look.setJelly(drumSquash(hubRun.squashT) * drumBreath(gameTime));
+    }
     if (wolfRun) { // T128: the arena is hidden far away; the small boss bar hangs over the wolf's head while the trial runs
       const W = wolfRun;
       W.arena.setVisible(Math.hypot(W.lake.x - pos.x, W.lake.z - pos.z) < 160);
@@ -2030,7 +2110,7 @@ async function boot() {
     const cp = query.get("cp") === "arena" ? "arena" : parseCpParam(query.get("cp")); // T127: &cp=arena = the last checkpoint (the boss arena's entrance)
     const wolfRound = Number(query.get("wolfround")) || 1; // T128 dev: &wolfround=3|4 starts the Ice Wolf trial at that round (no boss story)
     if (cp === "arena") startStage(direct, { fromBlack: true, lastCp: true, rawId: direct === "snow", wolfRound });
-    else startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end", rawId: direct === "snow" });
+    else startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end", rawId: direct === "snow", spawn: query.get("spawn") }); // T133: &spawn=<name> in the hub
   }
   else if (storyOnly) {
     busy = true;

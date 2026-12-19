@@ -5,8 +5,8 @@ import { STAGE_INFO } from "./title.js";
 // opts: {
 //   options: { skipStory, invincible, fps }   the live dev options object (the panel changes it in place)
 //   onOptions()                               called after a toggle (main.js saves them)
-//   loadInfo(stageId) -> Promise<{ checkpoints: n, wolf? }>   rejects when the stage cannot be loaded (T128: wolf = it has the Ice Wolf arena)
-//   onGo(stageId, { checkpoint?, endZone?, wolfRound? }) -> false when busy (the panel then stays open)
+//   loadInfo(stageId) -> Promise<{ checkpoints: n, wolf?, spawns? }>   rejects when the stage cannot be loaded (T128: wolf = it has the Ice Wolf arena; T133: spawns = hub spawn names)
+//   onGo(stageId, { checkpoint?, endZone?, wolfRound?, spawn? }) -> false when busy (the panel then stays open)
 //   onUnlockAll(), onReset(), getFps(), onClose()
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 // }
@@ -53,7 +53,8 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
         row.buttons = [];
         addGo(row, "Start", { checkpoint: -1 });
         for (let i = 0; i < info.checkpoints; i++) addGo(row, `CP${i + 1}`, { checkpoint: i });
-        addGo(row, "End zone", { endZone: true });
+        if (info.spawns) { for (const sp of info.spawns) if (sp !== "portal") addGo(row, sp, { spawn: sp }); } // T133: the hub's spawn spots (Start = the portal)
+        else addGo(row, "End zone", { endZone: true });
         if (info.wolf && info.checkpoints) { // T128: the Ice Wolf trial: its arena checkpoint, and straight into the lamp rounds (T130; no boss story)
           const at = info.checkpoints - 1;
           addGo(row, "Wolf arena", { checkpoint: at });

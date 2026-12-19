@@ -289,9 +289,9 @@ if (combined !== 3060) problems.push(`combined ${combined}`);
 const HUB = {
   tiers: { t1: { y: 0, inner: [10, 12, 15], outer: [16, 8, 22.5] }, t2: { y: 12, inner: [6, 12, 15], outer: [10, 12, 15] }, t3: { y: 28, inner: null, outer: [6, 12, 15] } },
   obstacles: {
-    t1: [["BOUNCE_PAD", -6.2, -12.2, 2.0], ["KEY_PEDESTAL_T1", -12.8, -5.8, 1.4], ["SPAWN_ARRIVAL", 0, -14.0, 2.0]],
+    t1: [["BOUNCE_PAD", -6.2, -12.2, 2.0], ["KEY_PEDESTAL_T1", -12.6, -6.2, 1.4], ["SPAWN_ARRIVAL", 0, -14.0, 2.0]],
     t2: [["ELEVATOR_PEDESTAL", 5.4, -6.4, 1.1], ["ELEVATOR_SHAFT (box 5.7..8.1 × -3.4..-1.0)", "box", 5.7, 8.1, -3.4, -1.0]],
-    t3: [["CHERRY_LANDMARK", 0, 0.5, 1.4], ["KEY_GATE_PEDESTAL", 1.8, 4.6, 0.9], ["ELEVATOR_LANDING", 5.0, -1.6, 1.2]],
+    t3: [["CHERRY_LANDMARK", 0, 0.5, 1.4], ["KEY_GATE_PEDESTAL", -3.2, 2.6, 0.9], ["ELEVATOR_LANDING", 5.0, -1.6, 1.2]],
   },
 };
 const yawTo = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
@@ -299,7 +299,7 @@ const ROUTES = [
   { id: "npc_gingerbread_baker", tier: "t1", r: 0.34, pts: [[-10.9, -2.4, 3.0, "PLAZA_OVEN", [-3, 0]], [-10.3, -5.4, 0], [-8.4, -7.8, 2.0, "TREAT_HINT", [0, -14]], [-9.6, -9.0, 0], [-11.6, -1.2, 0]] },
   { id: "npc_marshmallow_guard", tier: "t1", r: 0.36, pts: [] },
   { id: "npc_frosting_messenger", tier: "t2", r: 0.30, pts: [] },
-  { id: "npc_wafer_elder", tier: "t3", r: 0.32, pts: [[-3.0, 3.2, 3.0, "PEDESTAL_LORE", [1.8, 4.6]], [-3.8, -1.0, 0], [-1.0, -3.8, 0], [2.4, -2.8, 2.0, "SKYBRIDGE_VIEW", [2.4, -10]], [3.4, 2.2, 0]] },
+  { id: "npc_wafer_elder", tier: "t3", r: 0.32, pts: [[-0.6, 3.4, 3.0, "PEDESTAL_LORE", [-3.2, 2.6]], [2.2, 2.6, 2.0, "SKYBRIDGE_VIEW", [0, 14]], [2.9, -1.0, 0], [0.6, -3.1, 0], [-2.6, -1.8, 0], [0.9, -3.9, 0], [3.4, 0.4, 0], [2.0, 3.4, 0]] },
   { id: "npc_macaron_child", tier: "mixed", r: 0.26, pts: [] },
 ];
 // guard: points around the inner side of the pad

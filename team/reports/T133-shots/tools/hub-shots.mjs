@@ -1,0 +1,154 @@
+// T133 browser check + shots of the Dessert Town hub: headless Chrome via CDP against the running dev server (:5180).
+// It plays the hub with a stick bot through the real game (window.skaGame.debug.setBotInput, ?stats): portal -> bridge -> courtyard ->
+// drum (bounce) -> drawbridge -> Tier 2 -> lift up -> Tier 3 -> lift down -> slide canopy (E) -> slide -> Tier 1, then visits the 5 gates.
+// Shader links after the first play frame are counted with the T49 instrumentation (inst.js).
+// node hub-shots.mjs [outDir]     env CHROME=<chrome binary>, TMPDIR
+import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const outDir = process.argv[2] || ".";
+const port = 9400 + Math.floor(Math.random() * 400);
+const profile = join(process.env.TMPDIR || "/tmp", "t133-chrome-" + port);
+mkdirSync(outDir, { recursive: true });
+const chrome = spawn(process.env.CHROME || "google-chrome", [
+  "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--enable-unsafe-swiftshader",
+  "--use-angle=swiftshader", "--window-size=960,540", "--no-first-run", "--mute-audio", "--disable-background-timer-throttling",
+  "--disable-renderer-backgrounding", "about:blank",
+], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let ws, id = 0; const pending = new Map(); const logs = [];
+async function connect() {
+  for (let i = 0; i < 50; i++) {
+    try { const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const page = list.find((t) => t.type === "page"); if (page) { ws = new WebSocket(page.webSocketDebuggerUrl); break; } } catch (e) { /* not up */ }
+    await sleep(200);
+  }
+  await new Promise((r) => ws.addEventListener("open", r));
+  ws.addEventListener("message", (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    else if (m.method === "Runtime.consoleAPICalled") logs.push(m.params.type + ": " + m.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 300));
+    else if (m.method === "Runtime.exceptionThrown") logs.push("EXC: " + JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 600));
+  });
+}
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 500)); return r.result.result.value; };
+async function shot(name) { await sleep(400); const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(outDir, name + ".png"), Buffer.from(r.result.data, "base64")); log(`shot ${name}`); }
+const D = "window.skaGame.debug";
+const pos = () => ev(`${D}.pos()`);
+const hub = () => ev(`${D}.hub()`);
+const out = [];
+const log = (s) => { out.push(s); console.log(s); };
+async function key(code, ms = 120) {
+  const k = code.replace("Key", "").toLowerCase();
+  await send("Input.dispatchKeyEvent", { type: "keyDown", code, key: k, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
+  await sleep(ms);
+  await send("Input.dispatchKeyEvent", { type: "keyUp", code, key: k, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
+}
+// The stick bot: walks through world waypoints [[x, z], ...] (stick = world direction turned into the camera frame).
+const BOT = `(() => { const g = window.skaGame.debug; window.__wp = []; window.__wpDone = true;
+  g.setBotInput((inp) => { const w = window.__wp; if (!w.length) { window.__wpDone = true; return { ...inp, x: 0, y: 0 }; }
+    const p = g.pos(), c = g.camera(); let fx = c.lx - c.x, fz = c.lz - c.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    let dx = w[0][0] - p.x, dz = w[0][1] - p.z; const d = Math.hypot(dx, dz);
+    if (d < (w[0][2] || 0.3)) { w.shift(); return { ...inp, x: 0, y: 0 }; }
+    dx /= d; dz /= d; return { ...inp, y: dx * fx + dz * fz, x: dx * fz - dz * fx }; }); })()`;
+async function walkTo(wps, label, maxS = 40) {
+  await ev(`window.__wp = ${JSON.stringify(wps)}; window.__wpDone = false;`);
+  for (let i = 0; i < maxS * 10; i++) { await sleep(100); if (await ev("window.__wpDone")) { log(`${label}: reached ${JSON.stringify(await pos())}`); return true; } }
+  log(`${label}: NOT reached, at ${JSON.stringify(await pos())}, left ${JSON.stringify(await ev("window.__wp"))}`);
+  return false;
+}
+async function waitFor(expr, label, maxS = 20) { for (let i = 0; i < maxS * 20; i++) { if (await ev(expr)) return true; await sleep(50); } log(`${label}: timed out`); return false; }
+
+try {
+  await connect();
+  await send("Runtime.enable"); await send("Page.enable");
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: readFileSync(new URL("../../T49-shots/tools/inst.js", import.meta.url), "utf8") });
+  await send("Page.navigate", { url: "http://localhost:5180/?stage=candy&stats&gfx=high" });
+  for (let i = 0; i < 900; i++) { await sleep(100); try { if (await ev(`!!(window.__playFrame && window.skaGame && window.skaGame.debug && window.skaGame.debug.hub())`)) break; } catch (e) { } }
+  const playFrame = await ev("window.__playFrame");
+  log(`playing at frame ${playFrame}; hub ${JSON.stringify(await hub())}`);
+  await sleep(1500);
+  log(`stats: ${await ev(`[...document.querySelectorAll('div')].filter(d=>d.style.top==='72px').map(d=>d.textContent.replace(/\\n/g,'; ')).join('|')`)}`);
+  await shot("01-overview-from-portal");
+  await ev(BOT);
+  // portal -> bridge crest -> courtyard
+  await walkTo([[0, -25.1]], "bridge crest"); log(`crest y ${(await pos()).y.toFixed(2)}`);
+  await walkTo([[0, -15], [0, -12.5], [-1.0, -12.2]], "courtyard");
+  // the drum: walk on (macaron step); the bounce starts by itself
+  await ev(`window.__wp = [[-5.0, -12.2]]; window.__wpDone = false;`);
+  if (await waitFor(`(${D}.hub().ride || {}).kind === "bounce"`, "bounce start")) {
+    log(`bounce started at ${JSON.stringify(await pos())}`);
+    await ev(`window.__wp = []`);
+    await sleep(350); await ev(`${D}.hubHold(true)`); log(`mid-bounce ${JSON.stringify(await pos())}`);
+    await shot("02-drum-mid-bounce");
+    await ev(`${D}.hubHold(false)`);
+    await waitFor(`!${D}.hub().ride`, "bounce end");
+    log(`landed ${JSON.stringify(await pos())}`);
+  }
+  // up the drawbridge (shot mid-deck, camera looking up the deck), onto Tier 2
+  await ev(`${D}.camYaw(30)`);
+  await walkTo([[-5.2, -10.5, 0.2]], "mid deck");
+  await shot("03-drawbridge");
+  await ev(`${D}.camYaw(-30)`);
+  await shot("03b-drawbridge-side");
+  await walkTo([[-3.75, -7.95], [-2.6, -6.6]], "tier 2"); log(`tier 2 y ${(await pos()).y.toFixed(2)}`);
+  await ev(`${D}.camYaw(90)`);
+  // Tier 2 ring to the lift (inside the pedestal), into the cup; the lift starts after 0.6 s
+  const P = (r, b) => [+(r * Math.cos(b * Math.PI / 180)).toFixed(3), +(r * Math.sin(b * Math.PI / 180)).toFixed(3)];
+  await walkTo([P(7, 250), P(7, 270), P(7, 290), P(6.45, 305), P(6.45, 312), P(7.3, 320), [6.9, -4.6], [6.9, -2.2, 0.15]], "lift cup");
+  await ev(`${D}.camYaw(20)`);
+  if (await waitFor(`${D}.hub().lift.phase === "moving"`, "lift start")) {
+    await sleep(1800); await ev(`${D}.hubHold(true)`); log(`lift ${JSON.stringify((await hub()).lift)} at ${JSON.stringify(await pos())}`);
+    await shot("04-lift-rising");
+    await ev(`${D}.hubHold(false)`);
+    await waitFor(`${D}.hub().lift.phase === "top"`, "lift top");
+    log(`top: ${JSON.stringify(await pos())}`);
+  }
+  await walkTo([[5.4, -2.2], [3.5, -2.0], [0, -3.4]], "tier 3"); log(`tier 3 y ${(await pos()).y.toFixed(2)}`);
+  await ev(`${D}.camYaw(0)`);
+  await sleep(800);
+  await shot("05-tier3-north-S5");
+  // back down by the lift, to the slide canopy, E, the slide
+  await walkTo([[3.5, -2.0], [5.4, -2.2], [6.9, -2.2, 0.15]], "lift cup (top)");
+  await waitFor(`${D}.hub().lift.phase === "moving"`, "lift down start");
+  await waitFor(`${D}.hub().lift.phase === "bottom"`, "lift bottom");
+  log(`bottom: ${JSON.stringify(await pos())}`);
+  await walkTo([[6.9, -4.6], [5.0, -4.6], [4.0, -5.4], [3.9, -6.8], [4.5, -7.79, 0.2]], "slide canopy");
+  await ev(`${D}.camYaw(-150)`);
+  await sleep(300);
+  log(`interact shown: ${await ev(`${D}.interactShown()`)}`);
+  await key("KeyE");
+  if (await waitFor(`(${D}.hub().ride || {}).kind === "slide"`, "slide start")) {
+    await sleep(2000); await ev(`${D}.hubHold(true)`); log(`mid-slide ${JSON.stringify(await pos())}`);
+    await ev(`${D}.camYaw(-200)`); await sleep(600);
+    await shot("06-slide-mid-ride");
+    await ev(`${D}.hubHold(false)`);
+    await waitFor(`!${D}.hub().ride`, "slide end");
+    log(`slide end ${JSON.stringify(await pos())}`);
+  }
+  await ev(`window.__wp = []`);
+  await sleep(500);
+  // the 5 gates: from 6 m inside each gate, looking out along its spoke
+  const spawns = (await hub()).spawns;
+  for (let i = 1; i <= 5; i++) {
+    const s = spawns[`gate${i}`], dx = -Math.sin(s.yaw), dz = -Math.cos(s.yaw); // outward
+    await ev(`${D}.teleport(${s.x - dx * 1.5}, ${s.y + 0.6}, ${s.z - dz * 1.5})`);
+    await ev(`${D}.camYaw(${(Math.atan2(dx, dz) * 180) / Math.PI + (i === 1 ? -30 : 25)})`);
+    await sleep(900);
+    await shot(`07-gate-S${i}`);
+  }
+  // bird's-eye-ish: Tier 1 east side looking at the hub
+  await ev(`${D}.teleport(13, 0.6, -6)`); await ev(`${D}.camYaw(-70)`); await sleep(900); await shot("08-hub-from-east-courtyard");
+  await sleep(500);
+  const all = await ev("window.__links");
+  const after = all.filter((l) => l.frame > playFrame);
+  log(`shader links: ${all.length} total, ${after.length} after the first play frame ${JSON.stringify(after.map((l) => l.defs.slice(0, 120)))}`);
+  const gaps = await ev("window.__gaps");
+  log(`max frame gap ${Math.round(Math.max(...gaps))} ms over ${gaps.length} frames`);
+  log(`console: ${JSON.stringify(logs.filter((l) => !/Babylon\.js v|\[Super Koy\] shaders warmed/.test(l)).slice(0, 20))}`);
+  writeFileSync(join(outDir, "run-log.txt"), out.join("\n") + "\n");
+} finally {
+  try { ws && ws.close(); } catch (e) { }
+  chrome.kill();
+}
