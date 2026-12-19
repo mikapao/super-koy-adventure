@@ -1,0 +1,678 @@
+<meta charset="utf-8">
+<title>Dessert Town Flow Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one 16:9 drafting-board sheet (SVG 1920 x 1080) with a 6% blank safe margin on every edge;
+   header band / 66% cutaway + 29% info rail / 14% pacing footer. v3: 25-minute main path (PATCH-S3-25MIN-001). */
+:root {
+  --board: #F9F8F6; --rule: #D2D6DC; --ink: #2F3442; --muted: #6B7280;
+  --gold: #E5A93C; --pink: #C21F6A; --cyan: #26B5C9;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+html, body { background: var(--board); color: var(--ink); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; }
+.frame { overflow-x: auto; }
+svg.sheet { display: block; width: 100%; min-width: 1100px; max-width: 1920px; height: auto; margin: 0 auto; }
+svg.sheet text { font-family: var(--body); }
+svg.sheet .d { font-family: var(--display); }
+</style>
+
+<div class="wrap"><div class="frame">
+  <svg id="sheet" class="sheet" viewBox="0 0 1920 1080" role="img" aria-label="Super Koy Adventure, Stage 3 Dessert Town: 5-spoke, 3-tier flow map with 3-beat spokes, checkpoints and a 27-minute main path"></svg>
+</div></div>
+
+<script>
+(function () {
+  // ---------- projection (map space): 3/4 elevated view from the south (u = east, v = north, h = height, metres) ----------
+  const S = 12, K = 0.42, HS = 7, OX = 720, OY = 780;
+  const P = (u, v, h = 0) => [+(OX + u * S).toFixed(1), +(OY - v * S * K - h * HS).toFixed(1)];
+  const pts = (a) => a.map((p) => p.join(",")).join(" ");
+  const BOARD = "#F9F8F6", INK = "#2F3442", MUTED = "#6B7280", RULE = "#D2D6DC";
+  const GOLD = "#E5A93C", PINK = "#C21F6A", CYAN = "#26B5C9", TEAL = "#0E7F90", CULL = "#7FB8E6";
+  const C = {
+    wafer: "#EBC47E", waferD: "#D9A456", frost: "#F49AB9", choc: "#73452F", van: "#FFF4E0", caramel: "#E7A042",
+    mint: "#A6E3CC", rose: "#F7B3CB", marsh: "#FFFFFF", lime: "#A6DB52", mag: "#E25AB5", cherry: "#D9333F",
+    graham: "#D8A066", cotton: "#F7CADC", cotton2: "#F1B3CD", cane: "#E03B4B", stone: "#B3AFBB", liner: "#F6A9C6",
+    meadow: "#F8C9DA", lav: "#F1E2F2", citRed: "#B22B3E", citBlack: "#2C2333", cpCyan: "#38E4F0", lantern: "#A8FF59",
+    valve: "#D93644", seal: "#9B5DE5", wind: "#F8FBFF", drop: "#FFD166", shard: "#E62E4D", slime: "#B8F229",
+    guard: "#8C5A32", mini: "#7A286B",
+  };
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16), c = (x) => Math.max(0, Math.min(255, Math.round(x * f)));
+    return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`;
+  }
+  const poly = (p, fill, extra = "") => `<polygon points="${pts(p)}" fill="${fill}" ${extra}/>`;
+  const ring = (cu, cv, r, n, rot = 0) => Array.from({ length: n }, (_, i) => { const t = rot + (i * 2 * Math.PI) / n; return [cu + r * Math.cos(t), cv + r * Math.sin(t)]; });
+  function rect(cu, cv, len, wid, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang), l = len / 2, w = wid / 2;
+    return [[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]) => [cu + a * c - b * s, cv + a * s + b * c]);
+  }
+  // Flat-shaded frustum / prism: only the south-facing walls (toward the camera), then the top. Hard facets, no gradients.
+  function frustum(rb, rt, y0, y1, top, side) {
+    let out = "";
+    for (let i = 0; i < rb.length; i++) {
+      const j = (i + 1) % rb.length, du = rb[j][0] - rb[i][0], dv = rb[j][1] - rb[i][1], L = Math.hypot(du, dv) || 1;
+      const nu = dv / L, nv = -du / L;
+      if (nv < -0.02) out += poly([P(...rb[i], y0), P(...rb[j], y0), P(...rt[j], y1), P(...rt[i], y1)], shade(side, 0.86 - 0.13 * nu + 0.03 * nv));
+    }
+    if (top) out += poly(rt.map((p) => P(...p, y1)), top);
+    return out;
+  }
+  const prism = (r, y0, y1, top, side) => frustum(r, r, y0, y1, top, side);
+  const cyl = (cu, cv, r, y0, y1, n, top, side, rot = 0) => prism(ring(cu, cv, r, n, rot), y0, y1, top, side);
+  const box = (cu, cv, len, wid, ang, y0, y1, top, side) => prism(rect(cu, cv, len, wid, ang), y0, y1, top, side);
+  function drips(rb, y, col) {
+    const L0 = [1.4, 2.8, 1.8, 3.2, 1.2, 2.4]; let c = 0, out = "";
+    for (let i = 0; i < rb.length; i++) {
+      const j = (i + 1) % rb.length, du = rb[j][0] - rb[i][0], dv = rb[j][1] - rb[i][1], L = Math.hypot(du, dv), nu = dv / L, nv = -du / L;
+      if (nv >= -0.02) continue;
+      const k = 3, at = (f, h) => P(rb[i][0] + du * f, rb[i][1] + dv * f, h), low = [];
+      for (let t = k; t >= 0; t--) {
+        low.push(at(t / k, y - (t === 0 || t === k ? 0.5 : L0[c++ % L0.length])));
+        if (t > 0) low.push(at((t - 0.5) / k, y - 0.45));
+      }
+      out += poly([at(0, y + 0.05), at(1, y + 0.05), ...low], shade(col, 0.98 - 0.05 * nu));
+    }
+    return out;
+  }
+  const D = (du, dv) => { const L = Math.hypot(du, dv); return [du / L, dv / L]; };
+  const along = (d, dist, lat = 0) => [d[0] * dist - d[1] * lat, d[1] * dist + d[0] * lat]; // lat + = left of travel
+  const add2 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
+  const ang = (d) => Math.atan2(d[1], d[0]);
+  const onCyl = (M, r, deg) => [M[0] + r * Math.cos((deg * Math.PI) / 180), M[1] + r * Math.sin((deg * Math.PI) / 180)];
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // ---------- 2D helpers ----------
+  function T(x, y, str, o = {}) {
+    const halo = o.halo === false ? "" : `stroke="${o.haloCol || BOARD}" stroke-width="${o.hw || 5}" stroke-linejoin="round" paint-order="stroke"`;
+    return `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" font-size="${o.size || 13}" font-weight="${o.w || 500}" fill="${o.fill || INK}" text-anchor="${o.anchor || "start"}" letter-spacing="${o.ls ?? 0.6}" ${o.cls ? `class="${o.cls}"` : ""} ${halo}>${str}</text>`;
+  }
+  const leader = (a, b) => `<polyline points="${pts([a, b])}" fill="none" stroke="${INK}" stroke-width="1" opacity="0.55"/><circle cx="${a[0]}" cy="${a[1]}" r="2.2" fill="${INK}" opacity="0.7"/>`;
+  function smooth(p) {
+    let d = `M${p[0][0]},${p[0][1]}`;
+    for (let i = 0; i < p.length - 1; i++) {
+      const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+      d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0]},${p2[1]}`;
+    }
+    return d;
+  }
+  function hops(list) {
+    let d = ""; list.forEach((q, i) => {
+      const s = P(q[0], q[1], q[2]);
+      if (!i) { d = `M${s[0]},${s[1]}`; return; }
+      const a = list[i - 1], lift = q[3] ?? 2.4, c = P((a[0] + q[0]) / 2, (a[1] + q[1]) / 2, Math.max(a[2], q[2]) + lift);
+      d += ` Q${c[0]},${c[1]} ${s[0]},${s[1]}`;
+    });
+    return d;
+  }
+  const gold = (d, w = 3.6) => `<path d="${d}" fill="none" stroke="${BOARD}" stroke-width="${w + 3}" stroke-linecap="round" opacity="0.7"/><path d="${d}" fill="none" stroke="${GOLD}" stroke-width="${w}" stroke-linecap="round" marker-end="url(#mg)"/>`;
+  const pinkA = (d) => `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${PINK}" stroke-width="3.2" stroke-dasharray="10 6" stroke-linecap="round" marker-end="url(#mp)"/>`;
+  const cyanA = (a, b) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#FFFFFF" stroke-width="8"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${CYAN}" stroke-width="4" marker-start="url(#mc)" marker-end="url(#mc)"/>`;
+  function star(cx, cy, r, fill, edge, rot = -Math.PI / 2) {
+    const p = []; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, t = rot + (i * Math.PI) / 5; p.push([+(cx + rr * Math.cos(t)).toFixed(1), +(cy + rr * Math.sin(t)).toFixed(1)]); }
+    return poly(p, fill, edge ? `stroke="${edge}" stroke-width="1.4" stroke-linejoin="round"` : "") + poly([p[0], p[1], p[2], p[3], p[4], p[5], [cx, cy]], "#D8962A", 'opacity="0.45"');
+  }
+  function keyIcon(x, y, label, side = 1) {
+    return `<g><ellipse cx="${x}" cy="${y + 22}" rx="7" ry="2.4" fill="${INK}" opacity="0.14"/>` +
+      `<rect x="${x - 1.8}" y="${y}" width="3.6" height="13" fill="#C98A1F"/><rect x="${x + 1.8}" y="${y + 8}" width="4.5" height="2.6" fill="#C98A1F"/><rect x="${x + 1.8}" y="${y + 3.6}" width="3" height="2.4" fill="#C98A1F"/>` +
+      star(x, y - 4, 10, "#F6C445", "#B9801C") +
+      (label ? T(x + side * 15, y + 4, label, { size: 12.5, w: 700, fill: "#A9721A", anchor: side > 0 ? "start" : "end", ls: 1 }) : "") + `</g>`;
+  }
+  function badge(x, y, n, title, mins, sub) {
+    return `<g><circle cx="${x}" cy="${y}" r="17" fill="${INK}"/><text x="${x}" y="${y + 6}" font-size="17" font-weight="700" fill="${BOARD}" text-anchor="middle" class="d">${n}</text>` +
+      T(x + 28, y + 1, title, { size: 18, w: 700, ls: 1.4, cls: "d" }) + T(x + 28, y + 21, `<tspan font-weight="700" fill="${INK}">${mins}</tspan> · ${sub}`, { size: 12.5, w: 500, fill: MUTED, ls: 0.3 }) + `</g>`;
+  }
+  function tag(x, y, letter, text, anchor = "start") { // A / B / C beat pill
+    const w = 30 + text.length * 6.9, x0 = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
+    return `<g><rect x="${x0.toFixed(1)}" y="${y - 12}" width="${w.toFixed(1)}" height="23" rx="11.5" fill="#FFFFFF" stroke="${INK}" stroke-width="1.3"/>` +
+      `<circle cx="${(x0 + 12).toFixed(1)}" cy="${y - 0.5}" r="9" fill="${INK}"/><text x="${(x0 + 12).toFixed(1)}" y="${y + 4}" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" class="d">${letter}</text>` +
+      `<text x="${(x0 + 25).toFixed(1)}" y="${y + 4}" font-size="12" font-weight="600" fill="${INK}" letter-spacing="0.3">${text}</text></g>`;
+  }
+  function cp(x, y, label, side = 1) { // checkpoint: swirled lollipop / candle beacon, lit state
+    return `<g><ellipse cx="${x}" cy="${y}" rx="5" ry="1.8" fill="${INK}" opacity="0.18"/><rect x="${x - 1.4}" y="${y - 17}" width="2.8" height="17" fill="#FFF4E0" stroke="#C9C4BE" stroke-width="0.6"/>` +
+      `<circle cx="${x}" cy="${y - 21}" r="7" fill="${C.cpCyan}" stroke="#FFFFFF" stroke-width="1.6"/><path d="M${x},${y - 21} m-3.5,0 a3.5,3.5 0 1,1 3.5,3.5 a1.8,1.8 0 1,1 -1.8,-1.8" fill="none" stroke="#F6C445" stroke-width="1.8"/>` +
+      `<rect x="${x - 9}" y="${y - 32}" width="2.4" height="2.4" fill="#F27BAA"/><rect x="${x + 7}" y="${y - 30}" width="2.4" height="2.4" fill="#F6C445"/>` +
+      (label ? T(x + side * 11, y - 17, label, { size: 11.5, w: 700, fill: TEAL, anchor: side > 0 ? "start" : "end", ls: 0.8 }) : "") + `</g>`;
+  }
+  function shard(x, y, label, side = 1) {
+    return `<g>${poly([[x, y - 13], [x + 6, y - 6], [x, y + 1], [x - 6, y - 6]], C.shard, `stroke="#FFFFFF" stroke-width="1.3"`)}${poly([[x, y - 13], [x + 6, y - 6], [x, y - 6]], "#FF7088")}` +
+      (label ? T(x + side * 10, y - 3, label, { size: 11, w: 700, fill: "#B81E3A", anchor: side > 0 ? "start" : "end", ls: 0.6 }) : "") + `</g>`;
+  }
+  function seam(x, y, label = "90° SEAM", side = 1) { // sub-culling seam: blind-bend doorway
+    return `<g><path d="M${x - 8},${y} L${x - 8},${y - 11} Q${x},${y - 21} ${x + 8},${y - 11} L${x + 8},${y} Z" fill="#4A3B5C" stroke="#FFFFFF" stroke-width="1.6"/>` +
+      `<path d="M${x - 3},${y - 4} l3,-5 l3,5" fill="none" stroke="#FFFFFF" stroke-width="1.4"/>` +
+      T(x + side * 12, y - 4, label, { size: 10.5, w: 700, fill: "#4A3B5C", anchor: side > 0 ? "start" : "end", ls: 0.8 }) + `</g>`;
+  }
+  function slime(x, y) {
+    return `<g>${poly([[x - 9, y], [x - 7, y - 8], [x, y - 12], [x + 7, y - 8], [x + 9, y]], C.slime)}${poly([[x, y - 12], [x + 7, y - 8], [x + 9, y], [x, y]], "#93C91A")}` +
+      `<rect x="${x - 3.6}" y="${y - 8}" width="1.8" height="3.6" fill="#1E1E1E"/><rect x="${x + 1.8}" y="${y - 8}" width="1.8" height="3.6" fill="#1E1E1E"/></g>`;
+  }
+  function waferGuard(x, y) {
+    return `<g>${poly([[x - 6, y], [x + 6, y], [x + 6, y - 15], [x - 6, y - 15]], "#E2B67A")}${poly([[x, y], [x + 6, y], [x + 6, y - 15], [x, y - 15]], "#CFA066")}` +
+      `<rect x="${x - 2.6}" y="${y - 12}" width="1.6" height="3.2" fill="#1E1E1E"/><rect x="${x + 1.4}" y="${y - 12}" width="1.6" height="3.2" fill="#1E1E1E"/>` +
+      `<circle cx="${x - 7}" cy="${y - 7}" r="5" fill="${C.guard}"/></g>`;
+  }
+  function miniGuardian(x, y) {
+    return `<g><ellipse cx="${x}" cy="${y}" rx="11" ry="3" fill="${INK}" opacity="0.16"/>${poly([[x - 11, y], [x + 11, y], [x + 8, y - 18], [x - 8, y - 18]], C.mini)}${poly([[x, y], [x + 11, y], [x + 8, y - 18], [x, y - 18]], "#5E1E52")}` +
+      poly([[x - 10, y - 18], [x + 10, y - 18], [x + 7, y - 24], [x - 7, y - 24]], "#FFF4E0") +
+      poly([[x - 7, y - 24], [x - 5, y - 31], [x - 2, y - 25], [x, y - 32], [x + 2, y - 25], [x + 5, y - 31], [x + 7, y - 24]], "#F6C445") +
+      `<rect x="${x - 4}" y="${y - 14}" width="2" height="4" fill="#FFFFFF"/><rect x="${x + 2}" y="${y - 14}" width="2" height="4" fill="#FFFFFF"/></g>`;
+  }
+  function npc(x, y, body, head) { // town NPC marker: chunky low-poly, black vertical dot eyes
+    return `<g><ellipse cx="${x}" cy="${y}" rx="6" ry="2" fill="${INK}" opacity="0.18"/>${poly([[x - 5.5, y], [x + 5.5, y], [x + 4, y - 10], [x - 4, y - 10]], body, `stroke="#8E8999" stroke-width="0.6"`)}${poly([[x, y], [x + 5.5, y], [x + 4, y - 10], [x, y - 10]], shade(body, 0.86))}` +
+      `<polygon points="${pts(ring(x, y - 15, 5.2, 8, Math.PI / 8).map(([a, b]) => [+a.toFixed(1), +b.toFixed(1)]))}" fill="${head}" stroke="#8E8999" stroke-width="0.6"/>` +
+      `<rect x="${x - 2.6}" y="${y - 17}" width="1.5" height="3.2" fill="#111111"/><rect x="${x + 1.1}" y="${y - 17}" width="1.5" height="3.2" fill="#111111"/></g>`;
+  }
+  function lantern(u, v, h) {
+    const a = P(u, v, h), b = P(u, v, h + 2.4);
+    return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#6E5A8A" stroke-width="2.2"/><circle cx="${b[0]}" cy="${b[1] - 6}" r="11" fill="${C.lantern}" opacity="0.3"/>` +
+      `<rect x="${b[0] - 5}" y="${b[1] - 12}" width="10" height="12" rx="2" fill="${C.lantern}" stroke="#6BA82A" stroke-width="1.2"/><rect x="${b[0] - 5}" y="${b[1] - 14}" width="10" height="3" fill="#6E5A8A"/>`;
+  }
+  function plate(u, v, h) {
+    const c = P(u, v, h);
+    return `<ellipse cx="${c[0]}" cy="${c[1]}" rx="15" ry="6.4" fill="#5E3626" stroke="${C.wafer}" stroke-width="2.4"/><path d="M${c[0] - 5},${c[1] + 1.6} l5,-3.4 l5,3.4" fill="none" stroke="#E8B84B" stroke-width="1.8"/>`;
+  }
+  function sealSwitch(u, v, h) {
+    const c = P(u, v, h);
+    return `<ellipse cx="${c[0]}" cy="${c[1]}" rx="14" ry="6" fill="${C.seal}" opacity="0.25"/>${poly([[c[0], c[1] - 5.5], [c[0] + 11, c[1]], [c[0], c[1] + 5.5], [c[0] - 11, c[1]]], C.seal, `stroke="#FFFFFF" stroke-width="1.4"`)}`;
+  }
+  function valve(x, y, r = 9) {
+    let s = `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${C.valve}" stroke-width="${r * 0.4}"/><circle cx="${x}" cy="${y}" r="${r * 0.3}" fill="${C.valve}"/>`;
+    for (let i = 0; i < 4; i++) { const t = (i * Math.PI) / 2 + 0.4; s += `<line x1="${x}" y1="${y}" x2="${(x + r * Math.cos(t)).toFixed(1)}" y2="${(y + r * Math.sin(t)).toFixed(1)}" stroke="${C.valve}" stroke-width="2"/>`; }
+    return s;
+  }
+  function crumble(cu, cv, len, wid, a, y) {
+    const q = rect(cu, cv, len, wid, a);
+    let out = prism(q, y - 1, y, "#E2B07A", C.graham);
+    const m1 = P((q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2, y), m2 = P(cu, cv, y), m3 = P((q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2, y);
+    out += `<polyline points="${m1.join(",")} ${m2[0] - 4},${m2[1] + 2} ${m2[0] + 3},${m2[1] - 1} ${m3.join(",")}" fill="none" stroke="#9A6233" stroke-width="1.6"/>`;
+    const b = P(cu, cv, y - 1);
+    for (let i = 0; i < 3; i++) out += `<rect x="${(b[0] - 8 + i * 6 + rnd() * 3).toFixed(1)}" y="${(b[1] + 7 + i * 6 + rnd() * 3).toFixed(1)}" width="3" height="3" fill="${C.graham}"/>`;
+    return out;
+  }
+  function pinwheel(cu, cv, r, y) {
+    let out = cyl(cu, cv, r, y - 0.7, y, 16, null, "#F4F0F2");
+    const rr = ring(cu, cv, r, 16);
+    for (let i = 0; i < 16; i++) out += poly([P(cu, cv, y), P(...rr[i], y), P(...rr[(i + 1) % 16], y)], i % 2 ? "#FFFFFF" : C.cane);
+    return out;
+  }
+  function caneArch(u, v, h, half, top) {
+    const a = P(u - half, v, h), b = P(u + half, v, h), c = P(u, v, h + top * 2);
+    const d = `M${a[0]},${a[1]} Q${c[0]},${c[1]} ${b[0]},${b[1]}`;
+    return `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${C.cane}" stroke-width="7" stroke-dasharray="7 7"/>`;
+  }
+  function koy(x, y, sc = 0.9) {
+    return `<g transform="translate(${x},${y}) scale(${sc})">` +
+      `<ellipse cx="0" cy="0" rx="8" ry="2.6" fill="${INK}" opacity="0.18"/>` +
+      `<rect x="-4" y="-7" width="3.4" height="7" fill="#3A3F6B"/><rect x="0.6" y="-7" width="3.4" height="7" fill="#2F3359"/>` +
+      poly([[-6.5, -6.5], [6.5, -6.5], [5, -16], [-5, -16]], "#F27BAA") + poly([[0, -6.5], [6.5, -6.5], [5, -16], [0, -16]], "#DC6494") +
+      poly([[-4.6, -16], [4.6, -16], [5.2, -21], [3, -24.5], [-3, -24.5], [-5.2, -21]], "#2A2230") +
+      poly([[-3.6, -24], [-5.8, -33], [-1.6, -24.6]], "#FFFFFF") + poly([[3.6, -24], [5.8, -33], [1.6, -24.6]], "#FFFFFF") +
+      poly([[-3.4, -25], [-4.9, -31], [-2.4, -25.4]], "#F7A6C4") + poly([[3.4, -25], [4.9, -31], [2.4, -25.4]], "#F7A6C4") +
+      `<line x1="6" y1="-13" x2="12" y2="-22" stroke="#8A5A2B" stroke-width="1.8"/>` + star(12.5, -24, 4, "#F6C445") + `</g>`;
+  }
+
+  const sheet = [], map = [];
+  const add = (s) => map.push(s);
+  const put = (s) => sheet.push(s);
+
+  // ---------- defs ----------
+  put(`<defs>
+    <marker id="mg" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${GOLD}"/></marker>
+    <marker id="mp" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${PINK}"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${CYAN}"/></marker>
+    <marker id="mi" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5FA9D8"/></marker>
+    <pattern id="checker" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="matrix(${S},0,0,${-S * K},${OX},${OY})">
+      <rect width="4" height="4" fill="${C.wafer}"/><rect width="2" height="2" fill="${C.waferD}"/><rect x="2" y="2" width="2" height="2" fill="${C.waferD}"/></pattern>
+    <linearGradient id="ribbon" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#CDE9F7"/><stop offset="0.3" stop-color="#E4F3EC"/><stop offset="0.5" stop-color="#FFD9B5"/><stop offset="0.68" stop-color="#F7AFA0"/><stop offset="0.85" stop-color="#9D84CC"/><stop offset="1" stop-color="#5E4F96"/></linearGradient>
+  </defs>`);
+  put(`<rect width="1920" height="1080" fill="${BOARD}"/>`);
+
+  // ================= MAP (map space; fitted into the 66% cutaway area at the end) =================
+  const d1 = D(-1, -0.2), d2 = D(1, -0.2), d3 = D(-1, 0.6), d4 = D(1, 0.6);
+
+  // active-loading footprint: hub + spoke 2 sub-beats A+B (on the ground, under everything)
+  {
+    const cloud = [...ring(0, 0, 20, 48), ...ring(0, -36, 6, 24), ...ring(...along(d2, 22), 8.5, 32), ...ring(...along(d2, 32), 9, 32)];
+    const s = cloud.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of s) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of s.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    add(`<polygon points="${pts(lo.slice(0, -1).concat(up.slice(0, -1)).map((p) => P(...p, -2.5)))}" fill="#EAF4FC" fill-opacity="0.6" stroke="${CULL}" stroke-width="2.4" stroke-dasharray="2 7" stroke-linecap="round"/>`);
+  }
+
+  // ---------- organic twilight cloud-halo sky island (no box) + Jester villain's floating citadel ----------
+  {
+    const puffs = (list, fill) => list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join("");
+    add(puffs([[720, 300, 190], [560, 330, 90], [880, 330, 92], [600, 215, 88], [840, 215, 88], [720, 180, 76], [640, 430, 70], [800, 430, 70], [720, 470, 66], [520, 250, 60], [920, 250, 60]], "#EFE7F6"));
+    add(puffs([[720, 290, 150], [600, 320, 72], [840, 320, 74], [630, 205, 80], [810, 205, 80], [720, 185, 66], [680, 410, 58], [760, 410, 58]], "#D7C6EB"));
+    add(puffs([[720, 250, 112], [650, 210, 66], [790, 210, 66], [720, 180, 74], [720, 330, 70]], "#9F8AD0"));
+    add(puffs([[720, 205, 82], [672, 186, 50], [768, 186, 50], [720, 160, 56]], "#6E5CA6"));
+    add(puffs([[650, 500, 26], [690, 512, 30], [740, 508, 28], [782, 498, 24], [612, 486, 18], [818, 484, 18]], "#F6CFE0"));
+    for (let i = 0; i < 14; i++) add(`<rect x="${(640 + rnd() * 160).toFixed(0)}" y="${(140 + rnd() * 90).toFixed(0)}" width="2.4" height="2.4" fill="#FFFFFF" opacity="0.85"/>`);
+    add(`<g transform="translate(720,252) scale(0.72) translate(-720,-296)">`);
+    add(poly([[628, 236], [812, 236], [780, 262], [744, 296], [716, 272], [690, 286], [664, 258]], "#3A2E45") + poly([[720, 236], [812, 236], [780, 262], [744, 296], [716, 272]], "#2A2133"));
+    add(poly([[656, 206], [784, 206], [784, 236], [656, 236]], C.citBlack));
+    for (let i = 0; i < 8; i++) add(poly([[656 + i * 16, 206], [664 + i * 16, 206], [664 + i * 16, 198], [656 + i * 16, 198]], i % 2 ? C.citRed : C.citBlack));
+    add(poly([[700, 236], [740, 236], [740, 166], [700, 166]], C.citRed) + poly([[720, 236], [740, 236], [740, 166], [720, 166]], "#8F2131"));
+    add(poly([[694, 166], [720, 116], [746, 166]], C.citBlack) + poly([[720, 116], [746, 166], [720, 166]], "#1E1826"));
+    add(poly([[662, 236], [688, 236], [688, 186], [662, 186]], C.citBlack) + poly([[656, 186], [675, 152], [694, 186]], C.citRed));
+    add(poly([[752, 236], [778, 236], [778, 186], [752, 186]], C.citBlack) + poly([[746, 186], [765, 152], [784, 186]], C.citRed));
+    add(poly([[720, 116], [720, 98], [736, 104], [722, 110]], "#F6C445"));
+    [[714, 182], [726, 182], [714, 206], [726, 206], [672, 200], [762, 200]].forEach(([x, y]) => add(`<rect x="${x - 3}" y="${y - 5}" width="6" height="9" fill="#F6C445"/>`));
+    [[606, 196], [842, 186], [596, 246], [846, 244], [636, 152], [806, 148]].forEach(([x, y]) => add(`<line x1="${x}" y1="${y - 14}" x2="${x}" y2="${y - 5}" stroke="#F2D9F0" stroke-width="1"/><rect x="${x - 5}" y="${y - 5}" width="10" height="12" rx="3" fill="#F6B53D"/><rect x="${x - 5}" y="${y + 3}" width="10" height="4" fill="#E2743A"/>`));
+    add(`</g>`);
+    add(T(720, 128, "JESTER VILLAIN’S FLOATING CITADEL", { size: 11.5, w: 700, fill: "#4A3B78", anchor: "middle", ls: 1.6 }));
+  }
+
+  // ---------- Spoke 5: Candy Cane Sky-Bridge (Tier 3, north) ----------
+  const H = 28;
+  {
+    const av = 45, HA = 36;
+    add(frustum(ring(0, av, 2.2, 12), ring(0, av, 7.5, 12), HA - 8, HA - 1.2, null, C.choc));
+    const crown = ring(0, av, 7.5, 12);
+    crown.forEach((p) => { if (p[1] > av + 0.5) add(poly([P(p[0] - 0.9, p[1], HA), P(p[0] + 0.9, p[1], HA), P(p[0], p[1], HA + 2.6)], "#F6C445")); });
+    add(cyl(0, av, 7.5, HA - 1.2, HA, 12, C.lav, C.frost));
+    { const c = P(0, av, HA); add(`<ellipse cx="${c[0]}" cy="${c[1]}" rx="46" ry="19" fill="none" stroke="${C.frost}" stroke-width="2" stroke-dasharray="5 5"/>`); }
+    crown.forEach((p, i) => { if (p[1] <= av + 0.5) add(poly([P(p[0] - 0.9, p[1], HA), P(p[0] + 0.9, p[1], HA), P(p[0], p[1], HA + 2.6)], i % 2 ? "#F6C445" : "#E9A92E")); });
+    const gv = 35.5;
+    add(box(-4.6, gv, 2, 2, 0, H, H + 8.5, "#EED3A0", C.wafer) + box(4.6, gv, 2, 2, 0, H, H + 8.5, "#EED3A0", C.wafer));
+    { const q = [P(-3.6, gv - 0.4, H), P(3.6, gv - 0.4, H), P(3.6, gv - 0.4, H + 8.5), P(-3.6, gv - 0.4, H + 8.5)]; add(poly(q, C.waferD));
+      for (let i = 1; i < 4; i++) { const a = P(-3.6 + i * 1.8, gv - 0.4, H), b = P(-3.6 + i * 1.8, gv - 0.4, H + 8.5); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#B97E35" stroke-width="1.4"/>`); }
+      for (let i = 1; i < 4; i++) { const a = P(-3.6, gv - 0.4, H + i * 2.1), b = P(3.6, gv - 0.4, H + i * 2.1); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#B97E35" stroke-width="1.4"/>`); } }
+    const lint = rect(0, gv, 12.2, 2.4, 0);
+    add(prism(lint, H + 8.5, H + 10.2, "#F4DDB0", C.wafer) + drips(lint, H + 10.2, C.van));
+    { const c = P(0, gv - 0.5, H + 4.6); add(`<circle cx="${c[0]}" cy="${c[1]}" r="11" fill="${CYAN}" stroke="#FFFFFF" stroke-width="2"/>` + T(c[0], c[1] + 5, "5", { size: 14, w: 700, fill: "#FFFFFF", anchor: "middle", halo: false, cls: "d" })); }
+    add(box(0, 28.5, 9, 5, Math.PI / 2, H - 1, H, "#EFD4A2", C.wafer));
+    add(caneArch(0, 29.5, H, 3.4, 4.6));
+    add(crumble(3.2, 22, 2.4, 4.2, 0, H) + crumble(4.4, 19, 2.4, 4.2, 0, H));
+    add(caneArch(4.2, 20.5, H, 3.2, 4.2));
+    add(box(2.6, 16, 2.4, 2.4, 0, H + 0.6, H + 3, "#C3EB86", C.lime));
+    for (let i = 0; i < 3; i++) { const a = P(-6.5, 16.5 + i * 2.6, H + 2.4 + i * 0.6), b = P(-1.2, 16.5 + i * 2.6, H + 2.4 + i * 0.6); add(`<path d="M${a[0]},${a[1]} L${b[0]},${b[1]}" stroke="#A7C6E8" stroke-width="7" stroke-linecap="round"/><path d="M${a[0]},${a[1]} L${b[0]},${b[1]}" stroke="${C.wind}" stroke-width="4" stroke-linecap="round" marker-end="url(#mi)"/>`); }
+    add(box(0, 9.5, 7, 5, Math.PI / 2, H - 1, H, "#EFD4A2", C.wafer));
+    add(caneArch(0, 12.6, H, 3.4, 4.4));
+  }
+
+  // ---------- Spoke 3: Cupcake Cliffs (Tier 2, north-west) ----------
+  const M3 = along(d3, 36);
+  {
+    add(frustum(ring(...M3, 7.6, 12), ring(...M3, 8.6, 12), 0, 10, null, C.liner));
+    ring(...M3, 8.1, 12, Math.PI / 12).forEach((p) => { if (p[1] < M3[1] - 1) { const a = P(p[0], p[1], 0.3), b = P(p[0], p[1], 9.7); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#E58AAE" stroke-width="2"/>`); } });
+    add(frustum(ring(...M3, 8.6, 12), ring(...M3, 9.4, 12), 10, 22, "#5E3626", C.choc));
+    add(frustum(ring(...M3, 9.4, 12), ring(...M3, 6.6, 12), 22, 26.5, null, C.van) + drips(ring(...M3, 9.4, 12), 22.4, C.van));
+    add(frustum(ring(...M3, 6.6, 12), ring(...M3, 4.2, 12), 26.5, 30, null, "#FFF8EC"));
+    add(frustum(ring(...M3, 4.2, 12), ring(...M3, 1.6, 12), 30, 32.5, "#FFFFFF", "#FFF4E0"));
+    const spc = ["#E25AB5", "#4CB7E6", "#A6DB52", "#F6C445", "#F2696C"];
+    for (let i = 0; i < 24; i++) { const t = -Math.PI * (0.08 + rnd() * 0.84), h = 22.6 + rnd() * 8.5, r = 9.2 - (h - 22) * 0.75, p = P(M3[0] + r * Math.cos(t), M3[1] + r * Math.sin(t), h); add(`<rect x="${p[0]}" y="${p[1]}" width="6" height="2.4" fill="${spc[i % 5]}" transform="rotate(${(rnd() * 160 - 80).toFixed(0)} ${p[0]} ${p[1]})"/>`); }
+    add(cyl(...M3, 1.9, 32.5, 35.6, 8, "#E85A62", C.cherry));
+    { const a = P(M3[0], M3[1], 35.6); add(`<path d="M${a[0]},${a[1]} q2,-14 10,-18" fill="none" stroke="#5B8F2E" stroke-width="2.4"/>`); }
+    const mouth = (deg, h0, h1) => { const a = onCyl(M3, 9.5, deg - 11), b = onCyl(M3, 9.5, deg + 11), m = onCyl(M3, 9.6, deg), pa = P(...a, h0), pb = P(...b, h0), ta = P(...a, h1), tb = P(...b, h1), pt = P(...m, h1 + 1.4);
+      return `<path d="M${pa[0]},${pa[1]} L${ta[0]},${ta[1]} Q${pt[0]},${pt[1]} ${tb[0]},${tb[1]} L${pb[0]},${pb[1]} Z" fill="#2B1A14"/>`; };
+    add(mouth(-31, 12, 15.2) + mouth(-150, 15, 18));
+    const L = [[-150, 15], [-104, 17.6], [-150, 20.2], [-104, 22.8]];
+    L.forEach(([deg, h]) => { const c = onCyl(M3, 10.6, deg), t = (deg * Math.PI) / 180; add(box(c[0], c[1], 5.4, 3, t + Math.PI / 2, h - 0.9, h, "#F0CF8E", C.wafer)); });
+    [[-104, 22.8, "#5EC0E8"], [-128, 26.4, "#F27BAA"]].forEach(([deg, h, col]) => { const c = P(...onCyl(M3, h > 24 ? 8.2 : 10.8, deg), h); add(`<polygon points="${pts(ring(c[0], c[1] - 7, 7, 8).map(([x, y]) => [+x.toFixed(1), +y.toFixed(1)]))}" fill="${col}"/><polygon points="${c[0]},${c[1] - 7} ${c[0] + 7},${c[1] - 7} ${c[0] + 4.9},${c[1] - 2} ${c[0]},${c[1]}" fill="#FFFFFF" opacity="0.35"/>`); });
+    { const c = P(...onCyl(M3, 11.4, -104), 17.6); add(`<line x1="${c[0]}" y1="${c[1]}" x2="${c[0]}" y2="${c[1] - 10}" stroke="#7E4C35" stroke-width="3"/>` + valve(c[0], c[1] - 18)); }
+    [[-86, 23], [-70, 24.5]].forEach(([deg, h], i) => { const b = P(...onCyl(M3, 11.8, deg), h); add(`<path d="M${b[0]},${b[1]} q-5,-10 0,-20 q5,-10 0,-20 q-5,-10 0,-18" fill="none" stroke="${spc[i + 1]}" stroke-width="2.6" stroke-dasharray="4 4" opacity="0.9"/>`); });
+    const s0 = along(d3, 10), s1 = onCyl(M3, 9.6, -31), mid = [(s0[0] + s1[0]) / 2, (s0[1] + s1[1]) / 2];
+    add(box(mid[0], mid[1], Math.hypot(s1[0] - s0[0], s1[1] - s0[1]), 3.4, Math.atan2(s1[1] - s0[1], s1[0] - s0[0]), 11, 12, "#F0CF8E", C.wafer));
+    { const top = P(M3[0] + 2, M3[1] - 1.2, 32.5); add(`<rect x="${top[0] - 2}" y="${top[1] - 18}" width="4" height="20" fill="#FFFFFF"/><rect x="${top[0] - 2}" y="${top[1] - 14}" width="4" height="4" fill="${C.cane}"/><rect x="${top[0] - 2}" y="${top[1] - 6}" width="4" height="4" fill="${C.cane}"/>`); }
+  }
+
+  // ---------- Spoke 4: Crumbly Biscuit Ruins (Tier 2, north-east) ----------
+  const r4 = [d4[1], -d4[0]]; // 90-degree right turn for Beat C
+  const Q0 = along(d4, 35.5);
+  {
+    [[18, 9], [26, 10], [34, 9], [22, -9], [31, -9], [14, 7], [40, 2], [28, 0]].forEach(([dist, lat], i) => { const c = P(...along(d4, dist, lat), 0); add(`<ellipse cx="${c[0]}" cy="${c[1]}" rx="${46 + (i % 3) * 10}" ry="${18 + (i % 2) * 5}" fill="${i % 2 ? C.cotton : C.cotton2}"/>`); });
+    const col = (c, h) => { let o = box(c[0], c[1], 2.4, 2.4, ang(d4), 0, h, "#E8B67C", C.graham); const t = P(c[0], c[1], h); o += poly([[t[0] - 12, t[1] + 4], [t[0] - 6, t[1] - 8], [t[0], t[1] + 2], [t[0] + 7, t[1] - 5], [t[0] + 13, t[1] + 4]], "#E8B67C"); return o; };
+    add(col(along(d4, 22, 10), 16) + col(along(d4, 31, 10.5), 19) + col(along(d4, 39, 7.5), 14.5));
+    const s1 = along(d4, 14), p1 = along(d4, 18.4);
+    add(crumble(s1[0], s1[1], 3.6, 3.4, ang(d4), 12));
+    add(pinwheel(p1[0], p1[1], 2.4, 12));
+    const en = along(d4, 22.4);
+    add(box(en[0], en[1], 3.2, 3.2, ang(d4), 10.8, 12, "#EBBE86", C.graham));
+    const cc = along(d4, 28.5);
+    add(cyl(...cc, 5.4, 5, 8, 14, "#E6B47A", "#C98A4E"));
+    for (let i = 0; i < 9; i++) { const q = add2(cc, [Math.cos(i * 2.1) * (1 + (i % 4)), Math.sin(i * 2.1) * (1 + (i % 4)) * 0.9]), c = P(...q, 8); add(`<rect x="${c[0] - 2}" y="${c[1] - 1.5}" width="4" height="3" fill="#6B3E2E"/>`); }
+    const bl = along(d4, 26.5, 7.6), br = along(d4, 30.5, -7.4);
+    add(pinwheel(...along(d4, 25, 4.6), 2, 9.4) + pinwheel(...along(d4, 31.5, -4.6), 2, 9.4));
+    add(box(bl[0], bl[1], 3, 3, ang(d4), 9.6, 10.6, "#EBBE86", C.graham) + box(br[0], br[1], 3, 3, ang(d4), 9.6, 10.6, "#EBBE86", C.graham));
+    add(sealSwitch(...cc, 8) + sealSwitch(...bl, 10.6) + sealSwitch(...br, 10.6));
+    { const a = P(...along(d4, 34.4, 2), 8), b = P(...along(d4, 34.4, -2), 8), t = P(...along(d4, 34.4), 14.5);
+      add(`<path d="M${a[0]},${a[1]} L${a[0]},${a[1] - 30} Q${t[0]},${t[1] - 6} ${b[0]},${b[1] - 30} L${b[0]},${b[1]}" fill="none" stroke="#B9783F" stroke-width="6" stroke-linejoin="round"/>`); }
+    for (let k = 0; k < 4; k++) { const c = add2(Q0, r4, 2.2 + k * 3); add(crumble(c[0], c[1], 2.6, 3.4, ang(r4), 12)); }
+    const kp = add2(Q0, r4, 15.5);
+    add(box(kp[0], kp[1], 6.5, 6.5, ang(r4), 10.6, 12, "#EBBE86", C.graham));
+    const t2 = along(d4, 10, -3.2), mid = [(kp[0] + t2[0]) / 2, (kp[1] + t2[1]) / 2];
+    add(box(mid[0], mid[1], Math.hypot(kp[0] - t2[0], kp[1] - t2[1]) - 6, 2.2, Math.atan2(kp[1] - t2[1], kp[0] - t2[0]), 11.3, 12, "#7E4C35", "#5E3626"));
+  }
+
+  // ---------- Hub tier 1: wafer courtyard (Y 0) ----------
+  const oct = ring(0, 0, 16, 8, Math.PI / 8);
+  add(prism(oct, -2.5, 0, "url(#checker)", C.frost));
+  oct.forEach((p, i) => { const q = oct[(i + 1) % 8], du = q[0] - p[0], dv = q[1] - p[1], L = Math.hypot(du, dv); if (-du / L >= -0.02) return;
+    for (let k = 0; k < 4; k++) { const f = (k + 0.5) / 4, c = P(p[0] + du * f, p[1] + dv * f, -0.15); add(`<ellipse cx="${c[0]}" cy="${c[1]}" rx="${(L * S) / 9}" ry="4.5" fill="#FBC2D6"/>`); } });
+  oct.forEach((p) => { if (p[1] < 2) { const a = P(p[0], p[1], 0), b = P(p[0], p[1], 2.6); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${C.cane}" stroke-width="5" stroke-dasharray="4 4"/>`); } });
+  { const c = P(0, 0, 0.05); add(`<ellipse cx="${c[0]}" cy="${c[1]}" rx="${13 * S}" ry="${13 * S * K}" fill="none" stroke="#8C6A9E" stroke-width="1.6" stroke-dasharray="3 5"/>`); }
+  { const b4 = along(d4, 11.5); add(box(b4[0], b4[1], 3.2, 3.4, ang(d4), 11, 12, "#EBBE86", C.graham)); }
+
+  // ---------- Hub tier 2: frosting terrace (Y +12) ----------
+  const r12 = ring(0, 0, 10, 12, Math.PI / 12);
+  add(prism(r12, 0, 12, "#FFF6E6", C.choc) + drips(r12, 12, "#FFF6E6"));
+  [d3, d4].forEach((d) => { const c = along(d, 8.6), q = along(d, 8.6, 2.2), r = along(d, 8.6, -2.2); const a = P(...q, 12), b = P(...r, 12), t = P(...c, 16.5);
+    add(`<path d="M${a[0]},${a[1]} L${a[0]},${a[1] - 26} Q${t[0]},${t[1] - 14} ${b[0]},${b[1] - 26} L${b[0]},${b[1]}" fill="none" stroke="#F49AB9" stroke-width="5" stroke-linejoin="round"/>`); });
+  { const c = P(0, 0, 12.05); add(`<ellipse cx="${c[0]}" cy="${c[1]}" rx="${8.1 * S}" ry="${8.1 * S * K}" fill="none" stroke="#8C6A9E" stroke-width="1.4" stroke-dasharray="3 5"/>`); }
+  // ---------- Hub tier 3: cherry summit (Y +28) ----------
+  const r6 = ring(0, 0, 6, 12, Math.PI / 12);
+  add(prism(r6, 12, 26.5, null, "#5E3626") + prism(r6, 26.5, 28, "#FFF6E6", "#FFF6E6") + drips(r6, 27.2, "#FFF6E6"));
+  add(cyl(0, 0.5, 1.4, 28, 30.4, 8, "#E85A62", C.cherry));
+  r6.forEach((p, i) => { const c = P(p[0] * 1.02, p[1] * 1.02, 28.6), lc = ["#F6C445", "#F27BAA", "#5FD3E0"][i % 3]; add(`<circle cx="${c[0]}" cy="${c[1]}" r="7" fill="${lc}" opacity="0.28"/><circle cx="${c[0]}" cy="${c[1]}" r="3.6" fill="${lc}"/>`); });
+  add(box(6.9, -2.2, 2.4, 2.4, 0, 12, 29, "#DDF6FA", "#9FDCE6"));
+  for (let h = 14; h < 29; h += 3) { const a = P(5.7, -3.4, h), b = P(8.1, -3.4, h); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${CYAN}" stroke-width="1.4" opacity="0.8"/>`); }
+  { const c = P(6.9, -2.2, 29); add(star(c[0], c[1] - 10, 7, "#FFFFFF", "#B9801C")); }
+
+  // tier-1 front: key pedestal, bounce pad, drawbridge, spawn portal, Koy
+  {
+    add(cyl(-12.8, -5.8, 1.4, 0, 1.6, 8, "#DDF6FA", "#8ED6E2"));
+    { const c = P(-12.8, -5.8, 1.6); add(`<circle cx="${c[0]}" cy="${c[1]}" r="12" fill="${CYAN}" opacity="0.22"/>` + T(c[0], c[1] + 4, "2", { size: 11, w: 700, fill: TEAL, anchor: "middle", halo: false, cls: "d" })); }
+    add(cyl(-6.2, -12.2, 2, 0, 0.7, 10, "#C3EB86", C.lime) + cyl(-6.2, -12.2, 1.1, 0.7, 1.1, 10, "#F08ACB", C.mag));
+    const q = [P(-7.6, -8.2, 12), P(-4.8, -8.4, 12), P(-4.8, -12.2, 7.2), P(-7.6, -12, 7.2)];
+    add(poly(q, "#B07A4C", `stroke="#4A2A1D" stroke-width="1.6"`) + `<line x1="${(q[0][0] + q[1][0]) / 2}" y1="${(q[0][1] + q[1][1]) / 2}" x2="${(q[3][0] + q[2][0]) / 2}" y2="${(q[3][1] + q[2][1]) / 2}" stroke="#4A2A1D" stroke-width="1.4"/>`);
+    // spawn portal: ancient grey low-poly stone archway crowned with pastel pink icing drips
+    // entry: chocolate stream, humped waffle + chocolate bridge, welcome arch at the courtyard rim
+    add(poly([P(-13, -20.2, -2.5), P(13, -20.2, -2.5), P(13, -30.4, -2.5), P(-13, -30.4, -2.5)], "#7E4C35"));
+    for (let i = 0; i < 5; i++) { const a = P(-11 + i * 5, -25 + (i % 2) * 2, -2.5); add(`<path d="M${a[0]},${a[1]} q8,-3 16,0 q8,3 16,0" fill="none" stroke="#A8724B" stroke-width="1.6"/>`); }
+    const bv0 = -15.4, bv1 = -34.8, nseg = 10, bh = (t) => 3.4 * Math.sin(Math.PI * t);
+    for (let i = 0; i < nseg; i++) { const t0 = i / nseg, t1 = (i + 1) / nseg, va = bv0 + (bv1 - bv0) * t0, vb = bv0 + (bv1 - bv0) * t1, h = bh((t0 + t1) / 2);
+      add(box(0, (va + vb) / 2, Math.abs(vb - va) + 0.05, 4.4, Math.PI / 2, h - 0.8, h, i % 2 ? "#F0CF8E" : "#E8C27C", "#6E4232")); }
+    for (let i = 0; i < nseg; i++) { const t = (i + 0.5) / nseg, v = bv0 + (bv1 - bv0) * t; const a = P(-1.8, v, bh(t)), b = P(1.8, v, bh(t)); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#C99A4E" stroke-width="1.2"/>`); }
+    [-2.1, 2.1].forEach((u) => { const rail = []; for (let i = 0; i <= nseg; i++) { const t = i / nseg, v = bv0 + (bv1 - bv0) * t, a = P(u, v, bh(t)), b = P(u, v, bh(t) + 1.3); rail.push(b);
+        add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5E3626" stroke-width="3"/>`); }
+      add(`<polyline points="${pts(rail)}" fill="none" stroke="#5E3626" stroke-width="3.4" stroke-linejoin="round"/><polyline points="${pts(rail.map(([x, y]) => [x, y + 3]))}" fill="none" stroke="#E8C27C" stroke-width="1.4"/>`); });
+    { // welcome arch (waffle + chocolate) where the bridge meets the courtyard
+      const v = -16.6, t = P(0, v, 7.4);
+      add(box(-2.9, v, 1, 1, 0, 0, 4.4, "#7E4C35", "#5E3626") + box(2.9, v, 1, 1, 0, 0, 4.4, "#7E4C35", "#5E3626"));
+      const d = `M${P(-2.9, v, 4.4)[0]},${P(-2.9, v, 4.4)[1]} Q${t[0]},${t[1]} ${P(2.9, v, 4.4)[0]},${P(2.9, v, 4.4)[1]}`;
+      add(`<path d="${d}" fill="none" stroke="#5E3626" stroke-width="9" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#E8C27C" stroke-width="5" stroke-dasharray="5 3"/>`);
+    }
+    const gu = 0, gv = -39, PH = 3.6;
+    add(cyl(0, -38.8, 4.4, -2.5, 0, 6, "#D3CFDB", "#A9A4B3", Math.PI / 6));
+    add(box(gu - 3, gv, 1.7, 1.7, 0, 0, PH, "#CFCBD6", C.stone) + box(gu + 3, gv, 1.7, 1.7, 0, 0, PH, "#CFCBD6", C.stone));
+    {
+      const cx = P(gu, gv - 0.86, PH), R0 = 3.85 * S, R1 = 2.15 * S;
+      const arc = (R, n) => Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI - (i * Math.PI) / n; return [+(cx[0] + R * Math.cos(t)).toFixed(1), +(cx[1] - R * Math.sin(t) * 0.5).toFixed(1)]; });
+      add(`<rect x="${cx[0] - R1}" y="${cx[1]}" width="${2 * R1}" height="${PH * HS + 4}" fill="#C9B6F0" opacity="0.35"/><ellipse cx="${cx[0]}" cy="${cx[1] + 8}" rx="${R1 * 0.62}" ry="${R1 * 0.7}" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="6 5"/>`);
+      const outer = arc(R0, 6), inner = arc(R1, 6);
+      for (let i = 0; i < 6; i++) add(poly([outer[i], outer[i + 1], inner[i + 1], inner[i]], i < 3 ? "#BDB8C6" : "#A39EAE", `stroke="#8E8999" stroke-width="1"`));
+      const ic = arc(R0 + 2, 6), top = arc(R0 + 8, 6).reverse(), dr = [];
+      for (let i = 0; i <= 6; i++) { dr.push(ic[i]); if (i < 6) { const n = ic[i + 1], m = [(ic[i][0] + n[0]) / 2, (ic[i][1] + n[1]) / 2], dl = [10, 5, 13, 6, 11, 5][i]; dr.push([+(m[0] - 3).toFixed(1), +(m[1] + 3).toFixed(1)], [+m[0].toFixed(1), +(m[1] + dl).toFixed(1)], [+(m[0] + 3).toFixed(1), +(m[1] + 3).toFixed(1)]); } }
+      add(poly([...top, ...dr], "#F7B3CB", `stroke="#E98FB0" stroke-width="1"`));
+    }
+    add(koy(...P(1.4, -36.4, 0), 0.9));
+  }
+
+  // ---------- Spoke 1: Caramel Riverbank (Tier 1, west); Beat C turns 90 degrees north through the grotto ----------
+  const nN = [-d1[1], d1[0]];
+  {
+    const a1 = ang(d1);
+    const wc = along(d1, 43, -13);
+    add(cyl(...wc, 4.6, -2.5, 8.6, 6, "#F8CF6E", "#E3A33A", 0.3));
+    [[0, 0, 1.4, 3], [1.6, 1.2, 1, 2.2], [-1.8, 0.8, 0.9, 1.8]].forEach(([du, dv, r, h]) => add(frustum(ring(wc[0] + du, wc[1] + dv, r, 6, 0.2), ring(wc[0] + du, wc[1] + dv, 0.25, 6, 0.2), 8.6, 8.6 + h, null, "#F4BC4F")));
+    { const fa = add2(wc, d1, -1.4), fb = add2(wc, d1, 1.6), sa = add2(fa, nN, -4.2), sb = add2(fb, nN, -4.2); add(poly([P(...sa, 8.2), P(...sb, 8.2), P(...add2(sb, nN, -3.6), -0.7), P(...add2(sa, nN, -3.6), -0.7)], "#EDA94A") + [0.33, 0.66].map((f) => { const m = [sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f], a = P(...m, 7.8), b = P(...add2(m, nN, -3.4), -0.4); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#F8D08A" stroke-width="2"/>`; }).join("")); }
+    [[41.5, -5.5, 2.2], [42, -8, 4.4], [42.5, -10.3, 6.6]].forEach(([dist, lat, h]) => add(cyl(...along(d1, dist, lat), 1.5, -0.6, h, 6, "#F8CF6E", "#E3A33A", 0.4)));
+    { const a = P(...along(d1, 40.5, -3.2), 0), b = P(...along(d1, 40.5, 1.6), 0), t = P(...along(d1, 40.5, -0.8), 6.5);
+      add(`<path d="M${a[0]},${a[1]} L${a[0]},${a[1] - 32} Q${t[0]},${t[1] - 6} ${b[0]},${b[1] - 32} L${b[0]},${b[1]}" fill="none" stroke="#E3A33A" stroke-width="7" stroke-linejoin="round"/>`); }
+    const rc = along(d1, 28);
+    add(box(rc[0], rc[1], 24, 8.4, a1, -2.5, -0.7, C.caramel, "#C9812C"));
+    for (let i = 0; i < 5; i++) { const c = P(...along(d1, 18 + i * 4, (i % 2) * 1.4 - 0.7), -0.7); add(`<polyline points="${c[0] + 6},${c[1] - 4} ${c[0] - 1},${c[1]} ${c[0] + 6},${c[1] + 4}" fill="none" stroke="#B9701F" stroke-width="1.6"/>`); }
+    const far = along(d1, 25, -5.8);
+    add(box(far[0], far[1], 18, 3.2, a1, -2.5, 2.5, "url(#checker)", C.waferD));
+    [[19.5, 1.4, C.mint], [24.5, -1.4, C.rose]].forEach(([dist, lat, c]) => { const m = along(d1, dist, lat); add(cyl(...m, 1.5, -0.7, -0.1, 8, shade(c, 1.04), c) + cyl(...m, 1.35, -0.1, 0.25, 8, "#FFF4E0", "#F1E3C8") + cyl(...m, 1.5, 0.25, 0.85, 8, shade(c, 1.06), c)); });
+    [[30.5, -1.6], [33, 1.8]].forEach(([dist, lat]) => { const m = along(d1, dist, lat), m2 = along(d1, dist, lat + 0.9); add(box(...m, 1, 3.6, a1, -0.7, 0.1, "#E2B07A", C.graham) + box(...m2, 1, 1.8, a1, -0.7, 0.12, "#7E4C35", "#5E3626")); });
+    { const g = along(d1, 36.5); add(box(g[0], g[1], 1.1, 8.6, a1, -0.7, 3.4, "#F6C45E", "#E3A33A")); }
+    add(`<path d="${smooth([P(...add2(wc, d1, -3), 9), P(...along(d1, 33, -12.5), 5.4), P(...along(d1, 22, -10), 2.6), P(...along(d1, 14, -5.5), 0.6)])}" fill="none" stroke="#FAD0E0" stroke-width="13" stroke-linecap="round"/>`);
+    const near = along(d1, 28, 5.8);
+    add(box(near[0], near[1], 24, 3.2, a1, -2.5, 0.4, "url(#checker)", C.waferD));
+    add(plate(...along(d1, 30, 5.8), 0.45) + plate(...along(d1, 35, 5.8), 0.45));
+  }
+
+  // ---------- Spoke 2: Marshmallow Meadow (Tier 1, east) ----------
+  {
+    const a2 = ang(d2);
+    add(cyl(...along(d2, 17.5, -1.5), 1.5, -0.4, 0.4, 8, "#C3EB86", C.lime) + cyl(...along(d2, 21, 1.5), 1.5, -0.4, 0.4, 8, "#F08ACB", C.mag));
+    const isl = [[25.5, -3.5, 3.2], [29.5, 3.2, 3], [33, -3.4, 3], [36.5, 2.6, 2.6]];
+    isl.forEach(([dist, lat, r]) => add(cyl(...along(d2, dist, lat), r, -2, 0.4, 7, C.meadow, "#E9A3BE", 0.2)));
+    [[23.8, -4.6], [31, 4.4], [35, -2.4]].forEach(([dist, lat]) => add(cyl(...along(d2, dist, lat), 1, 0.4, 1.6, 8, C.marsh, "#ECE6F0")));
+    add(lantern(...along(d2, 26.4, -2.6), 0.4) + lantern(...along(d2, 30.4, 3.8), 0.4) + lantern(...along(d2, 33.8, -2.6), 0.4));
+    const tramp = along(d2, 44, 4.6);
+    add(frustum(ring(...tramp, 2.2, 8), ring(...tramp, 1.3, 8), 0, 1.6, "#F07A9E", "#E2557F"));
+    const pillar = (m, h) => cyl(...m, 2.1, 0, h / 3, 8, null, "#7E4C35") + cyl(...m, 2.1, h / 3, (2 * h) / 3, 8, null, "#FFF4E0") + cyl(...m, 2.1, (2 * h) / 3, h, 8, "#FAC3D6", "#F49AB9");
+    { const a = P(...along(d2, 39.6, 2.2), 0), b = P(...along(d2, 39.6, -2.2), 0), t = P(...along(d2, 39.6), 5.6);
+      add(`<path d="M${a[0]},${a[1]} L${a[0]},${a[1] - 28} Q${t[0]},${t[1] - 6} ${b[0]},${b[1] - 28} L${b[0]},${b[1]}" fill="none" stroke="${C.wafer}" stroke-width="6" stroke-linejoin="round"/>`); }
+    add(pillar(along(d2, 43, -2), 4.5));
+    add(box(...along(d2, 45.6, -3.2), 2.1, 2.1, a2, 3.4, 5.4, "#C3EB86", C.lime));
+    add(pillar(along(d2, 48, -4.6), 7.5));
+    add(box(...along(d2, 50.2, -6), 2.1, 2.1, a2, 6.4, 8.6, "#F08ACB", C.mag));
+    add(pillar(along(d2, 52, -7.6), 11));
+    add(frustum(ring(...along(d2, 52, -7.6), 2.1, 8), ring(...along(d2, 52, -7.6), 0.4, 8), 11, 14, null, "#FAC3D6"));
+  }
+
+  // ================= flow arrows =================
+  add(gold(smooth([P(...along(d1, 13.5, 2.5), 0.3), P(...along(d1, 19.5, 1.4), 1.2), P(...along(d1, 24.5, -1.4), 1.2), P(...along(d1, 30, 5.4), 0.8), P(...along(d1, 35, 5.4), 0.8), P(...along(d1, 39, 1.2), 0.8), P(...along(d1, 41.5, -5.5), 2.8), P(...along(d1, 42, -8), 5), P(...along(d1, 42.5, -10.3), 7.2), P(...along(d1, 43, -12.2), 9.6)])));
+  add(pinkA(smooth([P(...add2(along(d1, 43, -13), d1, -3), 9.6), P(...along(d1, 33, -12.5), 6), P(...along(d1, 22, -10), 3.2), P(...along(d1, 14, -5.5), 1.1), P(...along(d1, 11.5, -3), 0.4)])));
+  add(gold(hops([[...along(d2, 14, -1), 0.2], [...along(d2, 17.5, -1.5), 0.6, 1.6], [...along(d2, 21, 1.5), 0.6, 2], [...along(d2, 25.5, -3.5), 0.6, 2], [...along(d2, 29.5, 3.2), 0.6, 2], [...along(d2, 33, -3.4), 0.6, 2], [...along(d2, 36.5, 2.6), 0.6, 2], [...along(d2, 41, 0), 0.4, 1.4], [...along(d2, 43, -2), 4.7, 1.6], [...along(d2, 45.6, -3.2), 5.6, 1.6], [...along(d2, 48, -4.6), 7.7, 1.6], [...along(d2, 50.2, -6), 8.8, 1.6], [...along(d2, 51.4, -7.2), 11.2, 1.6]])));
+  { const top = P(...along(d2, 52.6, -6.6), 11.6), tr = P(...along(d2, 44, 4.6), 1.8), hub = P(...along(d2, 12.5, 4), 0.5), c1 = P(...along(d2, 49, 3), 7), c2 = P(...along(d2, 28, 9), 18);
+    add(pinkA(`M${top[0]},${top[1]} Q${c1[0]},${c1[1]} ${tr[0]},${tr[1]} Q${c2[0]},${c2[1]} ${hub[0]},${hub[1]}`)); }
+  add(gold(smooth([P(...along(d3, 9.4), 12.3), P(...along(d3, 15.5), 12.4), P(...onCyl(M3, 10.3, -31), 12.6)])));
+  {
+    const L = [[-150, 15], [-104, 17.6], [-150, 20.2], [-104, 22.8]].map(([deg, h]) => P(...onCyl(M3, 10.6, deg), h + 0.4));
+    add(gold(smooth([P(...onCyl(M3, 9.9, -150), 15.6), ...L.slice(1), P(...onCyl(M3, 9.6, -84), 26), P(...onCyl(M3, 5.2, -70), 30.6), P(M3[0] + 0.5, M3[1] - 1.4, 33.2)])));
+    const a = P(M3[0] + 2, M3[1] - 1.2, 35.2), b = P(...along(d3, 9.6, -2.8), 12.6);
+    add(pinkA(`M${a[0]},${a[1]} L${b[0]},${b[1]}`));
+  }
+  {
+    const cc = along(d4, 28.5), bl = along(d4, 26.5, 7.6), br = along(d4, 30.5, -7.4);
+    add(gold(hops([[...along(d4, 9.6), 12.3], [...along(d4, 14), 12.3, 1.4], [...along(d4, 18.4), 12.3, 1.4], [...along(d4, 22.4), 12.3, 1.2], [...cc, 8.3, 1.4], [...along(d4, 35.5), 8.4, 1.2], [...add2(Q0, r4, 2.2), 12.3, 1.6], [...add2(Q0, r4, 8.2), 12.3, 1], [...add2(Q0, r4, 13.2), 12.3, 1]])));
+    add(gold(hops([[...add2(cc, d4, -1.5), 8.3], [...along(d4, 25, 4.6), 9.6, 1.2], [...bl, 10.8, 1.2]]), 2.4));
+    add(gold(hops([[...add2(cc, d4, 1.2), 8.3], [...along(d4, 31.5, -4.6), 9.6, 1.2], [...br, 10.8, 1.2]]), 2.4));
+    const kp = add2(Q0, r4, 15.5), t2 = along(d4, 10, -3.2), a = P(...add2(kp, [t2[0] - kp[0], t2[1] - kp[1]], 0.12), 12.5), b = P(...t2, 12.5);
+    add(pinkA(`M${a[0]},${a[1]} L${b[0]},${b[1]}`));
+  }
+  add(gold(hops([[0, 6.2, 28.3], [0, 12.5, 28.3, 0.8], [2.6, 16, 31.2, 1.4], [4.4, 19, 28.3, 1.4], [3.2, 22, 28.3, 1.2], [0, 25, 28.3, 1], [0, 33.2, 28.3, 0.6]])));
+  { const a = P(0, 37.5, 37.2), b = P(0, 40.5, 37.2); add(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${GOLD}" stroke-width="3.6" marker-end="url(#mg)"/>`); }
+  add(gold(smooth([P(0, -36.2, 0.4), P(0, -30.4, 2.8), P(0, -25.1, 3.8), P(0, -19.8, 2.8), P(0, -14.6, 0.4), P(0, -12.2, 0.3)])));
+  add(cyanA(P(-9.4, -11.4, 1), P(-9.4, -11.4, 11.4)));
+  add(cyanA(P(-7.6, -3.6, 12.8), P(-7.6, -3.6, 27.2)));
+
+  // ================= on-map markers =================
+  { const k = P(...along(d1, 43, -13), 12); add(keyIcon(k[0] - 26, k[1] - 6, "KEY 1", -1)); }
+  { const k = P(...along(d2, 52, -7.6), 14); add(keyIcon(k[0] + 4, k[1] - 26, "KEY 2")); }
+  { const k = P(M3[0], M3[1], 38.5); add(keyIcon(k[0] - 30, k[1] + 4, "KEY 3", -1)); }
+  { const k = P(...add2(Q0, r4, 16), 13); add(keyIcon(k[0] + 6, k[1] - 22, "KEY 4")); }
+  { const k = P(0, 33.6, H + 3); add(keyIcon(k[0] + 40, k[1] - 2, "KEY 5")); }
+  add(cp(...P(-4.2, -40.4, 0), "CP HUB", -1));
+  add(cp(...P(-6.4, -6.2, 12), "CP T2", -1));
+  add(cp(...P(-3.4, -3.6, 28), ""));
+  { const c = P(-3.4, -3.6, 28); add(T(c[0] - 12, c[1] - 18, "CP T3", { size: 11.5, w: 700, fill: TEAL, anchor: "end", ls: 0.8 })); }
+  add(cp(...P(...along(d1, 38.6, 5.8), 0.4), "CP1"));
+  add(cp(...P(...along(d2, 23, 1.2), 0.4), "CP2"));
+  add(cp(...P(...onCyl(M3, 11.2, -150), 20.2), "CP3", -1));
+  add(cp(...P(...along(d4, 22.6, -1.2), 12), "CP4"));
+  add(cp(...P(-2.4, 12.4, H), "CP5-A", -1));
+  add(cp(...P(-2.4, 25.4, H), "CP5-B", -1));
+  add(cp(...P(-6.8, 36.4, H), "CP BOSS", -1));
+  add(shard(...P(...along(d1, 37, 9), 0), "SHARD 1"));
+  add(shard(...P(...along(d2, 31, -9), 0), "SHARD 2"));
+  add(shard(...P(...onCyl(M3, 12.6, -168), 15), "SHARD 3", -1));
+  add(shard(...P(...along(d4, 22, 10), 16.4), "SHARD 4"));
+  add(shard(...P(6.6, 9.5, H), "SHARD 5"));
+  add(slime(...P(...along(d2, 27.6, 0), 0.4)) + slime(...P(...along(d2, 34.6, 0.4), 0.4)));
+  add(waferGuard(...P(1.6, 10.4, H)));
+  add(slime(...P(-1.2, 8.4, H)));
+  add(miniGuardian(...P(1.8, 28.6, H)));
+  { const c = P(...onCyl(M3, 3.6, -66), 31); add(miniGuardian(c[0], c[1])); }
+  {
+    const at = (deg, r, h) => P(r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180), h);
+    add(npc(...at(-150, 13, 0), "#B9783F", "#C98A4E"));
+    add(npc(...at(-118, 13, 0), "#FFFFFF", "#FFFFFF"));
+    add(npc(...at(-38, 13, 0), "#F49AB9", "#F6D2B8"));
+    add(npc(...at(-162, 8.1, 12), "#E2C08A", "#F1DDC0"));
+    add(npc(...at(-20, 8.1, 12), "#A6E3CC", "#F6D2B8"));
+  }
+  { const c = P(5.4, -6.4, 13.2); add(cyl(5.4, -6.4, 1.1, 12, 13.2, 8, "#DDF6FA", "#8ED6E2") + T(c[0], c[1] - 4, "4", { size: 10, w: 700, fill: TEAL, anchor: "middle", halo: false, cls: "d" })); }
+  add(cyl(1.8, 4.6, 0.9, 28, 29, 8, "#DDF6FA", "#8ED6E2"));
+
+  // ================= labels =================
+  const Lb = (x, y, s, o = {}) => add(T(x, y, s, o));
+  { const p = P(...along(d1, 22, 2), 1); add(tag(p[0] - 6, p[1] + 54, "A", "RAFT CROSSING", "middle")); }
+  { const p = P(...along(d1, 33, 6), 0); add(tag(p[0] - 40, p[1] + 48, "B", "2-PLATE FLOODGATE + DEBRIS", "middle")); }
+  { const p = P(...along(d1, 44, -16), 6); add(tag(p[0] - 16, p[1] - 4, "C", "90° GROTTO CLIMB", "end")); }
+  { const p = P(...along(d2, 19, 0), 0); add(tag(p[0] - 4, p[1] + 44, "A", "BOUNCE WARM-UP", "middle")); }
+  { const p = P(...along(d2, 31, -4), 0); add(tag(p[0] + 8, p[1] + 46, "B", "3 JELLY LANTERNS + SLIMES", "middle")); }
+  { const p = P(...along(d2, 50, -6), 0); add(tag(p[0] + 4, p[1] + 46, "C", "ICE-CREAM SPIRE", "middle")); }
+  { const p = P(...onCyl(M3, 9.6, -31), 12); add(tag(p[0], p[1] + 62, "A", "WRAPPER CAVE", "middle")); }
+  { const p = P(...onCyl(M3, 11, -160), 15); add(tag(p[0] - 14, p[1] + 26, "B", "SWITCHBACKS + VALVE", "end")); }
+  { const p = P(M3[0], M3[1], 33); add(tag(p[0] - 40, p[1] + 8, "C", "UPDRAFT + GUARDIAN", "end")); }
+  { const p = P(...along(d4, 15, -2), 12); add(tag(p[0] + 18, p[1] - 46, "A", "ENTRY TIMING", "start")); }
+  { const p = P(...along(d4, 28.5, 8), 10); add(tag(p[0] + 30, p[1] - 44, "B", "3 SEAL SWITCHES", "start")); }
+  { const p = P(...add2(Q0, r4, 10), 12); add(tag(p[0] + 36, p[1] + 40, "C", "COLLAPSE ESCAPE", "start")); }
+  { const p = P(-4.8, 9.5, H); add(tag(p[0] - 50, p[1] - 30, "A", "GATE + PATROL", "end")); }
+  { const p = P(-6.5, 18.5, H + 3); add(tag(p[0] - 14, p[1] + 2, "B", "CROSSWIND", "end")); }
+  { const p = P(-4.8, 29, H); add(tag(p[0] - 50, p[1] - 4, "C", "MINI-GUARDIAN", "end")); }
+  add(seam(...P(...along(d1, 40.5, 3.4), 0.2), "90° SEAM"));
+  add(seam(...P(...along(d2, 39.6, -4.6), 0.2), "SEAM"));
+  add(seam(...P(...onCyl(M3, 9.2, -50), 11.2), "SEAM"));
+  add(seam(...P(...along(d4, 34.4, -4), 8), "SEAM"));
+  add(seam(...P(3.4, 13.8, H), "SEAM"));
+  {
+    const av = 45, HA = 36, ph = [[-7.5, av, "P1", "DODGE", "end"], [7.5, av, "P2", "PLATFORM CHASE", "start"], [-5.3, av + 5.3, "P3", "REFLECT FINISH", "end"]];
+    ph.forEach(([u, v, p, name, an]) => { const c = P(u, v, HA + 0.2); add(`<circle cx="${c[0]}" cy="${c[1]}" r="13" fill="#FFFFFF" stroke="${C.mini}" stroke-width="2.4"/><circle cx="${c[0]}" cy="${c[1]}" r="8.6" fill="none" stroke="${C.mini}" stroke-width="1"/>` + T(c[0], c[1] + 4.2, p, { size: 10.5, w: 700, fill: C.mini, anchor: "middle", halo: false, cls: "d" }) + T(c[0] + (an === "end" ? -19 : 19), c[1] + 4.5, name, { size: 11.5, w: 700, fill: C.mini, anchor: an, ls: 0.8 })); });
+  }
+  { const c = P(0, 35.5, 38.6); Lb(c[0] + 56, c[1] - 6, "5 KEYS → BOSS", { size: 13, w: 700, fill: TEAL, ls: 1 }); Lb(c[0] + 56, c[1] + 10, "SEALED WAFER GATE", { size: 11, w: 600, fill: MUTED, ls: 1 }); }
+  { const c = P(0, -6, 20.5); Lb(c[0] - 6, c[1] - 12, "TIER 3", { size: 13, w: 700, fill: "#FFF4E0", anchor: "middle", ls: 1.6, halo: false, cls: "d" }); Lb(c[0] - 6, c[1] + 4, "CHERRY SUMMIT", { size: 10.5, w: 600, fill: "#FFF4E0", anchor: "middle", ls: 1.2, halo: false }); Lb(c[0] - 6, c[1] + 19, "Y +28 m", { size: 10.5, w: 600, fill: "#F7C9D9", anchor: "middle", ls: 1, halo: false }); }
+  { const c = P(-1, -10, 5.2); Lb(c[0], c[1] - 10, "TIER 2", { size: 13, w: 700, fill: "#FFF4E0", anchor: "middle", ls: 1.6, halo: false, cls: "d" }); Lb(c[0], c[1] + 6, "FROSTING TERRACE", { size: 10.5, w: 600, fill: "#FFF4E0", anchor: "middle", ls: 1.2, halo: false }); Lb(c[0], c[1] + 21, "Y +12 m", { size: 10.5, w: 600, fill: "#F7C9D9", anchor: "middle", ls: 1, halo: false }); }
+  { const c = P(7.4, -17.6, -2.5); Lb(c[0] + 6, c[1] + 22, "TIER 1 · WAFER COURTYARD", { size: 13, w: 700, ls: 1.2, cls: "d" }); Lb(c[0] + 6, c[1] + 39, "Y 0 m · HUB 3.0 MIN", { size: 11.5, w: 600, fill: MUTED, ls: 1 }); }
+  { const a = P(-9.4, -11.4, 6.2); add(`<g transform="translate(${a[0] - 11},${a[1]}) rotate(-90)">${T(0, 0, "2 KEYS → TIER 2", { size: 12.5, w: 700, fill: TEAL, anchor: "middle", ls: 0.8 })}</g>`); }
+  { const a = P(-7.6, -3.6, 20), b = [a[0] - 64, a[1] + 6]; add(leader(a, b)); Lb(b[0] - 6, b[1] + 5, "4 KEYS → TIER 3", { size: 13, w: 700, fill: TEAL, anchor: "end", ls: 1 }); }
+  { const c = P(6.9, -2.2, 29); Lb(c[0] + 14, c[1] - 6, "ROOFTOP SECRET", { size: 11, w: 700, fill: "#A9721A", ls: 1 }); Lb(c[0] + 14, c[1] + 9, "4-KEY ELEVATOR", { size: 11, w: 700, fill: TEAL, ls: 1 }); }
+  { const c = P(0, -39, -2.5); Lb(c[0], c[1] + 34, "SPAWN PORTAL · ENTRY BRIDGE", { size: 12, w: 700, fill: "#6A6475", ls: 1.2, anchor: "middle" }); }
+  { const c = P(-6.2, -12.2, 0); Lb(c[0] + 8, c[1] + 22, "BOUNCE PAD + DRAWBRIDGE", { size: 10, w: 600, fill: MUTED, ls: 0.6, anchor: "middle" }); }
+  { const c = P(-12.8, 6, 0.5); Lb(c[0] - 40, c[1] - 10, "5 TOWN NPCs · LOOPING PATHS", { size: 10.5, w: 700, fill: "#7A5A8C", anchor: "middle", ls: 0.8 }); }
+  Lb(1390, 1000, "LOADED: HUB + 1 ACTIVE SUB-BEAT PAIR (S2 A+B)", { size: 12, w: 700, fill: "#3F86C2", anchor: "end", ls: 1.2 });
+  { const c = P(...along(d1, 28, -13), 5); Lb(c[0], c[1] - 10, "frosting slide", { size: 11.5, w: 700, fill: PINK, anchor: "middle" }); }
+  { const c = P(...along(d2, 44, 4.6), 1.6); Lb(c[0] + 18, c[1] - 2, "gumdrop trampoline", { size: 11.5, w: 700, fill: PINK }); }
+  { const a = P(M3[0] + 2, M3[1] - 1.2, 35.2), b = P(...along(d3, 9.6, -2.8), 12.6), m = [a[0] * 0.6 + b[0] * 0.4, a[1] * 0.6 + b[1] * 0.4], an = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI; add(`<g transform="translate(${m[0]},${m[1]}) rotate(${an.toFixed(1)})">${T(0, -9, "candy-cane zipline", { size: 11.5, w: 700, fill: PINK, anchor: "middle" })}</g>`); }
+  { const kp = add2(Q0, r4, 15.5), t2 = along(d4, 10, -3.2), c = P((kp[0] + t2[0]) / 2, (kp[1] + t2[1]) / 2, 12); Lb(c[0] + 4, c[1] + 22, "chocolate-bar bridge", { size: 11.5, w: 700, fill: PINK }); }
+  add(badge(40, 950, 1, "CARAMEL RIVERBANK", "4.0 MIN", "Tier 1 · rafts, floodgate, rock-candy grotto"));
+  add(badge(960, 950, 2, "MARSHMALLOW MEADOW", "4.0 MIN", "Tier 1 · bounce pads, lantern islands, spire"));
+  add(badge(40, 280, 3, "CUPCAKE CLIFFS", "4.5 MIN", "Tier 2 · cave, switchbacks, updraft summit"));
+  add(badge(1060, 430, 4, "CRUMBLY BISCUIT RUINS", "4.5 MIN", "Tier 2 · courtyard seals, collapse run"));
+  add(badge(1010, 214, 5, "CANDY CANE SKY-BRIDGE", "3.5 MIN", "Tier 3 · patrol, crosswind, mini-guardian"));
+  add(badge(1010, 300, "★", "BOSS ARENA", "3.5 MIN", "3 phases on the floating deck"));
+
+  // ================= SHEET FRAME (6% safe margin: content inside x 115..1805, y 65..1015) =================
+  const L0 = 115, R0 = 1805, T0 = 65;
+  put(T(L0, T0 + 34, "SUPER KOY ADVENTURE", { size: 34, w: 700, ls: 3, cls: "d", halo: false }));
+  put(T(L0, T0 + 62, "STAGE 3: DESSERT TOWN — 5-SPOKE / 3-TIER FLOW MAP (27.0 MIN MAIN PATH / 37.5 MIN FULL)", { size: 14.5, w: 600, fill: MUTED, ls: 1.8, halo: false }));
+  ["#CDE9F7", "#CFF1E2", "#F9CADB", "#FFD8B0", "#F49A93", "#5E4F96"].forEach((c, i) => put(`<rect x="${R0 - 292 + i * 50}" y="${T0 + 22}" width="42" height="28" rx="7" fill="${c}"/>`));
+  put(T(R0, T0 + 12, "LIGHTING · PASTEL DAY → CANDY TWILIGHT", { size: 11, w: 600, fill: MUTED, ls: 1.6, anchor: "end", halo: false }));
+  put(`<line x1="${L0}" y1="${T0 + 82}" x2="${R0}" y2="${T0 + 82}" stroke="${RULE}" stroke-width="1.5"/>`);
+  put(T(L0, T0 + 104, "3/4 ELEVATED CUTAWAY · HEIGHTS IN METRES · NORTH UP · BEATS: A TEACH → B TWIST → C TEST", { size: 11, w: 600, fill: MUTED, ls: 1.4, halo: false }));
+  const RL = 1306, RW = R0 - RL;
+  put(`<line x1="${RL - 30}" y1="${T0 + 96}" x2="${RL - 30}" y2="852" stroke="${RULE}" stroke-width="1.2"/>`);
+  put(`<line x1="${L0}" y1="866" x2="${R0}" y2="866" stroke="${RULE}" stroke-width="1.5"/>`);
+  put(`<g id="mapfit">${map.join("")}</g>`);
+
+  // ---------- right info rail: 5 modules ----------
+  const mt = (y, s) => put(T(RL, y, s, { size: 13, w: 700, ls: 2, cls: "d", halo: false }) + `<line x1="${RL}" y1="${y + 8}" x2="${R0}" y2="${y + 8}" stroke="${RULE}" stroke-width="1.2"/>`);
+  {
+    mt(182, "VERTICAL ELEVATION");
+    const base = 290, m = 3.2;
+    put(`<rect x="${RL}" y="${base}" width="300" height="10" fill="${C.wafer}"/><rect x="${RL}" y="${base}" width="300" height="4" fill="${C.frost}"/>`);
+    put(`<rect x="${RL}" y="${base - 12 * m}" width="210" height="${12 * m}" fill="${C.choc}"/><rect x="${RL}" y="${base - 12 * m}" width="210" height="5" fill="#FFF4E0"/>`);
+    put(`<rect x="${RL}" y="${base - 28 * m}" width="120" height="${16 * m}" fill="#5E3626"/><rect x="${RL}" y="${base - 28 * m}" width="120" height="5" fill="#FFF4E0"/>`);
+    put(T(RL + 10, base - 28 * m + 26, "TIER 3", { size: 11.5, w: 700, fill: "#FFF4E0", ls: 1.2, halo: false, cls: "d" }) + T(RL + 10, base - 12 * m + 26, "TIER 2", { size: 11.5, w: 700, fill: "#FFF4E0", ls: 1.2, halo: false, cls: "d" }));
+    const row = (y, a, b) => put(T(RL + 318, y, a, { size: 12, w: 700, halo: false, ls: 0.4 }) + T(R0, y, b, { size: 12, w: 600, fill: MUTED, anchor: "end", halo: false }));
+    row(base - 28 * m + 14, "TIER 3 · 1 spoke", "Y +28 m");
+    row(base - 12 * m + 14, "TIER 2 · 2 spokes", "Y +12 m");
+    row(base + 9, "TIER 1 · 2 spokes", "Y 0 m");
+    put(T(R0, 182, "CHOICE PACING 2 → 2 → 1", { size: 11, w: 700, fill: MUTED, anchor: "end", ls: 1, halo: false }));
+  }
+  {
+    mt(330, "PLAYTIME BREAKDOWN");
+    const zones = [["HUB", 3.0, "#CDE9F7"], ["S1", 4.0, "#B9E3F2"], ["S2", 4.0, "#D7F0E4"], ["S3", 4.5, "#FFD9B5"], ["S4", 4.5, "#F7B9A6"], ["S5", 3.5, "#B9A4D8"], ["BOSS", 3.5, "#6E5CA6"]];
+    const ppm = RW / 37.5;
+    const bar = (y, h, full) => { let x = RL; zones.forEach(([n, mn, c], i) => { const w = (mn + (full ? 1.5 : 0)) * ppm; put(`<rect x="${x.toFixed(1)}" y="${y}" width="${(w - 2).toFixed(1)}" height="${h}" fill="${c}"/>`);
+      if (full) put(`<rect x="${(x + mn * ppm).toFixed(1)}" y="${y}" width="${(1.5 * ppm - 2).toFixed(1)}" height="${h}" fill="#FFFFFF" opacity="0.6"/>`);
+      else put(T(x + 5, y + 13, n, { size: 10, w: 700, fill: i === 6 ? "#FFFFFF" : INK, halo: false, ls: 0.4 }) + T(x + 5, y + 26, mn.toFixed(1), { size: 10.5, w: 600, fill: i === 6 ? "#FFFFFF" : INK, halo: false }));
+      x += w; }); };
+    bar(350, 32, false);
+    put(T(RL + 27 * ppm + 8, 368, "27.0 MIN", { size: 15, w: 700, cls: "d", halo: false }) + T(RL + 27 * ppm + 8, 381, "MAIN PATH", { size: 9.5, w: 700, fill: MUTED, ls: 1, halo: false }));
+    bar(392, 12, true);
+    put(T(RL, 422, "+1.5 MIN OPTIONAL PER ZONE → 37.5 MIN FULL · 25.1 MIN CLEAN-CLEAR FLOOR", { size: 10, w: 600, fill: MUTED, ls: 0.3, halo: false }));
+  }
+  {
+    mt(452, "KEY GATE PROGRESSION");
+    [[2, "Bounce Pad + Drawbridge", "TIER 2"], [4, "Rising Wafer Elevator", "TIER 3"], [5, "Sealed Wafer Gate", "BOSS ARENA"]].forEach(([n, txt, to], i) => {
+      const y = 484 + i * 30;
+      for (let k = 0; k < n; k++) put(star(RL + 8 + k * 16, y - 4, 7, "#F6C445", "#B9801C"));
+      put(T(RL + 92, y + 1, `${n} KEYS`, { size: 12.5, w: 700, halo: false, cls: "d", ls: 0.8 }) + T(RL + 152, y + 1, txt, { size: 12, halo: false, ls: 0.1 }));
+      put(`<rect x="${R0 - 92}" y="${y - 13}" width="92" height="20" rx="10" fill="none" stroke="${CYAN}" stroke-width="1.5"/>` + T(R0 - 46, y + 1, to, { size: 10, w: 700, fill: TEAL, anchor: "middle", halo: false, ls: 0.8 }));
+    });
+  }
+  {
+    mt(596, "MAP LEGEND");
+    const sw = {
+      main: `<line x1="0" y1="0" x2="32" y2="0" stroke="${GOLD}" stroke-width="3.6" marker-end="url(#mg)"/>`,
+      short: `<line x1="0" y1="0" x2="32" y2="0" stroke="#FFFFFF" stroke-width="7"/><line x1="0" y1="0" x2="32" y2="0" stroke="${PINK}" stroke-width="3.2" stroke-dasharray="8 5" marker-end="url(#mp)"/>`,
+      lock: `<line x1="16" y1="9" x2="16" y2="-9" stroke="${CYAN}" stroke-width="3.6" marker-start="url(#mc)" marker-end="url(#mc)"/>`,
+      key: star(16, -1, 8, "#F6C445", "#B9801C"),
+      portal: `<rect x="5" y="-11" width="22" height="20" rx="2" fill="${C.stone}"/><rect x="10" y="-6" width="12" height="15" fill="#C9B6F0"/><rect x="4" y="-14" width="24" height="5" rx="2.5" fill="#F7B3CB"/>`,
+      cp: `<g transform="translate(16,11) scale(0.85)">${cp(0, 0, "")}</g>`,
+      obj: `${valve(9, 0, 6)}${poly([[25, -6], [33, 0], [25, 6], [17, 0]], C.seal)}`,
+      enemy: `<g transform="translate(7,8) scale(0.8)">${slime(0, 0)}</g><g transform="translate(25,10) scale(0.62)">${miniGuardian(0, 0)}</g>`,
+      seam: `<path d="M8,8 L8,-3 Q16,-13 24,-3 L24,8 Z" fill="#4A3B5C"/>`,
+      shard: shard(16, 6, ""),
+      drop: `<ellipse cx="9" cy="0" rx="6" ry="6" fill="${C.drop}" stroke="#D9A43A" stroke-width="1.2"/><ellipse cx="23" cy="0" rx="3" ry="6" fill="${C.drop}" stroke="#D9A43A" stroke-width="1.2"/>`,
+      npc: npc(16, 9, "#B9783F", "#C98A4E"),
+    };
+    const rows = [["main", "Main path"], ["short", "1-way shortcut"], ["lock", "Key lock"], ["key", "Sugar Key ×5"], ["portal", "Stage entry / boss gate"], ["cp", "Checkpoint candle ×10"],
+      ["obj", "Switch / valve / lantern"], ["enemy", "Enemy / mini-guardian"], ["seam", "90° culling seam"], ["shard", "Hidden Cherry Shard ×5"], ["drop", "Sugar Drop ×60"], ["npc", "Town NPC (dot eyes)"]];
+    rows.forEach(([key, label], i) => { const col = i < 6 ? 0 : 1, row = i % 6, x = RL + col * 250, y = 628 + row * 29;
+      put(`<g transform="translate(${x},${y})">${sw[key]}</g>` + T(x + 44, y + 4.5, label, { size: 12, halo: false, ls: 0.1 })); });
+  }
+  {
+    mt(806, "WEBGL PERFORMANCE");
+    ["Sub-culling: hub + 1 active sub-beat", "Linear pastel fog clip", "Thin-instanced props + 60 drops", "NPCs ≤ 750 tris + dot eyes"].forEach((s, i) => { const x = RL + (i % 2) * 250, y = 832 + Math.floor(i / 2) * 18; put(`<rect x="${x}" y="${y - 8}" width="8" height="8" fill="${[CULL, "#F2BBD1", GOLD, "#A6E3CC"][i]}"/>` + T(x + 16, y, s, { size: 11.5, halo: false, ls: 0.1 })); });
+  }
+
+  // ---------- footer: 7 pacing blocks over a pastel-day -> peach-sunset -> neon-twilight ribbon ----------
+  {
+    put(T(L0, 892, "STAGE PACING", { size: 12, w: 700, ls: 2, cls: "d", halo: false }));
+    put(T(L0 + 260, 892, "BRIGHT PASTEL SKY", { size: 11, w: 600, fill: MUTED, ls: 1.4, halo: false }) + T((L0 + R0) / 2, 892, "WARM PEACH SUNSET", { size: 11, w: 600, fill: MUTED, ls: 1.4, anchor: "middle", halo: false }) + T(R0, 892, "NEON CANDY TWILIGHT", { size: 11, w: 600, fill: MUTED, ls: 1.4, anchor: "end", halo: false }));
+    put(`<rect x="${L0}" y="906" width="${R0 - L0}" height="96" rx="16" fill="url(#ribbon)"/>`);
+    const cards = [["H", "HUB", "3.0 MIN"], ["1", "RIVERBANK", "4.0 MIN"], ["2", "MEADOW", "4.0 MIN"], ["3", "CLIFFS", "4.5 MIN"], ["4", "RUINS", "4.5 MIN"], ["5", "SKY-BRIDGE", "3.5 MIN"], ["★", "BOSS", "3.5 MIN"]];
+    const gap = 26, w = (R0 - L0 - 24 - gap * 6) / 7;
+    cards.forEach(([n, name, mins], i) => {
+      const x = L0 + 12 + i * (w + gap);
+      put(`<rect x="${x.toFixed(1)}" y="920" width="${w.toFixed(1)}" height="68" rx="10" fill="#FFFFFF" fill-opacity="0.9"/>`);
+      put(`<circle cx="${(x + 28).toFixed(1)}" cy="954" r="14" fill="${INK}"/><text x="${(x + 28).toFixed(1)}" y="959" font-size="14" font-weight="700" fill="${BOARD}" text-anchor="middle" class="d">${n}</text>`);
+      put(T(x + 52, 950, name, { size: 15, w: 700, ls: 1.2, halo: false, cls: "d" }) + T(x + 52, 970, mins, { size: 12, w: 600, fill: MUTED, ls: 1, halo: false }));
+      if (i < cards.length - 1) put(`<path d="M${(x + w + 8).toFixed(1)},948 l8,6 l-8,6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>`);
+    });
+  }
+
+  const svg = document.getElementById("sheet");
+  svg.innerHTML = sheet.join("");
+  // fit the cutaway map into its 66% area (x 115..1246, y 182..852), keeping proportions
+  const g = document.getElementById("mapfit"), bb = g.getBBox();
+  const X0 = 115, X1 = 1246, Y0 = 182, Y1 = 852, k = Math.min((X1 - X0) / bb.width, (Y1 - Y0) / bb.height);
+  const tx = X0 + ((X1 - X0) - bb.width * k) / 2 - bb.x * k, ty = Y0 + ((Y1 - Y0) - bb.height * k) / 2 - bb.y * k;
+  g.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${k.toFixed(4)})`);
+})();
+</script>
