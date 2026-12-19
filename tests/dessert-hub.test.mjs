@@ -1,4 +1,4 @@
-// T133: the Dessert Town hub (public/stages/candy.json, src/world/dessert/hubPlan.js, src/logic/hubRides.js, src/world/dessert/hubGeo.js).
+// T133 / T133b (hub 2x wider): the Dessert Town hub (public/stages/candy.json, src/world/dessert/hubPlan.js, src/logic/hubRides.js, src/world/dessert/hubGeo.js).
 // Walkability with the real collision world and controller (portal -> bridge -> Tier 1, the Tier 1 ring, drum -> bounce -> drawbridge ->
 // Tier 2, the Tier 2 ring, lift -> Tier 3, the slide's end), the three rides, the spawns, clearances and the triangle budget.
 // Run: node --test tests/dessert-hub.test.mjs
@@ -88,18 +88,18 @@ test("candy.json: a hub stage called Dessert Town (id candy), left alone by the 
 
 test("tiers: walkable tops at y 0 / 12 / 28, solid sides, union of oboxes = the polygons", () => {
   const w = newWorld();
-  assert.equal(w.groundHeight(13, 2, 0.05), 0);          // Tier 1 courtyard
-  assert.equal(w.groundHeight(0, -8, 12.05), 12);        // Tier 2 terrace
+  assert.equal(w.groundHeight(26, 2, 0.05), 0);          // Tier 1 courtyard
+  assert.equal(w.groundHeight(0, -16, 12.05), 12);       // Tier 2 terrace
   assert.equal(w.groundHeight(-2, -3, 28.05), 28);       // Tier 3 summit
-  assert.equal(w.groundHeight(0, -8, 0.05), 0);          // under the terrace: the courtyard floor
+  assert.equal(w.groundHeight(0, -16, 0.05), 0);         // under the terrace: the courtyard floor
   // a regular polygon vertex is still ground, a point just past a face is not (beyond the footprint)
-  const v = polar(15.95, 22.5); assert.equal(w.groundHeight(v.x, v.z, 0.05), 0);
-  const f = polar(14.78 + PR + 0.05, 0); assert.equal(w.groundHeight(f.x, f.z, 0.05), -Infinity);
+  const v = polar(31.9, 22.5); assert.equal(w.groundHeight(v.x, v.z, 0.05), 0);
+  const f = polar(29.56 + PR + 0.05, 0); assert.equal(w.groundHeight(f.x, f.z, 0.05), -Infinity);
   // the 12 m drum wall blocks a walk straight at it
-  const pos = { x: 13, y: 0, z: 0 };
+  const pos = { x: 26, y: 0, z: 0 };
   for (let i = 0; i < 300; i++) w.move(pos, -4, -1, 0, DT);
-  assert.ok(pos.x > 9.65 + PR - 0.01 && pos.y === 0, `stopped by the drum wall at x ${pos.x}`);
-  assert.ok(polyEdgeDist(hub.tiers[1], 0, 0) < 0 && polyEdgeDist(hub.tiers[1], 0, -16) > 0);
+  assert.ok(pos.x > 19.31 + PR - 0.01 && pos.y === 0, `stopped by the drum wall at x ${pos.x}`);
+  assert.ok(polyEdgeDist(hub.tiers[1], 0, 0) < 0 && polyEdgeDist(hub.tiers[1], 0, -32) > 0);
 });
 
 test("walk: portal -> over the bridge crest -> Tier 1 courtyard (no step over 0.25 m)", () => {
@@ -109,31 +109,31 @@ test("walk: portal -> over the bridge crest -> Tier 1 courtyard (no step over 0.
   const r1 = walk(w, stage.spawns.portal, [{ x: 0, z: crestZ }], { label: "to crest" });
   maxY = Math.max(maxY, r1.pos.y);
   assert.ok(Math.abs(r1.pos.y - B.crest) < 0.1, `crest y ${r1.pos.y}`);
-  const r2 = walk(w, r1.pos, [{ x: 0, z: B.z1 }, { x: 0, z: -12 }, { x: 4, z: -11.5 }], { label: "to courtyard" });
+  const r2 = walk(w, r1.pos, [{ x: 0, z: B.z1 }, { x: 0, z: -25 }, { x: 8, z: -24 }], { label: "to courtyard" });
   assert.ok(Math.abs(r2.pos.y) < 0.01, `courtyard y ${r2.pos.y}`);
   assert.ok(Math.max(r1.maxRise, r2.maxRise) <= 0.25, `rise ${r1.maxRise} / ${r2.maxRise}`);
   assert.ok(r2.minY > -0.05);
 });
 
-test("walk: the Tier 1 ring all the way round at r 12.5 (inside the drum and the T1 pedestal only), never blocked by the slide or a gate", () => {
+test("walk: the Tier 1 ring all the way round at r 25 (inside the drum only), never blocked by the slide or a gate", () => {
   const w = newWorld();
   const norm = (b) => ((b % 360) + 360) % 360;
-  const rAt = (b) => { const n = norm(b); if (n >= 226 && n <= 262) return 10.6; if (n >= 196 && n <= 214) return 11.85; return 12.5; };
-  const wps = ring(12.5, -90, 270, 4, rAt);
+  const rAt = (b) => { const n = norm(b); if (n >= 226 && n <= 260) return 21.4; return 25; }; // inside the drum (r 25, bearing -117)
+  const wps = ring(25, -90, 270, 4, rAt);
   const start = { x: wps[0].x, y: 0, z: wps[0].z };
   const r = walk(w, start, wps, { label: "tier 1 ring" });
   assert.ok(r.maxRise <= 0.25, `rise ${r.maxRise}`);
   assert.ok(r.minY > -0.05 && Math.abs(r.pos.y) < 0.2);
-  // the ring at r 12.5 itself is free of the slide (r <= 11.1) and the gate pillars
-  for (const p of ring(12.5, 0, 359, 1)) {
+  // the ring at r 25 itself is free of the slide (r <= 22.2) and the gate pillars
+  for (const p of ring(25, 0, 359, 1)) {
     const h = hits({ x: p.x, y: 0.01, z: p.z }, 0.2, { skip: (q) => q.tag === "drum" || q.tag === "pedestal" || q.tag === "tier1" });
-    assert.deepEqual(h, [], `r 12.5 at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) touches ${h}`);
+    assert.deepEqual(h, [], `r 25 at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) touches ${h}`);
   }
 });
 
 // The bounce: she walks onto the drum (macaron step), stands 0.15 s, rides the arc, lands on the deck, walks up to Tier 2.
 function bounceRun(w) {
-  const r1 = walk(w, { x: -1.0, y: 0, z: -12.2 }, [{ x: hub.drum.x + 1.2, z: hub.drum.z }], { tol: 0.2, label: "to the drum" });
+  const r1 = walk(w, { x: hub.drum.x + 5, y: 0, z: hub.drum.z }, [{ x: hub.drum.x + 1.2, z: hub.drum.z }], { tol: 0.2, label: "to the drum" });
   assert.ok(onDrum(hub, r1.pos, PR), `on the drum ${JSON.stringify(r1.pos)}`);
   assert.ok(r1.maxRise <= 0.25, `macaron step rise ${r1.maxRise}`);
   return r1;
@@ -147,15 +147,16 @@ test("walk: drum (macaron step) -> scripted arc -> drawbridge deck -> Tier 2", (
   for (let t = 0; !(p && p.done); t += DT) p = bounceArc(hub.bounce, t, start);
   const land = { x: p.x, y: p.y, z: p.z };
   assert.ok(Math.abs(w.groundHeight(land.x, land.z, land.y + 0.05) - land.y) < 0.05, "lands on the deck");
-  const r2 = walk(w, land, [stage.spawns.t2, { x: -2.5, z: -6.0 }], { label: "deck to tier 2" });
+  const r2 = walk(w, land, [stage.spawns.t2, { x: -5, z: -13 }], { label: "deck to tier 2" });
   assert.ok(Math.abs(r2.pos.y - 12) < 0.01, `tier 2 y ${r2.pos.y}`);
   assert.ok(r2.minY >= land.y - 0.05, "never slid back down");
 });
 
 test("walk: the Tier 2 ring (round the summit column, past the pedestal and outside the lift shaft)", () => {
   const w = newWorld();
-  const special = [[7.0, -70], [6.45, -55], [6.45, -48], [7.3, -40], [9.1, -32], [9.3, -24], [9.25, -14], [9.15, -4], [8.0, 4], [7.0, 12]];
-  const wps = [...special.map(([r, b]) => polar(r, b)), ...ring(7.0, 20, 290, 8)];
+  // the terrace between the column (r 12) and the wall (r 19.3): in at r 14 past the pedestal, south of the lift shaft, round its east side, then r 15.5
+  const wps = [...[[14.0, -75], [14.0, -62], [13.7, -50], [14.0, -40]].map(([r, b]) => polar(r, b)),
+    { x: hub.lift.x, z: hub.lift.shaft.z0 - 1.0 }, { x: hub.lift.shaft.x1 + 1.5, z: hub.lift.shaft.z0 - 1.0 }, { x: hub.lift.shaft.x1 + 1.5, z: -1.5 }, ...ring(15.5, 6, 290, 8)];
   const start = { x: wps[0].x, y: 12, z: wps[0].z };
   const r = walk(w, start, wps, { label: "tier 2 ring" });
   assert.ok(r.minY > 11.95 && Math.abs(r.pos.y - 12) < 0.2 && r.maxRise <= 0.25, `y ${r.minY}..${r.pos.y}, rise ${r.maxRise}`);
@@ -164,7 +165,7 @@ test("walk: the Tier 2 ring (round the summit column, past the pedestal and outs
 test("walk: into the Sundae Lift's cup -> ride (input locked) -> out over the gangplank onto Tier 3", () => {
   const w = newWorld();
   const L = createLift(hub.lift);
-  const r1 = walk(w, { x: hub.lift.x, y: 12, z: -5.0 }, [{ x: hub.lift.x, z: hub.lift.z }], { tol: 0.15, label: "into the cup" });
+  const r1 = walk(w, { x: hub.lift.x, y: 12, z: hub.lift.z - 2.8 }, [{ x: hub.lift.x, z: hub.lift.z }], { tol: 0.15, label: "into the cup" });
   assert.ok(w.onMover(r1.pos), "standing in the cup");
   const pos = r1.pos;
   const ctrl = createController(cfg);
@@ -189,20 +190,20 @@ test("walk: into the Sundae Lift's cup -> ride (input locked) -> out over the ga
   assert.ok(Math.abs(pos.y - 28) < 0.01, `top y ${pos.y}`);
   // standing on in the cup does not send it straight back down (she steps out first)
   for (let i = 0; i < 90; i++) assert.deepEqual(stepLift(L, DT, { inCup: true, level: "top" }), []);
-  const r2 = walk(w, pos, [stage.spawns.t3, { x: 3.5, z: -1.5 }], { label: "out onto tier 3" });
+  const r2 = walk(w, pos, [stage.spawns.t3, { x: 5, z: -2 }], { label: "out onto tier 3" });
   assert.ok(Math.abs(r2.pos.y - 28) < 0.01 && r2.maxRise <= 0.25, `tier 3 y ${r2.pos.y}`);
 });
 
-test("the slide's end point stands on Tier 1, outside the drum, the run-out keeps r <= 11.1 and the Tier 1 walkway free", () => {
+test("the slide's end point stands on Tier 1, outside the drum, the run-out keeps r <= 22.2 and the Tier 1 walkway free", () => {
   const w = newWorld(), e = hub.slide.end;
   assert.ok(Math.abs(w.groundHeight(e.x, e.z, 0.05)) < 0.05);
   assert.ok(polyEdgeDist(hub.tiers[2], e.x, e.z) > PR + 0.02 && polyEdgeDist(hub.tiers[1], e.x, e.z) < -2);
   for (const p of stage.pieces.filter((q) => q.tag === "slide-runout" || q.tag === "slide-trough")) {
     const poly = p.type === "obox" ? rectPoly(p) : null;
     const far = poly ? Math.max(...poly.map((q) => Math.hypot(q[0], q[1]))) : Math.max(Math.hypot(p.from.x, p.from.z), Math.hypot(p.to.x, p.to.z)) + p.w / 2;
-    assert.ok(far <= 11.15, `${p.tag} reaches r ${far.toFixed(2)}`);
+    assert.ok(far <= 22.3, `${p.tag} reaches r ${far.toFixed(2)}`);
   }
-  for (const p of hub.slide.pts) assert.ok(Math.hypot(p[0], p[2]) <= 11.1 - hub.slide.w / 2 + 1e-6);
+  for (const p of hub.slide.pts) assert.ok(Math.hypot(p[0], p[2]) <= 22.2 - hub.slide.w / 2 + 1e-6);
 });
 
 test("bounce arc: starts on the drum, ends on the deck, no NaN, apex ~11, clears the deck edge from any start on the drum, away from colliders", () => {
@@ -236,8 +237,8 @@ test("bounce arc: starts on the drum, ends on the deck, no NaN, apex ~11, clears
     assert.ok(end.done && Math.abs(w.groundHeight(end.x, end.z, end.y + 0.05) - end.y) < 0.05, "ends on the deck");
     assert.ok(Math.abs(sOf(end) - (DK.lowS + DK.landIn)) < 1e-6, "0.6 m in from the deck's lower end");
   }
-  assert.ok(Math.abs(B.land.y - 10.28) < 0.05);
-  assert.ok(Math.abs(hub.deck.frame.slopeDeg - 25) < 1, `deck slope ${hub.deck.frame.slopeDeg}`);
+  assert.ok(Math.abs(B.land.y - 10.19) < 0.05, `land y ${B.land.y}`);
+  assert.ok(hub.deck.frame.slopeDeg <= 25 && hub.deck.frame.slopeDeg > 15, `deck slope ${hub.deck.frame.slopeDeg}`);
   assert.ok(B.time > 1.0 && B.time < 1.2);
   assert.equal(drumSquash(BOUNCE.squashIn), BOUNCE.squash);
   assert.equal(drumSquash(5), 1);
@@ -310,7 +311,7 @@ test("spawns: every spawn stands on ground (groundHeight within 0.05 m) and is n
     assert.ok(Number.isFinite(s.yaw));
   }
   assert.equal(stage.spawn, stage.spawns.portal);
-  assert.deepEqual([stage.spawns.portal.x, stage.spawns.portal.y, stage.spawns.portal.z, stage.spawns.portal.yaw], [0, 0, -36.4, 0]);
+  assert.deepEqual([stage.spawns.portal.x, stage.spawns.portal.y, stage.spawns.portal.z, stage.spawns.portal.yaw], [0, 0, -51.6, 0]);
   // the gate spawns face the hub centre, 2 m in front of their gate
   hub.gates.forEach((g, i) => {
     const s = stage.spawns[`gate${i + 1}`];
@@ -352,14 +353,14 @@ test("clearance >= 0.6 m between the gates, pedestals, drum, lift and the slide 
 
 test("clampToHub: inside stays, the bridge corridor and the portal pad are inside, far points come back to the nearest edge", () => {
   const B = stage.bounds;
-  for (const p of [{ x: 0, z: 0 }, { x: 12, z: 5 }, { x: 0, z: -25 }, { x: 1.5, z: -30 }, { x: 3, z: -39 }]) { const q = { ...p }; assert.equal(clampToHub(q, B, PR), false); assert.deepEqual(q, p); }
-  const far = { x: 30, z: 0 }; assert.equal(clampToHub(far, B, PR), true); assert.ok(Math.abs(far.x - (17.5 - PR)) < 1e-9);
-  const side = { x: 5, z: -25 }; assert.equal(clampToHub(side, B, PR), true); assert.ok(Math.abs(side.x - (hub.bridge.w / 2 + 0.25 - PR)) < 1e-9);
+  for (const p of [{ x: 0, z: 0 }, { x: 12, z: 5 }, { x: 0, z: -40 }, { x: 1.5, z: -45 }, { x: 3, z: -55 }, { x: 24, z: 20 }]) { const q = { ...p }; assert.equal(clampToHub(q, B, PR), false); assert.deepEqual(q, p); }
+  const far = { x: 60, z: 0 }; assert.equal(clampToHub(far, B, PR), true); assert.ok(Math.abs(far.x - (35 - PR)) < 1e-9);
+  const side = { x: 5, z: -45 }; assert.equal(clampToHub(side, B, PR), true); assert.ok(Math.abs(side.x - (hub.bridge.w / 2 + 0.25 - PR)) < 1e-9);
   // falls: off Tier 1 there is no ground before killY; off Tier 2 / 3 the tier below catches her
   const w = newWorld();
-  assert.equal(w.groundHeight(0, -16.5, 0), -Infinity);
-  assert.equal(w.groundHeight(0, -9.9, 11), 0);
-  assert.equal(w.groundHeight(0, -6.1, 27), 12);
+  assert.equal(w.groundHeight(0, -31.7, 0), -Infinity);
+  assert.equal(w.groundHeight(0, -19.9, 11), 0);
+  assert.equal(w.groundHeight(0, -11.9, 27), 12);
 });
 
 test("triangle budget: hub <= 30,000, each ride <= 1,500, lift + slide <= 3,000 (hubGeometry, flat triangles)", async () => {

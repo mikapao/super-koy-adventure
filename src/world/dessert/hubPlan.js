@@ -22,35 +22,33 @@ export const GATE_SINK = 0.72; // the hub gates stand sunk into the floor: both 
 
 // Defaults (candy.json "hub" may override any top-level key with a whole object).
 export const HUB_DEFAULTS = {
-  tier1: { r: 16, n: 8, rot: 22.5, top: 0, bottom: -2.5 },
-  tier2: { r: 10, n: 12, rot: 15, top: 12, bottom: 0 },
-  tier3: { r: 6, n: 12, rot: 15, top: 28, bottom: 12 },
-  cherry: { x: 0, y: 28, z: 0.5, r: 1.4, h: 2.4 },
-  portal: { x: 0, z: -38.8, r: 4.4, top: 0, bottom: -2.5, archZ: -39.2, spawnZ: -36.4 },
-  bridge: { z0: -34.8, z1: -15.4, segs: 10, crest: 3.4, w: 4.4, guard: 0.3 },
-  stream: { y: -2.5, z0: -30.4, z1: -20.2, w: 26 },
-  arch: { z: -16.6, postX: 2.9 },
-  drum: { x: -6.2, z: -12.2, r: 2.0, top: 0.35, step: { bearing: 0, depth: 1.0, w: 1.6 } },
+  tier1: { r: 32, n: 8, rot: 22.5, top: 0, bottom: -2.5 },
+  tier2: { r: 20, n: 12, rot: 15, top: 12, bottom: 0 },
+  tier3: { r: 12, n: 12, rot: 15, top: 28, bottom: 12 },
+  cherry: { x: 0, y: 28, z: 1.0, r: 2.2, h: 3.4 },
+  portal: { x: 0, z: -54.0, r: 4.4, top: 0, bottom: -2.5, archZ: -54.4, spawnZ: -51.6 },
+  bridge: { z0: -50.0, z1: -30.6, segs: 10, crest: 3.4, w: 4.4, guard: 0.3 },
+  stream: { y: -2.5, z0: -45.6, z1: -35.4, w: 52 },
+  arch: { z: -31.8, postX: 2.9 },
+  drum: { x: -11.35, z: -22.28, r: 2.0, top: 0.35, step: { bearing: 0, depth: 1.0, w: 1.6 }},
   deck: { y0: 10, y1: 12, w: 2.8, lowS: -0.5, landIn: 0.6 },
   bounce: { apex: 11, back: 3.5, time: 1.1 },
-  lift: { x: 6.9, z: -2.2, w: 2.4, y0: 12, y1: 29, cupR: 0.95, floorStep: 0.12, wall: 0.15, openH: 2.6 },
-  slide: { b0: -60, b1: 210, r: 10.4, w: 1.3, y0: 12, y1: 0.3, runout: 16, startR: 9.0, time: 5 },
+  lift: { x: 13.72, z: -4.38, w: 2.4, y0: 12, y1: 29, cupR: 0.95, floorStep: 0.12, wall: 0.15, openH: 2.6 },
+  slide: { b0: -60, b1: 85, r: 20.8, w: 1.3, y0: 12, y1: 0.3, runout: 10, startR: 18.0, time: 5 },
   gates: [
-    { id: "S1", tier: 1, bearing: 191, r: 13.6 },
-    { id: "S2", tier: 1, bearing: -11, r: 13.6 },
-    { id: "S3", tier: 2, bearing: 149, r: 8.6 },
-    { id: "S4", tier: 2, bearing: 31, r: 8.6 },
-    { id: "S5", tier: 3, x: 0, z: 5.2, bearing: 90 },
+    { id: "S1", tier: 1, bearing: 191, r: 27.5 },
+    { id: "S2", tier: 1, bearing: -11, r: 27.5 },
+    { id: "S3", tier: 2, bearing: 149, r: 17.5 },
+    { id: "S4", tier: 2, bearing: 31, r: 17.5 },
+    { id: "S5", tier: 3, x: 0, z: 11.0, bearing: 90 },
   ],
-  // T133: the Tier 3 key gate moved from (1.8, 28, 4.6) (it touched the S5 gate) to (-3.2, 28, 2.6); the Tier 1 pedestal from (-12.8, 0, -5.8)
-  // to (-12.6, 0, -6.2) (0.6 m clear of the S1 gate's pillar)
   pedestals: [
-    { id: "T1", x: -12.6, y: 0, z: -6.2, r: 1.4, h: 1.6, label: "2" },
-    { id: "T2", x: 5.4, y: 12, z: -6.4, r: 1.1, h: 1.4, label: "4" },
-    { id: "T3", x: -3.2, y: 28, z: 2.6, r: 0.9, h: 1.2, label: "" },
+    { id: "T1", x: -25.2, y: 0, z: -12.4, r: 1.4, h: 1.6, label: "2" },
+    { id: "T2", x: 10.8, y: 12, z: -12.8, r: 1.1, h: 1.4, label: "4" },
+    { id: "T3", x: -6.4, y: 28, z: 5.2, r: 0.9, h: 1.2, label: "" },
   ],
   killY: -2,
-  clampR: 17.5,
+  clampR: 35,
 };
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
@@ -190,7 +188,9 @@ export function assembleHub(json) {
   const cup = L.cupR * 2;
   const bottomTop = L.y0 + L.floorStep, topTop = H.tier3.top;
   const mover = { from: { x: L.x, y: bottomTop, z: L.z }, to: { x: L.x, y: topTop, z: L.z }, w: cup, d: cup, h: 0.3, period: 10, pause: 1, tag: "lift-cabin" };
-  const plankX0 = 5.15, plankX1 = x0 + 0.26;
+  let plankX0 = x0; // the gangplank starts 0.3 m inside the Tier 3 column's edge (both of its sides) and ends at the shaft's west wall
+  while (plankX0 > 0 && (polyEdgeDist(H.tier3, plankX0, L.z - 0.6) > -0.3 || polyEdgeDist(H.tier3, plankX0, L.z + 0.6) > -0.3)) plankX0 -= 0.05;
+  const plankX1 = x0 + 0.26;
   obox((plankX0 + plankX1) / 2, L.z, topTop - 0.3, topTop, plankX1 - plankX0, 1.2, 0, "gangplank");
   const lift = {
     x: L.x, z: L.z, w: L.w, y0: L.y0, y1: L.y1, wallTop, cupR: L.cupR, bottomTop, topTop, openH: L.openH, wall: wt,
@@ -203,11 +203,11 @@ export function assembleHub(json) {
   const pts = [];
   const sp = polar(S.startR, S.b0);
   pts.push([sp.x, S.y0, sp.z]);
-  const nPts = Math.ceil((S.b1 + S.runout - S.b0) / 3);
+  const nPts = Math.ceil((S.b1 + S.runout - S.b0) / 2);
   for (let i = 0; i <= nPts; i++) { const b = S.b0 + ((S.b1 + S.runout - S.b0) * i) / nPts, p = polar(S.r, b); pts.push([p.x, slideY(S, b), p.z]); }
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
-  const troughFrom = 150, troughTo = 207, tStep = 6;
+  const troughTo = S.b1 - 3, troughFrom = S.b0 + ((S.y0 - 2.9) / (S.y0 - S.y1)) * (S.b1 - S.b0), tStep = 1.1 / S.r / DEG; // the chute is a low trough from where it is under 2.9 m high; ~1.1 m chords
   for (let b = troughFrom; b < troughTo - 1e-9; b += tStep) {
     const bb = Math.min(troughTo, b + tStep), m = (b + bb) / 2, c = polar(S.r - 0.05, m);
     const chord = 2 * (S.r + S.w / 2) * Math.sin(((bb - b) / 2) * DEG) + 0.08;
@@ -249,7 +249,7 @@ export function assembleHub(json) {
   gates.forEach((g, i) => { spawns[`gate${i + 1}`] = g.spawn; });
 
   const bounds = {
-    circles: [{ x: 0, z: 0, r: num(H.clampR, 17.5) }, { x: P.x, z: P.z, r: P.r + 0.2 }],
+    circles: [{ x: 0, z: 0, r: num(H.clampR, 35) }, { x: P.x, z: P.z, r: P.r + 0.2 }],
     rects: [{ x0: -(B.w / 2 + 0.25), x1: B.w / 2 + 0.25, z0: P.z, z1: -tier1In + 1 }],
   };
 

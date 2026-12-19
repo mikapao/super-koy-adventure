@@ -217,25 +217,26 @@ export function hubGeometry(hub) {
   const bands = [[T2.bottom, 3.8, C.cocoa], [3.8, 4.4, C.frost], [4.4, 8, C.cocoa], [8, 8.6, C.frost], [8.6, T2.top - 0.6, C.cocoa], [T2.top - 0.6, T2.top, C.frost]];
   for (const [y0, y1, col] of bands) prism(g, dodeca, y0, y1, null, col);
   prism(g, dodeca, T2.top, T2.top, C.frost, null);
-  dodeca.forEach((a, i) => { const b = dodeca[(i + 1) % dodeca.length], m = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]; drips(g, a, b, T2.top - 0.6, 3, 0.7, C.frost, m); });
-  { const r0 = regularPoly(8.0, 24, 0), r1 = regularPoly(8.3, 24, 0); for (let i = 0; i < 24; i++) { const j = (i + 1) % 24; quad(g, [r0[i][0], T2.top + 0.01, r0[i][1]], [r0[j][0], T2.top + 0.01, r0[j][1]], [r1[j][0], T2.top + 0.01, r1[j][1]], [r1[i][0], T2.top + 0.01, r1[i][1]], C.straw, UP); } }
+  dodeca.forEach((a, i) => { const b = dodeca[(i + 1) % dodeca.length], m = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]; drips(g, a, b, T2.top - 0.6, Math.round(1.5 * T2.r / 5), 0.7, C.frost, m); });
+  { const n = 32, r0 = regularPoly(T2.r * 0.8, n, 0), r1 = regularPoly(T2.r * 0.83, n, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, [r0[i][0], T2.top + 0.01, r0[i][1]], [r0[j][0], T2.top + 0.01, r0[j][1]], [r1[j][0], T2.top + 0.01, r1[j][1]], [r1[i][0], T2.top + 0.01, r1[i][1]], C.straw, UP); } }
 
   // Tier 3: the summit column (dark chocolate, a frosting cap with drips) and the cherry
   g.part = "tier3";
   const twelve = regularPoly(T3.r, T3.n, T3.rot);
   prism(g, twelve, T3.bottom, T3.top - 1.5, null, C.cocoaD);
   prism(g, twelve, T3.top - 1.5, T3.top, C.frost, C.frost);
-  twelve.forEach((a, i) => { const b = twelve[(i + 1) % twelve.length], m = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]; drips(g, a, b, T3.top - 1.5, 2, 0.8, C.frost, m); });
+  twelve.forEach((a, i) => { const b = twelve[(i + 1) % twelve.length], m = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]; drips(g, a, b, T3.top - 1.5, Math.round(T3.r / 3), 0.8, C.frost, m); });
   const ch = hub.cherry;
-  ball(g, ch.x, ch.y + 1.25, ch.z, ch.r, 10, C.cherry, { sy: 0.9 });
-  stick(g, [ch.x, ch.y + 2.4, ch.z], [ch.x + 0.5, ch.y + 3.6, ch.z + 0.3], 0.12, C.licorice);
-  ball(g, ch.x + 0.75, ch.y + 3.45, ch.z + 0.3, 0.3, 6, C.mint, { sy: 0.4 });
+  const cs = ch.r / 1.4; // the cherry landmark scales with its radius (1.4 m = the original size)
+  ball(g, ch.x, ch.y + 0.9 * ch.r, ch.z, ch.r, 12, C.cherry, { sy: 0.9 });
+  stick(g, [ch.x, ch.y + 1.72 * ch.r, ch.z], [ch.x + 0.5 * cs, ch.y + 2.57 * ch.r, ch.z + 0.3 * cs], 0.12 * cs, C.licorice);
+  ball(g, ch.x + 0.75 * cs, ch.y + 2.46 * ch.r, ch.z + 0.3 * cs, 0.3 * cs, 6, C.mint, { sy: 0.4 });
 
   // the ground round the hub (biscuit), the chocolate stream under the bridge
   g.part = "ground";
-  { const disc = regularPoly(70, 24, 0); fanTop(g, disc, hub.stream.y - 0.06, C.biscuit); }
-  { const S = hub.stream, x = S.w / 2; quad(g, [-x, S.y, S.z0], [x, S.y, S.z0], [x, S.y, S.z1], [-x, S.y, S.z1], C.cocoa, UP);
-    for (let i = 0; i < 5; i++) { const z = S.z0 + 1.5 + i * 1.8, x0 = -11 + i * 4.3; quad(g, [x0, S.y + 0.01, z], [x0 + 3, S.y + 0.01, z], [x0 + 3, S.y + 0.01, z + 0.25], [x0, S.y + 0.01, z + 0.25], C.choc, UP); } }
+  { const disc = regularPoly(130, 24, 0); fanTop(g, disc, hub.stream.y - 0.06, C.biscuit); }
+  { const S = hub.stream, x = S.w / 2, sx = S.w / 26; quad(g, [-x, S.y, S.z0], [x, S.y, S.z0], [x, S.y, S.z1], [-x, S.y, S.z1], C.cocoa, UP);
+    for (let i = 0; i < 5; i++) { const z = S.z0 + 1.5 + i * 1.8, x0 = (-11 + i * 4.3) * sx; quad(g, [x0, S.y + 0.01, z], [x0 + 3 * sx, S.y + 0.01, z], [x0 + 3 * sx, S.y + 0.01, z + 0.25], [x0, S.y + 0.01, z + 0.25], C.choc, UP); } }
 
   // the south portal: a stone pad and an ancient stone arch with pink icing
   g.part = "portal";
@@ -338,7 +339,7 @@ export function hubGeometry(hub) {
   g.part = "slide";
   const SL = hub.slide, sw = SL.w / 2;
   const chute = [];
-  for (let b = SL.b0; b <= SL.b1 + SL.runout + 1e-9; b += 6) chute.push(b);
+  for (let b = SL.b0; b <= SL.b1 + SL.runout + 1e-9; b += 3) chute.push(b);
   if (chute[chute.length - 1] < SL.b1 + SL.runout) chute.push(SL.b1 + SL.runout);
   for (let i = 0; i < chute.length - 1; i++) {
     const b0 = chute[i], b1 = chute[i + 1], y0 = SL.yAt(b0), y1 = SL.yAt(b1);
@@ -354,7 +355,7 @@ export function hubGeometry(hub) {
     const om = pin((b0 + b1) / 2, (y0 + y1) / 2, SL.r + sw);
     tri(g, lift(o0, 0.3), lift(o1, 0.3), lift(om, 0.48), C.frost, outN); // a frosting scallop on the outer lip
   }
-  for (let b = -45; b <= 150; b += 30) { const p = polar(SL.r, b), y = SL.yAt(b) - 0.15; caneStick(g, [p.x, 0, p.z], [p.x, y, p.z], 0.18, [C.stick, C.cherry], Math.max(0.8, y / 4)); }
+  for (let b = SL.b0 + 15; b <= SL.b1 - 5; b += 15) { const p = polar(SL.r, b), y = SL.yAt(b) - 0.15; caneStick(g, [p.x, 0, p.z], [p.x, y, p.z], 0.18, [C.stick, C.cherry], Math.max(0.8, y / 4)); }
   { const cp = SL.canopy, side = polar(1, SL.b0 + 90);
     const posts = [-1, 1].map((sd) => [cp.x + side.x * sd * 0.95, cp.z + side.z * sd * 0.95]);
     posts.forEach(([x, z]) => caneStick(g, [x, cp.y, z], [x, cp.y + 2.4, z], 0.14, [C.stick, C.cherry], 0.6));
