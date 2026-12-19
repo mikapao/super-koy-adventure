@@ -275,3 +275,4 @@
 | 2026-12-12 | T130 done + committed | - | - |
 | 2026-12-13 | T131 Coder (Opus) start | 8% | 70% |
 | 2026-12-13 | T132 Coder (Opus) start | - | - |
+| 2026-12-19 | Dessert Town env planning start | 16% | 34% |

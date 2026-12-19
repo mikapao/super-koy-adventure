@@ -4,7 +4,7 @@
 
 | | |
 | :--- | :--- |
-| Status | Draft v1 for owner review (2026-12-19). No code exists yet. |
+| Status | v1. Owner accepted D1 (JavaScript + JSDoc), D2 (TransformNode rig) and D4 (reuse the blob-shadow material) on 2026-12-19. Build is on hold until the Stage 3 environment exists. |
 | Reader | The 3D model-builder coding agent (Coder) and the Tester. |
 | Companion docs | `team/plans/dessert-town-flow-map.html` (hub tiers, landmarks), `team/plans/dessert-world-biome-list.html` (palettes, kit rules) |
 | Precedent in the repo | Snow Village NPCs: `src/world/village/npcGeo.js` (pure geometry), `src/world/village/npcs.js` (Babylon side), `src/logic/npcPatrol.js` (pure patrol) |
@@ -20,10 +20,10 @@ The task brief was written in generic TypeScript terms. This repository has fixe
 
 | # | Brief says | Repository fact | What to build |
 | :--- | :--- | :--- | :--- |
-| D1 **Decision** | TypeScript files (`npcPatrolCore.ts`), `vitest`/`jest` | Plain JavaScript ES modules with JSDoc, no TS toolchain. Tests are `node --test "tests/*.test.mjs"`. | Write `.js` files with JSDoc `@typedef`s that mirror the interfaces in this TDD one to one. The TS snippets here are the contract, and JSDoc is how it is written down. File map in §12.1. |
-| D2 **Decision** | `TransformNode` hierarchy, one merged mesh per rigid bone (~9 draw calls per NPC) | Village NPCs are one rigidly skinned mesh with 7 bones, so 1 draw call each (`npcs.js`). | Follow this TDD (TransformNode rig). It is easier to inspect and to animate procedurally, and 47 draw calls for 5 NPCs is affordable in the hub. The skinned path stays a fallback if the hub's draw-call budget gets tight (§12.3). |
+| D1 **Accepted 2026-12-19** | TypeScript files (`npcPatrolCore.ts`), `vitest`/`jest` | Plain JavaScript ES modules with JSDoc, no TS toolchain. Tests are `node --test "tests/*.test.mjs"`. | Write `.js` files with JSDoc `@typedef`s that mirror the interfaces in this TDD one to one. The TS snippets here are the contract, and JSDoc is how it is written down. File map in §12.1. |
+| D2 **Accepted 2026-12-19** | `TransformNode` hierarchy, one merged mesh per rigid bone (~9 draw calls per NPC) | Village NPCs are one rigidly skinned mesh with 7 bones, so 1 draw call each (`npcs.js`). | Follow this TDD (TransformNode rig). It is easier to inspect and to animate procedurally, and 47 draw calls for 5 NPCs is affordable in the hub. The skinned path stays a fallback if the hub's draw-call budget gets tight (§12.3). |
 | D3 rule | `StandardMaterial`, freeze it | Every new material gets the light plugin `seeThrough(mat)` from `src/world/pieces.js` **at creation**, and is compiled by `warmShaders()` before play. Materials are **never cloned** (T48/T49). | Create `matDessertNpc` once, call `seeThrough` immediately, let `warmShaders` compile it with the scene, then `freeze()`. Check 0 shader compiles in play with `team/reports/T49-shots/tools/drive.mjs`. |
-| D4 **Decision** | Shadow disc: vertex-coloured `#2E1E28`, or radial alpha on one `DynamicTexture` | Mikoy and the villagers use one shared blob-shadow material (`shadowMat` in `buildNpc`). | Default: reuse the existing blob-shadow material (it is the "one shared texture" option and adds no material). Fallback: a vertex-coloured `#2E1E28` disc on `matDessertNpc`. §2.B.3. |
+| D4 **Accepted 2026-12-19** | Shadow disc: vertex-coloured `#2E1E28`, or radial alpha on one `DynamicTexture` | Mikoy and the villagers use one shared blob-shadow material (`shadowMat` in `buildNpc`). | Default: reuse the existing blob-shadow material (it is the "one shared texture" option and adds no material). Fallback: a vertex-coloured `#2E1E28` disc on `matDessertNpc`. §2.B.3. |
 | D5 rule | Dialogue arrays inside the TDD | The owner writes all dialogue. Village talk lines live in `public/story/village-<npc>.txt` and play through `story.talk()`. | The lines in §11.7 are placeholders. Ship them as `public/story/dessert-<short>.txt` so the owner can rewrite them without touching code. |
 | D6 rule | "Realistic hub coordinates" | The Stage 3 hub is not built yet. The flow map fixes the tier shapes and landmark spots. | Use the `HUB` constants in §11.4. They are placeholders taken from the flow map, kept in one module so the final layout replaces them in one place. |
 | D7 rule | — | No top-level `await`. Babylon imports are deep (`@babylonjs/core/...`). Pure logic has no Babylon or DOM import. | Same here. Every file under `src/logic/` must load in Node. |
