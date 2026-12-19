@@ -19,6 +19,16 @@ html, body { background: var(--board); color: var(--ink); }
 svg.sheet { display: block; width: 100%; min-width: 1100px; max-width: 1920px; height: auto; margin: 0 auto; }
 svg.sheet text { font-family: var(--body); }
 svg.sheet .d { font-family: var(--display); }
+/* Fluid loops: CSS transform / stroke-dashoffset only (compositor-friendly, no script per frame). In game: one UV/offset scroll per material. */
+.flow { animation-name: flow; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes flow { from { transform: translate(0, 0); } to { transform: translate(var(--fx), var(--fy)); } }
+.bob { animation: bob 1.8s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translate(0, -0.14px); } }
+.ripple { transform-box: fill-box; transform-origin: center; animation: ripple 1.8s linear infinite; }
+@keyframes ripple { from { transform: scale(0.3); opacity: 0.95; } to { transform: scale(1); opacity: 0; } }
+.jet { animation: jet 0.7s linear infinite; }
+@keyframes jet { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .flow, .bob, .ripple, .jet { animation: none !important; } }
 </style>
 
 <div class="wrap"><div class="frame">
@@ -205,6 +215,39 @@ svg.sheet .d { font-family: var(--display); }
   }
   const rect2 = (cx, cy, w, d, a) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [cx + u * Math.cos(a) - v * Math.sin(a), cy + u * Math.sin(a) + v * Math.cos(a)]);
 
+  // ---------- fluid loops ----------
+  let CLIPN = 0;
+  // ripples / flakes tiled along +x, clipped to the liquid top, scrolled one period per loop (seamless)
+  function flowLayer(x0, y0, x1, y1, z, Pd, pattern, dur) {
+    const id = "fl" + ++CLIPN; let tiles = "";
+    for (let dx = -Pd; dx < x1 - x0; dx += Pd) tiles += pattern(x0 + dx);
+    return `<clipPath id="${id}" clipPathUnits="userSpaceOnUse"><polygon points="${pts2([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(W3))}"/></clipPath>`
+      + `<g clip-path="url(#${id})"><g class="flow" style="--fx:${(Pd * CA).toFixed(3)}px;--fy:${(Pd * SA).toFixed(3)}px;animation-duration:${dur}s">${tiles}</g></g>`;
+  }
+  const ripple = (x, y, l, z, w = 0.16) => dec([[x, y, z], [x + l, y, z], [x + l - 0.22, y + w, z], [x - 0.22, y + w, z]], top(MT.caramelL));
+  const flake = (x, y, z, sz, m) => dec([[x, y, z], [x + sz, y + 0.05, z], [x + sz * 0.85, y + sz, z], [x - 0.04, y + sz * 0.8, z]], top(m));
+  // syrup jets: a faint static arc + a dashed arc whose dash offset loops (droplets falling)
+  function jets(front, col) {
+    let s = "";
+    for (let k = 0; k < 6; k++) {
+      const t = (k * Math.PI) / 3 + Math.PI / 6, c = Math.cos(t), sn = Math.sin(t);
+      if ((c + sn > 0) !== front) continue;
+      const A0 = pr(W3([0.3 * c, 0.3 * sn, 2.55])), C0 = pr(W3([1.05 * c, 1.05 * sn, 2.6])), L0 = pr(W3([1.15 * c, 1.15 * sn, 0.32]));
+      const d = `M${A0} Q${C0} ${L0}`;
+      s += `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="0.35" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`
+        + `<path class="jet" d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-dasharray="5 7" vector-effect="non-scaling-stroke" stroke-linecap="round" style="animation-delay:${(-k * 0.13).toFixed(2)}s"/>`;
+    }
+    return s;
+  }
+  function fountain() {
+    const pool = ringZ(0, 0, 0.302, 1.15, 16);
+    return cyl(0, 0, 1.5, 0, 0.3, 8, MT.straw, MT.van) + dec(ringZ(0, 0, 0.301, 1.3, 8, Math.PI / 8), top(MT.frost)) + dec(ringZ(0, 0, 0.301, 1.3, 8, Math.PI / 8), "#FFFFFF", 'opacity="0.18"')
+      + [0, -0.9].map((dl) => `<polygon class="ripple" points="${pts2(pool.map(W3))}" fill="none" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" style="animation-delay:${dl}s"/>`).join("")
+      + jets(false, MT.straw.s)
+      + frustum(0, 0, 0.5, 1.0, 0.3, 1.2, 8, MT.waferB) + ball(0, 0, 1.6, 0.68, 8, MT.straw, 0.85) + ball(0, 0, 2.3, 0.52, 7, MT.mint, 0.85) + ball(0, 0, 2.88, 0.2, 6, MT.cherry, 1, 3)
+      + jets(true, MT.straw.s);
+  }
+
   // ---------- floor bits: thin-instanced sprinkles (01 slab), crumbs (10 crumb slab), mini mallows (03 cylinder) ----------
   function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const clear = (x, y, avoid) => !avoid.some(([ax, ay, ar]) => Math.hypot(x - ax, y - ay) < ar);
@@ -251,7 +294,7 @@ svg.sheet .d { font-family: var(--display); }
     tree: () => cyl(0, 0, 0.36, 0, 0.22, 6, MT.waferTan, MT.wafer) + cyl(0, 0, 0.09, 0.22, 2.4, 6, MT.stick) + swirl([0, 0, 2.95], 0.8, MT.straw, MT.pepW),
     step: () => bx(0, 0, 2.2, 0.8, 0, 1.0, MT.waferTan, MT.wafer) + quad(0, 0.68, 2.2, 0.8, 1.0, top(MT.straw)) + bx(0, 0.8, 2.2, 1.7, 0, 0.5, MT.waferTan, MT.wafer) + quad(0, 1.58, 2.2, 1.7, 0.5, top(MT.straw)),
     border: () => bx(0, 0, 1.8, 0.7, 0, 0.6, MT.waferTan, MT.wafer) + quad(0, 0.58, 1.8, 0.7, 0.6, top(MT.mint)) + ball(0.9, 0.35, 0.92, 0.32, 7, MT.mint, 1, 3) + ball(0.9, 0.35, 1.32, 0.12, 5, MT.cherry, 1, 2),
-    river: () => bx(0, 0, 3.4, 1.6, 0, 0.12, MT.caramel, MT.caramel) + [[0.4, 0.3, 1.2], [1.6, 0.9, 1.0], [2.5, 0.4, 0.7], [0.8, 1.15, 0.6]].map(([x, y, l]) => dec([[x, y, 0.121], [x + l, y, 0.121], [x + l - 0.2, y + 0.14, 0.121], [x - 0.2, y + 0.14, 0.121]], top(MT.caramelL))).join("") + sprinkles(0.2, 0.15, 3.2, 1.45, 0.122, 7, [MT.biscuit, MT.crust], 62, 0.22, 0.18),
+    river: () => bx(0, 0, 3.4, 1.6, 0, 0.12, MT.caramel, MT.caramel) + flowLayer(0, 0, 3.4, 1.6, 0.121, 1.7, (x) => ripple(x + 0.3, 0.3, 0.9, 0.121, 0.14) + ripple(x + 1.0, 0.95, 0.7, 0.121, 0.14) + ripple(x + 0.1, 1.2, 0.45, 0.121, 0.12) + flake(x + 1.2, 0.45, 0.122, 0.2, MT.biscuit) + flake(x + 0.5, 0.7, 0.122, 0.16, MT.crust), 2.4),
     hollow: () => log("x", 0, 2.6, 0, 0.5, 0.5, 8, MT.biscuit),
     segmented: () => log("x", 0, 2.8, 0, 0.42, 0.42, 7, MT.toasted, 3, 0.14),
     curb: () => solid([
@@ -272,7 +315,7 @@ svg.sheet .d { font-family: var(--display); }
     cap: () => bx(0, 0, 2, 1.2, 0, 0.8, MT.cocoa) + bx(0, 0, 2, 1.2, 0.8, 1.1, MT.frost) + sprinkles(0.15, 0.12, 1.85, 1.08, 1.101, 10, [MT.van, MT.cocoaD, MT.waferB], 66, 0.3, 0.09) + drips([0, 1.21], [2, 1.21], 1.1, 0.55, MT.frost, [0, 1, 0], 4) + drips([2.01, 1.2], [2.01, 0], 1.1, 0.55, MT.frost, [1, 0, 0], 3),
     cane: () => cane(3.4, 0.17, MT.mag, MT.marsh),
     sundae: () => sundae() + at([1.4, 0.5, 0], () => iceCone(MT.frost, MT.van)),
-    fountain: () => cyl(0, 0, 1.5, 0, 0.3, 8, MT.straw, MT.van) + frustum(0, 0, 0.5, 1.0, 0.3, 1.2, 8, MT.waferB) + ball(0, 0, 1.6, 0.68, 8, MT.straw, 0.85) + ball(0, 0, 2.3, 0.52, 7, MT.mint, 0.85) + ball(0, 0, 2.88, 0.2, 6, MT.cherry, 1, 3),
+    fountain: () => fountain(),
     raft: () => [0, 0.62, 1.24, 1.86].map((y) => log("x", 0, 2.4, y, 0.3, 0.3, 7, MT.biscuit)).join("") + bx(0.35, -0.3, 0.65, 2.15, 0.58, 0.7, MT.toasted) + bx(1.75, -0.3, 2.05, 2.15, 0.58, 0.7, MT.toasted),
     rail: () => cyl(0.25, 0, 0.14, 0, 1.15, 6, MT.aged, MT.graham) + cyl(2.35, 0, 0.14, 0, 1.15, 6, MT.aged, MT.graham) + tube([0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i * 0.37, 0, 1.0]), 0.11, [MT.pepR, MT.pepW]),
     crown: () => frustum(0, 0, 0.75, 1.0, 0, 1.0, 12, MT.van, { alt: [MT.frost, MT.van] }) + frustum(0, 0, 1.08, 0.82, 1.0, 1.4, 9, MT.frost) + frustum(0, 0, 0.78, 0.42, 1.4, 1.8, 9, MT.frost, { rot: 0.35 }) + frustum(0, 0, 0.38, 0.02, 1.8, 2.2, 9, MT.frost) + ball(0, 0, 2.36, 0.2, 6, MT.cherry, 1, 3),
@@ -305,7 +348,7 @@ svg.sheet .d { font-family: var(--display); }
         + sprinkles(0.3, 0.3, 9.1, 9.7, 0.002, 95, [MT.straw, MT.mint, MT.cherry], 11, 0.6, 0.16, [[5, 5, 1.7]]);
       const items = [
         [4, at([2, 2], () => P.tree())], [10, at([2.4, 7.6], () => P.tree())], [10.2, at([7.8, 2.4], () => P.tree())],
-        [10.1, cyl(5, 5, 1.5, 0, 0.3, 8, MT.straw, MT.van) + frustum(5, 5, 0.5, 1.0, 0.3, 1.2, 8, MT.waferB) + ball(5, 5, 1.6, 0.68, 8, MT.straw, 0.85) + ball(5, 5, 2.3, 0.52, 7, MT.mint, 0.85) + ball(5, 5, 2.88, 0.2, 6, MT.cherry, 1, 3)],
+        [10.1, at([5, 5], () => fountain())],
       ];
       for (const y of [1, 3.2, 5.4, 7.6]) items.push([9.6 + y, bx(9.3, y, 10, y + 1.2, 0, 0.45, MT.waferTan, MT.wafer) + ball(9.65, y + 0.6, 0.62, 0.2, 6, MT.mint, 1, 2)]);
       s += sortByKey(items);
@@ -316,9 +359,9 @@ svg.sheet .d { font-family: var(--display); }
       let s = bx(0, 0, 12, 3.4, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 0.2, 11.7, 2.4, 0.001, 12, 2, top(MT.toasted), 0.1) + crumbs(0.3, 0.3, 11.7, 2.6, 0, 30, [MT.crust, MT.toasted, MT.crust], 21, 0.32);
       for (let x = 0; x < 12; x += 1.6) s += bx(x + 0.05, 2.8, x + 1.45, 3.4, 0, 0.32, MT.toasted, MT.caramel);
       s += bx(0, 3.4, 12, 6.2, -1.3, -0.6, MT.caramel, MT.caramel);
-      for (const [x, y, l] of [[1, 4, 2], [4.5, 5.3, 1.6], [7, 4.2, 1.2], [9.6, 5.5, 1.6], [2.6, 5.6, 0.9]]) s += dec([[x, y, -0.599], [x + l, y, -0.599], [x + l - 0.25, y + 0.18, -0.599], [x - 0.25, y + 0.18, -0.599]], top(MT.caramelL));
-      s += sprinkles(0.5, 3.7, 11.5, 6.0, -0.598, 16, [MT.biscuit, MT.crust], 23, 0.32, 0.26);
-      s += at([2.2, 0, 0], () => log("x", 0, 3.0, 4.8, -0.5, 0.34, 7, MT.toasted, 3, 0.12));
+      s += flowLayer(0, 3.4, 12, 6.2, -0.599, 4, (x) => ripple(x + 0.4, 3.9, 1.8, -0.599, 0.18) + ripple(x + 2.3, 5.2, 1.4, -0.599, 0.18) + ripple(x + 1.4, 5.7, 0.9, -0.599, 0.16) + ripple(x + 3.2, 4.4, 0.7, -0.599, 0.16)
+        + flake(x + 1.2, 4.6, -0.598, 0.32, MT.biscuit) + flake(x + 3.1, 5.6, -0.598, 0.28, MT.crust) + flake(x + 0.3, 5.1, -0.598, 0.26, MT.biscuit), 3.2);
+      s += `<g class="bob">${at([2.2, 0, 0], () => log("x", 0, 3.0, 4.8, -0.5, 0.34, 7, MT.toasted, 3, 0.12))}</g>`;
       s += bx(0, 6.2, 12, 9, -1.3, 0, MT.crust, MT.biscuit) + holes(0.3, 7.0, 11.7, 8.8, 0.001, 12, 2, top(MT.toasted), 0.1) + crumbs(0.3, 7.0, 11.7, 8.8, 0, 30, [MT.crust, MT.toasted, MT.crust], 22, 0.32);
       s += log("y", 2.4, 7.2, 8.6, 0.45, 0.45, 8, MT.biscuit);
       for (let x = 0; x < 12; x += 1.6) if (x < 7.6 || x > 9.2) s += bx(x + 0.05, 6.2, x + 1.45, 6.8, 0, 0.32, MT.toasted, MT.caramel);
@@ -377,10 +420,10 @@ svg.sheet .d { font-family: var(--display); }
   // ---------- sheet content ----------
   const ROWS = [
     { eyebrow: "HUB · TIERS 1–3", name: ["WAFER PLAINS"], sub: "GRAND SUNDAE PLAZA", feel: "Bright flat plateau, open sightlines", dio: "plaza",
-      props: [["tile", "CHECKER WAFER TILE", "01 SLAB", 28], ["tree", "SWIRL LOLLIPOP TREE", "07 SWIRL + 08 STICK", 52], ["step", "PLAZA STEP BLOCK", "01 SLAB", 24], ["border", "SCOOP BORDER BLOCK", "01 SLAB + 05 BALL", 60], ["fountain", "SUNDAE FOUNTAIN", "04 + 05", 150]],
+      props: [["tile", "CHECKER WAFER TILE", "01 SLAB", 28], ["tree", "SWIRL LOLLIPOP TREE", "07 SWIRL + 08 STICK", 52], ["step", "PLAZA STEP BLOCK", "01 SLAB", 24], ["border", "SCOOP BORDER BLOCK", "01 SLAB + 05 BALL", 60], ["fountain", "SUNDAE FOUNTAIN", "04 + 05", 150, "SYRUP LOOP"]],
       chips: [["#F6E3B4", "WAFER CREAM", "GROUND", 44], ["#D9A45B", "TOASTED TAN", "TRIM", 24], ["#F49AB9", "STRAWBERRY", "ACCENT", 14], ["#A6E3CC", "MINT SCOOP", "ACCENT", 12], ["#D9333F", "CHERRY", "FOCAL", 6]] },
     { eyebrow: "SPOKE 1 · RAFT RIVER", name: ["CARAMEL", "RIVERBANK"], feel: "Flat river planes, chunky banks", dio: "river",
-      props: [["river", "CARAMEL RIVER PLANE", "02 PLANE", 8], ["hollow", "HOLLOW BISCUIT LOG", "03 FACET CYLINDER", 40], ["segmented", "SEGMENTED LOG", "03 FACET CYLINDER", 36], ["curb", "RIVERBANK CURB", "01 SLAB", 20], ["raft", "BISCUIT RAFT", "03 + 01", 72]],
+      props: [["river", "CARAMEL RIVER PLANE", "02 PLANE", 8, "FLOW LOOP"], ["hollow", "HOLLOW BISCUIT LOG", "03 FACET CYLINDER", 40], ["segmented", "SEGMENTED LOG", "03 FACET CYLINDER", 36], ["curb", "RIVERBANK CURB", "01 SLAB", 20], ["raft", "BISCUIT RAFT", "03 + 01", 72]],
       chips: [["#E7A042", "AMBER CARAMEL", "RIVER", 34], ["#F3C36B", "LIGHT CARAMEL", "RIPPLE", 8], ["#C47A2C", "TOASTED CARAMEL", "CURB", 14], ["#8A5530", "CRUST BROWN", "BANK WALL", 18], ["#E0B57A", "BISCUIT", "BANK TOP", 26]] },
     { eyebrow: "SPOKE 2 · BOUNCE ISLANDS", name: ["MARSHMALLOW", "MEADOW"], sub: "JELLY CANYON", feel: "Soft canyon shelves, bouncy floor", dio: "canyon",
       props: [["boulder", "MALLOW BOULDER", "05 FACET BALL", 56], ["jelly", "JELLY BOUNCE CUBE", "06 BOUNCE CUBE", 12, "BOUNCE PAD"], ["steps", "CANYON STEP BLOCKS", "01 SLAB", 36], ["wall", "CANYON WALL TIER", "04 TIER FRUSTUM", 60], ["cane", "TALL CANDY CANE", "03 FACET CYLINDER", 170]],
@@ -431,7 +474,7 @@ svg.sheet .d { font-family: var(--display); }
       html += `<g data-fit="${x + 10},${y + 10},${COL.propW - 28},88,30,b">${P[key]()}</g>`;
       html += T(x + 4, y + 116, name, { size: 10.5, w: 700 });
       html += T(x + 4, y + 131, `KIT ${kit.match(/\d\d/g).join(" + ")} · ≤ ${tris} TRIS`, { size: 9.5, w: 500, fill: MUTED, ls: "0.03em" });
-      if (aff) html += `<g data-pill="${x + 4},${y + 138}" data-fill="${aff === "BOUNCE PAD" ? MT.lime.s : aff === "SPINNER" ? TEAL : MT.grahamD.s}">${T(0, 0, aff, { size: 9, w: 700, fill: "#FFFFFF", ls: "0.1em" })}</g>`;
+      if (aff) html += `<g data-pill="${x + 4},${y + 138}" data-fill="${aff === "BOUNCE PAD" ? MT.lime.s : aff === "SPINNER" ? TEAL : aff === "FLOW LOOP" ? MT.caramel.s : aff === "SYRUP LOOP" ? MT.straw.s : MT.grahamD.s}">${T(0, 0, aff, { size: 9, w: 700, fill: "#FFFFFF", ls: "0.1em" })}</g>`;
     });
     // palette chips + surface share
     let bxX = COL.pal;
@@ -459,7 +502,11 @@ svg.sheet .d { font-family: var(--display); }
   // fit 3D groups into their cells
   sheet.querySelectorAll("g[data-fit]").forEach((g) => {
     const [x, y, w, h, maxS, mode] = g.dataset.fit.split(",");
-    const b = g.getBBox(), s = Math.min(+w / b.width, +h / b.height, +maxS);
+    const loops = g.querySelectorAll(".flow"); // scrolling tiles reach past their clip: keep them out of the fit box
+    loops.forEach((e) => e.setAttribute("display", "none"));
+    const b = g.getBBox();
+    loops.forEach((e) => e.removeAttribute("display"));
+    const s = Math.min(+w / b.width, +h / b.height, +maxS);
     const tx = +x + (+w - b.width * s) / 2 - b.x * s;
     const ty = mode === "b" ? +y + +h - b.height * s - b.y * s : +y + (+h - b.height * s) / 2 - b.y * s;
     g.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${s.toFixed(3)})`);
