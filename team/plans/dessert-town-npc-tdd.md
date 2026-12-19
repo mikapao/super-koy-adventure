@@ -943,6 +943,8 @@ declare function stepNpcPatrol(state: NpcPatrolState, config: NpcPatrolConfig, d
 
 ### 11.4 Hub constants (placeholders from the Stage 3 flow map, `src/logic/dessertHub.js`)
 
+> **Outdated scale (owner 2026-12-19, T133b):** the built hub is **2× wider** (Tier 1 r 32, Tier 2 r 20, Tier 3 r 12; same heights). Before the NPC build, regenerate these constants from `public/stages/candy.json` and re-run `team/plans/tools/dessert-npc-tdd-gen.mjs` for new routes.
+
 All values are in metres. The flow map's `u` (east) is world `+X` and `v` (north) is world `+Z`. The hub centre is at the world origin. **Bearings** in this TDD are measured from +X toward +Z (east = 0°, north = 90°, south = −90°). They are **configurable against the final Stage 3 hub layout constants**.
 
 | Constant | Value | Source in the flow map |

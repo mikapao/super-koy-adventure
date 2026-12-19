@@ -3,6 +3,7 @@
 Status: **approved by the owner 2026-12-19** ("Ok, but make sure the mentioned mechanisms to get to upper tiers should be designed as cute & thematic as possible, especially ladders/staircases/escalators/elevators"). Written 2026-12-19 by the Commander. The 5 defaults below were accepted with the plan.
 
 ## Owner decisions (2026-12-19)
+- **Hub scale (after T133):** the hub is **2× wider** than the flow map drawing: Tier 1 r 32, Tier 2 r 20, Tier 3 r 12. Heights stay at Y 0 / +12 / +28. The flow map stays a schematic for layout and order; the hub numbers live in `public/stages/candy.json` (T133b). The NPC TDD's `HUB` constants and patrol routes (§11.4-11.5) must be re-run at this scale when the NPCs are built.
 - **Structure:** the 3-tier hub is one area (village tech, turnable 3/4 camera). Each spoke gate loads that spoke as its own linear run (forest/snow tech, follow camera). The end of a spoke returns Mikoy to the hub at that spoke's gate.
 - **Scope of this milestone:** a walkable world first. It includes the hub tiers and all 5 spokes playable end to end, biome dressing, floor bits, checkpoints, sugar drops, key spots, light and fog. There are **no NPCs and no enemies**. Puzzle mechanics are static stand-ins and are built in a later milestone.
 - **Order:** the hub first, then spokes 1 → 5.

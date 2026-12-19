@@ -279,3 +279,4 @@
 | 2026-12-19 | T133 Coder (Opus) start | 26% | 35% |
 | 2026-12-19 | T133 done + committed | - | - |
 | 2026-12-19 | after T133 commit, T134 held | 62% | 40% |
+| 2026-12-19 | T133b Coder (Sonnet) start | 62% | 40% |
