@@ -115,10 +115,11 @@ test("walk: portal -> over the bridge crest -> Tier 1 courtyard (no step over 0.
   assert.ok(r2.minY > -0.05);
 });
 
-test("walk: the Tier 1 ring all the way round at r 25 (inside the drum only), never blocked by the slide or a gate", () => {
+test("walk: the Tier 1 ring all the way round at r 25 (inside the drum and the fountain only), never blocked by the slide or a gate", () => {
   const w = newWorld();
   const norm = (b) => ((b % 360) + 360) % 360;
-  const rAt = (b) => { const n = norm(b); if (n >= 226 && n <= 260) return 21.4; return 25; }; // inside the drum (r 25, bearing -117)
+  // inside the drum (r 25, bearing -117) and, T134, inside the Grand Sundae Fountain (r 25.8, bearing 38: under the high slide chute)
+  const rAt = (b) => { const n = norm(b); if (n >= 226 && n <= 260) return 21.4; if (n >= 26 && n <= 50) return 22.4; return 25; };
   const wps = ring(25, -90, 270, 4, rAt);
   const start = { x: wps[0].x, y: 0, z: wps[0].z };
   const r = walk(w, start, wps, { label: "tier 1 ring" });
@@ -126,7 +127,7 @@ test("walk: the Tier 1 ring all the way round at r 25 (inside the drum only), ne
   assert.ok(r.minY > -0.05 && Math.abs(r.pos.y) < 0.2);
   // the ring at r 25 itself is free of the slide (r <= 22.2) and the gate pillars
   for (const p of ring(25, 0, 359, 1)) {
-    const h = hits({ x: p.x, y: 0.01, z: p.z }, 0.2, { skip: (q) => q.tag === "drum" || q.tag === "pedestal" || q.tag === "tier1" });
+    const h = hits({ x: p.x, y: 0.01, z: p.z }, 0.2, { skip: (q) => q.tag === "drum" || q.tag === "pedestal" || q.tag === "tier1" || q.tag === "fountain" });
     assert.deepEqual(h, [], `r 25 at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) touches ${h}`);
   }
 });
@@ -334,6 +335,9 @@ test("clearance >= 0.6 m between the gates, pedestals, drum, lift and the slide 
     items.push({ id: `slide run-out ${i}`, y: 0, poly: rectPoly({ x: (p.from.x + p.to.x) / 2, z: (p.from.z + p.to.z) / 2, w: p.w, d: len, yaw: Math.atan2(dx, dz) }) });
   });
   items.push({ id: "slide end", y: 0, c: { ...hub.slide.end, r: hub.slide.w / 2 } });
+  // T134: the plaza props (the fountain basin, the lollipop trunks)
+  items.push({ id: "fountain", y: 0, c: { x: hub.props.fountain.x, z: hub.props.fountain.z, r: hub.props.fountain.basinR } });
+  hub.props.trees.forEach((t, i) => items.push({ id: `lollipop ${i}`, y: 0, c: { x: t.x, z: t.z, r: t.r } }));
   const dist = (a, b) => {
     if (a.c && b.c) return Math.hypot(a.c.x - b.c.x, a.c.z - b.c.z) - a.c.r - b.c.r;
     if (a.c) return pointPolyDist([a.c.x, a.c.z], b.poly) - a.c.r;

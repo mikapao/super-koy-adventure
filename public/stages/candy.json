@@ -4,9 +4,9 @@
   "version": 1,
   "kind": "hub",
   "theme": "candy",
-  "fog": { "color": "#E9C6DA", "density": 0.006 },
-  "light": { "sunDir": [-0.45, -0.85, -0.35], "sunColor": "#FFE6D2", "sunIntensity": 0.75, "sky": "#FFE3F0", "ground": "#D9A8C4", "hemiIntensity": 0.4, "rimColor": "#FFD9EA", "rimIntensity": 0.4 },
-  "sky": ["#F7B9D4", "#FFE2B8"],
+  "fog": { "color": "#F6D2C8", "density": 0.0085 },
+  "light": { "sunDir": [-0.5, -0.7, -0.5], "sunColor": "#FFDDBE", "sunIntensity": 0.72, "sky": "#FFE1EC", "ground": "#E2B49C", "hemiIntensity": 0.42, "rimColor": "#FFC9DE", "rimIntensity": 0.42 },
+  "sky": ["#F3A6C6", "#FFDCC0"],
   "hub": {
     "tier1": { "r": 32, "n": 8, "rot": 22.5, "top": 0, "bottom": -2.5 },
     "tier2": { "r": 20, "n": 12, "rot": 15, "top": 12, "bottom": 0 },
@@ -32,6 +32,11 @@
       { "id": "T1", "x": -25.2, "y": 0, "z": -12.4, "r": 1.4, "h": 1.6, "label": "2" },
       { "id": "T2", "x": 10.8, "y": 12, "z": -12.8, "r": 1.1, "h": 1.4, "label": "4" },
       { "id": "T3", "x": -6.4, "y": 28, "z": 5.2, "r": 0.9, "h": 1.2, "label": "" }
+    ],
+    "fountain": { "bearing": 38, "r": 25.8, "basinR": 2.5, "h": 0.6, "columnR": 1.0, "columnH": 3.2 },
+    "trees": [
+      { "bearing": -72, "r": 27.2 }, { "bearing": -38, "r": 27.4 }, { "bearing": 12, "r": 27.2 }, { "bearing": 68, "r": 27.2 },
+      { "bearing": 118, "r": 26.6 }, { "bearing": 158, "r": 27.2 }, { "bearing": 172, "r": 22.9 }
     ],
     "killY": -2,
     "clampR": 35

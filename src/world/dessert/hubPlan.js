@@ -47,6 +47,16 @@ export const HUB_DEFAULTS = {
     { id: "T2", x: 10.8, y: 12, z: -12.8, r: 1.1, h: 1.4, label: "4" },
     { id: "T3", x: -6.4, y: 28, z: 5.2, r: 0.9, h: 1.2, label: "" },
   ],
+  // T134: the plaza props on Tier 1 (bearing / r as the gates; the Grand Sundae Fountain, the swirl lollipop trees, the rim's scoop border
+  // blocks with candy-cane posts at the octagon corners, and two plaza step blocks down from the rim at the S1 / S2 spokes)
+  fountain: { bearing: 38, r: 25.8, basinR: 2.5, h: 0.6, columnR: 1.0, columnH: 3.2 },
+  trees: [
+    { bearing: -72, r: 27.2 }, { bearing: -38, r: 27.4 }, { bearing: 12, r: 27.2 }, { bearing: 68, r: 27.2 },
+    { bearing: 118, r: 26.6 }, { bearing: 158, r: 27.2 }, { bearing: 172, r: 22.9 },
+  ],
+  tree: { r: 0.4, h: 3.2, discY: 4.6, discR: 1.25, spin: 7 },
+  border: { inset: 0.15, w: 1.8, d: 0.7, h: 0.6, spacing: 4.9, margin: 2.2, gapBridge: 4.4, gapGate: 3.8, caneR: 0.2, caneH: 2.6, caneIn: 0.9 },
+  steps: { gates: ["S1", "S2"], w: 4.4, depth: 0.85, drops: [0.34, 0.67] },
   killY: -2,
   clampR: 35,
 };
@@ -240,6 +250,17 @@ export function assembleHub(json) {
   const pedestals = H.pedestals.map((q) => ({ ...q }));
   pedestals.forEach((q) => push({ type: "disc", x: q.x, z: q.z, r: q.r, y: q.y + q.h / 2, h: q.h, tag: "pedestal" }));
 
+  // -- T134: plaza props on Tier 1 (solid: the fountain basin + its scoop column, the lollipop trunks, the border blocks and corner canes,
+  // the plaza steps). The spots go to hub.props for hubGeo.js / hubDecor.js.
+  const props = plazaProps(H, gates);
+  const FO = props.fountain;
+  push({ type: "disc", x: FO.x, z: FO.z, r: FO.basinR, y: H.tier1.top + FO.h / 2, h: FO.h, tag: "fountain" });
+  push({ type: "disc", x: FO.x, z: FO.z, r: FO.columnR, y: H.tier1.top + FO.columnH / 2, h: FO.columnH, tag: "fountain" });
+  props.trees.forEach((t) => push({ type: "disc", x: t.x, z: t.z, r: t.r, y: H.tier1.top + t.h / 2, h: t.h, tag: "lollipop" }));
+  props.borders.forEach((b) => obox(b.x, b.z, H.tier1.top, H.tier1.top + b.h, b.w, b.d, b.yaw, "border"));
+  props.canes.forEach((c) => push({ type: "disc", x: c.x, z: c.z, r: c.r, y: H.tier1.top + c.h / 2, h: c.h, tag: "border-cane" }));
+  props.steps.forEach((s) => obox(s.x, s.z, H.tier1.bottom, s.top, s.w, s.d, s.yaw, "plaza-step"));
+
   // -- spawns --
   const spawns = {
     portal: { x: P.x, y: P.top, z: P.spawnZ, yaw: 0 },
@@ -267,8 +288,57 @@ export function assembleHub(json) {
     hub: {
       H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY }, stream: H.stream, arch: A,
       drum: { ...D, stepA, stepB, stepDir }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals,
+      props, pieces, // T134: hubDecor.js keeps the floor bits off every collider footprint
     },
   };
+}
+
+// T134: where the plaza props stand (pure). Returns { fountain, trees, borders, canes, steps }:
+//   fountain { x, z, basinR, h, columnR, columnH, bearing, r }; trees [{ x, z, r, h, discY, discR, spin, yaw (the disc faces along the
+//   ring, (sin yaw, cos yaw)), phase (0..1 of a turn: staggered starts) }]; borders [{ x, z, w, d, h, yaw }] (local x along the rim);
+//   canes [{ x, z, r, h }] at the octagon corners; steps [{ x, z, w, d, top, yaw, gate }] just outside the rim on the S1 / S2 spokes.
+export function plazaProps(H, gates) {
+  const T1 = H.tier1, F = H.fountain, TR = H.tree, BD = H.border, ST = H.steps;
+  const fp = polar(F.r, F.bearing);
+  const fountain = { ...F, x: fp.x, z: fp.z };
+  const trees = H.trees.map((t, i) => {
+    const p = polar(t.r, t.bearing), tan = polar(1, t.bearing + 90);
+    return { x: p.x, z: p.z, r: TR.r, h: TR.h, discY: T1.top + TR.discY, discR: TR.discR, spin: TR.spin, yaw: Math.atan2(tan.x, tan.z), phase: ((i * 0.37) % 1), bearing: t.bearing };
+  });
+  const poly = regularPoly(T1.r, T1.n, T1.rot);
+  const borders = [], canes = [], steps = [];
+  const spokes = gates.filter((g) => g.tier === 1).map((g) => ({ id: g.id, u: polar(1, g.bearing) }));
+  for (let k = 0; k < poly.length; k++) {
+    const A = poly[k], B = poly[(k + 1) % poly.length];
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ml = Math.hypot(mid[0], mid[1]), n = [mid[0] / ml, mid[1] / ml];
+    const yaw = Math.atan2(-t[1], t[0]); // obox local x along the rim
+    // where a Tier 1 spoke crosses this face (s along the face), for the gaps and the plaza steps
+    const cuts = [];
+    for (const sp of spokes) {
+      const den = sp.u.x * n[0] + sp.u.z * n[1];
+      if (den < 0.5) continue;
+      const d = ml / den, c = [sp.u.x * d, sp.u.z * d], s = (c[0] - A[0]) * t[0] + (c[1] - A[1]) * t[1];
+      if (s > 0 && s < L) cuts.push({ s, c, id: sp.id });
+    }
+    const m = Math.max(1, Math.floor((L - 2 * BD.margin) / BD.spacing) + 1), step = m > 1 ? (L - 2 * BD.margin) / (m - 1) : 0;
+    for (let i = 0; i < m; i++) {
+      const s = BD.margin + i * step, px = A[0] + t[0] * s, pz = A[1] + t[1] * s;
+      if (n[1] < -0.99 && Math.abs(px) < BD.gapBridge) continue; // the bridge mouth (the south face)
+      if (cuts.some((q) => Math.abs(q.s - s) < BD.gapGate)) continue; // the S1 / S2 spokes
+      const inward = BD.inset + BD.d / 2;
+      borders.push({ x: px - n[0] * inward, z: pz - n[1] * inward, w: BD.w, d: BD.d, h: BD.h, yaw, face: k });
+    }
+    { const ca = Math.hypot(A[0], A[1]), k2 = (ca - BD.caneIn) / ca; canes.push({ x: A[0] * k2, z: A[1] * k2, r: BD.caneR, h: BD.caneH }); }
+    for (const q of cuts) {
+      if (!ST.gates.includes(q.id)) continue;
+      ST.drops.forEach((drop, j) => {
+        const off = ST.depth * (j + 0.5);
+        steps.push({ x: q.c[0] + n[0] * off, z: q.c[1] + n[1] * off, w: ST.w, d: ST.depth + 0.02, top: T1.top - drop, yaw, gate: q.id, nx: n[0], nz: n[1] });
+      });
+    }
+  }
+  return { fountain, trees, borders, canes, steps };
 }
 
 // ---- the boundary clamp ----
