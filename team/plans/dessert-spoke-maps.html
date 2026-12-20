@@ -1,0 +1,346 @@
+<title>Dessert Town Spoke Maps</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: a pastel drafting board; per spoke a top view (plan) beside a side view (height profile), numbered stations listed under both. Single light theme on purpose, like the other Dessert Town sheets. */
+:root {
+  color-scheme: light;
+  --paper: #FFF7F1;
+  --board: #FBE9E4;
+  --ink: #3B2A33;
+  --muted: #86707C;
+  --line: #E9CFCB;
+  --mint: #7FD3B5;
+  --pink: #F28DB2;
+  --caramel: #E5A04A;
+  --cherry: #D2384A;
+  --choc: #7E4C35;
+  --sky: #CFE7F6;
+  --neutral: #CDB8B0;
+  --drop: #F6C445;
+  --display: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: 0.2px; }
+h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.1; }
+h2 { font-size: 26px; line-height: 1.2; }
+h3 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); font-family: var(--body); font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+.lead { display: grid; gap: 12px; }
+.lead .eyebrow { font: 600 12px/1 var(--body); text-transform: uppercase; letter-spacing: 1.8px; color: var(--cherry); }
+.rules { display: flex; flex-wrap: wrap; gap: 8px; }
+.rule { background: var(--board); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--ink); }
+.rule b { font-family: var(--mono); font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px 22px; font-size: 13px; color: var(--muted); align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 600 11.5px/1.2 var(--body); text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+td.num { white-space: nowrap; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+section.spoke { display: grid; gap: 16px; padding-top: 28px; border-top: 2px dashed var(--line); }
+.spoke-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; }
+.spoke-head .tag { font: 500 13px/1 var(--mono); color: var(--muted); }
+.views { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+.panel { background: var(--board); border-radius: 14px; padding: 12px; display: grid; gap: 6px; min-width: 0; }
+.panel svg { width: 100%; height: auto; display: block; }
+.panel .cap { font-size: 12.5px; color: var(--muted); }
+.stations { list-style: none; margin: 0; padding: 0; columns: 3 300px; column-gap: 26px; font-size: 13.5px; }
+.stations li { break-inside: avoid; display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 4px 0; }
+.stations .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 11.5px/1 var(--body); color: var(--paper); }
+.stations .m { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.stand { font: 600 10.5px/1 var(--body); text-transform: uppercase; letter-spacing: 1px; color: var(--choc); background: #F6DCC4; border-radius: 4px; padding: 2px 5px; margin-left: 4px; white-space: nowrap; }
+.note { font-size: 13.5px; color: var(--muted); }
+@media (max-width: 860px) { .views { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="wrap">
+  <header class="lead">
+    <div class="eyebrow">Super Koy Adventure · Stage 3 · for review before T136</div>
+    <h1>Dessert Town Spoke Maps</h1>
+    <p>Top view and side view of each of the five spoke runs, drawn to scale from the flow map beats (A teach, B twist, C test). Heights are world heights: each spoke starts at the height of its hub tier. Numbered stations run in walking order and match in both views and the list. Nothing here is built yet; these are the paths T136 to T140 will follow.</p>
+    <div class="rules">
+      <span class="rule">Walk <b>4 m/s</b>, sprint <b>7 m/s</b></span>
+      <span class="rule">Jump height <b>1.6 m</b></span>
+      <span class="rule">Steps ≤ <b>1.0 m</b> rise</span>
+      <span class="rule">Gaps ≤ <b>1.8 m</b> (walk jump ≈ 2.6 m)</span>
+      <span class="rule">Path width <b>6 m</b>, ledges <b>3 m</b></span>
+      <span class="rule">Pace estimate <b>1.9 m/s</b> + ride waits</span>
+      <span class="rule"><b>12</b> sugar drops per spoke</span>
+    </div>
+    <div class="legend" id="legend"></div>
+  </header>
+
+  <section class="lead">
+    <h2>All five at a glance</h2>
+    <div class="tablebox"><table id="summary"><thead><tr><th>Spoke</th><th>Hub gate</th><th>Heading</th><th>Path</th><th>Est. time</th><th>Plan target</th><th>Start Y</th><th>Top Y</th><th>Climb</th><th>Checkpoints</th><th>Ends with</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">Every puzzle that needs moving parts is a stand-in in this milestone (marked <span class="stand">stand-in</span>): open gates, solid crumble tiles, ledges instead of the updraft. Rafts and the crosswind bridge already exist and work.</p>
+  </section>
+
+  <div id="spokes" style="display:grid;gap:40px"></div>
+</div>
+
+<script>
+(() => {
+  const BEAT = {
+    in: { c: "#CDB8B0", name: "Approach" },
+    A: { c: "#7FD3B5", name: "Beat A · teach" },
+    B: { c: "#F28DB2", name: "Beat B · twist" },
+    C: { c: "#E5A04A", name: "Beat C · test" },
+    end: { c: "#D2384A", name: "Key + end gate" },
+  };
+  const INK = "#3B2A33", MUTED = "#86707C", PAPER = "#FFF7F1", BOARD = "#FBE9E4";
+
+  // Each segment: len (m), turn (deg over the segment, + = left), dy (m rise over it), beat, kind, label, stand (stand-in note).
+  // kind: path | raft | stones | canal | climb | bounce | island | cave | switch | crumble | wind | bridge | stairs | arena
+  const SPOKES = [
+    { id: "S1", name: "Caramel Riverbank", tier: "Tier 1", gate: "S1 (Tier 1, west)", bearing: 191, y0: 0, target: "4.0 min", extra: 35,
+      blurb: "Out along a caramel river, across it by raft, along the floodgate canal, then a sharp turn north up into the rock-candy grotto.",
+      ends: "Key 1 at the grotto top",
+      segs: [
+        { len: 30, beat: "in", label: "Wafer landing outside the hub gate" },
+        { len: 50, turn: 25, beat: "in", label: "Caramel bank path, river on the left" },
+        { len: 12, dy: -0.6, beat: "A", label: "Down to the biscuit jetty" },
+        { len: 36, beat: "A", kind: "raft", label: "Raft crossing: 2 rafts on a slow loop (moving platforms)" },
+        { len: 14, turn: -20, beat: "A", kind: "stones", label: "Macaron stepping stones, gaps 1.2 m" },
+        { len: 12, dy: 0.6, beat: "A", label: "Up the far bank", cp: "CP1" },
+        { len: 40, turn: -30, beat: "B", kind: "canal", label: "Canal path beside the floodgate channel" },
+        { len: 30, dy: 1.0, beat: "B", kind: "bridge", label: "Walk over the floodgate dam (2 pressure plates)", stand: "gate open" },
+        { len: 40, turn: 40, beat: "B", label: "Debris lane: candy logs, side nook with drops" },
+        { len: 10, turn: 90, beat: "C", label: "Sharp 90° turn north into the grotto mouth" },
+        { len: 24, dy: 2.4, beat: "C", kind: "climb", label: "Rock-candy ledges, first flight" },
+        { len: 16, turn: -60, dy: 1.2, beat: "C", label: "Crystal shelf bend" },
+        { len: 24, dy: 3.0, beat: "C", kind: "climb", label: "Ledges, second flight" },
+        { len: 16, turn: 70, dy: 0.6, beat: "C", label: "Waterfall overlook" },
+        { len: 20, dy: 2.4, beat: "C", kind: "climb", label: "Last ledges to the grotto top" },
+        { len: 18, beat: "end", label: "Key 1 on its pedestal, then the stone end gate", key: 8 },
+      ] },
+    { id: "S2", name: "Marshmallow Meadow", tier: "Tier 1", gate: "S2 (Tier 1, east)", bearing: -11, y0: 0, target: "4.0 min", extra: 30,
+      blurb: "Soft rolling meadow with jelly bounce drums, a syrup pond crossed on marshmallow islands with jelly lanterns, then up the ice-cream spire.",
+      ends: "Key 2 on the spire cone",
+      segs: [
+        { len: 30, beat: "in", label: "Mallow lawn outside the hub gate" },
+        { len: 60, turn: -20, beat: "in", label: "Meadow path between tall candy canes" },
+        { len: 20, beat: "A", kind: "bounce", label: "Bounce drum over a low marshmallow wall" },
+        { len: 24, turn: 15, beat: "A", kind: "bounce", label: "Two drums in a row, a bigger wall", cp: "CP2" },
+        { len: 16, dy: -0.4, beat: "B", label: "Down to the pink syrup pond" },
+        { len: 60, turn: -40, beat: "B", kind: "island", label: "Marshmallow islands 1 and 2, gaps ≤ 1.8 m, lantern on each", stand: "lanterns static" },
+        { len: 40, turn: 50, beat: "B", kind: "island", label: "Island 3 with the third lantern" },
+        { len: 14, dy: 0.4, beat: "B", label: "Far shore" },
+        { len: 50, turn: -30, beat: "C", label: "Spire meadow, the spire in view the whole way" },
+        { len: 16, dy: 4.5, beat: "C", kind: "climb", label: "Pillar 1 by gumdrop steps" },
+        { len: 12, turn: 60, dy: 3.0, beat: "C", kind: "climb", label: "Pillar 2" },
+        { len: 12, turn: 60, dy: 3.5, beat: "C", kind: "climb", label: "Pillar 3" },
+        { len: 10, turn: 60, dy: 3.0, beat: "C", kind: "climb", label: "Wafer-cone top" },
+        { len: 14, beat: "end", label: "Key 2 on the cone, end gate beside it", key: 7 },
+      ] },
+    { id: "S3", name: "Cupcake Cliffs", tier: "Tier 2", gate: "S3 (Tier 2, north-west)", bearing: 149, y0: 12, target: "4.5 min", extra: 45,
+      blurb: "Through a pleated wrapper cave inside a giant cupcake, out onto its frosting face, zig-zag up the switchbacks and climb the stepped ledges to the cherry.",
+      ends: "Key 3 at the cherry summit",
+      segs: [
+        { len: 24, beat: "in", label: "Frosting terrace outside the hub gate" },
+        { len: 70, turn: 20, beat: "in", label: "Wafer ledge walk toward the giant cupcake" },
+        { len: 10, beat: "A", label: "Cave mouth in the paper wrapper" },
+        { len: 90, turn: -120, dy: 1.5, beat: "A", kind: "cave", label: "Wrapper cave: a pleated tunnel, warm sprinkle lights" },
+        { len: 20, turn: 60, dy: 1.5, beat: "A", kind: "cave", label: "Tunnel rises to the frosting face" },
+        { len: 18, dy: 1.3, beat: "B", kind: "switch", label: "Switchback 1" },
+        { len: 10, turn: 180, beat: "B", kind: "switch", label: "Hairpin" },
+        { len: 18, dy: 1.3, beat: "B", kind: "switch", label: "Switchback 2" },
+        { len: 10, turn: -180, beat: "B", kind: "switch", label: "Hairpin" },
+        { len: 18, dy: 1.3, beat: "B", kind: "switch", label: "Valve ledge", stand: "valve open", cp: "CP3" },
+        { len: 10, turn: 180, beat: "B", kind: "switch", label: "Hairpin" },
+        { len: 18, dy: 1.4, beat: "B", kind: "switch", label: "Switchback 4" },
+        { len: 40, turn: -90, dy: 1.0, beat: "C", label: "Frosting rim walk" },
+        { len: 14, dy: 2.4, beat: "C", kind: "climb", label: "Stepped ledges", stand: "instead of updraft" },
+        { len: 10, turn: 90, dy: 2.2, beat: "C", kind: "climb", label: "Ledges round the cream swirl" },
+        { len: 14, dy: 2.4, beat: "C", kind: "climb", label: "Ledges up the cream top" },
+        { len: 10, turn: 90, dy: 2.4, beat: "C", kind: "climb", label: "Last ledges" },
+        { len: 12, dy: 1.2, beat: "C", label: "Summit cream top" },
+        { len: 14, beat: "end", label: "Key 3 by the cherry, end gate", key: 6 },
+      ] },
+    { id: "S4", name: "Crumbly Biscuit Ruins", tier: "Tier 2", gate: "S4 (Tier 2, north-east)", bearing: 31, y0: 12, target: "4.5 min", extra: 40,
+      blurb: "A biscuit road of crumble tiles, down into a sunken cookie courtyard with three seal plinths, then a right turn and the collapse run to the key platform.",
+      ends: "Key 4 on the ruin platform",
+      segs: [
+        { len: 24, beat: "in", label: "Terrace outside the hub gate" },
+        { len: 70, turn: -15, beat: "in", label: "Biscuit road past broken columns" },
+        { len: 40, beat: "A", kind: "crumble", label: "Crumble tiles and a spinning pinwheel", stand: "tiles solid" },
+        { len: 16, beat: "A", kind: "bridge", label: "Biscuit block bridge", cp: "CP4" },
+        { len: 14, dy: -4.0, beat: "B", kind: "stairs", label: "Steps down into the sunken courtyard" },
+        { len: 80, turn: 30, beat: "B", label: "Cookie courtyard, centre seal plinth", stand: "seals static" },
+        { len: 30, turn: -60, beat: "B", label: "Second and third side seal plinths" },
+        { len: 12, dy: 4.0, beat: "B", kind: "stairs", label: "Steps up through the arch gate" },
+        { len: 8, turn: -90, beat: "C", label: "90° right turn" },
+        { len: 80, beat: "C", kind: "crumble", label: "Collapse escape run", stand: "tiles solid" },
+        { len: 20, turn: 20, beat: "C", kind: "bridge", label: "Chocolate-bar bridge" },
+        { len: 18, beat: "end", label: "Key 4 platform, end gate", key: 8 },
+      ] },
+    { id: "S5", name: "Candy Cane Sky-Bridge", tier: "Tier 3", gate: "S5 (Tier 3, north)", bearing: 90, y0: 28, target: "3.5 min", extra: 35,
+      blurb: "High decks over a cloud floor: through the wafer gate, across two crosswind bridges, then up the frosting stairs to the empty arena deck.",
+      ends: "Arena deck (boss later), no key",
+      segs: [
+        { len: 30, beat: "in", label: "Summit gate landing" },
+        { len: 30, beat: "A", kind: "bridge", label: "Deck A: wafer gate and candy-cane arches" },
+        { len: 30, turn: 25, beat: "A", kind: "bridge", label: "Patrol deck (no enemies yet)", cp: "CP5-A" },
+        { len: 40, turn: -20, dy: 1.5, beat: "B", kind: "wind", label: "Crosswind bridge 1 (windBridge)" },
+        { len: 16, dy: 0.6, beat: "B", label: "Crumble island rest stop" },
+        { len: 40, turn: 30, dy: 0.9, beat: "B", kind: "wind", label: "Crosswind bridge 2", cp: "CP5-B" },
+        { len: 60, turn: -15, beat: "C", kind: "bridge", label: "Deck C" },
+        { len: 24, dy: 5.0, beat: "C", kind: "stairs", label: "Frosting stairs up to the arena" },
+        { len: 40, beat: "end", kind: "arena", label: "Arena deck, 3 phase pads marked, CP BOSS + end gate", cp: "CP BOSS" },
+      ] },
+  ];
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+
+  // Walk the segments: samples every 1 m with x (east), z (north), y (height), d (distance), seg index.
+  function walk(sp) {
+    let h = (sp.bearing * Math.PI) / 180, x = 0, z = 0, y = sp.y0, d = 0;
+    const pts = [{ x, z, y, d, i: 0, h }], segs = [];
+    sp.segs.forEach((s, i) => {
+      const n = Math.max(1, Math.round(s.len)), dt = ((s.turn || 0) * Math.PI) / 180 / n, dyy = (s.dy || 0) / n, from = pts.length - 1;
+      for (let k = 0; k < n; k++) { h += dt / 2; x += Math.cos(h) * (s.len / n); z += Math.sin(h) * (s.len / n); h += dt / 2; y += dyy; d += s.len / n; pts.push({ x, z, y, d, i, h }); }
+      segs.push({ ...s, from, to: pts.length - 1, d0: pts[from].d, d1: d, y0: pts[from].y, y1: y });
+    });
+    return { pts, segs, len: d };
+  }
+
+  function drops(W) { // 12 proposed spots spread over beats A-C, alternating sides
+    const span = W.segs.filter((s) => s.beat !== "in"), a = span[0].d0, b = span[span.length - 1].d1 - 12, out = [];
+    for (let k = 0; k < 12; k++) out.push({ d: a + ((k + 0.5) / 12) * (b - a), side: k % 2 ? 1 : -1 });
+    return out;
+  }
+  const at = (W, d) => { const p = W.pts, i = Math.min(p.length - 1, Math.max(0, Math.round(d))); return p[i]; };
+
+  function topView(sp, W, DR) {
+    const VW = 520, pad = 34;
+    let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
+    W.pts.forEach((p) => { minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); minz = Math.min(minz, p.z); maxz = Math.max(maxz, p.z); });
+    const m = 16; minx -= m; maxx += m; minz -= m; maxz += m;
+    const VH = Math.round(Math.min(460, Math.max(300, ((maxz - minz) / (maxx - minx)) * (VW - 2 * pad) + 2 * pad + 20)));
+    const s = Math.min((VW - 2 * pad) / (maxx - minx), (VH - 2 * pad - 20) / (maxz - minz));
+    const ox = pad + ((VW - 2 * pad) - (maxx - minx) * s) / 2, oy = pad + 10 + ((VH - 2 * pad - 20) - (maxz - minz) * s) / 2;
+    const X = (x) => ox + (x - minx) * s, Y = (z) => oy + (maxz - z) * s;
+    const line = (a, b) => W.pts.slice(a, b + 1).map((p) => `${X(p.x).toFixed(1)},${Y(p.z).toFixed(1)}`).join(" ");
+    let under = "", path = "", over = "", marks = "";
+    if (sp.id === "S5") under += `<rect x="0" y="0" width="${VW}" height="${VH}" fill="#E4F1FA"/>` + [0.2, 0.5, 0.8].map((f, i) => `<ellipse cx="${VW * f}" cy="${VH * (0.3 + 0.25 * i)}" rx="90" ry="26" fill="#FFFFFF" opacity="0.8"/>`).join("") + `<text x="12" y="${VH - 12}" font-size="11" fill="${MUTED}" font-family="Inter">cloud floor ≈ 18 m below the decks</text>`;
+    W.segs.forEach((g) => {
+      const mid = W.pts[Math.round((g.from + g.to) / 2)], nx = -Math.sin(mid.h), nz = Math.cos(mid.h);
+      if (g.kind === "raft") { // river runs across the crossing
+        const a = { x: mid.x - nx * 0 - Math.cos(mid.h) * 0, z: mid.z };
+        const L = 90, p1 = [X(mid.x + nx * L), Y(mid.z + nz * L)], p2 = [X(mid.x - nx * L), Y(mid.z - nz * L)];
+        under += `<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#E6A443" stroke-width="${(g.len * 0.95) * s}" stroke-linecap="round" opacity="0.55"/>`;
+        under += `<text x="${(p1[0] + 6).toFixed(1)}" y="${(p1[1] + 4).toFixed(1)}" font-size="11" fill="#A86A1C" font-family="Inter" font-weight="600">caramel river</text>`;
+      }
+      if (g.kind === "canal") under += `<polyline points="${W.pts.slice(g.from, g.to + 1).map((p) => `${X(p.x + Math.sin(p.h) * 9).toFixed(1)},${Y(p.z - Math.cos(p.h) * 9).toFixed(1)}`).join(" ")}" fill="none" stroke="#E6A443" stroke-width="${7 * s}" opacity="0.55" stroke-linecap="round"/>`;
+      if (g.kind === "island") under += `<polyline points="${line(g.from, g.to)}" fill="none" stroke="#F7C6D8" stroke-width="${22 * s}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (g.kind === "cave") under += `<polyline points="${line(g.from, g.to)}" fill="none" stroke="#5B3A2E" stroke-width="${11 * s}" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>`;
+      if (g.kind === "arena") { const e = W.pts[g.to - 8]; under += `<circle cx="${X(e.x)}" cy="${Y(e.z)}" r="${14 * s}" fill="#E9D6F5" stroke="#7A286B" stroke-width="1.5" stroke-dasharray="4 3"/>`; }
+    });
+    W.segs.forEach((g) => {
+      const c = BEAT[g.beat].c, w = (g.kind === "climb" || g.kind === "switch" ? 3.4 : 6) * s;
+      const dash = g.kind === "raft" || g.kind === "island" ? `stroke-dasharray="${(3 * s).toFixed(1)} ${(3 * s).toFixed(1)}"` : g.kind === "crumble" ? `stroke-dasharray="${(2.4 * s).toFixed(1)} ${(1 * s).toFixed(1)}"` : "";
+      if (g.kind === "bridge") path += `<polyline points="${line(g.from, g.to)}" fill="none" stroke="${INK}" stroke-width="${w + 3}" stroke-linejoin="round" opacity="0.55"/>`;
+      path += `<polyline points="${line(g.from, g.to)}" fill="none" stroke="${c}" stroke-width="${Math.max(3, w)}" stroke-linecap="round" stroke-linejoin="round" ${dash}/>`;
+      if (g.kind === "island") for (let k = g.from + 4; k < g.to; k += 9) { const p = W.pts[k]; over += `<circle cx="${X(p.x)}" cy="${Y(p.z)}" r="${3.2 * s}" fill="#FFFFFF" stroke="${c}" stroke-width="1.4"/>`; }
+      if (g.kind === "bounce") for (let k = g.from + 6; k < g.to; k += 9) { const p = W.pts[k]; over += `<circle cx="${X(p.x)}" cy="${Y(p.z)}" r="${2.2 * s}" fill="#A6DB52" stroke="#E25AB5" stroke-width="1.6"/>`; }
+      if (g.kind === "raft") { const p = W.pts[Math.round((g.from + g.to) / 2)]; over += `<rect x="${X(p.x) - 3.5 * s}" y="${Y(p.z) - 2.2 * s}" width="${7 * s}" height="${4.4 * s}" rx="2" fill="#C98A4E" stroke="${INK}" stroke-width="1"/>`; }
+      if (g.kind === "stones") for (let k = g.from + 2; k < g.to; k += 3) { const p = W.pts[k]; over += `<circle cx="${X(p.x)}" cy="${Y(p.z)}" r="${1.4 * s}" fill="#FFFFFF" stroke="${c}" stroke-width="1.2"/>`; }
+      if (g.kind === "climb" || g.kind === "stairs") for (let k = g.from + 3; k < g.to; k += 4) { const p = W.pts[k], a = p.h, L = 2.2 * s; over += `<polyline points="${(X(p.x) - Math.cos(a + 2.4) * L).toFixed(1)},${(Y(p.z) + Math.sin(a + 2.4) * L).toFixed(1)} ${X(p.x).toFixed(1)},${Y(p.z).toFixed(1)} ${(X(p.x) - Math.cos(a - 2.4) * L).toFixed(1)},${(Y(p.z) + Math.sin(a - 2.4) * L).toFixed(1)}" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.7"/>`; }
+      if (g.kind === "wind") for (let k = g.from + 6; k < g.to; k += 10) { const p = W.pts[k], nx = -Math.sin(p.h), nz = Math.cos(p.h); over += `<line x1="${X(p.x + nx * 9)}" y1="${Y(p.z + nz * 9)}" x2="${X(p.x + nx * 4)}" y2="${Y(p.z + nz * 4)}" stroke="#5FA9D8" stroke-width="2" marker-end="url(#ar)"/>`; }
+    });
+    DR.forEach((q) => { const p = at(W, q.d), nx = -Math.sin(p.h), nz = Math.cos(p.h); marks += `<circle cx="${X(p.x + nx * 2.2 * q.side)}" cy="${Y(p.z + nz * 2.2 * q.side)}" r="2.6" fill="${"#F6C445"}" stroke="#B8891C" stroke-width="0.8"/>`; });
+    W.segs.forEach((g) => {
+      if (g.cp) { const p = W.pts[g.to]; marks += flag(X(p.x), Y(p.z), g.cp); }
+      if (g.key) { const p = W.pts[g.to - g.key]; marks += star(X(p.x), Y(p.z)); }
+    });
+    const s0 = W.pts[0], e = W.pts[W.pts.length - 1];
+    marks += gate(X(s0.x), Y(s0.z), "hub gate " + sp.id, "#7FD3B5") + gate(X(e.x), Y(e.z), "end gate", "#D2384A");
+    let nums = "";
+    W.segs.forEach((g, i) => { const p = W.pts[Math.round((g.from + g.to) / 2)], nx = -Math.sin(p.h), nz = Math.cos(p.h), off = 13 / s + 4, sd = i % 2 ? 1 : -1; nums += num(X(p.x + nx * off * sd), Y(p.z + nz * off * sd), i + 1, BEAT[g.beat].c); });
+    // north arrow + scale bar
+    const bar = 50 * s;
+    const deco = `<g font-family="Inter" font-size="11" fill="${MUTED}"><path d="M${VW - 26},18 l6,16 l-6,-4 l-6,4 z" fill="${INK}"/><text x="${VW - 26}" y="48" text-anchor="middle">N</text>` +
+      `<rect x="14" y="14" width="${bar.toFixed(1)}" height="5" fill="${INK}"/><rect x="${(14 + bar / 2).toFixed(1)}" y="14" width="${(bar / 2).toFixed(1)}" height="5" fill="${PAPER}" stroke="${INK}" stroke-width="1"/><text x="14" y="33">0</text><text x="${(14 + bar).toFixed(1)}" y="33" text-anchor="end">50 m</text></g>`;
+    return `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Top view of ${esc(sp.name)}"><defs><marker id="ar" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5FA9D8"/></marker></defs>${under}${path}${over}${marks}${nums}${deco}</svg>`;
+  }
+
+  function sideView(sp, W, DR) {
+    const VW = 720, VH = 320, L = 46, R = 18, T = 26, B = 40;
+    const ys = W.pts.map((p) => p.y), ymin = Math.min(...ys, sp.y0) - 3, ymax = Math.max(...ys) + 6;
+    const sx = (VW - L - R) / W.len, sy = (VH - T - B) / (ymax - ymin), ex = sy / sx;
+    const X = (d) => L + d * sx, Y = (y) => VH - B - (y - ymin) * sy;
+    let g = "";
+    W.segs.forEach((s) => { g += `<rect x="${X(s.d0).toFixed(1)}" y="${T}" width="${((s.d1 - s.d0) * sx).toFixed(1)}" height="${VH - T - B}" fill="${BEAT[s.beat].c}" opacity="0.13"/>`; });
+    for (let y = Math.ceil(ymin / 4) * 4; y <= ymax; y += 4) g += `<line x1="${L}" x2="${VW - R}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" stroke="#E9CFCB" stroke-width="1"/><text x="${L - 6}" y="${(Y(y) + 4).toFixed(1)}" font-size="11" text-anchor="end" fill="${MUTED}" font-family="JetBrains Mono">${y}</text>`;
+    [[0, "Tier 1 · Y 0"], [12, "Tier 2 · Y +12"], [28, "Tier 3 · Y +28"]].forEach(([y, t]) => { if (y >= ymin && y <= ymax) g += `<line x1="${L}" x2="${VW - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="${INK}" stroke-width="1" stroke-dasharray="5 4" opacity="0.45"/><text x="${L + 6}" y="${Y(y) - 5}" font-size="11" text-anchor="start" fill="${INK}" font-family="Inter" font-weight="600" opacity="0.7">${t}</text>`; });
+    for (let d = 0; d <= W.len; d += 50) g += `<text x="${X(d).toFixed(1)}" y="${VH - B + 16}" font-size="11" text-anchor="middle" fill="${MUTED}" font-family="JetBrains Mono">${d}</text>`;
+    g += `<text x="${VW - R}" y="${VH - 6}" font-size="11" text-anchor="end" fill="${MUTED}" font-family="Inter">distance along the path (m) · heights ×${f1(ex)} vertical</text>`;
+    // water / pond levels
+    W.segs.forEach((s) => {
+      if (s.kind === "raft" || s.kind === "stones" || s.kind === "island") { const wy = s.y0 - 0.8; g += `<rect x="${X(s.d0).toFixed(1)}" y="${Y(wy).toFixed(1)}" width="${((s.d1 - s.d0) * sx).toFixed(1)}" height="${(Y(ymin) - Y(wy)).toFixed(1)}" fill="${s.kind === "island" ? "#F7C6D8" : "#E6A443"}" opacity="0.6"/>`; }
+    });
+    // profile: steps on climb / stairs
+    let prof = [];
+    W.segs.forEach((s) => {
+      if ((s.kind === "climb" || s.kind === "stairs") && Math.abs(s.y1 - s.y0) > 0.01) {
+        const n = Math.ceil(Math.abs(s.y1 - s.y0) / 1.0), st = (s.y1 - s.y0) / n, w = (s.d1 - s.d0) / n;
+        for (let k = 0; k < n; k++) { prof.push([s.d0 + k * w, s.y0 + k * st]); prof.push([s.d0 + k * w, s.y0 + (k + 1) * st]); }
+        prof.push([s.d1, s.y1]);
+      } else { prof.push([s.d0, s.y0]); prof.push([s.d1, s.y1]); }
+    });
+    const ptsStr = prof.map(([d, y]) => `${X(d).toFixed(1)},${Y(y).toFixed(1)}`).join(" ");
+    const fillCol = sp.id === "S5" ? "#E4F1FA" : "#EBD3BE";
+    g += `<polygon points="${X(0)},${Y(ymin)} ${ptsStr} ${X(W.len)},${Y(ymin)}" fill="${fillCol}" opacity="${sp.id === "S5" ? 0 : 0.7}"/>`;
+    W.segs.forEach((s) => {
+      const seg = prof.filter(([d]) => d >= s.d0 - 0.001 && d <= s.d1 + 0.001).map(([d, y]) => `${X(d).toFixed(1)},${Y(y).toFixed(1)}`).join(" ");
+      const dash = s.kind === "raft" || s.kind === "island" ? `stroke-dasharray="5 4"` : s.kind === "crumble" ? `stroke-dasharray="7 2"` : "";
+      g += `<polyline points="${seg}" fill="none" stroke="${BEAT[s.beat].c}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" ${dash}/>`;
+      if (s.kind === "bounce") for (let d = s.d0 + 6; d < s.d1 - 2; d += 9) { const y = s.y0; g += `<path d="M${X(d - 4)},${Y(y)} Q${X(d)},${Y(y + 7)} ${X(d + 4)},${Y(y)}" fill="none" stroke="#E25AB5" stroke-width="1.6" stroke-dasharray="3 3"/><rect x="${X(d) - 4}" y="${Y(y) - 4}" width="8" height="4" fill="#A6DB52"/><rect x="${X(d) - 1.5}" y="${Y(y + 1.2)}" width="3" height="${Y(y) - Y(y + 1.2)}" fill="#FFFFFF" stroke="${MUTED}" stroke-width="0.8"/>`; }
+      if (s.kind === "cave") g += `<path d="M${X(s.d0)},${Y(s.y0 + 4.5)} L${X(s.d1)},${Y(s.y1 + 4.5)}" stroke="#5B3A2E" stroke-width="3" opacity="0.8"/><text x="${X((s.d0 + s.d1) / 2)}" y="${Y((s.y0 + s.y1) / 2 + 4.5) - 6}" font-size="10.5" text-anchor="middle" fill="#5B3A2E" font-family="Inter" font-weight="600">cave roof</text>`;
+      if (s.kind === "wind") for (let d = s.d0 + 6; d < s.d1; d += 10) { const y = s.y0 + ((d - s.d0) / (s.d1 - s.d0)) * (s.y1 - s.y0); g += `<line x1="${X(d) - 8}" y1="${Y(y + 2.4)}" x2="${X(d) + 8}" y2="${Y(y + 2.4)}" stroke="#5FA9D8" stroke-width="2" marker-end="url(#ar2)"/>`; }
+    });
+    // drops, CPs, key, gates, numbers
+    DR.forEach((q) => { const p = at(W, q.d); g += `<circle cx="${X(p.d).toFixed(1)}" cy="${(Y(p.y) - 9).toFixed(1)}" r="3" fill="#F6C445" stroke="#B8891C" stroke-width="0.8"/>`; });
+    W.segs.forEach((s) => { if (s.cp) g += flag(X(s.d1), Y(s.y1), s.cp); if (s.key) g += star(X(s.d1 - s.key), Y(s.y1) - 16); });
+    g += gate(X(0), Y(sp.y0), "hub gate", "#7FD3B5") + gate(X(W.len), Y(W.pts[W.pts.length - 1].y), "end gate", "#D2384A", true);
+    W.segs.forEach((s, i) => { const dm = (s.d0 + s.d1) / 2, ym = Math.max(s.y0, s.y1); g += num(X(dm), Math.max(T + 12, Y(ym) - (i % 2 ? 46 : 30)), i + 1, BEAT[s.beat].c, 9); });
+    return `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Side view of ${esc(sp.name)}"><defs><marker id="ar2" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5FA9D8"/></marker></defs><rect x="0" y="0" width="${VW}" height="${VH}" fill="${BOARD}"/>${g}</svg>`;
+  }
+
+  function flag(x, y, t) { return `<g><line x1="${x}" y1="${y}" x2="${x}" y2="${y - 18}" stroke="${INK}" stroke-width="1.6"/><path d="M${x},${y - 18} l12,4 l-12,4 z" fill="#5FD3E0" stroke="${INK}" stroke-width="0.8"/><text x="${x + 14}" y="${y - 11}" font-size="11" font-weight="600" fill="${INK}" font-family="Inter" paint-order="stroke" stroke="${PAPER}" stroke-width="3">${t}</text></g>`; }
+  function star(x, y) { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.6 : 8.5, a = -Math.PI / 2 + (i * Math.PI) / 5; p.push(`${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`); } return `<g><polygon points="${p.join(" ")}" fill="#F6C445" stroke="#9A6A10" stroke-width="1.2"/><text x="${x + 11}" y="${y + 4}" font-size="11" font-weight="700" fill="#9A6A10" font-family="Inter" paint-order="stroke" stroke="${PAPER}" stroke-width="3">KEY</text></g>`; }
+  function gate(x, y, t, c, right) { return `<g><path d="M${x - 7},${y} L${x - 7},${y - 12} Q${x},${y - 21} ${x + 7},${y - 12} L${x + 7},${y}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/><text x="${right ? x - 10 : x + 10}" y="${y + 14}" font-size="11" font-weight="600" text-anchor="${right ? "end" : "start"}" fill="${INK}" font-family="Inter" paint-order="stroke" stroke="${PAPER}" stroke-width="3">${t}</text></g>`; }
+  function num(x, y, n, c, r = 9) { return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${c}" stroke="${PAPER}" stroke-width="1.5"/><text x="${x.toFixed(1)}" y="${(y + 3.8).toFixed(1)}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${INK}" font-family="Inter">${n}</text></g>`; }
+
+  const dir = (b) => ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"][Math.round((((b % 360) + 360) % 360) / 45) % 8];
+  const legend = document.getElementById("legend");
+  legend.innerHTML = Object.values(BEAT).map((b) => `<span><i class="sw" style="background:${b.c}"></i>${b.name}</span>`).join("") +
+    `<span><i class="sw" style="background:#E6A443;opacity:.6"></i>Caramel river / canal</span><span><i class="sw" style="background:#F7C6D8"></i>Syrup pond</span><span><i class="sw" style="background:#5B3A2E"></i>Cave</span>` +
+    `<span>dashed = ride / islands / crumble tiles</span><span>chevrons = steps up</span><span><i class="sw" style="background:#F6C445;width:10px;border-radius:50%"></i>Sugar drop (proposed)</span>`;
+
+  const tb = document.querySelector("#summary tbody"), host = document.getElementById("spokes");
+  SPOKES.forEach((sp) => {
+    const W = walk(sp), DR = drops(W), ys = W.pts.map((p) => p.y), top = Math.max(...ys);
+    let climb = 0; for (let i = 1; i < W.pts.length; i++) climb += Math.max(0, W.pts[i].y - W.pts[i - 1].y);
+    const mins = (W.len / 1.9 + sp.extra) / 60, cps = W.segs.filter((s) => s.cp).map((s) => s.cp).join(", ");
+    tb.insertAdjacentHTML("beforeend", `<tr><td><b>${sp.id}</b> ${esc(sp.name)}</td><td>${esc(sp.gate)}</td><td>${dir(sp.bearing)}</td><td class="num">${Math.round(W.len)} m</td><td class="num">${f1(mins)} min</td><td class="num">${sp.target}</td><td class="num">${sp.y0}</td><td class="num">${f1(top)}</td><td class="num">+${f1(climb)} m</td><td>${cps}</td><td>${esc(sp.ends)}</td></tr>`);
+    const list = W.segs.map((s, i) => `<li><span class="n" style="background:${BEAT[s.beat].c}">${i + 1}</span><span>${esc(s.label)}${s.stand ? ` <span class="stand">stand-in: ${esc(s.stand)}</span>` : ""}<br><span class="m">${Math.round(s.d0)}–${Math.round(s.d1)} m · Y ${f1(s.y0)}${Math.abs(s.y1 - s.y0) > 0.05 ? ` → ${f1(s.y1)}` : ""}${s.cp ? " · " + s.cp : ""}${s.key ? " · key" : ""}</span></span></li>`).join("");
+    host.insertAdjacentHTML("beforeend", `<section class="spoke" id="${sp.id.toLowerCase()}">
+      <div class="spoke-head"><h2>${sp.id} · ${esc(sp.name)}</h2><span class="tag">${esc(sp.gate)} · ${Math.round(W.len)} m · ${f1(mins)} min · Y ${sp.y0} → ${f1(top)}</span></div>
+      <p>${esc(sp.blurb)}</p>
+      <div class="views">
+        <div class="panel"><h3>Top view</h3>${topView(sp, W, DR)}<div class="cap">North up. The run leaves the hub heading ${dir(sp.bearing)}; the spoke is its own level, so the hub is not drawn here.</div></div>
+        <div class="panel"><h3>Side view</h3>${sideView(sp, W, DR)}<div class="cap">Height along the path. Climbs are drawn as their real steps (≤ 1.0 m each). Bounce arcs and water levels are shown where they apply.</div></div>
+      </div>
+      <ol class="stations">${list}</ol>
+    </section>`);
+  });
+})();
+</script>
