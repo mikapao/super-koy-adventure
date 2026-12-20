@@ -394,3 +394,26 @@ test("T134c wafer floor: the Tier 1 checker, the bridge deck tops and the bank t
   let deck = 0; for (let v = 0; v < W.length / 3; v++) { const x = W[v * 3], y = W[v * 3 + 1], z = W[v * 3 + 2]; if (Math.abs(x) <= BR.w / 2 + 1e-6 && z >= BR.z0 - 1e-6 && z <= BR.z1 + 1e-6 && Math.abs(y - BR.y(z)) < 0.02) deck++; }
   assert.ok(deck >= BR.segs.length * 6, `${deck} deck vertices`);
 });
+
+test("T134d fountain: the cup is capped and every scoop and the cherry rest on the part below (no gap, no floating)", async () => {
+  const { fountainStack } = await import("../src/world/dessert/hubDecor.js");
+  const F = hub.props.fountain, k = fountainStack(F, hub.tiers[1].top);
+  assert.ok(k.cup.y0 < k.poolY + 0.01 && k.cup.y1 > k.poolY + 1, "the cup stands in the pool, on the basin floor level");
+  // a scoop (ball r, squashed by sy, centre y) reaches below the support's top surface, and its section at that height is not wider than the support
+  const section = (b, y) => { const f = (y - b.y) / (b.r * (b.sy || 1)); return Math.abs(f) >= 1 ? 0 : b.r * Math.sqrt(1 - f * f); };
+  const bottom = (b) => b.y - b.r * (b.sy || 1), top = (b) => b.y + b.r * (b.sy || 1);
+  const [s1, s2] = k.scoops;
+  assert.ok(bottom(s1) < k.cup.y1 - 0.05 && section(s1, k.cup.y1) > 0.3 && section(s1, k.cup.y1) < k.cup.r1, "the strawberry scoop sits in the cup's capped rim");
+  assert.ok(bottom(s2) < top(s1) - 0.05 && section(s1, bottom(s2)) > section(s2, bottom(s2)), "the mint scoop sits on the strawberry scoop");
+  assert.ok(bottom({ ...k.cherry }) < top(s2) - 0.05 && section(s2, k.cherry.y - k.cherry.r) > 0, "the cherry sits on the mint scoop");
+  // the cup's top is drawn (a cap facing up at its rim): a triangle with every vertex at the rim height, normal up
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub);
+  let cap = 0;
+  for (let i = 0; i < g.static.indices.length; i += 3) {
+    const ys = [0, 1, 2].map((j) => g.static.positions[g.static.indices[i + j] * 3 + 1]);
+    const xs = [0, 1, 2].map((j) => g.static.positions[g.static.indices[i + j] * 3]), zs = [0, 1, 2].map((j) => g.static.positions[g.static.indices[i + j] * 3 + 2]);
+    if (ys.every((y) => Math.abs(y - k.cup.y1) < 1e-6) && xs.every((x, j) => Math.hypot(x - F.x, zs[j] - F.z) < k.cup.r1 + 1e-6)) cap++;
+  }
+  assert.ok(cap >= 8, `cup cap triangles ${cap}`);
+});

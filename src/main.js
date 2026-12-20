@@ -76,7 +76,7 @@ import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { assembleHub, onDrum, atSlideTop, inShaft } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub
-import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath } from "./logic/hubRides.js"; // T133
+import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip } from "./logic/hubRides.js"; // T133
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { PALETTES, resolveTheme } from "./world/themes.js";
 
@@ -1179,6 +1179,7 @@ async function boot() {
     const grounded = stage.world.groundedAt(pos);
     airTime = grounded ? 0 : airTime + dt;
     let push = windZones ? windPush(windZones, pos, gameTime) : null;
+    if (hubRun && grounded) { const sl = slideSlip(stage.hub.slide, pos, P.walkSpeed); if (sl) push = sl; } // T134d: the Syrup Spiral Slide is down-only: standing on it carries her back down
     if (wolfRun && wolfRun.knock.t > 0) { // T128: the knock-back after a wolf hit: a short push that fades out (her own control stays)
       const k = wolfRun.knock, f = k.t / WOLF_KNOCK.time;
       push = { x: (push ? push.x : 0) + k.x * f, z: (push ? push.z : 0) + k.z * f };

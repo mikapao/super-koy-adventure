@@ -217,6 +217,8 @@ export function hubGeometry(hub) {
   g.part = "bridge"; wafer.part = "bridge";
   const BR = hub.bridge, hw = BR.w / 2, X = { x: 1, z: 0 };
   BR.segs.forEach((s, i) => slab(g, { x: 0, y: s.ya, z: s.za }, { x: 0, y: s.yb, z: s.zb }, X, BR.w, 0.5, i % 2 ? C.waffle : C.waffle2, C.choc, wafer)); // T134c: the deck top is embossed
+  // T134d: the two landings (the portal pad -> first plank, last plank -> the courtyard rim): flat deck, 4 mm under the plank / floor tops (no z-fight)
+  BR.landings.forEach((l, i) => slab(g, { x: 0, y: -0.004, z: l.za }, { x: 0, y: -0.004, z: l.zb }, X, BR.w, 0.5, i % 2 ? C.waffle : C.waffle2, C.choc, wafer));
   // T134: the waffle grid: two toasted grooves along the deck and one across each plank (1 cm proud of the top)
   BR.segs.forEach((s) => {
     const yz = (z) => s.ya + ((s.yb - s.ya) * (z - s.za)) / (s.zb - s.za) + 0.01;

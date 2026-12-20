@@ -33,6 +33,16 @@ export function fountainJet(FO, s, cupTop, poolY) {
   for (let i = 0; i <= JET.n; i++) { const t = i / JET.n; out.push([(1 - t) * (1 - t) * A[0] + 2 * t * (1 - t) * Cc[0] + t * t * E[0], (1 - t) * (1 - t) * A[1] + 2 * t * (1 - t) * Cc[1] + t * t * E[1]]); }
   return out;
 }
+// T134d: the fountain's cup, scoops and cherry stack (y values from Tier 1's top): the cup (capped), then each scoop (a ball squashed by sy)
+// and the cherry rest on the part below. hubDecor() draws exactly this; tests/dessert-hub-look.test.mjs checks that nothing floats.
+export function fountainStack(FO, top = 0) {
+  const Rb = FO.basinR, s = Rb / 1.5 * 0.9, poolY = top + FO.h - 0.15, cupTop = poolY + 1.0 * s / 0.9;
+  return {
+    s, poolY, cupTop, cup: { y0: poolY - 0.02, y1: cupTop, r0: 0.5 * s, r1: 1.0 * s },
+    scoops: [{ y: cupTop + 0.42 * s, r: 0.68 * s, sy: 0.85, name: "strawberry" }, { y: cupTop + 1.1 * s, r: 0.52 * s, sy: 0.85, name: "mint" }],
+    cherry: { y: cupTop + 1.62 * s, r: 0.24 * s },
+  };
+}
 // A square tube (4 flat sides of width t) through pts, with one fixed side vector (perpendicular to the curve's plane): every ring has the
 // same size and turn, so the tube never pinches or twists.
 function tube(g, pts, side, t, colour) {
@@ -253,8 +263,8 @@ export function hubDecor(hub, { g, glaze, counts }) {
   // ---- the plaza props ----
   const lollies = [];
   if (props) {
-    const FO = props.fountain, fx = FO.x, fz = FO.z, top = T1.top, Rb = FO.basinR, s = Rb / 1.5 * 0.9; // s: the sheet's fountain scaled up
-    const poolY = top + FO.h - 0.15;
+    const FO = props.fountain, fx = FO.x, fz = FO.z, top = T1.top, Rb = FO.basinR;
+    const { s, poolY, cupTop: cupTop0 } = fountainStack(FO, top); // s: the sheet's fountain scaled up
     // the basin: strawberry sides, a vanilla rim, a strawberry inner wall down to the syrup pool
     g.part = "fountain";
     KIT.cylinder(g, { x: fx, z: fz, y0: top, y1: top + FO.h, r: Rb, n: 12, side: "straw" });
@@ -263,8 +273,8 @@ export function hubDecor(hub, { g, glaze, counts }) {
         const m = [-(ri[i][0] + ri[j][0]), 0, -(ri[i][1] + ri[j][1])];
         quad(g, [fx + ri[i][0], poolY, fz + ri[i][1]], [fx + ri[j][0], poolY, fz + ri[j][1]], [fx + ri[j][0], top + FO.h, fz + ri[j][1]], [fx + ri[i][0], top + FO.h, fz + ri[i][1]], col("straw"), m); } }
     // the cup and scoops (sheet: wafer cone, strawberry and mint scoops, the cherry), a wafer stick
-    const cy0 = poolY, cupTop = cy0 + 1.0 * s / 0.9;
-    KIT.frustum(g, { x: fx, z: fz, y0: cy0 - 0.02, y1: cupTop, r0: 0.5 * s, r1: 1.0 * s, n: 10, side: "waferB", alt: ["waferB", "waferTan"] });
+    const cy0 = poolY, cupTop = cupTop0;
+    KIT.frustum(g, { x: fx, z: fz, y0: cy0 - 0.02, y1: cupTop, r0: 0.5 * s, r1: 1.0 * s, n: 10, side: "waferB", alt: ["waferB", "waferTan"], top: "van" }); // T134d: the cup is capped (a vanilla top): the scoop sits on it, no see-through gap round its foot
     KIT.ball(g, { x: fx, y: cupTop + 0.42 * s, z: fz, r: 0.68 * s, seg: 10, colour: "straw", sy: 0.85 });
     KIT.ball(g, { x: fx, y: cupTop + 1.1 * s, z: fz, r: 0.52 * s, seg: 9, colour: "mint", sy: 0.85 });
     const cherryY = cupTop + 1.62 * s;

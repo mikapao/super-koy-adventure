@@ -148,6 +148,10 @@ export function assembleHub(json) {
     }
   }
   const tier1In = inradius(H.tier1);
+  // T134d: two flat landings close the joins: the portal pad's 12-gon edge to the first plank, and the last plank to the courtyard's edge
+  // (the bridge ends 1 m short of the octagon: that strip was walkable but undrawn). hubGeo.js draws both as deck.
+  const landings = [{ za: B.z0 - 0.7, zb: B.z0 }, { za: B.z1, zb: -tier1In + 0.05 }];
+  landings.forEach((l) => push({ type: "ramp", from: { x: 0, y: 0, z: l.za - 0.03 }, to: { x: 0, y: 0, z: l.zb + 0.03 }, w: B.w, tag: "bridge-landing" }));
   obox(0, (B.z1 - 0.25 + -tier1In + 0.3) / 2, H.tier1.bottom, 0, B.w, Math.abs(-tier1In + 0.3 - (B.z1 - 0.25)), 0, "threshold");
   const A = H.arch;
   [-1, 1].forEach((sd) => obox(sd * A.postX, A.z, H.stream.y, 4.4, 1, 1, 0, "arch-post"));
@@ -217,16 +221,25 @@ export function assembleHub(json) {
   for (let i = 0; i <= nPts; i++) { const b = S.b0 + ((S.b1 + S.runout - S.b0) * i) / nPts, p = polar(S.r, b); pts.push([p.x, slideY(S, b), p.z]); }
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+  // T134d: the whole chute is a walk-on surface (2-degree ramps, each 5 cm into the next), so she can never fall through it; below 2.9 m the
+  // chute is also solid underneath (the trough: its top stays 5 cm under the chute surface), and low invisible rails run along both sides.
+  // It is down-only: logic/hubRides.js slideSlip() carries her back down whenever she stands on it.
   const troughTo = S.b1 - 3, troughFrom = S.b0 + ((S.y0 - 2.9) / (S.y0 - S.y1)) * (S.b1 - S.b0), tStep = 1.1 / S.r / DEG; // the chute is a low trough from where it is under 2.9 m high; ~1.1 m chords
   for (let b = troughFrom; b < troughTo - 1e-9; b += tStep) {
     const bb = Math.min(troughTo, b + tStep), m = (b + bb) / 2, c = polar(S.r - 0.05, m);
     const chord = 2 * (S.r + S.w / 2) * Math.sin(((bb - b) / 2) * DEG) + 0.08;
-    obox(c.x, c.z, 0, slideY(S, b) + 0.15, S.w + 0.15, chord, -m * DEG, "slide-trough"); // local x = radial (yaw -m), local z = along the chute
+    obox(c.x, c.z, 0, slideY(S, bb) - 0.05, S.w + 0.15, chord, -m * DEG, "slide-trough"); // local x = radial (yaw -m), local z = along the chute
   }
-  const roB = [troughTo, (troughTo + S.b1 + S.runout) / 2, S.b1 + S.runout];
-  for (let i = 0; i < roB.length - 1; i++) {
-    const a = polar(S.r, roB[i]), b = polar(S.r, roB[i + 1]);
-    push({ type: "ramp", from: { x: a.x, y: slideY(S, roB[i]), z: a.z }, to: { x: b.x, y: slideY(S, roB[i + 1]), z: b.z }, w: S.w, tag: "slide-runout" });
+  const cStep = 2, bEnd = S.b1 + S.runout;
+  for (let b = S.b0; b < bEnd - 1e-9; b += cStep) {
+    const bb = Math.min(bEnd, b + cStep), a = polar(S.r, b), c = polar(S.r, bb), ya = slideY(S, b), yb = slideY(S, bb);
+    const dx = c.x - a.x, dz = c.z - a.z, len = Math.hypot(dx, dz), ex = 0.05, k = (yb - ya) / len;
+    push({ type: "ramp", from: { x: a.x - (dx / len) * ex, y: ya - k * ex, z: a.z - (dz / len) * ex }, to: { x: c.x + (dx / len) * ex, y: yb + k * ex, z: c.z + (dz / len) * ex }, w: S.w, tag: bb > troughTo ? "slide-runout" : "slide-chute" });
+  }
+  for (let b = S.b0 + 2; b < troughTo - 1e-9; b += 4) { // the rails (from 2 degrees down the chute: the ride enters through the open top): 0.45 m over the chute, 15 cm thick, on both edges
+    const bb = Math.min(troughTo, b + 4), m = (b + bb) / 2, lo = slideY(S, bb), hi = slideY(S, b);
+    const chord = 2 * S.r * Math.sin(((bb - b) / 2) * DEG) + 0.1;
+    for (const sd of [-1, 1]) { const c = polar(S.r + sd * (S.w / 2 + 0.075), m); obox(c.x, c.z, lo - 0.6, hi + 0.45, 0.15, chord, -m * DEG, "slide-rail"); }
   }
   const endP = polar(S.r, S.b1 + S.runout);
   const slide = {
@@ -286,7 +299,7 @@ export function assembleHub(json) {
     bounds,
     camera: (json && json.camera) || null,
     hub: {
-      H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY }, stream: H.stream, arch: A,
+      H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY, landings }, stream: H.stream, arch: A,
       drum: { ...D, stepA, stepB, stepDir }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals,
       props, pieces, // T134: hubDecor.js keeps the floor bits off every collider footprint
     },
@@ -369,8 +382,10 @@ export function onDrum(hub, feet, radius = 0) {
   return Math.hypot(feet.x - d.x, feet.z - d.z) <= d.r + radius && Math.abs(feet.y - d.top) < 0.08;
 }
 export function atSlideTop(hub, feet) {
-  const s = hub.slide.start;
-  return Math.hypot(feet.x - s.x, feet.z - s.z) < 1.4 && Math.abs(feet.y - s.y) < 0.3;
+  const s = hub.slide.start, c = hub.slide.canopy;
+  if (Math.abs(feet.y - s.y) >= 0.3) return false;
+  // T134d: the button shows at the start spot AND anywhere under / in front of the sugar-cone canopy on the rim
+  return Math.hypot(feet.x - s.x, feet.z - s.z) < 1.4 || Math.hypot(feet.x - c.x, feet.z - c.z) < 2.2;
 }
 // Inside the shaft's walls (x/z only), widened by r.
 export function inShaft(hub, feet, r = 0) {

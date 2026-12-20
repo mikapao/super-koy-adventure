@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assembleHub, clampToHub, onDrum, inShaft, polyEdgeDist, polar } from "../src/world/dessert/hubPlan.js";
-import { bounceArc, bounceStart, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, drumSquash, LIFT, BOUNCE } from "../src/logic/hubRides.js";
+import { assembleHub, clampToHub, onDrum, inShaft, polyEdgeDist, polar, atSlideTop } from "../src/world/dessert/hubPlan.js";
+import { bounceArc, bounceStart, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip, drumSquash, LIFT, BOUNCE } from "../src/logic/hubRides.js";
 import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
 import { assembleStage } from "../src/world/assemble.js";
@@ -381,4 +381,73 @@ test("triangle budget: hub <= 30,000, each ride <= 1,500, lift + slide <= 3,000 
     assert.ok(b.positions.every(Number.isFinite) && b.colors.length / 4 === b.positions.length / 3 && b.indices.length % 3 === 0);
   }
   console.log(`hub triangles ${g.tris}: ${JSON.stringify(c)}`);
+});
+
+// ---- T134d: owner phone bugs ----
+
+test("T134d bridge join: every walkable point from the portal pad over the bridge to the courtyard lies over drawn floor (no gap >= 0.05 m)", () => {
+  const w = newWorld(), B = hub.bridge, P = hub.portal, T1 = hub.tiers[1];
+  const drawn = (x, z) => {
+    if (B.segs.some((s) => z >= s.za - 1e-9 && z <= s.zb + 1e-9)) return true;                 // a bridge plank (deck slabs, drawn in hubGeo.js)
+    if (B.landings.some((l) => z >= l.za - 1e-9 && z <= l.zb + 1e-9)) return true;           // the two landing slabs
+    if (polyEdgeDist(T1, x, z) <= 0.0) return true;                                            // the Tier 1 wafer floor
+    return Math.hypot(x - P.x, z - P.z) <= P.r * Math.cos(Math.PI / 12) - 1e-9;              // the portal pad (12-gon inradius)
+  };
+  let walkable = 0;
+  for (let z = B.z0 - 2; z <= -inradiusOf(T1) + 2; z += 0.05) for (let x = -B.w / 2; x <= B.w / 2 + 1e-9; x += 0.1) {
+    const y = B.y(z), g = w.groundHeight(x, z, y + 0.35);
+    if (!(g > y - 0.3 && g < y + 0.3) || g < -0.3) continue; // nothing to stand on here (the stream)
+    walkable++;
+    assert.ok(drawn(x, z), `walkable but undrawn at (${x.toFixed(2)}, ${z.toFixed(2)}), floor y ${g.toFixed(2)}`);
+  }
+  assert.ok(walkable > 1000);
+  // and no gap between the drawn parts: the landings run into the first / last plank and the courtyard rim
+  assert.ok(B.landings[0].zb >= B.segs[0].za - 1e-9 && B.landings[1].za <= B.segs[B.segs.length - 1].zb + 1e-9);
+  assert.ok(B.landings[1].zb >= -inradiusOf(T1) + 0.04);
+});
+const inradiusOf = (t) => t.r * Math.cos(Math.PI / t.n);
+
+test("T134d slide: walking up the chute from the run-out never falls through and always ends back on Tier 1 (down-only: she slips back)", () => {
+  const w = newWorld(), S = hub.slide;
+  for (const lateral of [0, 0.4, -0.4]) { // up the middle and along both edges
+    const ctrl = createController(cfg);
+    const e = polar(S.r + lateral, S.b1 + S.runout - 0.5);
+    const pos = { x: e.x, y: S.yAt(S.b1 + S.runout - 0.5) + 0.02, z: e.z };
+    let minRel = Infinity, maxRel = -Infinity, maxB = -Infinity, minB = Infinity;
+    for (let i = 0; i < 60 * 40; i++) { // 40 s of pushing uphill (toward the smaller bearing) with the slip applied as in main.js
+      const b = bearingOfXZ(pos.x, pos.z), tx = Math.sin(b * Math.PI / 180), tz = -Math.cos(b * Math.PI / 180); // uphill tangent
+      const grounded = w.groundedAt(pos);
+      const out = step(ctrl, { moveX: tx, moveY: tz, jumpPressed: i % 97 === 0, jumpHeld: false, sprint: false }, DT, grounded, null, grounded ? slideSlip(S, pos, cfg.player.walkSpeed) : null);
+      w.move(pos, out.vx, out.vy, out.vz, DT);
+      const bb = bearingOfXZ(pos.x, pos.z);
+      if (Math.hypot(pos.x, pos.z) > S.r - S.w / 2 - 0.3 && Math.hypot(pos.x, pos.z) < S.r + S.w / 2 + 0.3 && bb >= S.b0) {
+        const rel = pos.y - S.yAt(bb);
+        minRel = Math.min(minRel, rel); maxRel = Math.max(maxRel, rel);
+        minB = Math.min(minB, bb); maxB = Math.max(maxB, bb);
+      }
+      assert.ok(pos.y > stage.killY, `fell through at (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})`);
+    }
+    assert.ok(minRel > -0.15, `lateral ${lateral}: below the chute by ${minRel}`);
+    assert.ok(maxRel < 1.5, `lateral ${lateral}: above the chute by ${maxRel}`);
+    assert.ok(minB > S.b1 + S.runout - 12, `lateral ${lateral}: she climbed to bearing ${minB} (the run-out starts at ${S.b1 + S.runout})`);
+    assert.ok(pos.y < 0.2 && Math.abs(w.groundHeight(pos.x, pos.z, pos.y + 0.1) - pos.y) < 0.2, `ends on Tier 1, y ${pos.y}`);
+  }
+});
+const bearingOfXZ = (x, z) => Math.atan2(z, x) * 180 / Math.PI;
+
+test("T134d slide: no part of the chute is undrawn walk-on ground: the surface runs unbroken from the top to the floor, with slip on it", () => {
+  const w = newWorld(), S = hub.slide;
+  for (let b = S.b0 + 0.5; b < S.b1 + S.runout - 0.2; b += 0.37) for (const lat of [-0.5, 0, 0.5]) {
+    const p = polar(S.r + lat, b), y = S.yAt(b);
+    const g = w.groundHeight(p.x, p.z, y + 0.1);
+    assert.ok(Math.abs(g - y) < 0.12, `bearing ${b.toFixed(1)} lat ${lat}: surface ${g.toFixed(3)}, chute ${y.toFixed(3)}`);
+    const sl = slideSlip(S, { x: p.x, y: y + 0.02, z: p.z }, 4);
+    if (y > 0.1) assert.ok(sl && Math.hypot(sl.x, sl.z) > 4, `slip at bearing ${b.toFixed(1)}`);
+  }
+  assert.equal(slideSlip(S, { x: 0, y: 0, z: 0 }, 4), null);
+  assert.equal(slideSlip(S, { ...polar(S.r, 30), y: 0.5 }, 4), null, "not when she is far below the chute");
+  const top = hub.slide.start, rim = polar(19.0, S.b0);
+  assert.ok(atSlideTop(hub, { x: top.x, y: top.y, z: top.z }), "the button shows at the start spot");
+  assert.ok(atSlideTop(hub, { x: rim.x, y: 12, z: rim.z }), "and at the rim in front of the canopy");
+  assert.ok(!atSlideTop(hub, { x: rim.x, y: 0, z: rim.z }), "not from the floor below");
 });

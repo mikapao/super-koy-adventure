@@ -1,0 +1,27 @@
+bridge end -> courtyard: reached {"x":1.1947771280815502,"y":0,"z":-29.098364087797478}
+on the join at {"x":1.6,"y":0,"z":-30.1}
+shot d01-bridge-end-phone
+shot d01b-bridge-end-low-side
+shot d01c-bridge-end-from-bridge
+shot d01d-portal-pad-end
+shot d02-fountain-side
+shot d02b-fountain-close-above
+shot d02c-fountain-low
+slide climb: BEFORE {"x":-0.8705986872809423,"y":0.07803905557571884,"z":20.782732522941952} (run-out end is bearing 95)
+  t=0s pos {"x":-0.8496018852715229,"y":0.07971784044223473,"z":20.770233140620533} bearing 92.3
+  t=3s pos {"x":-0.8298715805059853,"y":0.08086315712493482,"z":20.6585594501473} bearing 92.3
+  t=6s pos {"x":-0.8506668550409646,"y":0.07914115896662764,"z":20.657222329751214} bearing 92.4
+  t=9s pos {"x":-0.8506654894625457,"y":0.07914126355718311,"z":20.657220454822856} bearing 92.4
+  t=12s pos {"x":-0.8340122553556889,"y":0.08051867506946155,"z":20.657922256884568} bearing 92.3
+slide climb: AFTER {"x":-0.8714763478075132,"y":0.07741981190203437,"z":20.656307045501844} bearing 92.4; lowest y 0.08
+shot d03-slide-after-climb
+dropped onto the chute (bearing 30): {"x":18.013,"y":5.287931034482758,"z":10.4} -> {"x":16.62584190774273,"y":4.1776244168382854,"z":12.503003161368481} -> after 2.5 s {"x":5.4134149503143965,"y":1.1385355516135316,"z":20.101516231317827} (bearing 74.9)
+shot d03b-slipping-down-chute
+after 14 s more: {"x":-0.8934253080658482,"y":0.07625376987149488,"z":20.80552340050369}
+at the canopy rim {"x":9.5,"y":12,"z":-16.454}; interact shown: true
+shot d04-canopy-interact-button
+mid-slide {"x":20.586866716036035,"y":7.819758702574722,"z":-2.9642703429062753}
+shot d04b-slide-ride-mid
+slide end {"x":-1.8128394491512914,"y":6.938893903907228e-18,"z":20.72084972030831}
+shader links: 19 total, 0 after the first play frame []
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [Super Koy] t=798ms start: loading","log: [Super Koy] t=2109ms start: ready","log: [Super Koy] t=2840ms start: fade in done","log: [hub] slide start","log: [hub] slide end at (-1.81, 0.02, 20.72)"]

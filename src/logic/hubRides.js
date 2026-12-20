@@ -139,3 +139,20 @@ export function slidePath(def, t) {
   const p = along(def, Math.max(s, 1e-6));
   return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.dx, p.dz), u, done: t >= def.time };
 }
+
+/**
+ * T134d: the chute is down-only. When her feet stand on the chute (or its run-out, where it is still above the floor) the syrup is too
+ * slippery: returns { x, z } m/s that carries her down the chute (toward the larger bearing), faster than she can walk up, else null.
+ * Add it as the controller's `push` (her own control stays; a jump still hops, then she slips on landing).
+ */
+export const SLIDE_SLIP = 1.5; // m/s faster than her walk speed
+export function slideSlip(def, feet, walkSpeed = 4) {
+  const dx = feet.x, dz = feet.z, r = Math.hypot(dx, dz);
+  if (r < def.r - def.w / 2 - 0.15 || r > def.r + def.w / 2 + 0.15) return null;
+  const b = Math.atan2(dz, dx) * 180 / Math.PI;
+  if (b < def.b0 || b > def.b1 + def.runout) return null;
+  const y = def.yAt(b);
+  if (y < 0.08 || Math.abs(feet.y - y) > 0.5) return null;
+  const v = walkSpeed + SLIDE_SLIP, rad = b * Math.PI / 180;
+  return { x: -Math.sin(rad) * v, z: Math.cos(rad) * v };
+}
