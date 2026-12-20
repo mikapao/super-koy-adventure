@@ -2,7 +2,7 @@
 // palette (wafer cream, toasted tan, strawberry, mint, cherry) plus frosting white and chocolate for Tier 2 and the drum.
 // The top half is pure geometry (hubGeometry, no Babylon calls; tested in Node for the triangle budget). buildHubLook makes the meshes:
 // matDessertOpaque (white diffuse, emissive 0.4, vertex colours, like matVillageOpaque) and, T134, matDessertGlaze (the syrup / stream /
-// fountain / lamp / cherry surfaces with a flow texture), each with the light plugin (seeThrough) at creation and a warm sample; never cloned.
+// fountain / lamp surfaces with a flow texture; T134b: the cherry is flat opaque), each with the light plugin (seeThrough) at creation and a warm sample; never cloned.
 // T134: the builder is kit.js; the dressing (floor bits, plaza props, rim lamps) is hubDecor.js.
 // Meshes: the static hub (one merged mesh), the drum's jelly top (breathes, squashes at a launch), the lift's sundae cup (rides the shaft)
 // and its two cookie cogs (turn). The rides already have their final silhouettes (simple prisms and frusta).
@@ -14,7 +14,7 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { seeThrough, warmSample, gateGeometry } from "../pieces.js";
 import { regularPoly, polar, bearingOf } from "./hubPlan.js";
-import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT } from "./kit.js";
+import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, canePost, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT, CANE } from "./kit.js";
 import { hubDecor, glazeImage, GLAZE } from "./hubDecor.js";
 export { newGeo };
 
@@ -61,6 +61,27 @@ function addGate(g, goal) {
 
 // T134: the Sundae Lift's candy-cane spiral rail: radius round the shaft axis (outside its corners), rise per turn, segments per turn
 export const HELIX = { r: 1.95, pitch: 5, seg: 14 };
+const SLIDE_CANE_BAND = 0.8; // T134b: the slide posts' stripe (even on every post; longer than the courtyard canes' 0.45: the posts are up to 11 m tall)
+
+// T134b: the Tier 3 column's dressing (cream stripes at these heights, wafer pilasters, candy studs), the stream's banks, the horizon hills,
+// the portal arch, the lift's top crossbar
+export const COLUMN = { stripes: [16.2, 21.0], stripeH: 0.55, pilaster: { w: 0.8, out: 0.12 }, studs: [-1.75, 1.75], studY: 23.9, studR: 0.26 };
+export const BANK = { top: -1.45, jag: 0.36, layer: 0.42, cream: 0.14, lip: 0.18, shelf: 1.0, toe: 2.5 };
+export const HILLS = [
+  { b: 8, r: 112, R: 22, H: 15, sx: 1.3 }, { b: 40, r: 120, R: 16, H: 10, sx: 1.0 }, { b: 70, r: 108, R: 24, H: 19, sx: 1.2 }, { b: 104, r: 118, R: 18, H: 12, sx: 1.4 },
+  { b: 140, r: 110, R: 22, H: 16, sx: 1.1 }, { b: 172, r: 117, R: 15, H: 9, sx: 1.3 }, { b: 205, r: 112, R: 20, H: 14, sx: 1.0 }, { b: 236, r: 118, R: 17, H: 11, sx: 1.2 },
+  { b: 300, r: 115, R: 19, H: 13, sx: 1.3 }, { b: 330, r: 108, R: 23, H: 17, sx: 1.0 },
+];
+export const PORTAL_ARCH = { ri: [2.4, 2.0], ro: [3.6, 3.1], half: 0.6, stones: 7, caps: 15, capLift: 0.02, capH: 0.14, capOver: 0.04, scallop: 0.8 };
+/** The stream's outline: a stadium (the rectangle w x (z1 - z0) with round ends), points { x, z, nx, nz } counter-clockwise seen from above. */
+export function streamRing(S) {
+  const hw = S.w / 2, zc = (S.z0 + S.z1) / 2, R = (S.z1 - S.z0) / 2, out = [], nStraight = 13, nCap = 8;
+  for (let i = 0; i < nStraight; i++) out.push({ x: -hw + (S.w * i) / nStraight, z: S.z0, nx: 0, nz: -1 });
+  for (let i = 0; i < nCap; i++) { const a = -Math.PI / 2 + (Math.PI * i) / nCap; out.push({ x: hw + R * Math.cos(a), z: zc + R * Math.sin(a), nx: Math.cos(a), nz: Math.sin(a) }); }
+  for (let i = 0; i < nStraight; i++) out.push({ x: hw - (S.w * i) / nStraight, z: S.z1, nx: 0, nz: 1 });
+  for (let i = 0; i < nCap; i++) { const a = Math.PI / 2 + (Math.PI * i) / nCap; out.push({ x: -hw + R * Math.cos(a), z: zc + R * Math.sin(a), nx: Math.cos(a), nz: Math.sin(a) }); }
+  return out;
+}
 
 // ---- the whole hub ----
 // hub = assembleHub(json).hub. Returns { static, glaze, jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, counts, tris }. jelly is
@@ -70,7 +91,7 @@ export const HELIX = { r: 1.95, pitch: 5, seg: 14 };
 export function hubGeometry(hub) {
   const counts = {};
   const g = newGeo(counts);
-  const glaze = newGeo(counts, { uv: true }); // T134: the glaze surfaces (syrup, the stream, the pool and jets, the lamps, the cherry)
+  const glaze = newGeo(counts, { uv: true }); // T134: the glaze surfaces (syrup, the stream, the pool and jets, the lamps)
   const T1 = hub.tiers[1], T2 = hub.tiers[2], T3 = hub.tiers[3];
 
   // Tier 1: the Wafer Courtyard (checker wafer tiles, toasted sides, a strawberry trim band)
@@ -97,49 +118,117 @@ export function hubGeometry(hub) {
   // Tier 3: the summit column (dark chocolate, a frosting cap with drips) and the cherry
   g.part = "tier3";
   const twelve = regularPoly(T3.r, T3.n, T3.rot);
-  prism(g, twelve, T3.bottom, T3.top - 1.5, null, C.cocoaD);
+  // T134b: dark chocolate cake layers with vanilla cream filling stripes (like the drum), wafer pilasters on every face and a row of candy
+  // studs between them, under the frosting cap and its drips
+  { const capY = T3.top - 1.5, bands = [[T3.bottom, COLUMN.stripes[0], C.cocoaD]];
+    COLUMN.stripes.forEach((y, i) => { bands.push([y, y + COLUMN.stripeH, C.van]); bands.push([y + COLUMN.stripeH, i + 1 < COLUMN.stripes.length ? COLUMN.stripes[i + 1] : capY, C.cocoaD]); });
+    for (const [y0, y1, cc] of bands) prism(g, twelve, y0, y1, null, cc);
+    const a3 = T3.r * Math.cos(Math.PI / T3.n);
+    twelve.forEach((a, i) => {
+      const b = twelve[(i + 1) % twelve.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ml = Math.hypot(mx, mz), nx = mx / ml, nz = mz / ml, yaw = Math.atan2(nx, nz);
+      const P = COLUMN.pilaster, d = P.out + 0.04; // the back face 4 cm inside the column (hidden): never on the column's plane
+      box(g, nx * (a3 + P.out - d / 2), (T3.bottom + capY) / 2, nz * (a3 + P.out - d / 2), P.w, capY - T3.bottom, d, yaw, C.waferB, { top: C.waferTan, noBottom: true });
+      const tx = -nz, tz = nx; // along the face
+      COLUMN.studs.forEach((off, j) => { const sc = [C.straw, C.mint, C.lemon][(i + j) % 3];
+        ball(g, nx * a3 + tx * off, COLUMN.studY, nz * a3 + tz * off, COLUMN.studR, 6, sc); });
+    }); }
   prism(g, twelve, T3.top - 1.5, T3.top, C.frost, C.frost);
   twelve.forEach((a, i) => { const b = twelve[(i + 1) % twelve.length], m = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]; drips(g, a, b, T3.top - 1.5, Math.round(T3.r / 3), 0.8, C.frost, m); });
   const ch = hub.cherry;
   const cs = ch.r / 1.4; // the cherry landmark scales with its radius (1.4 m = the original size)
-  // T134: the cherry is glaze (a soft shine) with a little white glint facing the portal side; the stem and leaf stay matte
-  glaze.part = "tier3"; glaze.uvAt = null;
-  ball(glaze, ch.x, ch.y + 0.9 * ch.r, ch.z, ch.r, 12, C.cherry, { sy: 0.9 });
-  { const d = [-0.38, 0.62, -0.69], l = Math.hypot(...d), k = (ch.r * 0.97) / l;
-    ball(glaze, ch.x + d[0] * k, ch.y + 0.9 * ch.r + d[1] * k * 0.9, ch.z + d[2] * k, ch.r * 0.2, 6, C.pepW, { sy: 0.55 }); }
+  // T134b: the cherry is flat (matDessertOpaque, specular black): no shine, no glint facet; big and red
+  ball(g, ch.x, ch.y + 0.9 * ch.r, ch.z, ch.r, 12, C.cherry, { sy: 0.9 });
   stick(g, [ch.x, ch.y + 1.72 * ch.r, ch.z], [ch.x + 0.5 * cs, ch.y + 2.57 * ch.r, ch.z + 0.3 * cs], 0.14 * cs, C.cocoaD);
   ball(g, ch.x + 0.75 * cs, ch.y + 2.46 * ch.r, ch.z + 0.3 * cs, 0.3 * cs, 6, C.mint, { sy: 0.4 });
 
   // the ground round the hub (biscuit), the chocolate stream under the bridge
   g.part = "ground";
   { const disc = regularPoly(130, 24, 0); fanTop(g, disc, hub.stream.y - 0.06, C.biscuit); }
-  { // T134: the chocolate stream is glaze and flows east (a looping UV scroll): u = -x * k, v across the stream
-    const S = hub.stream, x = S.w / 2, kS = GLAZE.k.stream, V = GLAZE.v;
+  { // T134: the chocolate stream is glaze and flows east (a looping UV scroll): u = -x * k, v across the stream.
+    // T134b: a stadium (round ends) inside faceted wafer-cake cliff banks that go all the way round it: it never ends as a slab edge.
+    const S = hub.stream, kS = GLAZE.k.stream, V = GLAZE.v, ring = streamRing(S);
     glaze.part = "ground";
     glaze.uvAt = (p) => [-p[0] * kS, V.streamA + ((p[2] - S.z0) / (S.z1 - S.z0)) * (V.streamB - V.streamA)];
-    quad(glaze, [-x, S.y, S.z0], [x, S.y, S.z0], [x, S.y, S.z1], [-x, S.y, S.z1], C.choc, UP);
-    glaze.uvAt = null; }
+    const zc = (S.z0 + S.z1) / 2;
+    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; tri(glaze, [0, S.y, zc], [a.x, S.y, a.z], [b.x, S.y, b.z], C.choc, UP); }
+    glaze.uvAt = null;
+    const B = BANK, gy = hub.stream.y - 0.06;
+    const prof = ring.map((p, i) => {
+      const top = B.top + B.jag * (((i * 37) % 11) / 10 - 0.5), at = (d, y) => [p.x + p.nx * d, y, p.z + p.nz * d];
+      return { foot: at(0, S.y - 0.1), band0: at(0.04, S.y + B.layer), band1: at(0.07, S.y + B.layer + B.cream), lip: at(B.lip, top), shelf: at(B.shelf, top - 0.1), toe: at(B.toe, gy - 0.03), n: [p.nx, 0, p.nz] };
+    });
+    for (let i = 0; i < prof.length; i++) {
+      const a = prof[i], b = prof[(i + 1) % prof.length], n = [(a.n[0] + b.n[0]) / 2, 0, (a.n[2] + b.n[2]) / 2], inN = [-n[0], 0.2, -n[2]];
+      quad(g, a.foot, b.foot, b.band0, a.band0, C.cocoa, inN);      // the cake layer
+      quad(g, a.band0, b.band0, b.band1, a.band1, C.van, inN);      // the cream filling
+      quad(g, a.band1, b.band1, b.lip, a.lip, C.graham, inN);       // the biscuit cliff
+      quad(g, a.lip, b.lip, b.shelf, a.shelf, i % 2 ? C.wafer : C.waferL, UP); // the wafer top
+      quad(g, a.shelf, b.shelf, b.toe, a.toe, C.waferTan, [n[0], 0.6, n[2]]);   // the slope down to the ground
+    } }
+  // T134b: low-poly hills round the horizon (flat colours, far outside the clamp) break up the empty ground
+  g.part = "hills";
+  HILLS.forEach((h, i) => {
+    const c = polar(h.r, h.b), cols = [C.meadow, C.lavB, C.pista, C.caramelL, C.mint], cc = cols[i % cols.length], n = 7;
+    const ringAt = (rr, y, turn) => Array.from({ length: n }, (_, k) => { const q = polar(rr * (0.9 + 0.2 * (((k + i) * 5) % 7) / 6), turn + (k * 360) / n + i * 13); return [c.x + q.x * h.sx, y, c.z + q.z]; });
+    const base = ringAt(h.R, hub.stream.y - 0.6, 0), mid = ringAt(h.R * 0.62, hub.stream.y + h.H * 0.55, 180 / n), top = ringAt(h.R * 0.24, hub.stream.y + h.H, 0);
+    const ctr = [c.x, hub.stream.y + h.H * 0.4, c.z], o = (p, q) => [(p[0] + q[0]) / 2 - ctr[0], (p[1] + q[1]) / 2 - ctr[1], (p[2] + q[2]) / 2 - ctr[2]];
+    for (let k = 0; k < n; k++) {
+      const k1 = (k + 1) % n;
+      tri(g, base[k], base[k1], mid[k], cc, o(base[k], mid[k]));
+      tri(g, mid[k], base[k1], mid[k1], cc, o(base[k1], mid[k]));
+      tri(g, mid[k], mid[k1], top[k1], cc, o(mid[k], top[k1]));
+      tri(g, mid[k], top[k1], top[k], cc, o(mid[k], top[k]));
+      tri(g, [c.x, hub.stream.y + h.H + 0.3, c.z], top[k], top[k1], C.frost, UP);
+    }
+  });
 
-  // the south portal: a stone pad and an ancient stone arch with pink icing
+  // the south portal (T134b: pastel sugar-stone, not grey): a pink sugar-stone pad, lavender posts with pink icing capitals, an arch of 7
+  // wedge stones (an odd count: the keystone sits on the apex, no seam there) under a chunky faceted icing cap with scallops
   g.part = "portal";
-  const P = hub.portal;
-  frustum(g, P.x, P.z, P.r, P.r, P.bottom, P.top, 12, C.stoneD, { top: C.stone, rot: 15 });
-  [-1, 1].forEach((sd) => box(g, sd * 3, P.top + 1.8, P.archZ, 1.2, 3.6, 1.2, 0, C.stone));
-  for (let i = 0; i < 6; i++) {
-    const a0 = Math.PI - (i * Math.PI) / 6, a1 = Math.PI - ((i + 1) * Math.PI) / 6;
-    const p0 = [3 * Math.cos(a0), 3.6 + 3 * Math.sin(a0) * 0.75, P.archZ], p1 = [3 * Math.cos(a1), 3.6 + 3 * Math.sin(a1) * 0.75, P.archZ];
-    stick(g, p0, p1, 1.0, i % 2 ? C.stoneD : C.stone);
-    tri(g, [p0[0], p0[1] + 0.5, P.archZ - 0.52], [p1[0], p1[1] + 0.5, P.archZ - 0.52], [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 0.1, P.archZ - 0.52], C.straw, [0, 0, -1]);
-    tri(g, [p0[0], p0[1] + 0.5, P.archZ + 0.52], [p1[0], p1[1] + 0.5, P.archZ + 0.52], [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 0.1, P.archZ + 0.52], C.straw, [0, 0, 1]);
-  }
-  // T134: pink icing caps with drips on both arch posts (kit 09 drip cap)
+  const P = hub.portal, PA = PORTAL_ARCH;
+  frustum(g, P.x, P.z, P.r, P.r, P.bottom, P.top, 12, C.lav, { top: C.meadow, rot: 15 });
+  const scallops = (c, t, down, n, len, colour, want) => { // n faceted half-disc scallops hanging from the edge c - t*len/2 .. c + t*len/2
+    for (let j = 0; j < n; j++) {
+      const R = len / n / 2, m = [c[0] + t[0] * (-len / 2 + R * (2 * j + 1)), c[1] + t[1] * (-len / 2 + R * (2 * j + 1)), c[2] + t[2] * (-len / 2 + R * (2 * j + 1))];
+      const pt = (f) => { const cs2 = Math.cos(f), sn = Math.sin(f) * PA.scallop; return [m[0] + (t[0] * cs2 + down[0] * sn) * R, m[1] + (t[1] * cs2 + down[1] * sn) * R, m[2] + (t[2] * cs2 + down[2] * sn) * R]; };
+      for (let k = 0; k < 4; k++) tri(g, m, pt((k * Math.PI) / 4), pt(((k + 1) * Math.PI) / 4), colour, want);
+    }
+  };
   for (const sd of [-1, 1]) {
-    const x0 = sd * 3 - 0.62, x1 = sd * 3 + 0.62, z0 = P.archZ - 0.62, z1 = P.archZ + 0.62, y = P.top + 3.6;
-    box(g, sd * 3, y + 0.08, P.archZ, 1.32, 0.16, 1.32, 0, C.straw);
-    KIT.dripCap(g, { a: [x0, z0], b: [x1, z0], y, n: 3, len: 0.6, colour: "straw", out: [0, 0, -1] });
-    KIT.dripCap(g, { a: [x0, z1], b: [x1, z1], y, n: 3, len: 0.5, colour: "straw", out: [0, 0, 1] });
-    KIT.dripCap(g, { a: [sd > 0 ? x1 : x0, z0], b: [sd > 0 ? x1 : x0, z1], y, n: 3, len: 0.55, colour: "straw", out: [sd, 0, 0] });
+    box(g, sd * 3, P.top + 1.65, P.archZ, 1.2, 3.3, 1.2, 0, C.lavB, { noBottom: true });
+    box(g, sd * 3, P.top + 3.45, P.archZ, 1.36, 0.3, 1.36, 0, C.straw); // the icing capital the arch springs from
+    const y = P.top + 3.3, h = 0.68;
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scallops([sd * 3 + nx * h, y, P.archZ + nz * h], [nz, 0, nx], [0, -1, 0], 3, 1.36, C.straw, [nx, 0, nz]);
   }
+  { const E = (r, q) => [r[0] * Math.cos(q), P.top + 3.6 + r[1] * Math.sin(q)]; // (x, y) on the inner / outer ellipse at angle q
+    const zf = P.archZ - PA.half, zb = P.archZ + PA.half;
+    for (let k = 0; k < PA.stones; k++) {
+      const qa = Math.PI - (k * Math.PI) / PA.stones, qb = Math.PI - ((k + 1) * Math.PI) / PA.stones;
+      const ia = E(PA.ri, qa), ib = E(PA.ri, qb), oa = E(PA.ro, qa), ob = E(PA.ro, qb);
+      const cc = k === (PA.stones - 1) / 2 ? C.mint : k % 2 ? C.meadow : C.lavB;
+      const v = (p, z) => [p[0], p[1], z];
+      quad(g, v(ia, zf), v(ib, zf), v(ob, zf), v(oa, zf), cc, [0, 0, -1]);
+      quad(g, v(ia, zb), v(ib, zb), v(ob, zb), v(oa, zb), cc, [0, 0, 1]);
+      const qm = (qa + qb) / 2;
+      quad(g, v(ia, zf), v(ib, zf), v(ib, zb), v(ia, zb), cc, [-Math.cos(qm) / PA.ri[0], -Math.sin(qm) / PA.ri[1], 0]); // the soffit
+      quad(g, v(oa, zf), v(ob, zf), v(ob, zb), v(oa, zb), cc, [Math.cos(qm) / PA.ro[0], Math.sin(qm) / PA.ro[1], 0]);   // the top (under the icing)
+    }
+    // the icing cap: PA.capLift over the stones' top face, PA.capH thick, PA.capOver past both faces, scallops down both faces
+    const nrm = (q) => { const n = [Math.cos(q) / PA.ro[0], Math.sin(q) / PA.ro[1]], l = Math.hypot(...n); return [n[0] / l, n[1] / l]; };
+    const onCap = (q, d) => { const p = E(PA.ro, q), n = nrm(q); return [p[0] + n[0] * d, p[1] + n[1] * d]; };
+    const zcf = zf - PA.capOver, zcb = zb + PA.capOver;
+    for (let k = 0; k < PA.caps; k++) {
+      const qa = Math.PI - (k * Math.PI) / PA.caps, qb = Math.PI - ((k + 1) * Math.PI) / PA.caps, qm = (qa + qb) / 2, nm = nrm(qm);
+      const la = onCap(qa, PA.capLift), lb = onCap(qb, PA.capLift), ha = onCap(qa, PA.capLift + PA.capH), hb = onCap(qb, PA.capLift + PA.capH);
+      const v = (p, z) => [p[0], p[1], z], out = [nm[0], nm[1], 0];
+      quad(g, v(ha, zcf), v(hb, zcf), v(hb, zcb), v(ha, zcb), C.straw, out);
+      quad(g, v(la, zcf), v(lb, zcf), v(lb, zcb), v(la, zcb), C.straw, [-nm[0], -nm[1], 0]);
+      quad(g, v(la, zcf), v(lb, zcf), v(hb, zcf), v(ha, zcf), C.straw, [0, 0, -1]);
+      quad(g, v(la, zcb), v(lb, zcb), v(hb, zcb), v(ha, zcb), C.straw, [0, 0, 1]);
+      if (k === 0 || k === PA.caps - 1) { const q = k === 0 ? qa : qb, lo = k === 0 ? la : lb, hi = k === 0 ? ha : hb; quad(g, v(lo, zcf), v(lo, zcb), v(hi, zcb), v(hi, zcf), C.straw, [0, -1, 0]); }
+      const t = [lb[0] - la[0], lb[1] - la[1]], tl = Math.hypot(...t), c = [(la[0] + lb[0]) / 2, (la[1] + lb[1]) / 2];
+      for (const [z, w] of [[zcf, -1], [zcb, 1]]) scallops([c[0], c[1], z], [t[0] / tl, t[1] / tl, 0], [-nm[0], -nm[1], 0], 1, tl, C.straw, [0, 0, w]);
+    } }
   for (const sd of [-1, 1]) stick(g, [sd * 2.35, P.top, P.archZ + 0.62], [sd * 2.35, 3.6, P.archZ + 0.62], 0.14, C.lav); // a lavender glow trim inside the arch (the camera looks through it at the spawn)
 
   // the humped waffle + chocolate bridge with chocolate rails, and the welcome arch
@@ -217,7 +306,7 @@ export function hubGeometry(hub) {
   g.part = "lift";
   const L = hub.lift, sh = L.shaft;
   const corners = [[sh.x0, sh.z0], [sh.x1, sh.z0], [sh.x1, sh.z1], [sh.x0, sh.z1]];
-  corners.forEach(([x, z]) => caneStick(g, [x, L.y0, z], [x, L.wallTop, z], 0.16, [C.stick, C.cherry], 1.5));
+  corners.forEach(([x, z]) => caneStick(g, [x, L.y0, z], [x, L.wallTop, z], 0.16, CANE.cols.map((c) => C[c]), 1.5)); // T134b: the strong cane red
   const faces = [ // [corner a, corner b, y from, y to]
     [corners[2], corners[3], L.y0, L.wallTop], [corners[1], corners[2], L.y0, L.wallTop], [corners[3], corners[0], L.y0, L.topTop], [corners[0], corners[1], L.y0 + L.openH, L.wallTop],
   ];
@@ -225,8 +314,8 @@ export function hubGeometry(hub) {
     const n = Math.max(1, Math.round((y1 - y0) / 2.9));
     for (let k = 0; k < n; k++) {
       const ya = y0 + ((y1 - y0) * k) / n, yb = y0 + ((y1 - y0) * (k + 1)) / n;
-      stick(g, [a[0], ya, a[1]], [b[0], yb, b[1]], 0.09, C.waferB);
-      stick(g, [b[0], ya, b[1]], [a[0], yb, a[1]], 0.09, C.waferB);
+      stick(g, [a[0], ya, a[1]], [b[0], yb, b[1]], 0.09, C.waferB, 3); // T134b: 3-sided (the lift's tris pay for the top crossbar)
+      stick(g, [b[0], ya, b[1]], [a[0], yb, a[1]], 0.09, C.waferB, 3);
     }
   }
   for (const y of [L.y0 + L.openH, (L.y0 + L.wallTop) / 2 + 1, L.wallTop]) for (let i = 0; i < 4; i++) { const a = corners[i], b = corners[(i + 1) % 4]; stick(g, [a[0], y, a[1]], [b[0], y, b[1]], 0.12, C.waferTan); }
@@ -239,9 +328,18 @@ export function hubGeometry(hub) {
     let prev = null;
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * turns * 2 * Math.PI, p = [HELIX.r * Math.cos(a), y0 + ((y1 - y0) * i) / n, HELIX.r * Math.sin(a)];
-      if (prev) stick(helix, prev, p, 0.16, i % 2 ? C.cherry : C.stick, 3);
+      if (prev) stick(helix, prev, p, 0.16, i % 2 ? C.caneR : C.pepW, 3);
       prev = p;
     } }
+
+  // T134b: the cookie cogs on top of the truss sit on a candy-cane crossbar (at their axle height, right behind them) on two short posts
+  const cogZ = sh.z1 + 0.08, axleY = L.wallTop + 0.45, COG_HALF = 0.09, barT = 0.16; // (T134: 0.75 over the truss, floating)
+  const liftTop = { bar: { x0: sh.x0, x1: sh.x1, y: axleY, z: cogZ - COG_HALF - barT / 2 + 0.005, t: barT },
+    cogs: [{ x: L.x - 0.45, y: axleY, z: cogZ, r: 0.7, half: COG_HALF }, { x: L.x + 0.62, y: axleY, z: cogZ, r: 0.48, half: COG_HALF }] };
+  { const B = liftTop.bar;
+    caneStick(g, [B.x0, B.y, B.z], [B.x1, B.y, B.z], B.t, CANE.cols.map((c) => C[c]), 0.4, 3);
+    for (const x of [B.x0, B.x1]) caneStick(g, [x, L.wallTop - 0.06, B.z], [x, B.y + B.t / 2, B.z], B.t, CANE.cols.map((c) => C[c]), 0.4, 3);
+    for (const c of liftTop.cogs) ball(g, c.x, c.y, c.z + c.half + 0.05, 0.13, 6, C.caneR, { sy: 1 }); } // the axle caps in front of the cogs
 
   // the Syrup Spiral Slide: a strawberry-syrup chute with scalloped frosting lips, candy-cane posts, the sugar-cone canopy at the top
   g.part = "slide";
@@ -267,10 +365,11 @@ export function hubGeometry(hub) {
     tri(g, lift(o0, 0.3), lift(o1, 0.3), lift(om, 0.48), C.frost, outN); // a frosting scallop on the outer lip
   }
   glaze.uvAt = null;
-  for (let b = SL.b0 + 15; b <= SL.b1 - 5; b += 15) { const p = polar(SL.r, b), y = SL.yAt(b) - 0.15; caneStick(g, [p.x, 0, p.z], [p.x, y, p.z], 0.18, [C.stick, C.cherry], Math.max(0.8, y / 4)); }
+  // T134b: the slide's candy-cane posts: even stripes, the strong cane red, a toasted-wafer plinth at the foot
+  for (let b = SL.b0 + 15; b <= SL.b1 - 5; b += 15) { const p = polar(SL.r, b), y = SL.yAt(b) - 0.15; canePost(g, p.x, p.z, 0, y, 0.18, { band: SLIDE_CANE_BAND }); }
   { const cp = SL.canopy, side = polar(1, SL.b0 + 90);
     const posts = [-1, 1].map((sd) => [cp.x + side.x * sd * 0.95, cp.z + side.z * sd * 0.95]);
-    posts.forEach(([x, z]) => caneStick(g, [x, cp.y, z], [x, cp.y + 2.4, z], 0.14, [C.stick, C.cherry], 0.6));
+    posts.forEach(([x, z]) => canePost(g, x, z, cp.y, cp.y + 2.4, 0.14));
     frustum(g, cp.x, cp.z, 1.25, 0.05, cp.y + 2.35, cp.y + 3.4, 8, C.waferB, { bottom: C.waferTan, alt: [C.waferB, C.waferTan] });
     ball(g, cp.x, cp.y + 3.6, cp.z, 0.45, 8, C.straw);
     ball(g, cp.x, cp.y + 4.1, cp.z, 0.16, 6, C.cherry); }
@@ -317,10 +416,10 @@ export function hubGeometry(hub) {
   // T134: the dressing (floor bits, plaza props, the Tier 3 lamps; hubDecor.js)
   const decor = hubDecor(hub, { g, glaze, counts });
 
-  const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: L.x - 0.45, y: L.wallTop + 0.75, z: sh.z1 + 0.08 }, cogB: { x: L.x + 0.62, y: L.wallTop + 0.75, z: sh.z1 + 0.08 } };
+  const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: liftTop.cogs[0].x, y: axleY, z: cogZ }, cogB: { x: liftTop.cogs[1].x, y: axleY, z: cogZ } };
 
   const tris = [g, glaze, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
-  return { static: g, glaze, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, counts, tris };
+  return { static: g, glaze, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, counts, tris };
 }
 
 // ---- Babylon: the hub's meshes ----
@@ -328,8 +427,8 @@ export function hubGeometry(hub) {
 // Two materials, each made once here with the light plugin (seeThrough) at creation and a warm sample, never cloned:
 //   matDessertOpaque  flat vertex colours (white diffuse, emissive 0.4): the static hub, the rides, the lollipop discs, the lift's spiral rail;
 //   matDessertGlaze   (T134) the same plus a soft shine and the small flow texture (hubDecor.js glazeImage) whose u offset loops: the
-//                     chocolate stream, the slide syrup, the fountain pool and jets, the Tier 3 lamps (a brighter emissive: they glow) and
-//                     the cherry.
+//                     chocolate stream, the slide syrup, the fountain pool and jets, the Tier 3 lamps (a brighter emissive: they glow).
+//                     T134b: the cherry moved to matDessertOpaque (no specular dot).
 // The loops (T134) run on the scene's frame clock (onBeforeRenderObservable): the glaze scroll and the lollipop spins; the spiral rail
 // turns with the lift's cogs (setCogs). All are transform / texture-offset changes, no mesh is rebuilt.
 export function buildHubLook(scene, stage) {

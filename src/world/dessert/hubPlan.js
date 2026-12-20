@@ -55,7 +55,7 @@ export const HUB_DEFAULTS = {
     { bearing: 118, r: 26.6 }, { bearing: 158, r: 27.2 }, { bearing: 172, r: 22.9 },
   ],
   tree: { r: 0.4, h: 3.2, discY: 4.6, discR: 1.25, spin: 7 },
-  border: { inset: 0.15, w: 1.8, d: 0.7, h: 0.6, spacing: 4.9, margin: 2.2, gapBridge: 4.4, gapGate: 3.8, caneR: 0.2, caneH: 2.6, caneIn: 0.9 },
+  border: { inset: 0.15, w: 1.8, d: 0.7, h: 0.6, cupR: 0.6, spacing: 4.9, margin: 2.2, gapBridge: 4.4, gapGate: 3.8, caneR: 0.2, caneH: 2.6, caneIn: 0.9 },
   steps: { gates: ["S1", "S2"], w: 4.4, depth: 0.85, drops: [0.34, 0.67] },
   killY: -2,
   clampR: 35,
@@ -257,7 +257,7 @@ export function assembleHub(json) {
   push({ type: "disc", x: FO.x, z: FO.z, r: FO.basinR, y: H.tier1.top + FO.h / 2, h: FO.h, tag: "fountain" });
   push({ type: "disc", x: FO.x, z: FO.z, r: FO.columnR, y: H.tier1.top + FO.columnH / 2, h: FO.columnH, tag: "fountain" });
   props.trees.forEach((t) => push({ type: "disc", x: t.x, z: t.z, r: t.r, y: H.tier1.top + t.h / 2, h: t.h, tag: "lollipop" }));
-  props.borders.forEach((b) => obox(b.x, b.z, H.tier1.top, H.tier1.top + b.h, b.w, b.d, b.yaw, "border"));
+  props.borders.forEach((b) => push({ type: "disc", x: b.x, z: b.z, r: b.r, y: H.tier1.top + b.h / 2, h: b.h, tag: "border" })); // T134b: round cupcakes
   props.canes.forEach((c) => push({ type: "disc", x: c.x, z: c.z, r: c.r, y: H.tier1.top + c.h / 2, h: c.h, tag: "border-cane" }));
   props.steps.forEach((s) => obox(s.x, s.z, H.tier1.bottom, s.top, s.w, s.d, s.yaw, "plaza-step"));
 
@@ -295,7 +295,7 @@ export function assembleHub(json) {
 
 // T134: where the plaza props stand (pure). Returns { fountain, trees, borders, canes, steps }:
 //   fountain { x, z, basinR, h, columnR, columnH, bearing, r }; trees [{ x, z, r, h, discY, discR, spin, yaw (the disc faces along the
-//   ring, (sin yaw, cos yaw)), phase (0..1 of a turn: staggered starts) }]; borders [{ x, z, w, d, h, yaw }] (local x along the rim);
+//   ring, (sin yaw, cos yaw)), phase (0..1 of a turn: staggered starts) }]; borders [{ x, z, r, w, d, h, yaw }] (T134b: round rim cupcakes);
 //   canes [{ x, z, r, h }] at the octagon corners; steps [{ x, z, w, d, top, yaw, gate }] just outside the rim on the S1 / S2 spokes.
 export function plazaProps(H, gates) {
   const T1 = H.tier1, F = H.fountain, TR = H.tree, BD = H.border, ST = H.steps;
@@ -326,8 +326,8 @@ export function plazaProps(H, gates) {
       const s = BD.margin + i * step, px = A[0] + t[0] * s, pz = A[1] + t[1] * s;
       if (n[1] < -0.99 && Math.abs(px) < BD.gapBridge) continue; // the bridge mouth (the south face)
       if (cuts.some((q) => Math.abs(q.s - s) < BD.gapGate)) continue; // the S1 / S2 spokes
-      const inward = BD.inset + BD.d / 2;
-      borders.push({ x: px - n[0] * inward, z: pz - n[1] * inward, w: BD.w, d: BD.d, h: BD.h, yaw, face: k });
+      const inward = BD.inset + BD.cupR; // T134b: a round rim cupcake (radius cupR at its top)
+      borders.push({ x: px - n[0] * inward, z: pz - n[1] * inward, r: BD.cupR, w: 2 * BD.cupR, d: 2 * BD.cupR, h: BD.h, yaw, face: k });
     }
     { const ca = Math.hypot(A[0], A[1]), k2 = (ca - BD.caneIn) / ca; canes.push({ x: A[0] * k2, z: A[1] * k2, r: BD.caneR, h: BD.caneH }); }
     for (const q of cuts) {

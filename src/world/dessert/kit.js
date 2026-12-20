@@ -31,6 +31,8 @@ export const PALETTE_HEX = {
   frost: "#FFF6E6", choc: "#7E4C35", lime: "#C3EB86", mag: "#F08ACB", stone: "#CFCBD6", stoneD: "#A9A4B3", lav: "#C9B6F0",
   licorice: "#3A1F2A", licRed: "#B8323F", lemon: "#FFE58A", pista: "#CDE8A2", syrup: "#E4566F", waffle: "#F0CF8E", waffle2: "#E8C27C",
   cyan: "#DDF6FA", cyanD: "#8ED6E2", lampY: "#F6C445", lampP: "#F27BAA", lampC: "#5FD3E0",
+  // T134b: the candy-cane red (a stronger red than cherry, so the canes read against the cream walls; the white stripe is pepW)
+  caneR: "#C8102E",
 };
 export const PALETTE = Object.fromEntries(Object.entries(PALETTE_HEX).map(([k, v]) => [k, hex(v)]));
 /** A palette colour by name ([r, g, b] 0..1); throws for a name that is not in the biome palette. */
@@ -141,6 +143,14 @@ export function caneStick(g, a, b, t, cols, band, sides = 4) {
     stick(g, p0, p1, t, cols[i % cols.length], sides);
   }
 }
+// T134b: a candy-cane post standing on (x, y0, z) up to y1: even stripes (every stripe exactly the same length, as close to `band` as
+// fits), the strong cane red and white, and a toasted-wafer plinth ring round its foot (o.plinth = false: none). Returns the plinth top.
+export const CANE = { band: 0.45, cols: ["caneR", "pepW"], plinthH: 0.16 };
+export function canePost(g, x, z, y0, y1, t, o = {}) {
+  const band = o.band || CANE.band, sides = o.sides || 4;
+  if (o.plinth !== false) frustum(g, x, z, t * 1.55, t * 1.25, y0, y0 + CANE.plinthH, 6, col("toasted"), { top: col("waffle"), rot: 30 });
+  caneStick(g, [x, y0, z], [x, y1, z], t, CANE.cols.map(col), band, sides);
+}
 // A low-poly ball (seg around, seg / 2 rings). o: { sy (y scale), half (upper half only) }.
 export function ball(g, cx, cy, cz, r, seg, colour, o = {}) {
   const rings = Math.max(2, Math.round(seg / 2)), sy = o.sy || 1;
@@ -236,23 +246,27 @@ export const KIT = {
     const c = Math.cos(yaw), sn = Math.sin(yaw), A = (lx, ly) => [x + lx * c, y + s + 0.5 + ly, z - lx * sn];
     stick(g, A(-s * 0.3, -s * 0.25), A(0, 0), 0.1, col(colour)); stick(g, A(0, 0), A(s * 0.3, -s * 0.25), 0.1, col(colour));
   },
-  /** 07 swirl disc: a lollipop disc in the local x-y plane (normal +-z), centred at the origin, both faces: a round rim (16-gon, `rim`),
-   *  three layers of alternating wedges (r, 0.64 r, 0.3 r; colours a / b) on each face, `t` thick. */
-  swirl(g, { r, a, b, rim = a, n = 8, t = 0.14 }) {
-    const A = col(a), B = col(b), R = col(rim), h = t / 2;
-    const ring = (rr, k, m, z, rot = 0) => { const q = rot + (k * 2 * Math.PI) / m; return [rr * Math.cos(q), rr * Math.sin(q), z]; };
-    for (let k = 0; k < 16; k++) { // rim band and the two backing faces
-      const p0 = ring(r * 1.03, k, 16, -h), p1 = ring(r * 1.03, k + 1, 16, -h), q0 = ring(r * 1.03, k, 16, h), q1 = ring(r * 1.03, k + 1, 16, h);
-      const mq = (k + 0.5) * 2 * Math.PI / 16;
-      quad(g, p0, p1, q1, q0, R, [Math.cos(mq), Math.sin(mq), 0]);
-      tri(g, [0, 0, h], q0, q1, R, [0, 0, 1]); tri(g, [0, 0, -h], p0, p1, R, [0, 0, -1]);
-    }
+  /** 07 swirl disc (T134b): a lollipop disc in the local x-y plane (normal +-z), centred at the origin, `t` thick. Each face is ONE flat
+   *  n-sided disc of non-overlapping alternating pinwheel wedges (colours a / b): a centre fan plus two rings of quads whose inner corners
+   *  turn a little further each ring (the swirl), so no two faces share a plane and overlap; a round rim band (`rim`) joins the faces. */
+  swirl(g, { r, a, b, rim = a, n = 16, t = 0.14 }) {
+    const A = col(a), B = col(b), R = col(rim), h = t / 2, w = (2 * Math.PI) / n, tw = w * 0.42;
+    const rings = [[r * 0.3, 2 * tw], [r * 0.64, tw], [r, 0]]; // [radius, turn]
+    const P = (ri, k, z) => { const [rr, q] = rings[ri]; const a2 = q + k * w; return [rr * Math.cos(a2), rr * Math.sin(a2), z]; };
     for (const sd of [1, -1]) {
-      const layers = [[r, 0, 0], [r * 0.64, Math.PI / n, 1], [r * 0.3, 0, 0]];
-      layers.forEach(([rr, rot, flip], li) => {
-        const z = sd * (h + 0.006 * (li + 1));
-        for (let k = 0; k < n; k++) tri(g, [0, 0, z], ring(rr, k, n, z, rot), ring(rr, k + 1, n, z, rot), (k % 2) ^ flip ? A : B, [0, 0, sd]);
-      });
+      const z = sd * h, N = [0, 0, sd];
+      for (let k = 0; k < n; k++) {
+        const cc = k % 2 ? B : A;
+        tri(g, [0, 0, z], P(0, k, z), P(0, k + 1, z), cc, N);
+        for (let ri = 0; ri < rings.length - 1; ri++) {
+          const i0 = P(ri, k, z), i1 = P(ri, k + 1, z), o0 = P(ri + 1, k, z), o1 = P(ri + 1, k + 1, z);
+          tri(g, i0, o0, o1, cc, N); tri(g, i0, o1, i1, cc, N);
+        }
+      }
+    }
+    for (let k = 0; k < n; k++) { // the rim band (its outer ring corners are the faces' outer corners)
+      const mq = (k + 0.5) * w;
+      quad(g, P(2, k, -h), P(2, k + 1, -h), P(2, k + 1, h), P(2, k, h), R, [Math.cos(mq), Math.sin(mq), 0]);
     }
   },
   /** 08 stick: from a to b ([x, y, z]), t thick; cols = stripes every `band` m (candy cane), else one colour. */

@@ -184,3 +184,86 @@ test("budget: hub <= 30,000 tris, the meshes (draw calls) at most 15 more than T
   assert.equal(g.glaze.uvs.length / 2, g.glaze.positions.length / 3);
   console.log(`hub triangles ${g.tris} in ${meshes.length} meshes: ${JSON.stringify(g.counts)}`);
 });
+
+// ---- T134b: the Build 1 audit fixes ----
+// True when two triangles (3 x [x, y, z]) lie in one plane and their insides overlap (2D separating-axis test in that plane; touching
+// along an edge or a corner is not an overlap).
+function coplanarOverlap(A, B) {
+  const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], crs = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  let n = crs(sub(A[1], A[0]), sub(A[2], A[0])); const nl = Math.hypot(...n); n = n.map((x) => x / nl);
+  const d = n[0] * A[0][0] + n[1] * A[0][1] + n[2] * A[0][2];
+  if (B.some((p) => Math.abs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d) > 1e-4)) return false;
+  const ax = [0, 1, 2].reduce((m, i) => (Math.abs(n[i]) > Math.abs(n[m]) ? i : m), 0), [i, j] = [0, 1, 2].filter((k) => k !== ax);
+  const a = A.map((p) => [p[i], p[j]]), b = B.map((p) => [p[i], p[j]]);
+  for (const T of [a, b]) for (let k = 0; k < 3; k++) {
+    const e = [T[(k + 1) % 3][0] - T[k][0], T[(k + 1) % 3][1] - T[k][1]], ax2 = [-e[1], e[0]];
+    const pr = (P) => P.map((p) => p[0] * ax2[0] + p[1] * ax2[1]);
+    const pa = pr(a), pb = pr(b);
+    if (Math.max(...pa) <= Math.min(...pb) + 1e-7 || Math.max(...pb) <= Math.min(...pa) + 1e-7) return false;
+  }
+  return true;
+}
+const trisOf = (geo) => { const out = []; for (let t = 0; t < geo.indices.length; t += 3) out.push([0, 1, 2].map((k) => { const i = geo.indices[t + k]; return [geo.positions[i * 3], geo.positions[i * 3 + 1], geo.positions[i * 3 + 2]]; })); return out; };
+
+test("T134b lollipops: each disc face is one flat 16-wedge disc, no two coplanar faces overlap, both faces drawn", () => {
+  for (const [i, l] of decor.lollies.entries()) {
+    const T = trisOf(l.geo);
+    for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) assert.ok(!coplanarOverlap(T[a], T[b]), `lollipop ${i}: triangles ${a} and ${b} overlap in one plane`);
+    const front = T.filter((t) => t.every((p) => p[2] > 0) && Math.abs(t[0][2] - t[1][2]) < 1e-9 && Math.abs(t[0][2] - t[2][2]) < 1e-9);
+    const back = T.filter((t) => t.every((p) => p[2] < 0) && Math.abs(t[0][2] - t[1][2]) < 1e-9 && Math.abs(t[0][2] - t[2][2]) < 1e-9);
+    assert.equal(new Set(front.map((t) => t[0][2].toFixed(6))).size, 1, "one plane per face");
+    assert.equal(new Set(back.map((t) => t[0][2].toFixed(6))).size, 1, "one plane per face");
+    assert.equal(front.length, back.length);
+    // the disc's area is covered exactly once on each face (the wedges tile it: the sum of their areas = the 16-gon's)
+    const area = (t) => Math.abs((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])) / 2;
+    const disc = 0.5 * 16 * hub.props.trees[i].discR ** 2 * Math.sin((2 * Math.PI) / 16);
+    for (const F of [front, back]) assert.ok(Math.abs(F.reduce((s, t) => s + area(t), 0) - disc) < 1e-6, "wedges tile the disc");
+  }
+});
+
+test("T134b floor bits: every sprinkle lies BITS.sprinkleY (0.006 m +- 0.002) over its floor; sprinkles never overlap; crumbs rest on it", () => {
+  const sp = decor.bits.filter((b) => b.kind === "sprinkle");
+  assert.ok(sp.length > 1500);
+  for (const b of sp) {
+    const gy = world.groundHeight(b.x, b.z, b.y + 0.05);
+    assert.ok(Math.abs(b.top - gy - 0.006) <= 0.002, `sprinkle at (${b.x.toFixed(2)}, ${b.z.toFixed(2)}) top ${b.top} over floor ${gy}`);
+  }
+  for (let i = 0; i < sp.length; i++) for (let j = i + 1; j < sp.length; j++) {
+    const a = sp[i], c = sp[j];
+    if (Math.abs(a.y - c.y) < 0.5) assert.ok(Math.hypot(a.x - c.x, a.z - c.z) >= a.r + c.r, "two sprinkles overlap (z-fighting)");
+  }
+  for (const b of decor.bits.filter((q) => q.kind === "crumb" && q.floor === "t1")) assert.equal(b.foot, world.groundHeight(b.x, b.z, b.y + 0.05));
+  // and the sprinkle quads in the geometry really are at that height (all their corners)
+  const ys = new Set(); for (let i = 1; i < dg.positions.length; i += 3) ys.add(+dg.positions[i].toFixed(4));
+  for (const y of [0.006, 12.006, 28.006]) assert.ok(ys.has(y), `sprinkle height ${y}`);
+});
+
+test("T134b lift top: both cookie cogs touch the candy-cane crossbar (axle height, right behind them)", async () => {
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub), { bar, cogs } = g.liftTop;
+  assert.equal(cogs.length, 2);
+  for (const [i, c] of cogs.entries()) {
+    const piv = i ? g.pivots.cogB : g.pivots.cogA;
+    assert.deepEqual([piv.x, piv.y, piv.z], [c.x, c.y, c.z], "the cog meshes turn about these axles");
+    assert.ok(c.x - c.r >= bar.x0 - 0.01 && c.x + c.r <= bar.x1 + 0.01, "the bar spans the cog");
+    assert.ok(Math.abs(bar.y - c.y) < c.r * 0.5, "the bar crosses the cog's middle");
+    const gap = (c.z - c.half) - (bar.z + bar.t / 2);
+    assert.ok(gap <= 0 && gap > -0.03, `cog ${i}: back face ${gap.toFixed(3)} m from the bar's front face (touching)`);
+  }
+  assert.ok(bar.y > hub.lift.wallTop, "the bar is on top of the truss");
+});
+
+test("T134b cherry: the Tier 3 cherry (and the fountain's) is flat opaque, not on the glaze (specular) material", async () => {
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub), ch = hub.cherry, cy = ch.y + 0.9 * ch.r, red = PALETTE.cherry, white = PALETTE.pepW;
+  const near = (geo, k = 1.25) => { const out = []; for (let i = 0; i < geo.positions.length / 3; i++) if (Math.hypot(geo.positions[i * 3] - ch.x, geo.positions[i * 3 + 1] - cy, geo.positions[i * 3 + 2] - ch.z) < ch.r * k) out.push(i); return out; };
+  assert.equal(near(g.glaze).length, 0, "no glaze vertex on the cherry");
+  const isCol = (geo, i, c) => Math.abs(geo.colors[i * 4] - c[0]) < 1e-9 && Math.abs(geo.colors[i * 4 + 1] - c[1]) < 1e-9 && Math.abs(geo.colors[i * 4 + 2] - c[2]) < 1e-9;
+  const opaque = near(g.static, 1.01);
+  assert.ok(opaque.filter((i) => isCol(g.static, i, red)).length >= 12 * 6 * 3, "the cherry is in the opaque mesh");
+  assert.equal(opaque.filter((i) => isCol(g.static, i, white)).length, 0, "no white glint facet");
+  const F = hub.props.fountain;
+  for (let i = 0; i < g.glaze.positions.length / 3; i++) if (Math.hypot(g.glaze.positions[i * 3] - F.x, g.glaze.positions[i * 3 + 2] - F.z) < 0.6) assert.ok(!isCol(g.glaze, i, red), "the fountain cherry is not glaze");
+});

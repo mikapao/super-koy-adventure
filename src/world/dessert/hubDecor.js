@@ -11,8 +11,8 @@
 //
 // The glaze material (hubGeo.js) has one small flow texture (glazeImage) whose u offset scrolls at GLAZE.rate tiles per second. A flowing
 // surface maps u = -(distance along its flow) * k, so its pattern moves along the flow at rate / k metres per second (GLAZE.k per surface);
-// rows v 0..0.31 are plain white (kit.js FLAT_UV: lamps, the cherry: they shine but do not move).
-import { KIT, col, newGeo, tri, quad, UP, stick } from "./kit.js";
+// rows v 0..0.31 are plain white (kit.js FLAT_UV: the lamps shine but do not move).
+import { KIT, col, newGeo, tri, quad, UP, canePost, cross } from "./kit.js";
 import { regularPoly, inradius, polar, polyEdgeDist } from "./hubPlan.js";
 
 const DEG = Math.PI / 180;
@@ -21,7 +21,33 @@ export const GLAZE = {
   k: { stream: 0.5, slide: 0.25, jet: 0.18, pool: 0.62 }, // tiles per metre: the stream flows 0.5 m/s, the slide 1 m/s, jets 1.4 m/s, ripples 0.4 m/s
   v: { pool: 0.6, jet: 0.9, streamA: 0.36, streamB: 0.96, slideA: 0.42, slideB: 0.86 },
 };
-export const BITS = { sprinkleY: 0.006, t1Sprinkles: 1300, t2Sprinkles: 620, t3Sprinkles: 70, t3Mallows: 18, rimCrumbs: 120, bridgeCrumbs: 48 };
+export const BITS = { sprinkleY: 0.006, gap: 0.04, ring: [0.8, 0.83], t1Sprinkles: 1300, t2Sprinkles: 620, t3Sprinkles: 70, t3Mallows: 18, rimCrumbs: 120, bridgeCrumbs: 48 };
+// T134b: the fountain jets (t = the tube's side, 20 % over T134's 0.13), the rim cupcakes (wrapper foot radius / top radius), the cane stripes
+export const JET = { t: 0.156, n: 10 };
+export const CUPCAKE = { foot: 0.72 };
+const CANE_BAND = 0.45;
+/** The (r, y) points of one fountain jet (from inside the cup under its rim, over the rim, into the pool), r from the fountain axis. */
+export function fountainJet(FO, s, cupTop, poolY) {
+  const A = [0.92 * s, cupTop - 0.1], Cc = [1.6 * s, cupTop + 1.25 * s], E = [FO.basinR - 0.55, poolY - 0.06];
+  const out = [];
+  for (let i = 0; i <= JET.n; i++) { const t = i / JET.n; out.push([(1 - t) * (1 - t) * A[0] + 2 * t * (1 - t) * Cc[0] + t * t * E[0], (1 - t) * (1 - t) * A[1] + 2 * t * (1 - t) * Cc[1] + t * t * E[1]]); }
+  return out;
+}
+// A square tube (4 flat sides of width t) through pts, with one fixed side vector (perpendicular to the curve's plane): every ring has the
+// same size and turn, so the tube never pinches or twists.
+function tube(g, pts, side, t, colour) {
+  const h = t / 2, rings = pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const dl = Math.hypot(...d); d = d.map((x) => x / dl);
+    let nn = cross(d, side); const nl = Math.hypot(...nn); nn = nn.map((x) => x / nl);
+    return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v]) => [p[0] + (side[0] * u + nn[0] * v) * h, p[1] + (side[1] * u + nn[1] * v) * h, p[2] + (side[2] * u + nn[2] * v) * h]);
+  });
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < 4; k++) {
+    const a0 = rings[i][k], a1 = rings[i][(k + 1) % 4], b0 = rings[i + 1][k], b1 = rings[i + 1][(k + 1) % 4], p = pts[i];
+    const m = [(a0[0] + a1[0]) / 2 - p[0], (a0[1] + a1[1]) / 2 - p[1], (a0[2] + a1[2]) / 2 - p[2]];
+    tri(g, a0, a1, b1, colour, m); tri(g, a0, b1, b0, colour, m);
+  }
+}
 export const LAMPS = { step: 18, from: -171, inset: 0.45, post: 0.75, r: 0.2, clear: 1.6 };
 
 // The glaze flow texture: 64 x 32 RGBA. Rows 0..9 white; rows 10..31 = 11 bands of 2 rows, each a few light dashes (1.0) on 0.78 with a
@@ -118,6 +144,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
   const keepOff = []; // extra round keep-off zones [{ x, z, r, y }] (gates, the drum, the fountain, the slide canopy, the lamps)
   hub.gates.forEach((gt) => keepOff.push({ x: gt.x, z: gt.z, r: 3.2, y: gt.y }));
   keepOff.push({ x: hub.drum.x, z: hub.drum.z, r: hub.drum.r + 1.4, y: 0 });
+  keepOff.push({ x: hub.lift.x, z: hub.lift.z, r: hub.lift.w * 0.75 + 0.4, y: T2.top }); // T134b: the lift shaft (its cup is a mover)
   keepOff.push({ x: hub.slide.canopy.x, z: hub.slide.canopy.z, r: 2.6, y: T2.top }, { x: hub.slide.end.x, z: hub.slide.end.z, r: 1.6, y: 0 });
   if (props) {
     keepOff.push({ x: props.fountain.x, z: props.fountain.z, r: props.fountain.basinR + 0.6, y: 0 });
@@ -153,15 +180,26 @@ export function hubDecor(hub, { g, glaze, counts }) {
 
   // ---- floor bits ----
   g.part = "bits";
+  // T134b: two sprinkles never overlap (they lie in one plane, BITS.sprinkleY over the floor: an overlap would z-fight), so each keeps
+  // BITS.gap from every other (a grid of 1 m cells); the Tier 2 strawberry ring path (1 cm over the frosting) is kept clear too.
+  const taken = new Map(), cell = (x, z) => `${Math.floor(x)},${Math.floor(z)}`;
+  const crowded = (x, z, y, rr) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of taken.get(cell(x + i, z + j)) || []) if (Math.abs(q.y - y) < 0.5 && Math.hypot(q.x - x, q.z - z) < q.r + rr + BITS.gap) return true;
+    return false;
+  };
+  const take = (x, z, y, rr) => { const k = cell(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k).push({ x, z, y, r: rr }); };
+  const ringR = [T2.r * BITS.ring[0], T2.r * BITS.ring[1]];
+  const onRing = (x, z, y, rr) => Math.abs(y - T2.top) < 0.5 && Math.hypot(x, z) > ringR[0] - rr - 0.08 && Math.hypot(x, z) < ringR[1] + rr + 0.08;
   const sprinkleField = (n, seed, colours, floor, y, inside, L, Wd, tags) => {
     const r = rng(seed), R = T1.r;
     let placed = 0;
     for (let tries = 0; placed < n && tries < n * 20; tries++) {
       const x = (r() * 2 - 1) * R, z = (r() * 2 - 1) * R, a = r() * Math.PI;
-      if (!inside(x, z) || offZone(x, z, y) || bitBlocked(pieces, x, y, z, L / 2 + 0.15, 0.3, tags)) continue;
+      if (!inside(x, z) || offZone(x, z, y) || bitBlocked(pieces, x, y, z, L / 2 + 0.15, 0.3, tags) || crowded(x, z, y, L / 2) || onRing(x, z, y, L / 2)) continue;
       const colour = colours[placed % colours.length];
       KIT.plane(g, { x, y: y + BITS.sprinkleY, z, w: L, d: Wd, yaw: a, colour });
-      bits.push({ x, y, z, r: L / 2, kind: "sprinkle", floor, colour });
+      bits.push({ x, y, z, r: L / 2, kind: "sprinkle", floor, colour, top: y + BITS.sprinkleY });
+      take(x, z, y, L / 2);
       placed++;
     }
   };
@@ -179,7 +217,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
       const x = (r() * 2 - 1) * T3.r, z = (r() * 2 - 1) * T3.r, q = r() * 60;
       if (!(polyEdgeDist(T3, x, z) < -0.8) || offZone(x, z, T3.top) || bitBlocked(pieces, x, T3.top, z, 0.35, 0.3, [])) continue;
       KIT.cylinder(g, { x, z, y0: T3.top, y1: T3.top + 0.24, r: 0.18, n: 6, side: "marsh", top: "marsh", rot: q });
-      bits.push({ x, y: T3.top, z, r: 0.18, kind: "mallow", floor: "t3", colour: "marsh" });
+      bits.push({ x, y: T3.top, z, r: 0.18, kind: "mallow", floor: "t3", colour: "marsh", top: T3.top + 0.24 });
       placed++;
     }
   }
@@ -194,7 +232,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
       const R = (a1 - d) / best, x = u.x * R, z = u.z * R, s = 0.2 + r() * 0.16, h = s * (0.35 + r() * 0.4);
       if (offZone(x, z, 0) || bitBlocked(pieces, x, 0, z, s * 0.7 + 0.08, 0.3, [])) continue;
       KIT.crumb(g, { x, y: T1.top, z, s, h, a: r() * 1.6, colour: cols[placed % 3], top: cols[(placed + 1) % 3] });
-      bits.push({ x, y: T1.top, z, r: s * 0.7, kind: "crumb", floor: "t1", colour: cols[placed % 3] });
+      bits.push({ x, y: T1.top, z, r: s * 0.7, kind: "crumb", floor: "t1", colour: cols[placed % 3], top: T1.top + h, foot: T1.top });
       placed++;
     }
   }
@@ -232,27 +270,21 @@ export function hubDecor(hub, { g, glaze, counts }) {
     const cherryY = cupTop + 1.62 * s;
     KIT.stick(g, { a: [fx + 0.15, cherryY + 0.15 * s, fz], b: [fx + 0.32 * s, cherryY + 0.55 * s, fz + 0.1], t: 0.07, colour: "licorice" });
     KIT.stick(g, { a: [fx - 0.25 * s, cupTop + 0.3 * s, fz + 0.2 * s], b: [fx - 0.55 * s, cupTop + 1.3 * s, fz + 0.45 * s], t: 0.22, colour: "waferB" });
+    KIT.ball(g, { x: fx, y: cherryY, z: fz, r: 0.24 * s, seg: 8, colour: "cherry" }); // T134b: flat (no specular dot), like the big cherry
     glaze.part = "fountain";
-    glaze.uvAt = null;
-    KIT.ball(glaze, { x: fx, y: cherryY, z: fz, r: 0.24 * s, seg: 8, colour: "cherry" });
     // the syrup pool: a ring from the cup foot to the inner wall; u runs inward so the glints travel outward (ripple rings)
     const kP = GLAZE.k.pool;
     glaze.uvAt = (p) => [-Math.hypot(p[0] - fx, p[2] - fz) * kP, GLAZE.v.pool];
     { const n = 16, r0 = 0.5 * s - 0.05, r1 = Rb - 0.3; const P = (r, k) => { const q = polar(r, (k * 360) / n); return [fx + q.x, poolY, fz + q.z]; };
       for (let k = 0; k < n; k++) quad(glaze, P(r0, k), P(r1, k), P(r1, k + 1), P(r0, k + 1), col("straw"), UP); }
-    // six syrup jets from under the mint scoop down into the pool (curved 3-sided tubes); u runs back along the jet (droplets fall)
+    // six syrup jets (T134b: 20 % thicker, one continuous square tube with a fixed frame, so it never pinches): each rises from inside the
+    // wafer cup (below its rim, so it comes out of the bowl), arcs over the rim and ends under the pool surface (seated in the syrup)
     const kJ = GLAZE.k.jet;
     glaze.uvAt = (p) => [-(Math.hypot(p[0] - fx, p[2] - fz) * 1.0 + (cupTop + 1.0 * s - p[1]) * 0.6) * kJ, GLAZE.v.jet];
     for (let j = 0; j < 6; j++) {
       const b = j * 60 + 30, u = polar(1, b);
-      const A = [0.55 * s, cupTop + 0.95 * s], Cc = [1.45 * s, cupTop + 1.35 * s], E = [Rb - 0.55, poolY]; // (r, y) control points
-      let prev = null;
-      for (let i = 0; i <= 8; i++) {
-        const t = i / 8, rr = (1 - t) * (1 - t) * A[0] + 2 * t * (1 - t) * Cc[0] + t * t * E[0], yy = (1 - t) * (1 - t) * A[1] + 2 * t * (1 - t) * Cc[1] + t * t * E[1];
-        const p = [fx + u.x * rr, yy, fz + u.z * rr];
-        if (prev) stick(glaze, prev, p, 0.13, col("straw"), 3);
-        prev = p;
-      }
+      const pts = fountainJet(FO, s, cupTop, poolY).map(([rr, yy]) => [fx + u.x * rr, yy, fz + u.z * rr]);
+      tube(glaze, pts, [-u.z, 0, u.x], JET.t, col("straw"));
     }
     glaze.uvAt = null;
 
@@ -260,27 +292,30 @@ export function hubDecor(hub, { g, glaze, counts }) {
     g.part = "lollipops";
     const discCols = [["straw", "pepW"], ["mint", "pepW"], ["straw", "van"], ["cherry", "pepW"], ["mint", "straw"], ["lemon", "pepW"], ["straw", "mint"]];
     props.trees.forEach((t, i) => {
+      // T134b: the stick stands in a candy collar on the wafer foot (it starts inside the foot: no floating contact)
       KIT.cylinder(g, { x: t.x, z: t.z, y0: top, y1: top + 0.3, r: 0.58, n: 6, side: "waferTan", top: "wafer", rot: i * 11 });
-      KIT.stick(g, { a: [t.x, top + 0.3, t.z], b: [t.x, t.discY, t.z], t: 0.2, colour: "stick" });
+      KIT.frustum(g, { x: t.x, z: t.z, y0: top + 0.28, y1: top + 0.5, r0: 0.26, r1: 0.17, n: 6, side: discCols[i % discCols.length][0], top: "frost", rot: i * 11 + 30 });
+      KIT.stick(g, { a: [t.x, top + 0.1, t.z], b: [t.x, t.discY, t.z], t: 0.2, colour: "stick" });
       const geo = newGeo(counts); geo.part = "lollipops";
       const [a, b] = discCols[i % discCols.length];
-      KIT.swirl(geo, { r: t.discR, a, b, rim: a, n: 8, t: 0.16 });
+      KIT.swirl(geo, { r: t.discR, a, b, rim: a, n: 16, t: 0.16 });
       lollies.push({ geo, pivot: { x: t.x, y: t.discY, z: t.z }, yaw: t.yaw, phase: t.phase, spin: t.spin });
     });
 
     // scoop border blocks (wafer blocks, a strawberry scoop and a cherry: the flow map's pink rim bollards), candy-cane corner posts
     g.part = "border";
+    // T134b: each border spot is a rim cupcake: an 8-sided pleated wafer wrapper narrow at the bottom, a frosting scoop, a cherry
     props.borders.forEach((bd, i) => {
-      KIT.slab(g, { x: bd.x, y: top, z: bd.z, w: bd.w, h: bd.h, d: bd.d, yaw: bd.yaw, side: "waferTan", top: "wafer" });
-      KIT.ball(g, { x: bd.x, y: top + bd.h + 0.22, z: bd.z, r: 0.4, seg: 6, colour: i % 4 === 3 ? "mint" : "straw", sy: 0.85 });
-      KIT.ball(g, { x: bd.x, y: top + bd.h + 0.66, z: bd.z, r: 0.13, seg: 4, colour: "cherry" });
+      KIT.frustum(g, { x: bd.x, z: bd.z, y0: top, y1: top + bd.h, r0: bd.r * CUPCAKE.foot, r1: bd.r, n: 8, side: "waferB", alt: ["waferB", "waferTan"], top: "waferTan", rot: 0 }); // corners line up with the dome's (it stays inside)
+      KIT.ball(g, { x: bd.x, y: top + bd.h - 0.02, z: bd.z, r: bd.r * 0.95, seg: 8, colour: i % 4 === 3 ? "mint" : "straw", sy: 0.62, half: true });
+      KIT.ball(g, { x: bd.x, y: top + bd.h - 0.02 + bd.r * 0.95 * 0.62 + 0.1, z: bd.z, r: 0.14, seg: 6, colour: "cherry" });
     });
+    // T134b: the corner candy canes: even stripes, the strong cane red, a toasted-wafer plinth; the hook curls outward
     props.canes.forEach((c) => {
-      const out = Math.hypot(c.x, c.z), ux = c.x / out, uz = c.z / out, hy = top + c.h;
-      KIT.cylinder(g, { x: c.x, z: c.z, y0: top, y1: top + 0.18, r: 0.36, n: 6, side: "waferTan", top: "wafer" });
-      KIT.stick(g, { a: [c.x, top, c.z], b: [c.x, hy, c.z], t: 0.24, cols: ["cherry", "stick"], band: 0.4 });
-      let prev = [c.x, hy, c.z]; // the hook curls outward
-      for (let i = 1; i <= 5; i++) { const q = (i / 5) * Math.PI, p = [c.x + ux * 0.32 * (1 - Math.cos(q)), hy + 0.32 * Math.sin(q), c.z + uz * 0.32 * (1 - Math.cos(q))]; KIT.stick(g, { a: prev, b: p, t: 0.24, colour: i % 2 ? "stick" : "cherry" }); prev = p; }
+      const out = Math.hypot(c.x, c.z), ux = c.x / out, uz = c.z / out, hy = top + c.h, n = Math.round(c.h / CANE_BAND);
+      canePost(g, c.x, c.z, top, hy, 0.24, { band: c.h / n });
+      let prev = [c.x, hy, c.z];
+      for (let i = 1; i <= 5; i++) { const q = (i / 5) * Math.PI, p = [c.x + ux * 0.32 * (1 - Math.cos(q)), hy + 0.32 * Math.sin(q), c.z + uz * 0.32 * (1 - Math.cos(q))]; KIT.stick(g, { a: prev, b: p, t: 0.24, colour: (n + i) % 2 ? "pepW" : "caneR" }); prev = p; }
     });
     // plaza step blocks down from the rim at the S1 / S2 spokes (wafer, a strawberry edge strip)
     g.part = "steps";
