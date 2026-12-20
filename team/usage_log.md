@@ -292,3 +292,4 @@
 | 2026-12-20 | after T134d, holding (>= 80%) | 85% | 54% |
 | 2026-12-20 | T135 Coder (Opus) start | 5% | 57% |
 | 2026-12-20 | T135 done + committed | - | - |
+| 2026-12-20 | T134e Coder (Opus) start | 43% | 62% |
