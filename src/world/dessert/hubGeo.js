@@ -16,10 +16,10 @@ import { seeThrough, warmSample, gateGeometry } from "../pieces.js";
 import { regularPoly, polar, bearingOf } from "./hubPlan.js";
 import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, canePost, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT, CANE } from "./kit.js";
 import { hubDecor, glazeImage, GLAZE } from "./hubDecor.js";
-import { hubLandGeometry, HILLS } from "./hubLand.js"; // T134c: the landscape to the horizon
+import { hubLandGeometry, hubRiverGeometry, HILLS, BANK } from "./hubLand.js"; // T134c: the landscape to the horizon; T134e: the river
 import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, clouds and the far range
 import { waferImage, waferUV } from "./waferTex.js"; // T134c: the wafer emboss
-export { newGeo, HILLS };
+export { newGeo, HILLS, BANK };
 
 // The palette and the flat-shaded builder live in kit.js (T134); DESSERT is the palette (names -> [r, g, b]).
 export const DESSERT = PALETTE;
@@ -66,20 +66,10 @@ function addGate(g, goal) {
 export const HELIX = { r: 1.95, pitch: 5, seg: 14 };
 const SLIDE_CANE_BAND = 0.8; // T134b: the slide posts' stripe (even on every post; longer than the courtyard canes' 0.45: the posts are up to 11 m tall)
 
-// T134b: the Tier 3 column's dressing (cream stripes at these heights, wafer pilasters, candy studs), the stream's banks, the portal arch,
-// the lift's top crossbar. (T134c: the horizon hills, HILLS, moved to hubLand.js with the rest of the landscape.)
+// T134b: the Tier 3 column's dressing (cream stripes at these heights, wafer pilasters, candy studs), the portal arch, the lift's top
+// crossbar. (T134c: the horizon hills, HILLS, moved to hubLand.js; T134e: the stream's banks, BANK, too, with the river.)
 export const COLUMN = { stripes: [16.2, 21.0], stripeH: 0.55, pilaster: { w: 0.8, out: 0.12 }, studs: [-1.75, 1.75], studY: 23.9, studR: 0.26 };
-export const BANK = { top: -1.45, jag: 0.36, layer: 0.42, cream: 0.14, lip: 0.18, shelf: 1.0, toe: 2.5 };
 export const PORTAL_ARCH = { ri: [2.4, 2.0], ro: [3.6, 3.1], half: 0.6, stones: 7, caps: 15, capLift: 0.02, capH: 0.14, capOver: 0.04, scallop: 0.8 };
-/** The stream's outline: a stadium (the rectangle w x (z1 - z0) with round ends), points { x, z, nx, nz } counter-clockwise seen from above. */
-export function streamRing(S) {
-  const hw = S.w / 2, zc = (S.z0 + S.z1) / 2, R = (S.z1 - S.z0) / 2, out = [], nStraight = 13, nCap = 8;
-  for (let i = 0; i < nStraight; i++) out.push({ x: -hw + (S.w * i) / nStraight, z: S.z0, nx: 0, nz: -1 });
-  for (let i = 0; i < nCap; i++) { const a = -Math.PI / 2 + (Math.PI * i) / nCap; out.push({ x: hw + R * Math.cos(a), z: zc + R * Math.sin(a), nx: Math.cos(a), nz: Math.sin(a) }); }
-  for (let i = 0; i < nStraight; i++) out.push({ x: hw - (S.w * i) / nStraight, z: S.z1, nx: 0, nz: 1 });
-  for (let i = 0; i < nCap; i++) { const a = Math.PI / 2 + (Math.PI * i) / nCap; out.push({ x: -hw + R * Math.cos(a), z: zc + R * Math.sin(a), nx: Math.cos(a), nz: Math.sin(a) }); }
-  return out;
-}
 
 // ---- the whole hub ----
 // hub = assembleHub(json).hub. Returns { static, glaze, jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, counts, tris }. jelly is
@@ -141,29 +131,8 @@ export function hubGeometry(hub) {
   stick(g, [ch.x, ch.y + 1.72 * ch.r, ch.z], [ch.x + 0.5 * cs, ch.y + 2.57 * ch.r, ch.z + 0.3 * cs], 0.14 * cs, C.cocoaD);
   ball(g, ch.x + 0.75 * cs, ch.y + 2.46 * ch.r, ch.z + 0.3 * cs, 0.3 * cs, 6, C.mint, { sy: 0.4 });
 
-  // the chocolate stream under the bridge (T134c: the ground round the hub is the landscape, hubLand.js)
-  g.part = "ground"; wafer.part = "ground";
-  { // T134: the chocolate stream is glaze and flows east (a looping UV scroll): u = -x * k, v across the stream.
-    // T134b: a stadium (round ends) inside faceted wafer-cake cliff banks that go all the way round it: it never ends as a slab edge.
-    const S = hub.stream, kS = GLAZE.k.stream, V = GLAZE.v, ring = streamRing(S);
-    glaze.part = "ground";
-    glaze.uvAt = (p) => [-p[0] * kS, V.streamA + ((p[2] - S.z0) / (S.z1 - S.z0)) * (V.streamB - V.streamA)];
-    const zc = (S.z0 + S.z1) / 2;
-    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; tri(glaze, [0, S.y, zc], [a.x, S.y, a.z], [b.x, S.y, b.z], C.choc, UP); }
-    glaze.uvAt = null;
-    const B = BANK, gy = hub.stream.y - 0.06;
-    const prof = ring.map((p, i) => {
-      const top = B.top + B.jag * (((i * 37) % 11) / 10 - 0.5), at = (d, y) => [p.x + p.nx * d, y, p.z + p.nz * d];
-      return { foot: at(0, S.y - 0.1), band0: at(0.04, S.y + B.layer), band1: at(0.07, S.y + B.layer + B.cream), lip: at(B.lip, top), shelf: at(B.shelf, top - 0.1), toe: at(B.toe, gy - 0.03), n: [p.nx, 0, p.nz] };
-    });
-    for (let i = 0; i < prof.length; i++) {
-      const a = prof[i], b = prof[(i + 1) % prof.length], n = [(a.n[0] + b.n[0]) / 2, 0, (a.n[2] + b.n[2]) / 2], inN = [-n[0], 0.2, -n[2]];
-      quad(g, a.foot, b.foot, b.band0, a.band0, C.cocoa, inN);      // the cake layer
-      quad(g, a.band0, b.band0, b.band1, a.band1, C.van, inN);      // the cream filling
-      quad(g, a.band1, b.band1, b.lip, a.lip, C.graham, inN);       // the biscuit cliff
-      quad(wafer, a.lip, b.lip, b.shelf, a.shelf, i % 2 ? C.wafer : C.waferL, UP); // the wafer top (T134c: embossed)
-      quad(g, a.shelf, b.shelf, b.toe, a.toe, C.waferTan, [n[0], 0.6, n[2]]);   // the slope down to the ground
-    } }
+  // T134e: the chocolate river (water, banks, the waterfall) is hubLand.js hubRiverGeometry; buildHubLook merges it into the glaze, wafer
+  // and land meshes (its triangles count in the landscape budget)
   // the south portal (T134b: pastel sugar-stone, not grey): a pink sugar-stone pad, lavender posts with pink icing capitals, an arch of 7
   // wedge stones (an odd count: the keystone sits on the apex, no seam there) under a chunky faceted icing cap with scallops
   g.part = "portal";
@@ -418,11 +387,16 @@ export function hubGeometry(hub) {
 //          matDessertSky    unlit vertex colours, no fog, no depth write, made first (painted before every hub mesh): the sky dome with the
 //                     sun, the low clouds and the far range (hubSky.js), and the drifting clouds (turn slowly); both meshes follow the camera.
 //          The landscape (hubLand.js) is one more matDessertOpaque mesh (fogged).
+//   T134e: the river (hubLand.js hubRiverGeometry) adds no mesh: its water, streaks, rapids, waterfall and foam ring join dessert-glaze,
+//          the wafer-cake bank tops join dessert-wafer, the banks / valley ribbon / cliff / rocks / bank props join dessert-land.
 // The loops (T134) run on the scene's frame clock (onBeforeRenderObservable): the glaze scroll and the lollipop spins; the spiral rail
 // turns with the lift's cogs (setCogs). All are transform / texture-offset changes, no mesh is rebuilt.
 export function buildHubLook(scene, stage) {
   const geo = hubGeometry(stage.hub);
   const land = hubLandGeometry(stage.hub); // T134c
+  const river = hubRiverGeometry(stage.hub); // T134e: its water / falls join the glaze mesh, the bank tops the wafer mesh, the rest the land
+  const hubTris = geo.tris;
+  appendGeo(geo.glaze, river.glaze); appendGeo(geo.wafer, river.wafer); appendGeo(land.geo, river.geo);
   const skyCols = Array.isArray(stage.sky) && stage.sky.length === 2 ? stage.sky : ["#F3A6C6", "#FFDCC0"];
   const sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: (stage.fog && stage.fog.color) || skyCols[1] }); // T134c
   // T134c: matDessertSky first (the lowest material id of the hub: the opaque queue is sorted by material, so the sky is painted before
@@ -530,7 +504,7 @@ export function buildHubLook(scene, stage) {
   });
   const meshes = [...skyMeshes, main, glaze, wafer, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh)];
   return {
-    meshes, materials: [skyMat, mat, waferMat, glazeMat], tris: geo.tris + land.tris + sky.tris, hubTris: geo.tris, landTris: land.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, glazeMat], tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     setCogs(a) { cogA.rotation.z = a; cogB.rotation.z = -a * (0.7 / 0.48); helix.rotation.y = -a * 0.6; },

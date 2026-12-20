@@ -15,6 +15,7 @@ import { loadMikoyEnv } from "./babylon-node.mjs";
 import { hubLandGeometry, landHeight, keepOut, LAND } from "../src/world/dessert/hubLand.js"; // T134c
 import { hubSkyGeometry, SKY, SPOKE_LOOKS } from "../src/world/dessert/hubSky.js"; // T134c
 import { waferImage, waferUV, WAFER } from "../src/world/dessert/waferTex.js"; // T134c
+import { hubRiverGeometry, riverOf, RIVER } from "../src/world/dessert/hubLand.js"; // T134e
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -276,7 +277,7 @@ const land = hubLandGeometry(hub);
 const skyCols = json.sky, sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: json.fog.color });
 const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
-test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris; the hub (walkable + rides) still <= 30,000; draw calls <= T134b + 6", async () => {
+test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris (T134e: + the river <= 10,000); the hub (walkable + rides) still <= 30,000; draw calls <= T134b + 6", async () => {
   await loadMikoyEnv();
   const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
   const g = hubGeometry(hub);
@@ -284,6 +285,8 @@ test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris; the hub (walka
   assert.equal(land.tris, land.geo.indices.length / 3);
   assert.equal(sky.tris, (sky.dome.indices.length + sky.drift.indices.length) / 3);
   assert.ok(land.tris + sky.tris <= 8000, `sky ${sky.tris} + land ${land.tris}`);
+  const river = hubRiverGeometry(hub); // T134e: the landscape budget is 10,000 with the river (water, banks, waterfall)
+  assert.ok(land.tris + sky.tris + river.tris <= 10000, `sky ${sky.tris} + land ${land.tris} + river ${river.tris}`);
   // T134b drew 14 meshes; T134c adds the wafer floor, the land, the sky dome and the drifting clouds (4 <= 6)
   const t134b = 7 + g.lollies.length, now = t134b + 4;
   assert.ok(now - t134b <= 6);
@@ -416,4 +419,134 @@ test("T134d fountain: the cup is capped and every scoop and the cherry rest on t
     if (ys.every((y) => Math.abs(y - k.cup.y1) < 1e-6) && xs.every((x, j) => Math.hypot(x - F.x, zs[j] - F.z) < k.cup.r1 + 1e-6)) cap++;
   }
   assert.ok(cap >= 8, `cup cap triangles ${cap}`);
+});
+
+// ---- T134e: the winding chocolate river ----
+const river = hubRiverGeometry(hub), RV = riverOf(hub), yW = hub.stream.y;
+const wetFrom = RV.sFace - 4;
+// points of the water: across the ribbon (f -1 .. 1 of the half width) every `ds` metres of the visible water
+function waterPoints(ds = 1, fs = [-1, -0.5, 0, 0.5, 1]) {
+  const out = [];
+  for (let s = Math.max(0, RV.sFace); s <= RV.len; s += ds) {
+    const p = RV.at(s), hw = RV.hwAt(s), lat = [-p.tz, p.tx];
+    for (const f of fs) out.push({ x: p.x + lat[0] * f * hw, z: p.z + lat[1] * f * hw, s, f });
+  }
+  return out;
+}
+
+test("T134e river path: from the waterfall's cliff out past r 190, 8-12 m wide (gently varying), under the bridge, >= 2 m from the courtyard, the portal pad and the bridge landings", () => {
+  const S = hub.stream, B = hub.bridge, P = hub.portal, T1 = hub.tiers[1];
+  // the downstream end runs out past the land's fog distance; the upstream end starts inside the waterfall's cliff
+  const end = RV.at(RV.len);
+  assert.ok(Math.hypot(end.x, end.z) >= 190, `east end at r ${Math.hypot(end.x, end.z).toFixed(1)}`);
+  assert.ok(river.falls, "a waterfall");
+  const cut = RV.at(wetFrom), fc = river.falls;
+  assert.ok(Math.hypot(cut.x - fc.centre.x, cut.z - fc.centre.z) < fc.r, "the water starts inside the cliff (behind its face)");
+  assert.ok(fc.lipY - yW >= 10, `the falls drop ${fc.lipY - yW} m`);
+  // width: continuous, never under 7 m (the narrows), 8-12 m on the open river (the plunge pool is wider)
+  let prev = RV.hwAt(0), open = [];
+  for (let s = 0; s <= RV.len; s += 0.5) {
+    const hw = RV.hwAt(s);
+    assert.ok(Math.abs(hw - prev) <= 0.2, `width jumps at s ${s}`); prev = hw;
+    assert.ok(2 * hw >= 7.2 - 1e-9 && 2 * hw <= 2 * S.falls.pool + 1e-9, `width ${2 * hw} at s ${s}`);
+    if (s > RV.sFace + 30) open.push(2 * hw);
+  }
+  const mean = open.reduce((a, b) => a + b, 0) / open.length;
+  assert.ok(mean >= 8 && mean <= 12 && Math.max(...open) <= 12.6, `open river ${Math.min(...open).toFixed(1)}-${Math.max(...open).toFixed(1)} m, mean ${mean.toFixed(1)}`);
+  // under the bridge: it crosses x = 0 between the landings, under the crest, with its edges under the deck
+  const hwB = RV.hwAt(RV.sB);
+  assert.ok(RV.zB - hwB > B.z0 && RV.zB + hwB < B.z1, `water z ${(RV.zB - hwB).toFixed(1)}..${(RV.zB + hwB).toFixed(1)} under the deck ${B.z0}..${B.z1}`);
+  assert.ok(B.y(RV.zB) > yW + 3, "the crest stands well over the water");
+  // every water point keeps >= 2 m from the courtyard, the portal pad and the two landings
+  const rectDist = (x, z, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+  for (const q of waterPoints(0.5)) {
+    assert.ok(polyEdgeDist(T1, q.x, q.z) >= 2, `water at (${q.x.toFixed(1)}, ${q.z.toFixed(1)}) near the courtyard`);
+    assert.ok(Math.hypot(q.x - P.x, q.z - P.z) - P.r >= 2, `water at (${q.x.toFixed(1)}, ${q.z.toFixed(1)}) near the portal pad`);
+    for (const l of B.landings) assert.ok(rectDist(q.x, q.z, -B.w / 2, B.w / 2, l.za, l.zb) >= 2, `water at (${q.x.toFixed(1)}, ${q.z.toFixed(1)}) near a landing`);
+    assert.ok(Math.hypot(q.x, q.z) > hub.H.clampR + 0.2, "the water stays outside the walk clamp circle (the bridge corridor crosses it)");
+  }
+  // the ribbon never folds over itself on the inside of a bend (its outermost columns move on downstream)
+  for (let i = 0; i < river.sections.length - 1; i++) for (let k = 0; k < 2; k++) {
+    const A = river.sections[i], Bq = river.sections[i + 1], a = A.sides[k].prof.at(-1), b = Bq.sides[k].prof.at(-1);
+    const t = [(A.p.tx + Bq.p.tx) / 2, (A.p.tz + Bq.p.tz) / 2];
+    assert.ok((b[0] - a[0]) * t[0] + (b[2] - a[2]) * t[1] > -1e-6, `section ${i} side ${k} folds`);
+  }
+});
+
+test("T134e river look: flat palette facets, glaze uvs that flow downstream round the bends (u = -arc length * k), banks and bank props, swirl streaks, rapids, a waterfall with a foam ring", () => {
+  checkGeo(river.geo, "river (opaque)");
+  checkGeo(river.glaze, "river (glaze)");
+  checkGeo(river.wafer, "river (wafer tops)");
+  for (const g of [river.glaze, river.wafer]) { assert.equal(g.uvs.length / 2, g.positions.length / 3); assert.ok(g.uvs.every(Number.isFinite)); }
+  const C = river.counts;
+  for (const part of ["river", "streaks", "rapids", "bankProps", "falls", "foam"]) assert.ok(C[part] > 0, `${part} drawn`);
+  assert.ok((hub.stream.rapids || []).length >= 1 && river.rapids.length === hub.stream.rapids.length);
+  assert.ok(new Set(river.props.map((p) => p.kind)).size >= 4, "jetty, gumdrops, reeds, wafer rocks");
+  // the water surface: every vertex at stream.y, its u = -(arc length of its section) * k: it scrolls downstream round every bend
+  const G = river.glaze, k = GLAZE.k.stream, choc = PALETTE.choc;
+  let water = 0;
+  for (let i = 0; i < G.positions.length / 3; i++) {
+    const y = G.positions[i * 3 + 1];
+    if (Math.abs(y - yW) > 1e-9 || Math.abs(G.colors[i * 4] - choc[0]) > 1e-9) continue;
+    water++;
+    const x = G.positions[i * 3], z = G.positions[i * 3 + 2], nr = RV.nearest(x, z), u = G.uvs[i * 2];
+    assert.ok(Math.abs(-u / k - nr.s) < 3, `water vertex (${x.toFixed(1)}, ${z.toFixed(1)}): u says s ${(-u / k).toFixed(1)}, it lies at s ${nr.s.toFixed(1)}`);
+    assert.ok(nr.d <= RV.hwAt(nr.s) + RIVER.edge + 0.05, "the water stays within its banks");
+  }
+  assert.ok(water > 100, `${water} water vertices`);
+  // the near banks (wafer-cake cliffs) put their wafer tops on the wafer geo, above the water
+  const W = river.wafer.positions; let tops = 0;
+  for (let i = 0; i < W.length / 3; i++) { assert.ok(W[i * 3 + 1] > yW + 0.5); if (RV.distB(W[i * 3], W[i * 3 + 2]) < 40) tops++; }
+  assert.ok(tops > 50, "wafer bank tops by the bridge");
+  // the waterfall pours from the lip down to the water (glaze, part "falls"): its lowest point at the water, its highest at the lip
+  const fy = []; for (let i = 0; i < G.positions.length / 3; i++) { const x = G.positions[i * 3], z = G.positions[i * 3 + 2]; if (Math.hypot(x - river.falls.x, z - river.falls.z) < 8) fy.push(G.positions[i * 3 + 1]); }
+  assert.ok(Math.min(...fy) <= yW + 0.05 && Math.max(...fy) >= river.falls.lipY - 1e-6, "the falls reach from the lip to the pool");
+});
+
+test("T134e landscape: the ground lies under the water along the whole river, the polar facets left over the water are under it, dropped facets lie inside the valley ribbon, no hill or far prop in the water", () => {
+  // landHeight is under the water surface everywhere in the water
+  for (const q of waterPoints(2)) assert.ok(landHeight(hub, q.x, q.z) < yW, `ground over the water at (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`);
+  // the polar terrain facets that stay (land.geo part "terrain", written first) are under the water wherever they cover it
+  const T = land.counts.terrain, P = land.geo.positions, I = land.geo.indices, pts = waterPoints(2, [-0.95, -0.6, -0.3, 0, 0.3, 0.6, 0.95]);
+  for (let t = 0; t < T * 3; t += 3) {
+    const v = [0, 1, 2].map((j) => [P[I[t + j] * 3], P[I[t + j] * 3 + 1], P[I[t + j] * 3 + 2]]);
+    const x0 = Math.min(...v.map((p) => p[0])), x1 = Math.max(...v.map((p) => p[0])), z0 = Math.min(...v.map((p) => p[2])), z1 = Math.max(...v.map((p) => p[2]));
+    for (const q of pts) {
+      if (q.x < x0 || q.x > x1 || q.z < z0 || q.z > z1) continue;
+      const [a, b, c] = v, d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+      const l1 = ((b[0] - q.x) * (c[2] - q.z) - (c[0] - q.x) * (b[2] - q.z)) / d, l2 = ((c[0] - q.x) * (a[2] - q.z) - (a[0] - q.x) * (c[2] - q.z)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+      const y = l1 * a[1] + l2 * b[1] + l3 * c[1];
+      assert.ok(y < yW - 0.02, `a land facet pokes through the water at (${q.x.toFixed(1)}, ${q.z.toFixed(1)}): y ${y.toFixed(2)}`);
+    }
+  }
+  // the facets left out over the water lie inside the valley ribbon (full width there): no hole in the ground
+  assert.ok(land.dropped.length > 10, `${land.dropped.length} facets dropped`);
+  const s0 = river.sections[0].s;
+  for (const f of land.dropped) for (const p of [...f, f.reduce((m, q) => [m[0] + q[0] / 3, 0, m[2] + q[2] / 3], [0, 0, 0])]) {
+    const nr = RV.nearest(p[0], p[2]), i = river.sections.findIndex((q) => q.s > nr.s), k = nr.side > 0 ? 0 : 1;
+    assert.ok(i > 0 && nr.s >= s0, `dropped facet corner (${p[0].toFixed(1)}, ${p[2].toFixed(1)}) beyond the ribbon's ends`);
+    const reach = Math.min(river.sections[i - 1].sides[k].outer, river.sections[i].sides[k].outer); // the ribbon's width there (shorter inside bends)
+    assert.ok(nr.d <= reach - 0.2, `dropped facet corner (${p[0].toFixed(1)}, ${p[2].toFixed(1)}) outside the ribbon (${nr.d.toFixed(1)} > ${reach.toFixed(1)})`);
+    assert.ok(RV.distB(nr.x, nr.z) >= RIVER.outs[0] + RIVER.outs[1], "the ribbon is full width where facets drop");
+  }
+  // hills, swells and far props keep out of the water (and its flat banks)
+  for (const h of land.hills) { const nr = RV.nearest(h.x, h.z); assert.ok(nr.d - RV.hwAt(nr.s) > h.r, `hill at (${h.x.toFixed(0)}, ${h.z.toFixed(0)}) in the river`); }
+  for (const p of land.props) { const nr = RV.nearest(p.x, p.z); assert.ok(nr.d - RV.hwAt(nr.s) > p.r + 1, `${p.kind} at (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) in the river`); }
+  for (const p of land.props) assert.ok(Math.hypot(p.x - river.falls.centre.x, p.z - river.falls.centre.z) > river.falls.r, `${p.kind} inside the waterfall's cliff`);
+});
+
+test("T134e safety: the river has no colliders; off the bridge there is nothing to stand on over the water (a fall still goes below killY: respawn, no heart)", () => {
+  assert.equal(stage.killY, -2);
+  assert.ok(stage.killY > yW, "the water lies under killY");
+  assert.ok(!stage.pieces.some((p) => /river|stream|falls/.test(p.tag || "")), "no river colliders");
+  const B = hub.bridge;
+  let n = 0;
+  for (const q of waterPoints(3)) {
+    if (Math.abs(q.x) < B.w / 2 + 1) continue; // under the bridge
+    n++;
+    assert.ok(world.groundHeight(q.x, q.z, 30) < stage.killY, `ground over the water at (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`);
+  }
+  assert.ok(n > 300);
+  assert.equal(json.fallCostsHeart, undefined, "fallCostsHeart unchanged (hub default)");
 });

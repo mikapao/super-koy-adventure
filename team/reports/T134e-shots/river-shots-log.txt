@@ -1,0 +1,27 @@
+playing at frame 15
+look: {"meshes":["dessert-hub:20750","dessert-glaze:1262","dessert-wafer:1116","dessert-land:6121","dessert-sky:2712","dessert-clouds:672","dessert-jelly:40","dessert-lift-cup:222","dessert-cog-a:86","dessert-cog-b:62","dessert-lift-rail:204","dessert-lollipop-0:192","dessert-lollipop-1:192","dessert-lollipop-2:192","dessert-lollipop-3:192","dessert-lollipop-4:192","dessert-lollipop-5:192","dessert-lollipop-6:192"],"materials":["matDessertSky","matDessertOpaque","matDessertWafer","matDessertGlaze"]}
+stats at the portal: draw calls 73; meshes 45; triangles 45893; shadows high 1024: 28 casters, 0 receivers
+shot r01-portal-looking-at-hub
+stats r02-bridge-crest-looking-left-west: draw calls 64; meshes 36; triangles 44123; shadows high 1024: 28 casters, 0 receivers
+shot r02-bridge-crest-looking-left-west
+stats r03-bridge-crest-looking-right-east: draw calls 65; meshes 37; triangles 44467; shadows high 1024: 28 casters, 0 receivers
+shot r03-bridge-crest-looking-right-east
+stats r04-tier3-over-the-river: draw calls 64; meshes 36; triangles 44287; shadows high 1024: 28 casters, 0 receivers
+shot r04-tier3-over-the-river
+stats r04b-tier3-over-the-river-west: draw calls 63; meshes 35; triangles 44083; shadows high 1024: 28 casters, 0 receivers
+shot r04b-tier3-over-the-river-west
+stats r10-tier1-looking-south-east: draw calls 65; meshes 37; triangles 44467; shadows high 1024: 28 casters, 0 receivers
+shot r10-tier1-looking-south-east
+stats r11-tier1-looking-south-west: draw calls 64; meshes 36; triangles 44123; shadows high 1024: 28 casters, 0 receivers
+shot r11-tier1-looking-south-west
+falls at (-92.9, -9.2), lip y 11.5; rapids [[-60.1,-44.2],[88.2,-62.9]]
+shot r04c-tier3-looking-down-over-the-river
+shot r05-waterfall-from-the-bridge-side
+shot r06-waterfall-from-the-bank
+shot r07-waterfall-close
+shot r08-rapids-1
+shot r08-rapids-2
+shot r09-banks-by-the-bridge-west
+shot r09b-banks-by-the-bridge-east
+shader links: 19 total, 0 after the first play frame []
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [Super Koy] t=782ms start: loading","log: [Super Koy] t=2488ms start: ready","log: [Super Koy] t=3219ms start: fade in done"]
