@@ -15,6 +15,9 @@ Status: **approved by the owner 2026-12-19** ("Ok, but make sure the mentioned m
 - **Biomes:** `team/plans/dessert-world-biome-list.html` (v5). It covers the 5 sub-zones, the 10-mesh kit, the palettes with surface share, the floor bits, the candy canes, sundaes and cones, and the fluid and spin loops.
 - **Code map:** `team/analysis/dessert-map.md`. It covers reuse points, the `main.js` places tied to the village, the save whitelist, and phone budgets.
 
+## Spoke maps (approved 2026-12-20)
+Top and side views of the 5 spoke runs: `team/plans/dessert-spoke-maps.html` (artifact https://claude.ai/artifact/NgXUTaiW6cPawWeMFz6Tjw). Approved by the owner 2026-12-20 after one revision ("less straight path": gentle S-bends on runs of 20 m or more). T136-T140 follow these paths, heights, stations, checkpoints and key spots.
+
 ## The journey
 | Part | Biome sheet row | Flow beats (A teach → B twist → C test) | Main path | Checkpoint |
 | :--- | :--- | :--- | ---: | :--- |
