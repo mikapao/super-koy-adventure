@@ -3,6 +3,8 @@
 Each stage can show pictures with dialog before it starts (`forest-intro.txt`) and after the goal
 (`forest-outro.txt`). Files: `forest-intro`, `forest-outro`, `snow-intro`, `snow-outro`, `candy-intro`,
 `candy-outro`, `ending`. A file that is missing or has no lines shows nothing.
+Dessert Town (T135): `candy-intro` plays only the **first** time Mikoy enters the hub (a saved flag; later visits and every
+spoke gate play no story). The spokes (`candy-s1` ... `candy-s5`) have no intro or outro: their end gate goes straight back to the hub.
 `forest-boss` (T70) plays once when Mikoy reaches the bear at the end of the forest, before the fight (pictures forest_boss01-03; dialog to come).
 
 ## Writing a script

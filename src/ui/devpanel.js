@@ -1,5 +1,6 @@
 import { el, UI_ROOT, createMenu } from "./util.js";
 import { STAGE_INFO } from "./title.js";
+import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Dessert Town spoke (Start, its checkpoints, End zone)
 
 // T66: the ?dev test panel (testers only). Loaded with a dynamic import, and only when the URL has ?dev.
 // opts: {
@@ -21,7 +22,8 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
   const goSection = el("div", "dev-section");
   goSection.append(el("h3", null, "Go to"));
   const goButtons = []; // every Go-to button, in order (for keyboard / gamepad focus)
-  const rows = STAGE_INFO.map((s) => {
+  const goList = STAGE_INFO.flatMap((s) => (s.id === "candy" ? [s, ...SPOKES.map((k) => ({ id: k.id, emoji: "🗝️", name: `S${k.n} ${k.name}` }))] : [s])); // T135: the hub row keeps its gate buttons (back to any hub gate)
+  const rows = goList.map((s) => {
     const row = el("div", "dev-row");
     const label = el("span", "dev-label", `${s.emoji} ${s.name}`);
     const btns = el("span", "dev-btns");

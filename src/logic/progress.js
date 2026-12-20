@@ -4,6 +4,11 @@
 import { validateQuests } from "./quests.js"; // T100: the village quests
 
 export const STAGE_ORDER = ["forest", "snow", "candy"];
+// T135: the Dessert Town spokes (stage files candy-s1..s5.json). Not stages of their own in the unlock order (nextStage / unlock /
+// cleared use STAGE_ORDER only), but their gem counts and the one saved checkpoint are kept like a stage's.
+export const SUBSTAGES = ["candy-s1", "candy-s2", "candy-s3", "candy-s4", "candy-s5"];
+const SAVE_IDS = [...STAGE_ORDER, ...SUBSTAGES]; // ids that may hold gems / the checkpoint
+const DESSERT_KEYS = 5;
 export const STORAGE_KEY = "superKoyAdventure.progress";
 
 export function nextStage(stageId) {
@@ -12,7 +17,7 @@ export function nextStage(stageId) {
 }
 
 export function createProgress(storage) {
-  const p = { storage, unlocked: [STAGE_ORDER[0]], cleared: [], gems: {}, checkpoint: null, snowMapUnlocked: false, villageQuests: validateQuests(null) }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
+  const p = { storage, unlocked: [STAGE_ORDER[0]], cleared: [], gems: {}, checkpoint: null, snowMapUnlocked: false, villageQuests: validateQuests(null), dessert: validDessert(null) }; // gems: best gem count per stage id; checkpoint: { stage, index } or null
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     const data = raw ? JSON.parse(raw) : null;
@@ -25,7 +30,7 @@ export function createProgress(storage) {
       for (const id of data.cleared) if (STAGE_ORDER.includes(id) && !p.cleared.includes(id)) p.cleared.push(id);
     }
     if (data && data.gems && typeof data.gems === "object" && !Array.isArray(data.gems)) {
-      for (const id of STAGE_ORDER) {
+      for (const id of SAVE_IDS) { // T135: + the spokes
         const n = data.gems[id];
         if (Number.isInteger(n) && n > 0) p.gems[id] = n;
       }
@@ -33,6 +38,7 @@ export function createProgress(storage) {
     p.checkpoint = validCheckpoint(data && data.checkpoint);
     p.snowMapUnlocked = !!data && data.snowMapUnlocked === true; // T98
     p.villageQuests = validateQuests(data && data.villageQuests); // T100: old saves have none = notStarted
+    p.dessert = validDessert(data && data.dessert); // T135: old saves have none = no keys, intro not seen
   } catch (e) { /* unreadable save: start fresh */ }
   return p;
 }
@@ -62,6 +68,7 @@ function save(p) {
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
+    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.introSeen)) data.dessert = { keys: p.dessert.keys.slice(), introSeen: p.dessert.introSeen }; // T135
     if (p.checkpoint) {
       data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
       if (p.checkpoint.gems) { data.checkpoint.gems = p.checkpoint.gems; data.checkpoint.gemTotal = p.checkpoint.gemTotal; }
@@ -77,7 +84,7 @@ export function bestGems(p, stageId) {
 
 // Keeps the best count per stage and saves. Returns the best count after the update.
 export function recordGems(p, stageId, count) {
-  if (!STAGE_ORDER.includes(stageId) || !Number.isInteger(count) || count < 0) return bestGems(p, stageId);
+  if (!SAVE_IDS.includes(stageId) || !Number.isInteger(count) || count < 0) return bestGems(p, stageId); // T135: + the spokes
   if (!p.gems) p.gems = {};
   if (count > bestGems(p, stageId)) { p.gems[stageId] = count; save(p); }
   return bestGems(p, stageId);
@@ -85,7 +92,7 @@ export function recordGems(p, stageId, count) {
 
 function validCheckpoint(c) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
-  if (!STAGE_ORDER.includes(c.stage) || !Number.isInteger(c.index) || c.index < 0) return null;
+  if (!SAVE_IDS.includes(c.stage) || !Number.isInteger(c.index) || c.index < 0) return null; // T135: + the spokes
   const out = { stage: c.stage, index: c.index };
   const gems = validGems(c.gems, c.gemTotal);
   if (gems) { out.gems = gems; out.gemTotal = c.gemTotal; }
@@ -160,5 +167,39 @@ export function saveVillageQuests(p) {
 }
 export function resetVillageQuests(p) {
   p.villageQuests = validateQuests(null);
+  save(p);
+}
+
+// ---- T135: Dessert Town (the spoke keys and the hub's first-visit story flag) ----
+// Saved as dessert: { keys: [bool x 5], introSeen } (only once something is set). keys[n - 1] = the key of spoke n (spoke 5 has none yet).
+function validDessert(d) {
+  const keys = Array.from({ length: DESSERT_KEYS }, (_, i) => !!d && Array.isArray(d.keys) && d.keys[i] === true);
+  return { keys, introSeen: !!d && d.introSeen === true };
+}
+function dessertOf(p) {
+  if (!p.dessert || !Array.isArray(p.dessert.keys) || p.dessert.keys.length !== DESSERT_KEYS) p.dessert = validDessert(p.dessert);
+  return p.dessert;
+}
+/** The 5 key flags (a copy). */
+export function getDessertKeys(p) {
+  return dessertOf(p).keys.slice();
+}
+/** Records key n (1..5) and saves. Returns true when it is new (false: already found, or a bad n). */
+export function collectKey(p, n) {
+  if (!Number.isInteger(n) || n < 1 || n > DESSERT_KEYS) return false;
+  const d = dessertOf(p);
+  if (d.keys[n - 1]) return false;
+  d.keys[n - 1] = true;
+  save(p);
+  return true;
+}
+/** Has the hub's intro story been seen (it plays on the first visit only)? */
+export function dessertIntroSeen(p) {
+  return dessertOf(p).introSeen;
+}
+export function markDessertIntroSeen(p) {
+  const d = dessertOf(p);
+  if (d.introSeen) return;
+  d.introSeen = true;
   save(p);
 }

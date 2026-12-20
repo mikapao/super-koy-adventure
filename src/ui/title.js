@@ -1,4 +1,5 @@
 import { el, UI_ROOT, createMenu } from "./util.js";
+import { SPOKES, spokeOf } from "../logic/dessertKeys.js"; // T135: the Dessert Town spokes
 
 export const STAGE_INFO = [
   { id: "forest", name: "Magical Forest", emoji: "🌲" },
@@ -60,8 +61,10 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckp
   }
   // Builds a stage's Start + checkpoint buttons once (async: the count comes from the stage data).
   // T98: Snow Mountain shows a gold "Village" button; Start + checkpoints only once the real snow map is ready.
+  // T135: Dessert Town shows a "Hub" button, then "Spoke 1".."Spoke 5" each followed by that spoke's checkpoint buttons.
   async function fillRow(id) {
     const r = rows[id];
+    if (id === "candy") { await fillDessertRow(r); return; }
     const full = id !== "snow" || hasSnowMap();
     if (r.filled && r.full === full) return;
     r.filled = true;
@@ -89,6 +92,37 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckp
       r.buttons.push(c);
     }
     r.row.append(...r.buttons);
+    if (panelOpen) menu.open();
+  }
+  async function fillDessertRow(r) {
+    if (r.filled) return;
+    r.filled = true;
+    const hubB = el("button", "btn gold cp start", "Hub");
+    hubB.dataset.stage = "candy";
+    hubB.addEventListener("click", () => onPlay("candy"));
+    const counts = await Promise.all(SPOKES.map((s) => getCheckpointCount(s.id).catch(() => 0)));
+    const list = [hubB], sets = [hubB];
+    SPOKES.forEach((s, k) => {
+      const set = el("span", "spoke-set"); // a spoke and its checkpoints stay together when the row wraps
+      set.style.cssText = "display:inline-flex;gap:inherit;align-items:center";
+      const b = el("button", "btn gold cp start spoke", `Spoke ${s.n}`);
+      b.dataset.stage = s.id;
+      b.title = s.name;
+      b.addEventListener("click", () => onPlay(s.id));
+      list.push(b);
+      set.append(b);
+      for (let i = 0; i < counts[k]; i++) {
+        const c = el("button", "btn gold cp", String(i + 1));
+        c.dataset.stage = s.id;
+        c.dataset.cp = String(i);
+        c.addEventListener("click", () => onPlayAt(s.id, i));
+        list.push(c);
+        set.append(c);
+      }
+      sets.push(set);
+    });
+    r.buttons = list;
+    r.row.append(...sets);
     if (panelOpen) menu.open();
   }
   // Focus order row by row: the stage button, then its Start + checkpoints, for each unlocked stage.
@@ -133,11 +167,12 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckp
       rows[b.dataset.stage].row.style.display = open ? "flex" : "none";
     });
     const c = getContinue();
-    const place = c && STAGE_INFO.find((s) => s.id === c.stage);
+    const spoke = c && spokeOf(c.stage); // T135: a Dessert Town spoke checkpoint
+    const place = c && (spoke ? STAGE_INFO.find((s) => s.id === "candy") : STAGE_INFO.find((s) => s.id === c.stage));
     hasContinue = !!place;
     contWrap.style.display = hasContinue ? "flex" : "none";
     start.classList.toggle("big", !hasContinue); // with Continue the big button is Continue; Start is a normal one
-    if (hasContinue) contLine.textContent = `${place.name} - checkpoint ${c.index + 1}`;
+    if (hasContinue) contLine.textContent = spoke ? `${place.name} - ${spoke.name} - checkpoint ${c.index + 1}` : c.stage === "candy" ? place.name : `${place.name} - checkpoint ${c.index + 1}`; // T135: the hub has no checkpoints (Continue = the portal)
   }
 
   return {

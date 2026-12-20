@@ -1,0 +1,100 @@
+hub ready at frame 48; dessert {"keys":[false,false,false,false,false],"introSeen":false,"checkpoint":{"stage":"candy","index":0},"stage":"candy","key":null,"returnTo":null,"banner":"","bannerOn":false,"busy":false,"gates":[{"id":"S1","x":-26.99474754481076,"y":0,"z":-5.2472473728549796,"yaw":-1.7627825445142729},{"id":"S2","x":26.99474754481076,"y":0,"z":-5.247247372854982,"yaw":1.7627825445142729},{"id":"S3","x":-15.000427762286964,"y":12,"z":9.013166310925952,"yaw":-1.0297442586766543},{"id":"S4","x":15.000427762286966,"y":12,"z":9.013166310925948,"yaw":1.0297442586766545},{"id":"S5","x":0,"y":28,"z":11,"yaw":6.123233995736766e-17}]}
+hub: portal -> gate S1 (west walkway, clear of the drum): reached {"x":-25.070521840953603,"y":0,"z":-4.9704372206851755}
+hub: into gate S1: reached {"x":-26.35234768678679,"y":0,"z":-5.129576401064542}
+OK   gate S1: the interact button shows
+shot 01-hub-gate-S1-interact-button
+OK   gate S1 -> candy-s1 loaded (no story)
+shot 02-spoke1-greybox
+spoke 1: to the checkpoint: reached {"x":-0.00017306031512721303,"y":0,"z":41.22478096382086}
+OK   spoke 1: checkpoint 1 saved for Continue {"stage":"candy-s1","index":0}
+spoke 1: past the checkpoint: reached {"x":8.63673141425666,"y":0,"z":61.62369298612919}
+spoke 1: in front of the key: reached {"x":7.603256130109319,"y":0,"z":60.394070760327075}
+shot 03-spoke1-key
+spoke 1: to the key: reached {"x":10.040393866148166,"y":0,"z":63.298738687420595}
+OK   spoke 1: key 1 picked up
+spoke 1: to the end gate: reached {"x":12.938290528164867,"y":0.7,"z":66.75232586319515}
+OK   spoke 1: the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   back in the hub at gate S1's spawn: (-25.03, 0.00, -4.87) vs (-25.03, 0.00, -4.87)
+OK   banner "Key 1 found!" (want "Key 1 found!")
+OK   keys saved [true,false,false,false,false]
+OK   the hub is the last place for Continue {"stage":"candy","index":0}
+shot 04-hub-banner-key1-found
+OK   the banner went away by itself
+hub: into gate S3: reached {"x":-14.378981469277916,"y":12,"z":8.63976370661615}
+OK   gate S3: the interact button shows
+shot 05-hub-gate-S3-tier2
+OK   gate S3 -> candy-s3 loaded (no story)
+shot 07-spoke3-greybox
+spoke 3: to the checkpoint: reached {"x":-0.0001730603151272157,"y":0,"z":41.22478096382086}
+OK   spoke 3: checkpoint 1 saved for Continue {"stage":"candy-s3","index":0}
+spoke 3: past the checkpoint: reached {"x":8.558515301873465,"y":0,"z":61.5297754086019}
+spoke 3: in front of the key: reached {"x":7.603169502685694,"y":0,"z":60.39413910727807}
+shot 08-spoke3-key
+spoke 3: to the key: reached {"x":9.98146567472739,"y":0,"z":63.22851863691975}
+OK   spoke 3: key 3 picked up
+spoke 3: to the end gate: reached {"x":12.932931699002838,"y":0.7,"z":66.74593972136616}
+OK   spoke 3: the end gate button shows
+OK   spoke 3 end gate -> the hub
+OK   back in the hub at gate S3's spawn: (-13.29, 12.00, 7.98) vs (-13.29, 12.00, 7.98)
+OK   banner "Key 3 found!" (want "Key 3 found!")
+OK   keys saved [true,false,true,false,false]
+OK   the hub is the last place for Continue {"stage":"candy","index":0}
+OK   the banner went away by itself
+hub: into gate S5: reached {"x":-3.2721652090868554e-17,"y":28,"z":10.35833333333333}
+OK   gate S5: the interact button shows
+shot 06-hub-gate-S5-tier3
+OK   gate S5 -> candy-s5 loaded (no story)
+spoke 5: to the checkpoint: reached {"x":-0.00023383140419576935,"y":0,"z":41.12478098228649}
+OK   spoke 5: checkpoint 1 saved for Continue {"stage":"candy-s5","index":0}
+spoke 5: past the checkpoint: reached {"x":8.63850905317446,"y":0,"z":61.62582747652754}
+OK   spoke 5: no key in this spoke
+spoke 5: to the end gate: reached {"x":12.938760002857293,"y":0.7,"z":66.75283874504768}
+OK   spoke 5: the end gate button shows
+OK   spoke 5 end gate -> the hub
+OK   back in the hub at gate S5's spawn: (-0.00, 28.00, 9.00) vs (-0.00, 28.00, 9.00)
+OK   banner "Back to Dessert Town" (want "Back to Dessert Town")
+OK   keys saved [true,false,true,false,false]
+OK   the hub is the last place for Continue {"stage":"candy","index":0}
+shot 09-hub-banner-back-S5
+OK   the banner went away by itself
+hub: into gate S2: reached {"x":26.348509649041024,"y":0,"z":-5.121631450898753}
+OK   gate S2: the interact button shows
+OK   gate S2 -> candy-s2 loaded (no story)
+spoke 2: to the checkpoint: reached {"x":0.00017306031512721284,"y":0,"z":41.22478096382086}
+OK   spoke 2: checkpoint 1 saved for Continue {"stage":"candy-s2","index":0}
+  round trips + spoke 2 play segment candy frames 28..419: 0 shader links
+  round trips + spoke 2 play segment candy-s1 frames 441..1220: 0 shader links
+  round trips + spoke 2 play segment candy frames 1246..1394: 0 shader links
+  round trips + spoke 2 play segment candy-s3 frames 1408..2141: 0 shader links
+  round trips + spoke 2 play segment candy frames 2163..2291: 0 shader links
+  round trips + spoke 2 play segment candy-s5 frames 2309..2858: 0 shader links
+  round trips + spoke 2 play segment candy frames 2880..3012: 0 shader links
+  round trips + spoke 2 play segment candy-s2 frames 3024..1000000000000: 0 shader links
+OK   round trips + spoke 2: 0 shader links during play over 8 loads (34 links in all)
+OK   title Continue line "Dessert Town - Marshmallow Meadow - checkpoint 1"
+shot 10-title-continue-spoke2
+OK   Continue -> spoke 2
+OK   Continue starts at spoke 2 checkpoint 1: (0.00, 0.00, 41.51) vs (0.00, 0.00, 41.51)
+  Continue spoke 2 play segment candy-s2 frames 612..1000000000000: 0 shader links
+OK   Continue spoke 2: 0 shader links during play over 1 loads (25 links in all)
+OK   title Continue line with a hub save "Dessert Town"
+OK   Continue -> the hub
+OK   Continue starts the hub at the portal: (0.00, 0.00, -51.60) vs (0.00, 0.00, -51.60)
+  Continue hub play segment candy frames 517..1000000000000: 0 shader links
+OK   Continue hub: 0 shader links during play over 1 loads (19 links in all)
+OK   Stages panel Dessert Town row: "🍭Dessert Town Hub Spoke 1 1 Spoke 2 1 Spoke 3 1 Spoke 4 1 Spoke 5 1"
+shot 11-title-stages-panel
+OK   Stages panel: Spoke 4 checkpoint 1 loads spoke 4
+OK   at spoke 4 checkpoint 1: (0.00, 0.00, 41.51)
+  Stages panel spoke 4 cp play segment candy-s4 frames 870..1000000000000: 0 shader links
+OK   Stages panel spoke 4 cp: 0 shader links during play over 1 loads (25 links in all)
+dev rows: 🌲 Magical Forest: Start CP1 CP2 CP3 CP4 CP5 CP6 End zone | ⛄ Snow Mountain: Start CP1 CP2 CP3 CP4 CP5 CP6 End zone Wolf arena Wolf round 3 Wolf round 4 | 🍭 Dessert Town: Start t2 t3 gate1 gate2 gate3 gate4 gate5 | 🗝️ S1 Caramel Riverbank: Start CP1 End zone | 🗝️ S2 Marshmallow Meadow: Start CP1 End zone | 🗝️ S3 Cupcake Cliffs: Start CP1 End zone | 🗝️ S4 Crumbly Biscuit Ruins: Start CP1 End zone | 🗝️ S5 Candy Cane Sky-Bridge: Start CP1 End zone
+OK   dev panel: every spoke (Start, CP1, End zone) and the hub gates
+shot 12-dev-panel-spokes
+OK   dev panel: spoke 3 end zone loads
+  dev panel spoke 3 play segment candy-s3 frames 587..1000000000000: 0 shader links
+OK   dev panel spoke 3: 0 shader links during play over 1 loads (25 links in all)
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [hub] gate S1 -> candy-s1","log: [spoke] key 1 picked up","log: [spoke] candy-s1 -> candy @ gate1 (Key 1 found!)","log: [hub] gate S3 -> candy-s3","log: [spoke] key 3 picked up","log: [spoke] candy-s3 -> candy @ gate3 (Key 3 found!)","log: [hub] gate S5 -> candy-s5","log: [spoke] candy-s5 -> candy @ gate5 (Back to Dessert Town)","log: [hub] gate S2 -> candy-s2","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected."]
+exceptions: 0
+ALL CHECKS PASSED

@@ -1,7 +1,10 @@
 import { Scene } from "@babylonjs/core/scene";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { buildPiece, buildGoal, buildCheckpoint } from "./pieces.js";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { buildPiece, buildGoal, buildCheckpoint, seeThrough } from "./pieces.js";
 import { createWorld } from "./collision.js";
 import { gatePieces } from "../logic/gate.js";
 import { resolveTheme } from "./themes.js";
@@ -15,6 +18,8 @@ import { createSnowDecor } from "./decorSnow.js"; // T108
 import { buildSnowfall } from "./village/snowfall.js"; // T108
 import { assembleHub, clampToHub } from "./dessert/hubPlan.js"; // T133: the Dessert Town hub
 import { buildHubLook } from "./dessert/hubGeo.js"; // T133
+import { keyGeometry } from "./dessert/keyGeo.js"; // T135: the spoke key
+import { keySpot, keyPose } from "../logic/dessertKeys.js"; // T135
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -91,6 +96,7 @@ export function buildStage(scene, stageJson, playerSpec) {
   checkpoints.forEach((c) => nodes.push(...c.meshes));
   const goalVisual = buildGoal(scene, stage.goal);
   nodes.push(...goalVisual.meshes, goalVisual.root);
+  const keyLook = stageJson.key && stage.goal ? buildKeyLook(scene, stageJson.key, stage.goal) : null; // T135: a Dessert Town spoke's key
 
   return {
     id: stage.id,
@@ -108,6 +114,8 @@ export function buildStage(scene, stageJson, playerSpec) {
     animalDefs: stage.animals || [], // decorative animals ({ kind, x, z, y?, area? }); drawn by actors/animals
     moverDefs: stage.movers || [],
     rollerDefs: stage.rollers || [],
+    returnTo: stageJson.returnTo || null, // T135: a Dessert Town spoke: its end gate goes back to { stage, spawn } (no Stage Clear)
+    key: keyLook, // T135: the spoke's key ({ n, spot, setGot(on), update(t) }) or null
     // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
     update(x, z) { chunks.update(x, z); if (decor) decor.update(x, z); },
     groundAt: snowBiomes ? snowBiomes.groundAt : null, // T115: the drawn ground's height (snow stage only; visual, no collision)
@@ -119,7 +127,37 @@ export function buildStage(scene, stageJson, playerSpec) {
       if (snowfall) snowfall.dispose();
       nodes.forEach((m) => m.dispose());
       goalVisual.materials.forEach((m) => m.dispose());
+      if (keyLook) keyLook.dispose();
     },
+  };
+}
+
+// T135: the key floating just before a spoke's end gate (stage file "key": { n, color?, before?, float? }). One mesh and its own vertex-colour
+// material (made here, before the shader warm-up, with the light plugin at creation; never cloned). update(t) spins and bobs it; setGot(true)
+// hides it (a picked-up key). spot = logic/dessertKeys.js keySpot (where it floats; touchesKey tests against it).
+function buildKeyLook(scene, def, goal) {
+  const spot = keySpot(goal, def);
+  const g = keyGeometry(def.color || "caramel");
+  const mat = new StandardMaterial("matDessertKey", scene);
+  mat.diffuseColor = Color3.White();
+  mat.emissiveColor = new Color3(0.55, 0.55, 0.55); // a little brighter than the floor: it reads as a treasure
+  mat.specularColor = Color3.Black();
+  seeThrough(mat); // the light plugin at creation (never cloned)
+  const mesh = new Mesh("dessert-key", scene);
+  const vd = new VertexData();
+  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  vd.applyToMesh(mesh);
+  mesh.material = mat;
+  mesh.isPickable = false;
+  mesh.scaling.set(1.25, 1.25, 1.25);
+  mesh.position.set(spot.x, spot.y, spot.z);
+  let got = false;
+  return {
+    n: def.n, spot, tris: g.indices.length / 3, mesh,
+    get got() { return got; },
+    setGot(on) { got = !!on; mesh.setEnabled(!got); },
+    update(t) { if (got) return; const p = keyPose(t); mesh.position.y = spot.y + p.bob; mesh.rotation.y = p.yaw; },
+    dispose() { mesh.dispose(); mat.dispose(); },
   };
 }
 

@@ -32,12 +32,12 @@ test("themes: PALETTES has the 5 named palettes from the design", () => {
   }
 });
 
-test("themes: THEMES has forest, snow and candy", () => {
-  assert.deepEqual(Object.keys(THEMES).sort(), ["candy", "forest", "snow"]);
+test("themes: THEMES has forest, snow and candy (T135: + dessert, the Dessert Town spokes)", () => {
+  assert.deepEqual(Object.keys(THEMES).sort(), ["candy", "dessert", "forest", "snow"]);
 });
 
 test("themes: each stage theme has every role from the design", () => {
-  for (const name of ["forest", "snow", "candy"]) {
+  for (const name of ["forest", "snow", "candy", "dessert"]) {
     const t = THEMES[name];
     for (const role of ROLES) {
       assert.ok(Object.hasOwn(t, role), `${name} has role ${role}`);

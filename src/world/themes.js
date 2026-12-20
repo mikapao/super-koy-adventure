@@ -61,6 +61,27 @@ export const THEMES = {
       stone: "#22e0d8", stoneLight: "#8cf6ee", stoneDark: "#0fa8b0", stoneMoss: "#efe506",
     },
   },
+  // T135: the Dessert Town spokes (candy-s1..s5.json, rail stages): the hub's pastel dusk (sky / fog / light as candy.json) and a wafer
+  // trail with strawberry-frosting banks; `edging` swaps the path edging to chocolate logs, frosting hedges and sprinkle berries.
+  dessert: {
+    ground: "#F6E3B4", groundSide: "#EBC47E", wall: "#F8C9DA", platform: "#FFF6E6", hazard: "#7E4C35",
+    sky: ["#F3A6C6", "#FFDCC0"], fog: "#F6D2C8", fogMode: "exp2", fogDensity: 0.0085,
+    checkpoint: "#C9B6F0", checkpointLit: "#F08ACB", portal: "#F49AB9",
+    enemy: "#E25AB5", enemyAccent: "#FFF6E6", gem: "#F27BAA", ui: "#ff0076",
+    light: { sunDir: [-0.5, -0.7, -0.5], sunColor: "#FFDDBE", sunIntensity: 0.72, sky: "#FFE1EC", ground: "#E2B49C", hemiIntensity: 0.42, rimColor: "#FFC9DE", rimIntensity: 0.42 },
+    trail: {
+      earth: "#F0CF8E", earthLight: "#F6E3B4", earthDark: "#D9A45B", pebble: "#FFF6E8", pebbleDark: "#C47A2C",
+      grass: "#F8C9DA", grassLight: "#FFE1EC", grassDark: "#F49AB9", moss: "#A6E3CC", root: "#7E4C35", bankEarth: "#C47A2C",
+      stone: "#CFCBD6", stoneLight: "#E4D3F2", stoneDark: "#A9A4B3", stoneMoss: "#A6E3CC",
+    },
+    edging: {
+      log: "#7E4C35", logDark: "#4E2B1E", logEnd: "#E2B370", logRing: "#6B3E2A",
+      hedge: ["#F49AB9", "#A6E3CC", "#E4D3F2"], hedgeLight: ["#F8C9DA", "#C3EB86", "#F3E8FF"], hedgeDark: ["#E26E98", "#7FCBAE", "#C9B6F0"],
+      berry: ["#D9333F", "#FFE58A", "#5FD3E0"],
+      rock: "#CFCBD6", rockDark: "#A9A4B3", moss: "#A6E3CC",
+      plank: "#E2B370", plankDark: "#C47A2C", rope: "#FFF6E8", post: "#7E4C35",
+    },
+  },
 };
 
 // Accepts a theme name ("forest"), an old-style theme object ({ sky, ground, wall, fog }) or nothing.
