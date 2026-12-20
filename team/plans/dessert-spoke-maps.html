@@ -205,7 +205,11 @@ section.spoke { display: grid; gap: 16px; padding-top: 28px; border-top: 2px das
     const pts = [{ x, z, y, d, i: 0, h }], segs = [];
     sp.segs.forEach((s, i) => {
       const n = Math.max(1, Math.round(s.len)), dt = ((s.turn || 0) * Math.PI) / 180 / n, dyy = (s.dy || 0) / n, from = pts.length - 1;
-      for (let k = 0; k < n; k++) { h += dt / 2; x += Math.cos(h) * (s.len / n); z += Math.sin(h) * (s.len / n); h += dt / 2; y += dyy; d += s.len / n; pts.push({ x, z, y, d, i, h }); }
+      // Gentle S-bends on the longer runs: the heading sways by up to `amp` and comes back, so the segment's overall turn is unchanged.
+      const bendy = s.len >= 20 && Math.abs(s.turn || 0) < 120 && !["raft", "stones", "switch", "stairs", "arena"].includes(s.kind);
+      const waves = bendy ? Math.max(1, Math.round(s.len / 34)) : 0, amp = bendy ? ((s.kind === "climb" ? 30 : 38) * Math.PI) / 180 : 0;
+      const sway = (k) => amp * Math.sin((2 * Math.PI * waves * k) / n) * (i % 2 ? 1 : -1);
+      for (let k = 0; k < n; k++) { const w = sway(k + 1) - sway(k); h += dt / 2 + w / 2; x += Math.cos(h) * (s.len / n); z += Math.sin(h) * (s.len / n); h += dt / 2 + w / 2; y += dyy; d += s.len / n; pts.push({ x, z, y, d, i, h }); }
       segs.push({ ...s, from, to: pts.length - 1, d0: pts[from].d, d1: d, y0: pts[from].y, y1: y });
     });
     return { pts, segs, len: d };
