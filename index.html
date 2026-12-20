@@ -6,10 +6,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#000000" />
+  <meta name="color-scheme" content="only light" /><!-- T134c: no browser auto dark mode (Android Chrome once darkened the sky gradient to maroon) -->
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>Super Koy Adventure - Super Koy Adventure</title>
   <style>
+    :root { color-scheme: only light; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; font-family: system-ui, sans-serif; }
     #game { width: 100%; height: 100%; display: block; outline: none; }
     body.menu #touch { display: none !important; }

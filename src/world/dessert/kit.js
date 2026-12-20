@@ -163,14 +163,15 @@ export function ball(g, cx, cy, cz, r, seg, colour, o = {}) {
     if (i === 0) tri(g, a, c, d, cc, m); else if (i === rings - 1) tri(g, a, b, c, cc, m); else quad(g, a, b, c, d, cc, m);
   }
 }
-// A sloped slab: top surface from point A (x, y, z) to B, `w` wide (across `lat`), `t` thick.
-export function slab(g, A, B, lat, w, t, colTop, colSide) {
+// A sloped slab: top surface from point A (x, y, z) to B, `w` wide (across `lat`), `t` thick. T134c: topGeo = where the top face goes
+// (the wafer-textured geo for the bridge deck; default g).
+export function slab(g, A, B, lat, w, t, colTop, colSide, topGeo = g) {
   const hw = w / 2;
   const at = (p, s, dy) => [p.x + lat.x * s * hw, p.y + dy, p.z + lat.z * s * hw];
   const a0 = at(A, -1, 0), a1 = at(A, 1, 0), b0 = at(B, -1, 0), b1 = at(B, 1, 0);
   const a0d = at(A, -1, -t), a1d = at(A, 1, -t), b0d = at(B, -1, -t), b1d = at(B, 1, -t);
   const along = [B.x - A.x, 0, B.z - A.z];
-  quad(g, a0, a1, b1, b0, colTop, UP);
+  quad(topGeo, a0, a1, b1, b0, colTop, UP);
   quad(g, a0d, a1d, b1d, b0d, colSide, DOWN);
   quad(g, a0, b0, b0d, a0d, colSide, [-lat.x, 0, -lat.z]);
   quad(g, a1, b1, b1d, a1d, colSide, [lat.x, 0, lat.z]);

@@ -1,0 +1,20 @@
+playing at frame 14
+look: {"meshes":["dessert-hub:21056","dessert-glaze:1066","dessert-wafer:1100","dessert-land:4388","dessert-sky:2712","dessert-clouds:672","dessert-jelly:40","dessert-lift-cup:222","dessert-cog-a:86","dessert-cog-b:62","dessert-lift-rail:204","dessert-lollipop-0:192","dessert-lollipop-1:192","dessert-lollipop-2:192","dessert-lollipop-3:192","dessert-lollipop-4:192","dessert-lollipop-5:192","dessert-lollipop-6:192"],"materials":["matDessertSky","matDessertOpaque","matDessertWafer","matDessertGlaze"]}
+stats at the portal: draw calls 73; meshes 45; triangles 44254; shadows high 1024: 28 casters, 0 receivers
+shot p07-portal-phone
+clouds drift: rotation.y 0.008859814881399473 -> 0.011595880282414534
+stats on the walkway: draw calls 67; meshes 39; triangles 43212; shadows high 1024: 28 casters, 0 receivers
+shot p01-tier1-west-walkway-north
+shot p02-tier1-east-walkway-south
+shot p03-tier1-north-walkway-west
+shot p04-tier1-southwest-out
+shot p05-tier3-looking-south-west
+stats on tier 3: draw calls 64; meshes 36; triangles 42648; shadows high 1024: 28 casters, 0 receivers
+shot p06-tier3-looking-north-east
+shot c01-wafer-floor-sprinkles
+shot c02-wafer-floor-grazing
+shot c03-bridge-deck
+shot d01-page-background-forced-dark
+body background now: rgb(68, 0, 0)
+shader links: 19 total, 0 after the first play frame []
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [Super Koy] t=782ms start: loading","log: [Super Koy] t=2611ms start: ready","log: [Super Koy] t=3344ms start: fade in done"]

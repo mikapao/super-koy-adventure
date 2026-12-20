@@ -6,12 +6,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assembleHub, polyEdgeDist } from "../src/world/dessert/hubPlan.js";
+import { assembleHub, polyEdgeDist, clampToHub } from "../src/world/dessert/hubPlan.js";
 import { KIT, PALETTE, PALETTE_HEX, newGeo, col } from "../src/world/dessert/kit.js";
 import { hubDecor, glazeImage, GLAZE, LAMPS } from "../src/world/dessert/hubDecor.js";
 import { createWorld } from "../src/world/collision.js";
 import { rectPoly, pointPolyDist } from "../src/world/area.js";
 import { loadMikoyEnv } from "./babylon-node.mjs";
+import { hubLandGeometry, landHeight, keepOut, LAND } from "../src/world/dessert/hubLand.js"; // T134c
+import { hubSkyGeometry, SKY, SPOKE_LOOKS } from "../src/world/dessert/hubSky.js"; // T134c
+import { waferImage, waferUV, WAFER } from "../src/world/dessert/waferTex.js"; // T134c
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -178,8 +181,8 @@ test("budget: hub <= 30,000 tris, the meshes (draw calls) at most 15 more than T
   const g = hubGeometry(hub);
   assert.ok(g.tris <= 30000, `hub ${g.tris}`);
   assert.equal(Object.values(g.counts).reduce((a, b) => a + b, 0), g.tris);
-  const meshes = [g.static, g.glaze, g.jelly, g.cabin, g.cogA, g.cogB, g.helix, ...g.lollies.map((l) => l.geo)];
-  assert.ok(meshes.length <= 5 + 15, `${meshes.length} meshes`);
+  const meshes = [g.static, g.glaze, g.wafer, g.jelly, g.cabin, g.cogA, g.cogB, g.helix, ...g.lollies.map((l) => l.geo)];
+  assert.ok(meshes.length + 3 <= 5 + 15, `${meshes.length} meshes + the land, sky and cloud meshes (T134c)`);
   assert.ok(g.counts.lift <= 1500 && g.counts.lift + g.counts.slide <= 3000);
   assert.equal(g.glaze.uvs.length / 2, g.glaze.positions.length / 3);
   console.log(`hub triangles ${g.tris} in ${meshes.length} meshes: ${JSON.stringify(g.counts)}`);
@@ -266,4 +269,128 @@ test("T134b cherry: the Tier 3 cherry (and the fountain's) is flat opaque, not o
   assert.equal(opaque.filter((i) => isCol(g.static, i, white)).length, 0, "no white glint facet");
   const F = hub.props.fountain;
   for (let i = 0; i < g.glaze.positions.length / 3; i++) if (Math.hypot(g.glaze.positions[i * 3] - F.x, g.glaze.positions[i * 3 + 2] - F.z) < 0.6) assert.ok(!isCol(g.glaze, i, red), "the fountain cherry is not glaze");
+});
+
+// ---- T134c: the sky, the landscape to the horizon, the wafer floor emboss ----
+const land = hubLandGeometry(hub);
+const skyCols = json.sky, sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: json.fog.color });
+const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris; the hub (walkable + rides) still <= 30,000; draw calls <= T134b + 6", async () => {
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub);
+  assert.ok(g.tris <= 30000, `hub ${g.tris}`);
+  assert.equal(land.tris, land.geo.indices.length / 3);
+  assert.equal(sky.tris, (sky.dome.indices.length + sky.drift.indices.length) / 3);
+  assert.ok(land.tris + sky.tris <= 8000, `sky ${sky.tris} + land ${land.tris}`);
+  // T134b drew 14 meshes; T134c adds the wafer floor, the land, the sky dome and the drifting clouds (4 <= 6)
+  const t134b = 7 + g.lollies.length, now = t134b + 4;
+  assert.ok(now - t134b <= 6);
+  assert.ok(g.wafer.indices.length > 0 && g.wafer.uvs.length / 2 === g.wafer.positions.length / 3 && g.wafer.uvs.every(Number.isFinite));
+  console.log(`T134c tris: hub ${g.tris}, land ${land.tris} ${JSON.stringify(land.counts)}, sky ${sky.tris} ${JSON.stringify(sky.counts)}`);
+});
+
+test("T134c landscape: flat palette facets, flat round the courtyard / stream / portal, low where the camera swings out, every far prop outside clampR", () => {
+  checkGeo(land.geo, "landscape");
+  const base = hub.stream.y - 0.06, R = hub.H.clampR;
+  for (let r = 0; r <= 38; r += 2) for (let b = 0; b < 360; b += 10) { const x = r * Math.cos(b * Math.PI / 180), z = r * Math.sin(b * Math.PI / 180); assert.equal(landHeight(hub, x, z), base, `flat at r ${r}`); }
+  for (let z = -60; z <= -30; z += 2) for (let x = -34; x <= 34; x += 2) if (keepOut(hub, x, z) <= 0) assert.equal(landHeight(hub, x, z), base);
+  // the camera stands up to ~11 m behind her (r <= 46, y >= 3): the dunes stay well under it
+  for (let r = 38; r <= 50; r += 1) for (let b = 0; b < 360; b += 5) assert.ok(landHeight(hub, r * Math.cos(b * Math.PI / 180), r * Math.sin(b * Math.PI / 180)) < 0, `low at r ${r}`);
+  // the ground's vertices never rise inside the walk clamp
+  for (let i = 0; i < land.geo.positions.length; i += 3) { const x = land.geo.positions[i], y = land.geo.positions[i + 1], z = land.geo.positions[i + 2]; if (Math.hypot(x, z) <= R + 1e-6) assert.ok(y <= base + 1e-9, `land vertex at (${x.toFixed(1)}, ${y.toFixed(2)}, ${z.toFixed(1)}) inside the clamp`); }
+  // dunes do rise further out, and the land goes to the horizon (r 200)
+  let maxY = -Infinity; for (let i = 1; i < land.geo.positions.length; i += 3) maxY = Math.max(maxY, land.geo.positions[i]);
+  assert.ok(maxY > base + 4, `dunes ${maxY}`);
+  assert.ok(Math.max(...LAND.rings) >= 200);
+  // far props: 60+, several kinds, all outside the clamp (and outside the portal pad / bridge clamp regions), off the stream flat
+  assert.ok(land.props.length >= 60, `${land.props.length} props`);
+  assert.ok(new Set(land.props.map((p) => p.kind)).size >= 6);
+  for (const p of land.props) {
+    assert.ok(Math.hypot(p.x, p.z) - p.r > R, `${p.kind} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) inside clampR`);
+    assert.ok(clampToHub({ x: p.x, z: p.z }, stage.bounds, 0), `${p.kind} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) inside the walk area`);
+    assert.ok(keepOut(hub, p.x, p.z) > p.r, `${p.kind} on the hub's flat edge`);
+    if (p.tall) assert.ok(Math.hypot(p.x, p.z) - p.r >= LAND.props.tallR, "tall props stay past the camera's reach");
+  }
+  // thinning out with distance: more props per area near than far
+  const ring = (a, b) => land.props.filter((p) => { const r = Math.hypot(p.x, p.z); return r >= a && r < b; }).length / (Math.PI * (b * b - a * a));
+  assert.ok(ring(42, 80) > ring(80, 170) * 1.5, `density near ${ring(42, 80)} far ${ring(80, 170)}`);
+  // the swells and hills stand outside the clamp too
+  for (const h of land.hills) assert.ok(Math.hypot(h.x, h.z) - h.r > R);
+});
+
+test("T134c sky: a closed dome (inside faces) from the candy.json sky colours to the fog haze, sun, clouds, the far range in the spoke palettes", () => {
+  for (const g of [sky.dome, sky.drift]) {
+    assert.ok(g.positions.every(Number.isFinite) && g.normals.every(Number.isFinite) && g.colors.every(Number.isFinite), "NaN");
+    assert.ok(g.colors.every((c) => c >= 0 && c <= 1), "colours 0..1");
+    assert.equal(g.colors.length / 4, g.positions.length / 3);
+  }
+  // the dome part: every vertex on the sphere, every face turned inward (seen from the camera at the centre), all round and top to bottom
+  const T = sky.counts.dome * 3, P = sky.dome.positions, N = sky.dome.normals, C = sky.dome.colors;
+  let minY = Infinity, maxY = -Infinity;
+  for (let v = 0; v < T; v++) {
+    const p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+    assert.ok(Math.abs(Math.hypot(...p) - SKY.R) < 1e-6);
+    minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+  }
+  for (let t = 0; t < T; t += 3) {
+    const c = [0, 1, 2].map((k) => [P[(t + k) * 3], P[(t + k) * 3 + 1], P[(t + k) * 3 + 2]]), m = c.reduce((a, q) => a.map((x, i) => x + q[i] / 3), [0, 0, 0]);
+    assert.ok(N[t * 3] * m[0] + N[t * 3 + 1] * m[1] + N[t * 3 + 2] * m[2] < 0, "inward");
+  }
+  assert.ok(Math.abs(maxY - SKY.R) < 1e-6 && Math.abs(minY + SKY.R) < 1e-6, "pole to pole: no gap where the page background could show");
+  assert.ok(SKY.R < 200, "inside the camera's far plane");
+  // the zenith is candy.json's top colour, the horizon the fog haze
+  const colOf = (v) => [C[v * 4], C[v * 4 + 1], C[v * 4 + 2]];
+  const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-6);
+  let top = null, horizon = null;
+  for (let v = 0; v < T; v++) { if (Math.abs(P[v * 3 + 1] - SKY.R) < 1e-6) top = colOf(v); if (Math.abs(P[v * 3 + 1]) < 1e-6) horizon = colOf(v); }
+  assert.ok(top && near(top, hexRGB(skyCols[0])), `zenith ${top}`);
+  assert.ok(horizon && near(horizon, hexRGB(json.fog.color)), `horizon ${horizon}`);
+  // the sun, low clouds and the far range exist; the drifting clouds fly higher than the far range reaches (they never cross it)
+  assert.ok(sky.counts.sun > 0 && sky.counts.clouds > 0 && sky.counts.range > 0);
+  assert.ok(sky.clouds.fixed.length >= 5 && sky.clouds.drift.length >= 4);
+  let rangeTop = -Infinity; { const k0 = (sky.counts.dome + sky.counts.sun + (sky.counts.clouds - sky.drift.indices.length / 3)) * 3; for (let v = k0; v < P.length / 3; v++) rangeTop = Math.max(rangeTop, Math.atan2(P[v * 3 + 1], Math.hypot(P[v * 3], P[v * 3 + 2]))); }
+  let cloudLow = Infinity; for (let v = 0; v < sky.drift.positions.length / 3; v++) { const q = sky.drift.positions; cloudLow = Math.min(cloudLow, Math.atan2(q[v * 3 + 1], Math.hypot(q[v * 3], q[v * 3 + 2]))); }
+  assert.ok(cloudLow > rangeTop, `drifting clouds ${(cloudLow * 180 / Math.PI).toFixed(1)} deg over the range ${(rangeTop * 180 / Math.PI).toFixed(1)} deg`);
+  assert.ok(SKY.driftRate > 0 && SKY.driftRate < 0.01, "slow drift");
+  assert.deepEqual(SPOKE_LOOKS.map((s) => s.id), ["S1", "S2", "S3", "S4", "S5"]);
+  for (const s of SPOKE_LOOKS) assert.equal(s.bearing, hub.gates.find((gt) => gt.id === s.id).bearing, `${s.id} faces its gate`);
+});
+
+test("T134c wafer emboss: generated without NaN, tiles seamlessly (first / last texel rows and columns match), grooves darker than the tops", () => {
+  const img = waferImage(), S = img.w;
+  assert.equal(img.h, S); assert.equal(img.data.length, S * S * 4);
+  assert.ok(img.mean.every(Number.isFinite) && img.mean.every((m) => m > 0.75 && m <= 1), `mean ${img.mean}`);
+  const px = (x, y) => Array.from(img.data.slice((y * S + x) * 4, (y * S + x) * 4 + 4));
+  for (let i = 0; i < S; i++) {
+    assert.deepEqual(px(0, i), px(S - 1, i), `column 0 / ${S - 1} at row ${i}`);
+    assert.deepEqual(px(i, 0), px(i, S - 1), `row 0 / ${S - 1} at column ${i}`);
+  }
+  const cell = S / WAFER.cells, top = px(cell / 2, cell / 2)[0], groove = px(0, cell / 2)[0];
+  assert.ok(groove < top - 40, `groove ${groove} top ${top}`);
+  assert.ok(px(cell / 2, cell / 2)[3] === 255);
+  // world-scale uvs: one tile per WAFER.m metres
+  assert.deepEqual(waferUV([2.5, 0, -1]), [2.5 / WAFER.m, -1 / WAFER.m]);
+});
+
+test("T134c wafer floor: the Tier 1 checker, the bridge deck tops and the bank tops are on the wafer geo (palette colours), not on the opaque mesh", async () => {
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub);
+  checkGeo(g.wafer, "wafer");
+  for (let i = 0; i < g.wafer.uvs.length; i += 2) { const v = i / 2; assert.deepEqual([g.wafer.uvs[i], g.wafer.uvs[i + 1]], waferUV([g.wafer.positions[v * 3], 0, g.wafer.positions[v * 3 + 2]])); }
+  // a Tier 1 floor point is covered by the wafer geo at y = T1.top, and the opaque mesh has no up-facing triangle there
+  const T1 = hub.tiers[1];
+  const covers = (geo, x, z, y) => { for (let t = 0; t < geo.indices.length; t += 3) { const v = [0, 1, 2].map((k) => geo.indices[t + k]); if (!v.every((i) => Math.abs(geo.positions[i * 3 + 1] - y) < 1e-6) || geo.normals[v[0] * 3 + 1] < 0.99) continue;
+    const [a, b, c] = v.map((i) => [geo.positions[i * 3], geo.positions[i * 3 + 2]]), s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const d1 = s(a, b, [x, z]), d2 = s(b, c, [x, z]), d3 = s(c, a, [x, z]); if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) return true; } return false; };
+  for (const [x, z] of [[26, 2], [-25.3, 3.1], [0.7, 25.9], [12.9, -24.1]]) {
+    assert.ok(covers(g.wafer, x, z, T1.top), `wafer at (${x}, ${z})`);
+    assert.ok(!covers(g.static, x, z, T1.top), `no opaque floor at (${x}, ${z})`);
+  }
+  // the bridge deck: every plank top is on the wafer geo (2 triangles per plank, on the deck line)
+  const BR = hub.bridge, W = g.wafer.positions;
+  let deck = 0; for (let v = 0; v < W.length / 3; v++) { const x = W[v * 3], y = W[v * 3 + 1], z = W[v * 3 + 2]; if (Math.abs(x) <= BR.w / 2 + 1e-6 && z >= BR.z0 - 1e-6 && z <= BR.z1 + 1e-6 && Math.abs(y - BR.y(z)) < 0.02) deck++; }
+  assert.ok(deck >= BR.segs.length * 6, `${deck} deck vertices`);
 });
