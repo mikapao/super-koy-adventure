@@ -1,0 +1,43 @@
+hub: into gate S1: done at (-26.33, 0.00, -5.12)
+OK   hub gate S1: the interact button shows
+OK   gate S1 -> candy-s1 loaded (no story)
+OK   spoke 1 start (0.00, 0.00, 2.00)
+OK   spoke look: sky dome, 3 materials, 21 decor meshes {"sky":true,"mats":["matSpokeSky","matSpokeOpaque","matSpokeGlaze"],"cells":21,"edging":0}
+shot 01-start
+shot 02-river-rafts
+bank path -> the jetty: done at (-7.85, -0.60, 84.23)
+the 2 rafts: done at (-20.23, -0.60, 110.77)
+OK   across the river on the rafts: (-20.23, -0.60, 110.77)
+shot 03-stepping-stones
+the macaron stones: done at (-24.26, -0.47, 131.08)
+OK   over the stones (no fall): (-24.25, -0.46, 131.20)
+up the far bank to CP1: done at (-24.81, 0.00, 137.96)
+OK   CP1 saved for Continue {"stage":"candy-s1","index":0}
+shot 04-floodgate-dam
+shot 05-debris-lane
+canal, dam, debris lane: done at (-1.47, 1.00, 238.76)
+shot 06-grotto-turn
+shot 07-ledge-flight
+shot 08-waterfall-overlook
+the grotto climb: done at (-97.61, 10.60, 248.28)
+OK   on the grotto top: (-97.61, 10.60, 248.28)
+shot 09-key-end-gate
+to the key: done at (-101.51, 10.60, 246.46)
+OK   key 1 picked up
+to the end gate: done at (-105.58, 11.30, 244.56)
+OK   the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   back in the hub at gate S1's spawn: (-25.03, 0.00, -4.87) vs (-25.03, 0.00, -4.87)
+OK   banner "Key 1 found!"
+OK   key 1 saved [true,false,false,false,false]
+shot 11-hub-banner-key1-found
+  hub -> spoke 1 -> hub play segment candy frames 48..73: 0 shader links
+  hub -> spoke 1 -> hub play segment candy-s1 frames 105..1440: 0 shader links
+  hub -> spoke 1 -> hub play segment candy frames 1446..now: 0 shader links
+OK   hub -> spoke 1 -> hub: 0 shader links during play over 3 loads (33 links in all)
+OK   spoke 1 loads directly for the free-camera shots
+shot 10-overview-top
+shot 08b-waterfall-from-the-overlook
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [hub] gate S1 -> candy-s1","log: [spoke] key 1 picked up","log: [spoke] candy-s1 -> candy @ gate1 (Key 1 found!)","debug: [vite] connecting...","debug: [vite] connected."]
+exceptions: 0
+ALL CHECKS PASSED

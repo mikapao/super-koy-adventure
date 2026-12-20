@@ -1,0 +1,119 @@
+// T136: Babylon side of a Dessert Town spoke's look (the plan and geometry are pure: riverbank.js for Spoke 1). Same streaming idea as the
+// Snow Mountain decor (decorSnow.js): built per RB.cell m cell near Mikoy, dropped when far; two meshes a cell (opaque, glaze). Plus the hub's
+// sky dome (hubSky.js; the page background is never seen) that follows the camera, and the glaze flow loop.
+// Render rules (T48 / T49): the three materials are made ONCE here (never cloned), each with the light plugin at creation (seeThrough), and
+// one hidden sample mesh per material is registered with warmSample() so warmShaders compiles them before play (also right after a hub <->
+// spoke swap: the stage is built, then warmed, then played). No collision, not pickable, no shadows.
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
+import { seeThrough, warmSample } from "../pieces.js";
+import { hubSkyGeometry, SKY } from "./hubSky.js";
+import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js";
+
+export const SPOKE_LOOKS = { riverbank: { plan: riverbankPlan, cell: buildRiverbankCell, size: RB.cell, flow: flowImage, rate: RB.flow.rate } };
+const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
+
+function meshOf(scene, name, g, mat, { uvs = false, frozen = true } = {}) {
+  const m = new Mesh(name, scene), vd = new VertexData();
+  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  if (uvs && g.uvs) vd.uvs = g.uvs;
+  vd.applyToMesh(m);
+  m.material = mat;
+  m.isPickable = false;
+  m.checkCollisions = false;
+  if (frozen) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
+  return m;
+}
+const tinyBuf = (uv) => ({ positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2], ...(uv ? { uvs: [0.5, 0.15, 0.5, 0.15, 0.5, 0.15] } : {}) });
+
+/**
+ * createSpokeDecor(scene, { look, stage, sky, fog }) -> { update(x, z), counts(), dispose(), plan, shade: null }
+ *   look  = the stage file's "spokeLook" ("riverbank"); stage = the assembled stage (+ key); sky = [top, bottom]; fog = the fog colour.
+ */
+export function createSpokeDecor(scene, { look, stage, sky, fog }) {
+  const L = SPOKE_LOOKS[look];
+  if (!L) throw new Error(`Unknown spoke look "${look}"`);
+  const plan = L.plan(stage);
+  // matSpokeSky first (the lowest material id of the spoke look: painted before the world). Unlit vertex colours, no fog, no depth write.
+  const skyMat = new StandardMaterial("matSpokeSky", scene);
+  skyMat.diffuseColor = Color3.Black(); skyMat.emissiveColor = Color3.White(); skyMat.specularColor = Color3.Black();
+  skyMat.disableLighting = true; skyMat.fogEnabled = false; skyMat.disableDepthWrite = true;
+  seeThrough(skyMat);
+  const mat = new StandardMaterial("matSpokeOpaque", scene); // like matDessertOpaque: white diffuse, vertex colours, emissive 0.4
+  mat.diffuseColor = Color3.White(); mat.emissiveColor = new Color3(0.4, 0.4, 0.4); mat.specularColor = Color3.Black();
+  seeThrough(mat);
+  const img = L.flow(); // the look's own calm flow texture (riverbank.js flowImage)
+  const glazeTex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  glazeTex.name = "spokeGlazeTex";
+  glazeTex.wrapU = glazeTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  glazeTex.anisotropicFilteringLevel = 4;
+  glazeTex.uOffset = 0.25; // never the identity matrix (another shader variant); the loop keeps it off 0
+  const glazeMat = new StandardMaterial("matSpokeGlaze", scene); // like matDessertGlaze (the hub's recipe) with the look's flow texture: the flowing caramel
+  glazeMat.diffuseTexture = glazeTex; glazeMat.diffuseColor = Color3.White(); glazeMat.emissiveColor = new Color3(0.62, 0.62, 0.62);
+  glazeMat.specularColor = new Color3(0.42, 0.4, 0.4); glazeMat.specularPower = 28;
+  seeThrough(glazeMat);
+
+  const warm = [meshOf(scene, "spoke-warm-opaque", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-glaze", tinyBuf(true), glazeMat, { uvs: true, frozen: false }), meshOf(scene, "spoke-warm-sky", tinyBuf(false), skyMat, { frozen: false })];
+  warm[2].applyFog = false;
+  for (const m of warm) { m.setEnabled(false); warmSample(m); } // warmShaders compiles them, then disposes them
+
+  // the sky: the hub's dome and drifting clouds, centred on the camera
+  const skyCols = Array.isArray(sky) && sky.length === 2 ? sky : ["#F3A6C6", "#FFDCC0"];
+  const skyGeo = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: fog || skyCols[1] });
+  const skyMeshes = [["spoke-sky", skyGeo.dome], ["spoke-clouds", skyGeo.drift]].map(([name, gb]) => {
+    const m = meshOf(scene, name, gb, skyMat, { frozen: false });
+    m.infiniteDistance = true; m.alwaysSelectAsActiveMesh = true; m.applyFog = false;
+    return m;
+  });
+
+  const built = new Map(); // cell key -> { meshes, tris }
+  const stats = { tris: 0 };
+  function ensure(key) {
+    if (built.has(key)) return;
+    if (!plan.cells.has(key)) { built.set(key, { meshes: [], tris: 0 }); return; }
+    const g = L.cell(plan, key), meshes = [];
+    if (g.opaque.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-opaque`, g.opaque, mat));
+    if (g.glaze.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-glaze`, g.glaze, glazeMat, { uvs: true }));
+    built.set(key, { meshes, tris: g.tris });
+  }
+  function update(x, z) {
+    const C = L.size;
+    const c0x = Math.floor((x - BUILD_R) / C), c1x = Math.floor((x + BUILD_R) / C), c0z = Math.floor((z - BUILD_R) / C), c1z = Math.floor((z + BUILD_R) / C);
+    for (let i = c0x; i <= c1x; i++) for (let j = c0z; j <= c1z; j++) {
+      const cx = (i + 0.5) * C, cz = (j + 0.5) * C;
+      if (Math.hypot(Math.max(0, Math.abs(cx - x) - C / 2), Math.max(0, Math.abs(cz - z) - C / 2)) <= BUILD_R) ensure(`${i},${j}`);
+    }
+    for (const [key, b] of built) {
+      const [i, j] = key.split(",").map(Number), cx = (i + 0.5) * C, cz = (j + 0.5) * C;
+      if (Math.hypot(Math.max(0, Math.abs(cx - x) - C / 2), Math.max(0, Math.abs(cz - z) - C / 2)) > KEEP_R) { b.meshes.forEach((m) => m.dispose()); built.delete(key); }
+    }
+    stats.tris = [...built.values()].reduce((n, b) => n + b.tris, 0);
+  }
+  // the loops: one u offset for every glaze surface (the look's rate), the high clouds drift
+  let clock = 0;
+  const loop = scene.onBeforeRenderObservable.add(() => {
+    clock += Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
+    const u = (clock * L.rate) % 1;
+    glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
+    skyMeshes[1].rotation.y = clock * SKY.driftRate;
+  });
+  return {
+    shade: null,
+    plan,
+    update,
+    counts: () => ({ cells: built.size, triangles: stats.tris, skyTriangles: skyGeo.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
+    dispose() {
+      scene.onBeforeRenderObservable.remove(loop);
+      for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
+      built.clear();
+      skyMeshes.forEach((m) => m.dispose());
+      for (const m of warm) if (!m.isDisposed()) m.dispose();
+      skyMat.dispose(); mat.dispose(); glazeMat.dispose(); glazeTex.dispose();
+    },
+  };
+}

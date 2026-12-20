@@ -20,6 +20,7 @@ import { assembleHub, clampToHub } from "./dessert/hubPlan.js"; // T133: the Des
 import { buildHubLook } from "./dessert/hubGeo.js"; // T133
 import { keyGeometry } from "./dessert/keyGeo.js"; // T135: the spoke key
 import { keySpot, keyPose } from "../logic/dessertKeys.js"; // T135
+import { createSpokeDecor } from "./dessert/spokeDecor.js"; // T136: a Dessert Town spoke's look (Spoke 1 Caramel Riverbank)
 
 // Fetches a stage JSON from public/stages/<id>.json.
 export async function fetchStage(id) {
@@ -47,6 +48,10 @@ export function buildStage(scene, stageJson, playerSpec) {
     const sky = Array.isArray(stageJson.sky) && stageJson.sky.length === 2 ? { sky: stageJson.sky } : null;
     theme = { ...theme, ...(fog || {}), ...(light || {}), ...(sky || {}) };
   }
+  // T136: a Dessert Town spoke with its own look ("spokeLook", e.g. "riverbank"): the look draws the edges (no hedge / log edging), the file
+  // may tint the trail texture ("trail": the biome's palette), and its decor (createSpokeDecor below) replaces the forest decor.
+  const spokeLook = !isArea && typeof stageJson.spokeLook === "string" ? stageJson.spokeLook : null;
+  if (spokeLook) theme = { ...theme, noEdging: true, ...(stageJson.trail ? { trail: { ...theme.trail, ...stageJson.trail } } : {}) };
   const nodes = [];
   if (isArea) {
     // T86: an area stage may ask for exponential fog ("fog": { "color", "density" }); rail stages and the forest keep their linear fog
@@ -67,7 +72,8 @@ export function buildStage(scene, stageJson, playerSpec) {
   const decorSpec = stage.decor === false ? null : stage.decor && typeof stage.decor === "object" ? stage.decor : stage.theme === "forest" ? {} : null;
   const snowBiomes = !decorSpec && stageJson.biomes ? createSnowDecor(scene, { rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, checkpoints: stage.checkpoints, crystals: stage.crystals || [], seed: stageJson.biomes.seed ?? 5 }) : null; // T108: snow biomes
   const snowfall = stageJson.snowfall ? buildSnowfall(scene) : null; // T108: the village snowfall (material made here, before the shader warm-up)
-  const decor = snowBiomes || (decorSpec ? createDecor(scene, {
+  const spokeDecor = !decorSpec && !snowBiomes && spokeLook ? createSpokeDecor(scene, { look: spokeLook, stage: { ...stage, key: stageJson.key || null }, sky: theme.sky, fog: theme.fog }) : null; // T136
+  const decor = snowBiomes || spokeDecor || (decorSpec ? createDecor(scene, {
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]), pieces: stage.pieces, stageId: stage.id, theme, killY: stage.killY,
     density: Number.isFinite(decorSpec.density) ? decorSpec.density : 1, seed: Number.isFinite(decorSpec.seed) ? decorSpec.seed : 1,
     brooks: stage.brooks || [], // T56: stream crossings at gapRun gaps

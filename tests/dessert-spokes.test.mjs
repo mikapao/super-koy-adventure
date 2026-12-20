@@ -205,7 +205,8 @@ for (const sp of SPOKES) {
     const a = assembleStage(j);
     let L = 0;
     for (let i = 1; i < a.rail.length; i++) L += Math.hypot(a.rail[i].x - a.rail[i - 1].x, a.rail[i].z - a.rail[i - 1].z);
-    assert.ok(L >= 60 && L <= 80, `run length ${L.toFixed(1)} m`);
+    if (sp.n === 1) assert.ok(L >= 350 && L <= 430, `run length ${L.toFixed(1)} m`); // T136: spoke 1 is the real run (about 390 m)
+    else assert.ok(L >= 60 && L <= 80, `run length ${L.toFixed(1)} m`);
     assert.equal(a.checkpoints.length, 1);
     assert.equal(a.enemies.length, 0);
     assert.ok(a.gems.length >= 3, "a few sugar drops");
@@ -214,7 +215,8 @@ for (const sp of SPOKES) {
     else assert.deepEqual(j.key, { n: sp.n, color: sp.color });
   });
 
-  test(`${sp.id}: walkable from the spawn past the checkpoint${sp.n < 5 ? " and the key" : ""} to the end gate (real collision world)`, () => {
+  test(`${sp.id}: walkable from the spawn past the checkpoint${sp.n < 5 ? " and the key" : ""} to the end gate (real collision world)`, (ctx) => {
+    if (sp.n === 1) { ctx.skip("T136: spoke 1 has rafts and ledges; its bot walk (moving rafts, jumps) is tests/dessert-s1.test.mjs"); return; }
     const j = spokeJson(sp.n), a = assembleStage(j);
     const world = createWorld({ player: cfg.player, pieces: a.pieces.concat(gatePieces(a.goal)), movers: a.movers || [] });
     const spot = j.key ? keySpot(a.goal, j.key) : null;

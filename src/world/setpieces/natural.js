@@ -31,11 +31,14 @@ export function straight(params, cursor) {
 
 // Arc bend. params: dir ("left" | "right", default "right"), angle (degrees, default 90, 5-180),
 // radius (centre-line radius, default max(8, width), never below 6 m or width / 2 + 1), width (6), walls, color.
+// T136: rise (m, default 0; optional): the bend climbs (or drops) this much, eased like a ramp; the radius grows when the climb would be
+// steeper than ~0.3 (a Dessert Town grotto shelf). Without it the bend is flat, as before.
 export function bend(params, cursor) {
   const W = widthOf(params);
-  const R = Math.max(MIN_RADIUS, W / 2 + 1, num(params.radius, Math.max(8, W)));
+  const rise = clamp(num(params.rise, 0), -10, 10);
   const angle = clamp(num(params.angle, 90), 5, 180) * DEG * (params.dir === "left" ? -1 : 1);
-  const T = createTracer(cursor).arc(angle, R);
+  const R = Math.max(MIN_RADIUS, W / 2 + 1, num(params.radius, Math.max(8, W)), rise ? slopeLength(rise) / Math.abs(angle) : 0);
+  const T = createTracer(cursor).arc(angle, R, rise);
   const L = Math.abs(angle) * R;
   return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
 }
@@ -242,6 +245,7 @@ function steps(params, cursor, dir) {
     const T = createTracer(cursor).line(L, total);
     return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
   }
+  if (num(params.sway, 0) > 0) return swayStairs(params, cursor, { W, n, rise, run, total });
   const F = frame2(cursor);
   const bottom = Math.min(F.y, F.y + total) - FLOOR_T;
   const pieces = [];
@@ -257,6 +261,45 @@ function steps(params, cursor, dir) {
   const L = n * run;
   const rail = [F.point(0), F.point(L, 0, total)];
   return { path: [], pieces, rail, exit: F.cursor(L, 0, total, 0, W), breakStart: true, breakEnd: true };
+}
+
+// T136: stairs that sway (a Dessert Town rock-candy ledge flight). params.sway = degrees of heading swing (5-40), waves (1, 1-4), dir
+// ("left" | "right": which way it swings first, default "right"). The centre line wanders like `curve` (heading = start + dir * sway *
+// sin(2 PI waves s / L), L = steps * run) and ends on the start heading; each step is one block along the chord between its two centre-line
+// points, turned to that chord. Every block reaches back under the one before by the wedge the turn opens at their joint (plus 0.15 m), and
+// the last one on past the end by the wedge to the start heading, so no gap opens on the outer side of a turn (a higher block over a lower
+// one is a step; over the next ribbon it is at the same height). Side walls as straight stairs (walls: false = none).
+function swayStairs(params, cursor, { W, n, rise, run, total }) {
+  const h = W / 2, L = n * run, y0 = cursor.y || 0;
+  const amp = clamp(num(params.sway, 20), 5, 40) * DEG, waves = clamp(Math.round(num(params.waves, 1)), 1, 4);
+  const sign = params.dir === "left" ? -1 : 1, yaw0 = cursor.yaw || 0;
+  const heading = (s) => yaw0 + sign * amp * Math.sin((2 * Math.PI * waves * s) / L);
+  const pts = [{ x: cursor.x || 0, z: cursor.z || 0 }];
+  let x = pts[0].x, z = pts[0].z;
+  const sub = 40;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < sub; j++) { const s = (i + (j + 0.5) / sub) * run, a = heading(s); x += Math.sin(a) * (run / sub); z += Math.cos(a) * (run / sub); }
+    pts.push({ x, z });
+  }
+  const chordYaw = (i) => Math.atan2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+  const bottom = Math.min(y0, y0 + total) - FLOOR_T;
+  const wedge = (a, b) => h * Math.abs(Math.tan(Math.min(1.2, Math.abs(((a - b + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)))) + 0.15;
+  const pieces = [];
+  for (let i = 0; i < n; i++) {
+    const yaw = chordYaw(i), back = wedge(yaw, i === 0 ? yaw0 : chordYaw(i - 1)), fwd = i === n - 1 ? wedge(yaw, yaw0) : 0;
+    const F = frame2({ x: pts[i].x, y: y0, z: pts[i].z, yaw });
+    const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+    const top = y0 + (i + 1) * rise;
+    pieces.push(F.obox(-back, len + fwd, -h, h, top, bottom, { ...look(params), stair: true }));
+    if (params.walls !== false) {
+      pieces.push(F.obox(-back, len + fwd, -h - 0.3, -h, top + WALL_H, bottom, { wall: true }));
+      pieces.push(F.obox(-back, len + fwd, h, h + 0.3, top + WALL_H, bottom, { wall: true }));
+    }
+  }
+  const rail = pts.map((p, i) => ({ x: round(p.x), y: round(y0 + i * rise), z: round(p.z) }));
+  const e = pts[n];
+  const exit = { x: round(e.x), y: round(y0 + total), z: round(e.z), yaw: round(yaw0), w: W };
+  return { path: [], pieces, rail, exit, breakStart: true, breakEnd: true };
 }
 
 export const stepsUp = (params, cursor) => steps(params, cursor, 1);
@@ -277,7 +320,7 @@ export const rampDown = (params, cursor) => ramp(params, cursor, -1);
 
 // A gap with a leaf platform sliding back and forth across it (any yaw; a turned platform carries `yaw`). The lead path's end and the tail
 // path's start are open (docks). params: lead (3), tail (3), platform (3, length along the path), platformWidth
-// (3), travel (3, slide distance), period (6, 4-6 s), phase (0), width (6), walls, color.
+// (3), travel (3, slide distance), period (6, 4-6 s), phase (0), width (6), walls, color, raftColor (T136, optional: the raft's tint only).
 // Slide speed is kept <= 1.5 m/s by shortening `travel`; the ends pause 0.8 s.
 export function movingPlatform(params, cursor) {
   const F = frame2(cursor);
@@ -308,6 +351,7 @@ export function movingPlatform(params, cursor) {
   const mover = { from: a, to: b, w: round(w), h: 0.4, d: round(d), period, pause: MOVER.pause, phase: num(params.phase, 0) };
   if (!aligned) mover.yaw = round(yaw);
   if (params.color) mover.color = params.color;
+  if (typeof params.raftColor === "string") mover.color = params.raftColor; // T136: tints the raft only (a Dessert Town biscuit raft), not the docks
   return { path: [near, far], pieces: [], rail: T.rail(), movers: [mover], exit: T.exit(W) };
 }
 
