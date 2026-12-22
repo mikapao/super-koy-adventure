@@ -122,8 +122,8 @@ function raftMesh(scene, name, w, d, h, material) {
 // T136b: a drifting candy log (def.look "candyLog"): a round log along the platform's local z (def.d long, def.radius), bright pink / cream
 // stripes in vertex colours so it reads from far upstream, cream end caps. One mesh per log, all logs share one material.
 const CANDY_SIDES = 12, CANDY_BANDS = 8;
-export function candyLogData(R, L, stripeHex) {
-  const a = Color3.FromHexString(stripeHex), b = Color3.FromHexString("#FFF6E8");
+export function candyLogData(R, L, stripeHex, creamHex = "#FFF6E8") { // (T136d: creamHex, the second band colour: a biscuit log)
+  const a = Color3.FromHexString(stripeHex), b = Color3.FromHexString(creamHex);
   const positions = [], colors = [], indices = [];
   const ring = (z, c) => { // CANDY_SIDES + 1 vertices (the seam repeated), around local z
     const start = positions.length / 3;
@@ -155,14 +155,79 @@ export function candyLogData(R, L, stripeHex) {
   return { positions, colors, indices, normals };
 }
 
+// T136d: a crystal lift (def.look "crystalLift", a lift mover: setpieces/natural.js movingPlatform `lift`): a chamfered rock-candy slab inside
+// the def.w x def.d footprint, its top flat at y = 0 (pale ice with a lilac diamond inlay and a white rim, so the edge reads), lavender sides
+// 0.4 m deep, and a faceted crystal point hanging under it (cyan / mint), flat shaded in vertex colours. One shared material that glows
+// softly (its emissive pulses: a colour change, never a new shader).
+export function crystalLiftData(w, d, h = 0.4) {
+  const positions = [], colors = [], indices = [];
+  const hex = (s) => Color3.FromHexString(s);
+  const C = { top: hex("#DDF0F6"), rim: hex("#FFF6E8"), inlay: hex("#C9B6F0"), side: hex("#B9A2EA"), under: [hex("#8ED8E8"), hex("#A6E3CC")] };
+  const face = (pts, c) => { // a flat polygon (fan) facing away from the slab's centre (outward / up): stored like kit.js / trail.js faces, (b - a) x (c - a)
+    // pointing INTO the slab (the side Babylon draws from outside; ComputeNormals then gives the outward normal)
+    const i0 = positions.length / 3;
+    for (const p of pts) { positions.push(p[0], p[1], p[2]); colors.push(c.r, c.g, c.b, 1); }
+    const a = pts[0], b = pts[1], q = pts[2], n = [(b[1] - a[1]) * (q[2] - a[2]) - (b[2] - a[2]) * (q[1] - a[1]), (b[2] - a[2]) * (q[0] - a[0]) - (b[0] - a[0]) * (q[2] - a[2]), (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])];
+    const m = [0, 1, 2].map((k) => pts.reduce((sum, p) => sum + p[k], 0) / pts.length), out = [m[0], m[1] + h / 2, m[2]];
+    const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0;
+    for (let k = 1; k < pts.length - 1; k++) { if (flip) indices.push(i0, i0 + k + 1, i0 + k); else indices.push(i0, i0 + k, i0 + k + 1); }
+  };
+  const a = w / 2, b = d / 2, cut = Math.min(0.45, a * 0.3, b * 0.3);
+  const ring = (inset, y) => [[a - cut - inset, y, b - inset], [-(a - cut - inset), y, b - inset], [-(a - inset), y, b - cut - inset], [-(a - inset), y, -(b - cut - inset)],
+    [-(a - cut - inset), y, -(b - inset)], [a - cut - inset, y, -(b - inset)], [a - inset, y, -(b - cut - inset)], [a - inset, y, b - cut - inset]];
+  const top = ring(0, 0), inner = ring(0.16, 0), bot = ring(0, -h);
+  face(inner, C.top);
+  for (let k = 0; k < 8; k++) { const j = (k + 1) % 8; face([top[k], top[j], inner[j], inner[k]].map((p) => [p[0], p[1], p[2]]), C.rim); } // the white rim
+  const dia = [[0, 0.004, b * 0.55], [-a * 0.55, 0.004, 0], [0, 0.004, -b * 0.55], [a * 0.55, 0.004, 0]];
+  face(dia, C.inlay);
+  for (let k = 0; k < 8; k++) { const j = (k + 1) % 8; face([top[k], bot[k], bot[j], top[j]], C.side); }
+  const tip = [0, -h - Math.min(1.1, 0.45 * Math.max(w, d)), 0];
+  for (let k = 0; k < 8; k++) { const j = (k + 1) % 8; face([bot[k], tip, bot[j]], C.under[k % 2]); }
+  const normals = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  return { positions, colors, indices, normals };
+}
+const LIFT_GLOW = { base: 0.5, amp: 0.16, rate: 2.2 };
+
+// T136d: the same geometry wound the other way round (every triangle's last two corners swapped) with its normals recomputed. The biscuit logs
+// use candyLogData through it: candyLogData stores (b - a) x (c - a) pointing OUT of the log, but Babylon draws the faces whose (b - a) x (c - a)
+// points away from the viewer (kit.js tri and trail.js face store them that way), so as it is the log shows its inside (the far cap's swirl
+// seen through the open near end). The T136b / T136c candy logs keep candyLogData as it is (reported to the Commander).
+export function flipWinding(g) {
+  const indices = g.indices.slice();
+  for (let k = 0; k < indices.length; k += 3) { const t = indices[k + 1]; indices[k + 1] = indices[k + 2]; indices[k + 2] = t; }
+  const normals = [];
+  VertexData.ComputeNormals(g.positions, indices, normals);
+  return { ...g, indices, normals };
+}
+
 // T136b: the soggy raft's wet colour (it darkens while it wobbles and sinks, and dries back as it comes up).
 const SOGGY_HEX = "#A8743E";
 
 export function createMovingPlatforms(scene, defs, theme) {
   let logMat = null; // T136b: one material for every candy log (made with the first one, the light plugin at creation)
+  let liftMat = null; // T136d: one material for every crystal lift (made with the first one, the light plugin at creation)
   const items = defs.map((def, i) => {
     const root = new TransformNode(`mover-${i}`, scene);
     root.rotation.y = def.yaw || 0; // turned platforms (T32a): drawn like their rotated collision box
+    if (def.look === "crystalLift") {
+      if (!liftMat) {
+        liftMat = new StandardMaterial("crystal-lift-mat", scene);
+        liftMat.diffuseColor = Color3.White();
+        liftMat.emissiveColor = new Color3(LIFT_GLOW.base, LIFT_GLOW.base, LIFT_GLOW.base);
+        liftMat.specularColor = new Color3(0.3, 0.3, 0.34); liftMat.specularPower = 12;
+        seeThrough(liftMat);
+      }
+      const g = crystalLiftData(def.w, def.d, def.h || 0.4);
+      const slab = new Mesh(`mover-${i}-lift`, scene);
+      const vd = new VertexData();
+      vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
+      vd.applyToMesh(slab);
+      slab.parent = root;
+      slab.material = liftMat;
+      slab.metadata = { track: true }; // the blob shadow lands on it
+      return { def, root, mat: null, meshes: [slab], nodes: [], glow: true };
+    }
     if (def.look === "candyLog") {
       if (!logMat) {
         logMat = new StandardMaterial("candy-log-mat", scene);
@@ -193,6 +258,7 @@ export function createMovingPlatforms(scene, defs, theme) {
   });
 
   function update(t) {
+    if (liftMat) { const e = LIFT_GLOW.base + LIFT_GLOW.amp * (0.5 + 0.5 * Math.sin(t * LIFT_GLOW.rate)); liftMat.emissiveColor.set(e * 0.92, e * 0.95, e); } // T136d: a soft glow pulse
     for (const it of items) {
       const p = platformAt(it.def, t);
       it.root.position.set(p.x, p.y, p.z);
@@ -218,6 +284,7 @@ export function createMovingPlatforms(scene, defs, theme) {
     dispose() {
       for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.nodes.forEach((n) => n.dispose()); it.root.dispose(); if (it.mat) it.mat.dispose(); }
       if (logMat) { logMat.dispose(); logMat = null; }
+      if (liftMat) { liftMat.dispose(); liftMat = null; }
     },
   };
 }
@@ -227,6 +294,10 @@ export function createRollers(scene, defs, theme, sparkles) {
   const glow = new Color3(0.3, 0.3, 0.3); // lit sum stays under 1, so the warning pulse shows (T53)
   const bright = new Color3(0.7, 0.7, 0.7);
   const logTint = mix(rgb("#9c6d4e"), rgb(theme.hazard), 0.5); // wood, leaning to the hazard colour so it still reads as danger
+  // T136d: def.look "biscuit" (the Dessert Town debris lane): a closed biscuit roll (candyLogData: toasted / light-biscuit bands round it, a
+  // swirl on both end caps), vertex colours, no wood texture, no stripe box (the bands show the roll); its own material like every log here
+  // (the warning glow pulses per log), the light plugin at creation, built before the shader warm-up
+  const BISCUIT = { band: "#D9A45B", cream: "#F3D9A8" };
   const items = defs.map((def, i) => {
     const r = createRoller(def);
     // root: on the lane at the log's position, local +z pointing the way it rolls; spin: turns about the log axis.
@@ -235,28 +306,36 @@ export function createRollers(scene, defs, theme, sparkles) {
     const spin = new TransformNode(`roller-${i}-spin`, scene);
     spin.parent = root;
     spin.position.y = def.radius;
+    const biscuit = def.look === "biscuit";
     const mat = new StandardMaterial(`roller-${i}-bark`, scene); // own material: the warning glow pulses per log
-    mat.diffuseTexture = wood.tex;
-    mat.diffuseColor = new Color3(0.45, 0.45, 0.45);
+    if (!biscuit) mat.diffuseTexture = wood.tex;
+    mat.diffuseColor = biscuit ? new Color3(0.62, 0.62, 0.62) : new Color3(0.45, 0.45, 0.45);
     mat.emissiveColor = glow;
     mat.specularColor = Color3.Black();
     seeThrough(mat);
     const log = new Mesh(`roller-${i}-log`, scene);
-    const lg = logGeometry(def.radius, def.length, logTint, wood.mean);
     const vd = new VertexData();
-    vd.positions = lg.p; vd.normals = lg.n; vd.colors = lg.c; vd.uvs = lg.uv;
-    vd.indices = Array.from({ length: lg.p.length / 3 }, (_, k) => k);
+    if (biscuit) {
+      const g = flipWinding(candyLogData(def.radius, def.length, BISCUIT.band, BISCUIT.cream)); // (drawn from outside: see flipWinding)
+      vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+    } else {
+      const lg = logGeometry(def.radius, def.length, logTint, wood.mean);
+      vd.positions = lg.p; vd.normals = lg.n; vd.colors = lg.c; vd.uvs = lg.uv;
+      vd.indices = Array.from({ length: lg.p.length / 3 }, (_, k) => k);
+    }
     vd.applyToMesh(log);
     log.parent = spin;
-    log.rotation.z = Math.PI / 2; // axis across the lane (local x)
+    if (biscuit) log.rotation.y = Math.PI / 2; // (candyLogData runs along local z) axis across the lane (local x)
+    else log.rotation.z = Math.PI / 2; // axis across the lane (local x)
     log.material = mat;
     const meshes = [log];
-    // A stripe along the bark so the rolling shows.
-    const stripe = CreateBox(`roller-${i}-stripe`, { width: def.length - 0.2, height: 0.08, depth: 0.16 }, scene);
-    stripe.parent = spin;
-    stripe.position.y = def.radius - 0.02;
-    stripe.material = flatMaterial(scene, theme.platform);
-    meshes.push(stripe);
+    if (!biscuit) { // A stripe along the bark so the rolling shows.
+      const stripe = CreateBox(`roller-${i}-stripe`, { width: def.length - 0.2, height: 0.08, depth: 0.16 }, scene);
+      stripe.parent = spin;
+      stripe.position.y = def.radius - 0.02;
+      stripe.material = flatMaterial(scene, theme.platform);
+      meshes.push(stripe);
+    }
     meshes.forEach((m) => { m.isPickable = false; shadowCaster(m); }); // T44: rolling logs cast a near shadow
     root.setEnabled(false);
     return { def, r, root, spin, mat, meshes, popT: 0 };

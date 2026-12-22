@@ -22,7 +22,11 @@
 //   - the grotto: rock-candy crystal walls along both sides of the climb (low over the overlook), crystal clusters, the grotto mouth arch,
 //     a caramel waterfall from a toasted cliff into a pool below the overlook;
 //   - floor bits: sprinkles and crumbs on the paths, rock-candy chips in the grotto, wafer tiles on the landing; the start arch; the key's
-//     pedestal plate.
+//     pedestal plate;
+//   - T136d: the canal breaks (gapRun brooks): a small caramel side stream through each gap, from the dunes on the left into the floodgate
+//     channel (glaze water like the channel, carved into the ground), wafer edges on both lips (in the shadow-receiving mesh); the rock-candy
+//     pillars of the pillar hops (crystal columns down to the catch floor, a white sugar rim on each top: receiving); the crystal lift's shaft
+//     (a rock-candy face under the upper ledge, two crystal spires beside it; the lift itself is a mover, actors/hazards.js).
 import { col, newGeo, tri, quad, UP, prism, frustum, box, stick, ball, drips, FLAT_UV } from "./kit.js";
 import { createRibbon, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
 import { createWalkTest } from "../decor/edging.js";
@@ -40,6 +44,7 @@ export const RB = {
   // (full width for crossFull m of the river each side of the crossing, back to hw over crossReach m: T136 had 12 and 34 for a 30 m crossing)
   river: { hwCross: 25, hw: 10, crossFull: 4, crossReach: 24, reach: 190, from: 93, to: 142.5 },
   channel: { hw: 4 },
+  stream: { hw: 1.25 },          // T136d: the side streams through the canal breaks (half width)
   curb: { len: 1.7, step: 1.9, depth: 0.6, out: 0.33, top: 0.42, under: 0.45 },
   grid: [22, 12, 6],             // ground facets per cell side: near the path / water (~4 m), the middle distance (7.5 m), far out (15 m)
   crystal: { step: 2.2, r: 1.5, off: 1.45 },
@@ -200,9 +205,23 @@ export function riverbankPlan(stage) {
   const ov0 = M(341), ovMid = M(349), fx0 = ov0.x + ov0.tx * 20 - ov0.lx * 18, fz0 = ov0.z + ov0.tz * 20 - ov0.lz * 18;
   const fall = { x: fx0, z: fz0, top: 16, pool: RB.plainY + 0.3, yaw: Math.atan2(ovMid.x - fx0, ovMid.z - fz0), w: 4.2, poolR: 5 };
 
-  const waters = [river, channel];
+  // ---- T136d: the side streams through the canal breaks (gapRun brooks): from the dunes on the left (upstream), along the gap's cut line under
+  // the path, into the floodgate channel on the right ----
+  const streams = (stage.brooks || []).map((b, i) => {
+    const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), K = Math.tan(b.angle || 0);
+    let dx = -fz + fx * K, dz = fx + fz * K; const l = Math.hypot(dx, dz); dx /= l; dz /= l; // along the cut line, toward the left (+ = left)
+    const P = (f) => ({ x: b.x + dx * f, z: b.z + dz * f });
+    const ctrl = [P(20), P(11), P(4), P(0), P(-4)];
+    const to = nearestOnLine(channel, P(-9).x, P(-9).z);
+    const cp = channel.pts[Math.min(channel.pts.length - 1, to.i + 1)];
+    if (to.d < 20) ctrl.push({ x: (P(-4).x + cp.x) / 2, z: (P(-4).z + cp.z) / 2 }, { x: cp.x, z: cp.z }); else ctrl.push(P(-12));
+    const w = { name: `stream${i}`, stream: true, brook: b, pts: catmull(ctrl, 1.5), y: RB.waterY - 0.006, k: RB.flow.k.channel };
+    w.pts.forEach((q) => { q.hw = lerp(0.45, RB.stream.hw, smooth(q.s / 6)); });
+    return w;
+  });
+  const waters = [river, channel, ...streams];
   const plan = {
-    stage, rail, railLen, scale, railAt, M, zoneAt, walk, samples, ribbons, stairs, discs, edgeDist, river, channel, reservoir, fall, waters,
+    stage, rail, railLen, scale, railAt, M, zoneAt, walk, samples, ribbons, stairs, discs, edgeDist, river, channel, streams, reservoir, fall, waters,
     cells: new Map(), counts: {},
   };
   plan.items = planItems(plan);
@@ -287,7 +306,7 @@ function gq(gl, a, b, c, d, uv, colour, want = UP) {
 
 // ---- the items ----
 function planItems(plan) {
-  const { samples, ribbons, stairs, discs, walk, stage, river, channel, reservoir, fall, M } = plan;
+  const { samples, ribbons, stairs, discs, walk, stage, river, channel, streams, reservoir, fall, M } = plan;
   const items = [];
   const add = (x, z, kind, build) => items.push({ x, z, kind, build });
   const rnd = rng(1361);
@@ -303,6 +322,24 @@ function planItems(plan) {
       if (dots) for (const f of [-0.45, 0.4]) { // crust dots on the path side
         const px = cx - lx * (C.depth / 2 + 0.005) + q.tx * f * along * 0.5, pz = cz - lz * (C.depth / 2 + 0.005) + q.tz * f * along * 0.5, py = y1 - 0.32;
         tri(g, [px - q.tx * 0.08, py - 0.07, pz - q.tz * 0.08], [px + q.tx * 0.08, py - 0.07, pz + q.tz * 0.08], [px, py + 0.08, pz], col("crust"), [-lx, 0, -lz]);
+      }
+    });
+  };
+  // T136d: a wafer edge on a canal break's lip: the ribbon end along its cut line, a wafer face down into the stream (checker squares) and a pale
+  // wafer strip on the path's edge (all in the shadow-receiving mesh: she stands on the strip)
+  const waferLip = (rb, end, b) => {
+    const K = end ? rb.endK || 0 : rb.startK || 0, s0 = end ? rb.length : 0, out = end ? 1 : -1, q = ribbonPointAt(rb, s0);
+    const at = (t, inset = 0) => [q.x - q.tz * t + q.tx * (K * t - out * inset), q.y, q.z + q.tx * t + q.tz * (K * t - out * inset)]; // t + = left
+    const cx = q.x, cz = q.z;
+    add(cx, cz, "waferLip", (gO, gG, g) => {
+      const n = 6, hw = rb.hw + 0.1, nrm = [q.tx * out, 0, q.tz * out];
+      for (let k = 0; k < n; k++) {
+        const t0 = -hw + (2 * hw * k) / n, t1 = -hw + (2 * hw * (k + 1)) / n, A = at(t0, -0.02), B = at(t1, -0.02);
+        const y0 = q.y - 0.02, y1 = q.y - 0.42, y2 = RB.bedY;
+        quad(g, [A[0], y0, A[2]], [B[0], y0, B[2]], [B[0], y1, B[2]], [A[0], y1, A[2]], col(k % 2 ? "wafer" : "waferL"), nrm);
+        quad(g, [A[0], y1, A[2]], [B[0], y1, B[2]], [B[0], y2, B[2]], [A[0], y2, A[2]], col(k % 2 ? "waferL" : "waferTan"), nrm);
+        const C = at(t0, 0.32), D = at(t1, 0.32), y = q.y + 0.01;
+        quad(g, [A[0], y, A[2]], [B[0], y, B[2]], [D[0], y, D[2]], [C[0], y, C[2]], col(k % 2 ? "waferL" : "wafer"), UP);
       }
     });
   };
@@ -326,6 +363,11 @@ function planItems(plan) {
       const beyond = [-0.6, 0, 0.6].some((f) => walk(ox - q.tz * f * rb.hw, oz + q.tx * f * rb.hw, q.y)) || stairs.some((b) => { const dx = ox - b.x, dz = oz - b.z, c = Math.cos(b.yaw), sn = Math.sin(b.yaw); return Math.abs(dx * c - dz * sn) <= b.w / 2 + 0.2 && Math.abs(dx * sn + dz * c) <= b.d / 2 + 0.8; });
       if (beyond) continue;
       const open = end ? rb.openEnd : rb.openStart;
+      // T136d: no curbs / jetty faces in the grotto's new ends: the catch floor under the pillars and the lift's lower floor end under walls and
+      // blocks; the shelf before the pillars (a face block) and the lift's upper ledge (its rock-candy face, below) are open ends
+      if (piece.catch || piece.liftLow || (open && plan.zoneAt(closestOnRail(plan.rail, q).t) === "grotto")) continue;
+      const brook = open && (stage.brooks || []).find((b) => Math.hypot(b.x - q.x, b.z - q.z) < b.gap / 2 + 1.2);
+      if (brook) { waferLip(rb, end, brook); continue; } // T136d: a canal break: a wafer edge over the side stream
       if (!open) { // a row of curbs across the closed end
         const n = Math.max(2, Math.round((2 * rb.hw + 1.2) / C.step));
         for (let k = 0; k < n; k++) {
@@ -408,6 +450,7 @@ function planItems(plan) {
   // the top, a pale lip and short glaze drips round the rim. Flat facets, no texture.
   const glazeOf = (c, k) => [c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k]; // a palette colour tinted toward white (the glaze)
   discs.forEach((p, i) => {
+    if (p.pillar) return; // T136d: the rock-candy pillars (below)
     const top = p.y + p.h / 2 + 0.03, r = (p.r * 1.12 + 0.16) / 0.97, shells = [["straw", "meadow"], ["mint", "pista"], ["lav", "lavB"]][i % 3];
     add(p.x, p.z, "macaron", (gO, gG, g) => {
       frustum(g, p.x, p.z, r * 0.97, r * 0.9, top - 0.3, top + 0.02, 12, col(shells[0]), { top: col(shells[1]) }); // wraps the stone (its rim reaches ~1.1 r + 0.1)
@@ -427,16 +470,52 @@ function planItems(plan) {
     });
   });
 
+  // -- T136d: the rock-candy pillars of the pillar hops: a faceted crystal column (it wraps the stone: its rim reaches ~1.1 r + 0.1) from under the
+  // catch floor to the top, lighter facets, a white sugar rim round the top (the edge reads; receiving), crystal points round the foot --
+  discs.filter((p) => p.pillar).forEach((p, i) => {
+    const top = p.y + p.h / 2, bot = p.y - p.h / 2, rc = p.r * 1.1 + 0.14, cc = CRYSTAL_COLS[(i * 2 + 1) % CRYSTAL_COLS.length], rot = i * 17;
+    const r0 = rng(900 + i), feet = [];
+    for (let k = 0; k < 4; k++) { const a = r0() * Math.PI * 2; feet.push([p.x + Math.cos(a) * (rc + 0.15), p.z + Math.sin(a) * (rc + 0.15), 0.22 + r0() * 0.2, 0.5 + r0() * 0.7, CRYSTAL_COLS[Math.floor(r0() * CRYSTAL_COLS.length)], r0() * 60]); }
+    add(p.x, p.z, "pillar", (g, gl, gR) => {
+      frustum(g, p.x, p.z, rc * 1.06, rc, bot, top - 0.05, 9, col(cc[0]), { rot, alt: [col(cc[0]), col(cc[1]), col(cc[0])] });
+      frustum(g, p.x, p.z, rc, rc * 0.995, top - 0.05, top - 0.002, 9, col("marsh"), { rot });
+      for (let k = 0; k < 9; k++) { // the sugar rim on top (she stands on it: in the receiving mesh)
+        const a0 = (rot + (k * 360) / 9) * DEG, a1 = (rot + ((k + 1) * 360) / 9) * DEG, Q = (r, a) => [p.x + Math.cos(a) * r, top + 0.012, p.z + Math.sin(a) * r];
+        quad(gR, Q(rc * 0.995, a0), Q(rc * 0.995, a1), Q(p.r * 0.86, a1), Q(p.r * 0.86, a0), col(k % 2 ? "marsh" : "frost"), UP);
+      }
+      const floorY = bot + 1; // (the pillar reaches 1 m under the catch floor)
+      for (const [x, z, r, h, c, rr] of feet) crystal(g, x, z, r, floorY - 0.1, floorY + h, c[0], c[1], rr, [0, 0], 5);
+    });
+  });
+
+  // -- T136d: the crystal lift's shaft: a rock-candy face under the upper ledge's start, two crystal spires beside the shaft --
+  for (const m of (stage.movers || []).filter((q) => q.elevator)) {
+    const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), rx = Math.cos(m.yaw), rz = -Math.sin(m.yaw), low = m.from.y - m.h, high = m.to.y;
+    const P = (al, lat) => [m.from.x + fx * al + rx * lat, m.from.z + fz * al + rz * lat];
+    const hw = 2.5 + 0.3, faceAt = m.d / 2 + 0.6 + 0.3; // (the grotto path is 5 m wide; the upper ledge starts liftGap 0.6 m past the lift)
+    const [fcx, fcz] = P(faceAt, 0);
+    add(fcx, fcz, "liftShaft", (g) => {
+      const bands = [[low - 0.3, low + (high - low) * 0.4, "lavB"], [low + (high - low) * 0.4, low + (high - low) * 0.48, "marsh"], [low + (high - low) * 0.48, high - 0.03, "meadow"]];
+      for (const [y0, y1, c] of bands) box(g, fcx, (y0 + y1) / 2, fcz, 2 * hw, y1 - y0, 0.6, m.yaw, col(c), { top: col("lavB"), noBottom: true });
+      for (let k = -2; k <= 2; k++) { const [x, z] = P(m.d / 2 + 0.6 + 0.02, k * 1.05); crystal(g, x - fx * 0.05, z - fz * 0.05, 0.16 + 0.05 * ((k + 5) % 2), high - 0.9 - 0.25 * ((k + 7) % 3), high - 0.25, k % 2 ? "cyan" : "lav", "marsh", k * 25, [-fx * 0.12, -fz * 0.12], 4); }
+      for (const side of [-1, 1]) {
+        const [x, z] = P(0, side * (hw + 1.0));
+        crystal(g, x, z, 0.75, low - 0.5, high + 2.2, side > 0 ? "cyan" : "lav", "marsh", 20 + side * 15, [0, 0], 6);
+        crystal(g, x + rx * side * 0.7 + fx * 0.6, z + rz * side * 0.7 + fz * 0.6, 0.38, low - 0.3, high + 0.6, "mint", "marsh", 40, [0.15, 0.1], 5);
+      }
+    });
+  }
+
   // -- the river, the channel: glaze water strips, ripple streaks, biscuit flakes; curbs along the banks; candy reeds --
-  for (const w of [river, channel]) {
+  for (const w of [river, channel, ...streams]) { // (T136d: and the side streams)
     const pts = w.pts;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
       add((a.x + b.x) / 2, (a.z + b.z) / 2, "water", (g, gl) => {
-        const ext = 1.6, A = (p, f) => [p.x - p.tz * f, w.y, p.z + p.tx * f];
+        const ext = w.stream ? 0.7 : 1.6, A = (p, f) => [p.x - p.tz * f, w.y, p.z + p.tx * f];
         const al = a.hw + ext, bl = b.hw + ext;
         const v = (f) => f * RB.flow.across; // across the water: the texture tiles every 9 m
-        gq(gl, A(a, -al), A(a, al), A(b, bl), A(b, -bl), [[-a.s * w.k, v(-al)], [-a.s * w.k, v(al)], [-b.s * w.k, v(bl)], [-b.s * w.k, v(-bl)]], "caramel");
+        gq(gl, A(a, -al), A(a, al), A(b, bl), A(b, -bl), [[-a.s * w.k, v(-al)], [-a.s * w.k, v(al)], [-b.s * w.k, v(bl)], [-b.s * w.k, v(-bl)]], w.stream ? "caramelL" : "caramel"); // (T136d: the side streams lighter, so they read in their narrow beds)
       });
     }
     // ripple streaks (light caramel, pointed) and flakes on the water
@@ -452,8 +531,8 @@ function planItems(plan) {
           prism(g, [[fx - r, fz - r * 0.6], [fx + r * 0.8, fz - r * 0.7], [fx + r, fz + r * 0.5], [fx - r * 0.6, fz + r]], w.y - 0.02, w.y + 0.04, col(fc < 0.5 ? "biscuit" : "crust"), col("toasted")); }
       });
     }
-    // bank curbs and reeds along both water edges (not where a path is near)
-    for (let s = 1; s < pts[pts.length - 1].s - 1; s += C.step) {
+    // bank curbs and reeds along both water edges (not where a path is near; T136d: none along the small side streams)
+    for (let s = 1; !w.stream && s < pts[pts.length - 1].s - 1; s += C.step) {
       const p = pts[nearestIdx(pts, s)];
       for (const side of [1, -1]) {
         const ex = p.x - p.tz * side * (p.hw + 0.3), ez = p.z + p.tx * side * (p.hw + 0.3);
@@ -557,6 +636,7 @@ function planItems(plan) {
   for (const q of samples) { // the debris lane: logs washed up beside the lane, every other one leaning over a curb
     if (q.zone !== "debris" || Math.round(q.s) % 3 !== 1) continue;
     const side = rnd() < 0.5 ? 1 : -1, lean = rnd() < 0.5;
+    if (lean && ribbonEdgeOpen(q.rb, q.s, side)) continue; // T136d: never across a side niche's mouth
     if (lean) { // its low end on the ground outside, its high end resting on the curb top (never over the walkway)
       const lo = q.hw + 2.6 + rnd(), hi = q.hw + C.out + 0.05, sh = (rnd() - 0.5) * 1.2, r = 0.28 + rnd() * 0.1;
       const a = [q.x - q.tz * side * lo + q.tx * sh, 0, q.z + q.tx * side * lo + q.tz * sh], b = [q.x - q.tz * side * hi, q.y + C.top + r, q.z + q.tx * side * hi];
@@ -582,7 +662,7 @@ function planItems(plan) {
     add(x, z, "log", (g) => log(g, [x - dx, y0 + r * 0.9, z - dz], [x + dx, y0 + r * 0.9, z + dz], r, hollow ? 8 : 7, col(hollow ? "biscuit" : "toasted"),
       hollow ? { hollow: true, ends: "biscuit" } : { segs: 3, ends: "caramelL" }));
   }
-  { const nook = ribbons.find((r) => r.piece.side);
+  { const nook = ribbons.find((r) => r.piece.side && !r.piece.niche); // (T136d: the side nook, not a lane niche)
     if (nook) {
       const a = nook.rb.pts[0], b = nook.rb.pts[nook.rb.pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), tx = dx / L, tz = dz / L;
       const y = nook.rb.segs[0].ya, end = { x: b.x + tx * 0.9, z: b.z + tz * 0.9 }, lat = { x: -tz, z: tx };
@@ -750,7 +830,7 @@ export function buildRiverbankCell(plan, key) {
     }
   }
   opaque.part = "items";
-  for (const it of cell.items) { opaque.part = it.kind; glaze.part = it.kind; recv.part = it.kind; sugar.part = it.kind; it.build(opaque, glaze, it.kind === "wafer" ? recv : it.kind === "macaron" ? sugar : null); }
+  for (const it of cell.items) { opaque.part = it.kind; glaze.part = it.kind; recv.part = it.kind; sugar.part = it.kind; it.build(opaque, glaze, it.kind === "wafer" || it.kind === "waferLip" || it.kind === "pillar" ? recv : it.kind === "macaron" ? sugar : null); }
   const tris = (opaque.indices.length + glaze.indices.length + recv.indices.length + sugar.indices.length) / 3;
   return { opaque, glaze, recv, sugar, tris, counts };
 }

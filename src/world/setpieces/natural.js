@@ -246,6 +246,7 @@ function steps(params, cursor, dir) {
     const T = createTracer(cursor).line(L, total);
     return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
   }
+  if (num(params.pillars, 0) > 0 && rise > 0) return pillarHops(params, cursor, { W, n, rise, total }); // T136d
   if (num(params.sway, 0) > 0) return swayStairs(params, cursor, { W, n, rise, run, total });
   const F = frame2(cursor);
   const bottom = Math.min(F.y, F.y + total) - FLOOR_T;
@@ -303,6 +304,42 @@ function swayStairs(params, cursor, { W, n, rise, run, total }) {
   return { path: [], pieces, rail, exit, breakStart: true, breakEnd: true };
 }
 
+// T136d: pillar hops (a Dessert Town rock-candy pillar flight; stairs with `pillars: gap`, up only). Instead of solid steps, steps - 1 round
+// pillars (disc pieces, `pillar: true`, radius `pillarRadius` (1.4, 1.1 .. width / 2), tops rising `rise` each) with `gap` m (0.5 .. MAX_GAP)
+// of open air before, between and after them (the next section starts after the last gap: its top is the last hop). The centre line wanders
+// like `curve` (sway degrees, waves, dir). Under the flight a catch floor (a closed ribbon `catch: true`, `catchDrop` m (0.6, 0.2-1) under
+// the start height, the width of the path, its closed edges and ends are the walls): a missed hop lands there, not out of the level, and
+// pillar 1 (rise + catchDrop above it) is the way back up. Every pillar reaches down to the catch floor. A face block under the start edge
+// and a landing block under the next section's start (`stair: true`, top = the end height) close the pit's two ends.
+// Length = steps * gap + (steps - 1) * 2 * pillarRadius (the `run` is not used).
+function pillarHops(params, cursor, { W, n, rise, total }) {
+  const gap = clamp(num(params.pillars, 1.5), 0.5, MAX_GAP);
+  const r = clamp(num(params.pillarRadius, 1.4), 1.1, W / 2);
+  const drop = clamp(num(params.catchDrop, 0.6), 0.2, MAX_STEP);
+  const y0 = cursor.y || 0, pitY = y0 - drop, L = n * gap + (n - 1) * 2 * r;
+  const waves = clamp(Math.round(num(params.waves, 1)), 1, 4), rMin = Math.max(MIN_RADIUS, W / 2 + 1);
+  const amp = Math.min(clamp(num(params.sway, 0), 0, 40) * DEG, L / (2 * Math.PI * waves * rMin));
+  const T = createTracer({ ...cursor, y: pitY });
+  if (amp > 0) T.wander(L, amp, waves, params.dir === "left" ? -1 : 1); else T.line(L);
+  T.line(1.0); // the pit runs on under the landing block
+  const pit = T.ribbon(W, {}, { ...look(params), catch: true });
+  const geo = createRibbon(pit);
+  const at = (s, y) => { const p = ribbonPointAt(geo, s); return { x: round(p.x), y: round(y), z: round(p.z), yaw: Math.atan2(p.tx, p.tz) }; };
+  const pieces = [pit];
+  const rail = [at(0, y0)];
+  for (let k = 0; k < n - 1; k++) {
+    const c = gap + r + k * (2 * r + gap), top = y0 + (k + 1) * rise, p = at(c, top);
+    pieces.push({ type: "disc", x: p.x, y: round(top - (top - pitY + FLOOR_T) / 2), z: p.z, r: round(r), h: round(top - pitY + FLOOR_T), ...look(params), pillar: true, seed: k });
+    for (const f of [-0.8, -0.4, 0, 0.4, 0.8]) rail.push(at(c + f * r, top));
+  }
+  rail.push(at(L, y0 + total));
+  const s0 = at(0, y0), e = at(L, y0 + total);
+  pieces.push(frame2({ x: s0.x, y: y0, z: s0.z, yaw: s0.yaw }).obox(-0.3, 0, -W / 2, W / 2, y0, pitY - FLOOR_T, { ...look(params), pitFace: true }));
+  pieces.push(frame2({ x: e.x, y: y0 + total, z: e.z, yaw: e.yaw }).obox(0, 1.0, -W / 2, W / 2, y0 + total, pitY - FLOOR_T, { ...look(params), stair: true, landing: true }));
+  const exit = { x: e.x, y: round(y0 + total), z: e.z, yaw: round(cursor.yaw || 0), w: W };
+  return { path: [], pieces, rail: rail.map(({ x, y, z }) => ({ x, y, z })), exit, breakStart: true, breakEnd: true };
+}
+
 export const stepsUp = (params, cursor) => steps(params, cursor, 1);
 export const stepsDown = (params, cursor) => steps(params, cursor, -1);
 
@@ -325,6 +362,7 @@ export const rampDown = (params, cursor) => ramp(params, cursor, -1);
 // noTail (T136b, optional: true = no tail path; the section ends at the raft's far end over open water, with a break).
 // Slide speed is kept <= 1.5 m/s by shortening `travel`; the ends pause 0.8 s.
 export function movingPlatform(params, cursor) {
+  if (params.lift !== undefined) return liftPlatform(params, cursor); // T136d
   const F = frame2(cursor);
   const W = widthOf(params);
   const lead = clamp(num(params.lead, 3), 1, 50);
@@ -361,8 +399,46 @@ export function movingPlatform(params, cursor) {
   return { path: [near, far], pieces: [], rail: T.rail(), movers: [mover], exit: T.exit(W) };
 }
 
+// T136d: a lift (movingPlatform with `lift`: a Dessert Town crystal lift). A lower floor (lead + platform + liftGap m; its far end is closed:
+// the wall under the upper ledge), the platform (platform m along x platformWidth m across, 0.4 m thick) resting on the floor at its bottom
+// stop (top 0.4 m over the floor: a small step up) and gliding straight up to the upper ledge (lift m above the lower floor; travel =
+// lift - 0.4), then an upper floor (tail m) starting liftGap m (0.6, 0.3-1.2) past the platform's far edge. Slow: period (9 s, 6-12 s) with
+// a pause (1.5 s, 0.8-3) at both stops, the slide never faster than MOVER.maxSpeed. A missed step off at the top lands on the lower floor.
+// The mover carries `elevator: true` (and `look`, e.g. "crystalLift", drawn by actors/hazards.js). params: lead (3), tail (3), platform (3),
+// platformWidth (3), lift (3.4, 1.4-6), liftGap, period, pause, phase (0), width (6), walls, color, look.
+export const LIFT = { h: 0.4, gap: 0.6, period: 9, pause: 1.5 };
+function liftPlatform(params, cursor) {
+  const F = frame2(cursor);
+  const W = widthOf(params);
+  const lead = clamp(num(params.lead, 3), 1, 50), tail = clamp(num(params.tail, 3), 1, 50);
+  const P = clamp(num(params.platform, 3), 2, 6), PW = clamp(num(params.platformWidth, 3), 2, W);
+  const rise = clamp(num(params.lift, 3.4), LIFT.h + 1, 6), gap = clamp(num(params.liftGap, LIFT.gap), 0.3, 1.2);
+  const pause = clamp(num(params.pause, LIFT.pause), MOVER.pause, 3);
+  const period = Math.max(clamp(num(params.period, LIFT.period), 6, 12), 2 * (pause + (rise - LIFT.h) / MOVER.maxSpeed));
+  const T = createTracer(cursor);
+  T.line(lead + P + gap);
+  const low = T.ribbon(W, { openEdges: openSides(params, lead + P + gap) }, { ...look(params), liftLow: true });
+  const lowRail = T.rail();
+  const U = createTracer(F.cursor(lead + P + gap, 0, rise));
+  U.line(tail);
+  const high = U.ribbon(W, { openStart: true, openEdges: openSides(params, tail) }, look(params));
+  const c = F.point(lead + P / 2);
+  const mover = {
+    from: { x: c.x, y: round(F.y + LIFT.h), z: c.z }, to: { x: c.x, y: round(F.y + rise), z: c.z },
+    w: round(PW), h: LIFT.h, d: round(P), period: round(period), pause: round(pause), phase: num(params.phase, 0), yaw: round(F.yaw), elevator: true,
+  };
+  if (typeof params.look === "string") mover.look = params.look;
+  if (params.color) mover.color = params.color;
+  return { path: [low, high], pieces: [], rail: [...lowRail, ...U.rail()], movers: [mover], exit: U.exit(W) };
+}
+
 // A lane where one log at a time appears at the far end, shakes for 1.5 s, then rolls toward the start.
 // params: length (16, 10-40), width (6), speed (2, 1-3 m/s), radius (0.4, 0.3-0.5), rest (2), walls, color.
+// T136d (all optional; without them the lane is as before): count (1-4 logs taking turns on the lane, default 1) and spacing (s between
+// their releases, default 5, 3-10): each log waits `delay` = k * spacing before its first release and `rest` is set so one log's cycle is
+// count * spacing s (the turns stay evenly spaced); niches (0-4): side niches off the lane where no log reaches (alternating right / left,
+// evenly along it), each nicheWidth (2.4, 1.6-4) wide and nicheDepth (1.6, 1.2-3) deep (side ribbons `niche: true`); look (passed on to the
+// logs, e.g. "biscuit": actors/hazards.js draws a biscuit log with caramel end caps).
 export function rollingLane(params, cursor) {
   const F = frame2(cursor);
   const W = widthOf(params);
@@ -375,9 +451,27 @@ export function rollingLane(params, cursor) {
     speed: clamp(num(params.speed, 2), ROLL.minSpeed, ROLL.maxSpeed),
     rest: clamp(num(params.rest, ROLL.rest), 1, 10),
   };
+  if (typeof params.look === "string") roller.look = params.look;
+  const count = clamp(Math.round(num(params.count, 1)), 1, 4);
+  const rollers = [roller];
+  if (count > 1) {
+    const spacing = clamp(num(params.spacing, 5), 3, 10), len = Math.hypot(roller.to.x - roller.from.x, roller.to.z - roller.from.z);
+    roller.rest = round(Math.max(1, count * spacing - ROLL.warn - ROLL.pop - len / roller.speed));
+    roller.delay = 0;
+    for (let k = 1; k < count; k++) rollers.push({ ...roller, delay: round(k * spacing) });
+  }
+  const nn = clamp(Math.round(num(params.niches, 0)), 0, 4);
+  const nw = clamp(num(params.nicheWidth, 2.4), 1.6, 4), nd = clamp(num(params.nicheDepth, 1.6), 1.2, 3), h = W / 2;
+  const openEdges = openSides(params, L), pieces = [];
+  for (let i = 0; i < nn; i++) {
+    const s = (L * (i + 1)) / (nn + 1), side = i % 2 ? -1 : 1, sideName = side > 0 ? "right" : "left";
+    openEdges.push({ from: round(s - nw / 2), to: round(s + nw / 2), side: sideName });
+    const a = F.point(s, side * h), b = F.point(s, side * (h + nd));
+    pieces.push({ type: "ribbon", points: [{ x: a.x, z: a.z }, { x: b.x, z: b.z }], elev: [a.y, b.y], width: round(nw), openStart: true, openEnd: false, openEdges: [], side: true, niche: true, ...look(params) });
+  }
   return {
-    path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(),
-    rollers: [roller], exit: T.exit(W),
+    path: [T.ribbon(W, { openEdges }, look(params))], pieces, rail: T.rail(),
+    rollers, exit: T.exit(W),
   };
 }
 

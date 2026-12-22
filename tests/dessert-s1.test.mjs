@@ -4,7 +4,10 @@
 //   - a bot walks from the spawn to the end gate in the real collision world (rafts included), past CP1 and the key, with no fall;
 //   - T136b: the river is a three-leg raft relay (leg 1 raft -> macaron island -> leg 2: rafts A and B passing alongside each other with
 //     drifting candy logs -> leg 3: the soggy raft -> the stepping stones); the bot waits for its timing on every leg;
-//   - the look: decor cells stay inside the triangle budget, no NaN, palette colours from biome row 2, the river crosses the path once.
+//   - the look: decor cells stay inside the triangle budget, no NaN, palette colours from biome row 2, the river crosses the path once;
+//   - T136d: harder beats B and C: 3 canal breaks with side streams (station 7), biscuit logs rolling down the debris lane with side niches
+//     (station 9), rock-candy pillar hops over a catch floor (station 13), a crystal lift up to the overlook (station 14); the bot waits for
+//     the lift and jumps the logs.
 // Run: node --test tests/dessert-s1.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +18,7 @@ import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
 import { createLoop } from "../src/core/loop.js";
 import { closestOnRail } from "../src/logic/rail.js";
-import { platformAt, platformProgress, travelDistance } from "../src/logic/movers.js";
+import { platformAt, platformProgress, travelDistance, createRoller, stepRoller, rollerTouches, ROLL } from "../src/logic/movers.js";
 import { attachSoggies, stepSoggy, SOGGY } from "../src/logic/soggy.js";
 import { createSafeGround, noteGrounded, safePoint } from "../src/logic/safeGround.js";
 import { gatePieces, nearGate } from "../src/logic/gate.js";
@@ -30,8 +33,15 @@ const DEG = Math.PI / 180;
 
 // The map (SPOKES[0].segs): [length m, turn deg (+ = left), rise m]. T136b: stations 4 + 5 (36 m + 14 m on the map) are now the raft relay
 // (35 m: jetty, leg 1 raft, macaron island, legs 2 + 3 over open water) and four stepping stones + the turn onto the far bank (18 m).
+// T136d: the climb is shared out anew (the top stays 10.6): the pillar hops +2.0 (was 3.0), the crystal lift + overlook +3.4 (was 0.6), the last
+// ledges +0.6 (was 2.4).
 const MAP = [[30, 0, 0], [50, 25, 0], [12, 0, -0.6], [35, 0, 0], [18, -20, 0], [12, 0, 0.6], [40, -30, 0], [30, 0, 1.0], [40, 40, 0], [10, 90, 0],
-  [24, 0, 2.4], [16, -60, 1.2], [24, 0, 3.0], [16, 70, 0.6], [20, 0, 2.4], [18, 0, 0]];
+  [24, 0, 2.4], [16, -60, 1.2], [24, 0, 2.0], [16, 70, 3.4], [20, 0, 0.6], [18, 0, 0]];
+const liftDef = () => stage.movers.find((m) => m.elevator);
+// T136d: the lift's shaft (its footprint and the gap to the upper ledge), in its own frame: along = metres forward of its centre, lat = to the right
+const liftLocal = (m, p) => { const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), dx = p.x - m.from.x, dz = p.z - m.from.z; return { along: dx * fx + dz * fz, lat: dx * fz - dz * fx }; };
+const inShaft = (p) => { const m = liftDef(); if (!m) return false; const q = liftLocal(m, p); return Math.abs(q.lat) < m.w / 2 + 2 && q.along > -m.d / 2 - 0.3 && q.along < m.d / 2 + 1.0; };
+const solidPieces = () => stage.pieces.filter((p) => !p.catch); // the walking surfaces without the catch floor under the pillar hops
 const MAP_TOTAL = MAP.reduce((s, m) => s + m[0], 0);
 const railLen = (r) => { let L = 0; for (let i = 1; i < r.length; i++) L += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); return L; };
 
@@ -91,7 +101,11 @@ test("S1 path: the 16 map stations in order, lengths within 10 %, the turns, the
   const relay = (k) => json.movers.filter((m) => m.relay === k).length;
   assert.deepEqual([relay("A"), relay("B"), relay("soggy"), relay("log")], [1, 1, 1, 4], "legs 2 + 3: rafts A and B, the soggy raft, 4 candy logs");
   assert.ok(st[5].types.includes("steppingStones"), "stepping stones");
-  for (const n of [11, 13, 15]) assert.ok(st[n].out.some((o) => o.pieces.some((p) => p.stair)), `station ${n}: ledges`);
+  for (const n of [11, 15]) assert.ok(st[n].out.some((o) => o.pieces.some((p) => p.stair)), `station ${n}: ledges`);
+  assert.ok(st[13].out.some((o) => o.pieces.filter((p) => p.pillar).length === 5), "station 13: rock-candy pillar hops (T136d)");
+  assert.ok(st[14].out.some((o) => (o.movers || []).some((m) => m.elevator)), "station 14: the crystal lift (T136d)");
+  assert.ok(st[7].types.includes("gapRun") && st[7].out.some((o) => (o.brooks || []).length === 3), "station 7: 3 canal breaks with side streams (T136d)");
+  assert.ok(st[9].types.includes("rollingLane") && st[9].out.some((o) => (o.rollers || []).length === 3), "station 9: rolling logs (T136d)");
   assert.ok(st[9].types.includes("sideNook"), "the debris lane's side nook");
 });
 
@@ -137,15 +151,18 @@ test("S1 path: CP1 after the far bank, the key 8 m before the end, the stone gat
 
 test("S1 path: every step is at most 1.0 m; every slope is gentle", () => {
   // the ledge blocks: each one at most 1.0 m above the floor before it
-  const stairs = stage.pieces.filter((p) => p.stair);
-  assert.ok(stairs.length >= 15, `${stairs.length} ledge blocks`);
+  // T136d: ledge blocks and rock-candy pillars; the catch floor under the pillars is not a step (a missed hop lands there); the lift's shaft is
+  // checked in its own test (a 0.4 m step on at the bottom, level at the top)
+  const stairs = stage.pieces.filter((p) => p.stair || p.pillar);
+  assert.ok(stairs.length >= 15, `${stairs.length} ledge blocks and pillars`);
   let worst = 0;
-  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: [] });
+  const world = createWorld({ player: cfg.player, pieces: solidPieces(), movers: [] });
   for (let i = 0; i < stage.rail.length - 1; i++) {
     const a = stage.rail[i], b = stage.rail[i + 1], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
     let prev = null;
     for (let k = 0; k <= n; k++) {
       const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n;
+      if (inShaft({ x, z })) { prev = null; continue; }
       const g = world.groundHeight(x, z, Math.max(a.y, b.y) + 1.2);
       if (g === -Infinity) { prev = null; continue; }
       if (prev !== null) worst = Math.max(worst, g - prev);
@@ -178,8 +195,8 @@ const islandGap = (b) => { const c = RELAY.toF(RELAY.I); const ff = Math.max(0, 
 const relayDef = (k) => json.movers.find((m) => m.relay === k);
 
 test("S1 path: every gap is at most 1.8 m; the leg 1 raft touches the jetty at one end and the island at the other", () => {
-  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: [] });
-  const movers = stage.movers.filter((m) => !m.relay);
+  const world = createWorld({ player: cfg.player, pieces: solidPieces(), movers: [] });
+  const movers = stage.movers.filter((m) => !m.relay && !m.elevator); // (T136d: the lift has its own test)
   assert.equal(movers.length, 1, "the leg 1 raft (the relay rafts are checked in the relay tests below)");
   const underMover = (x, z) => movers.some((m) => {
     const yaw = m.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
@@ -229,7 +246,7 @@ test("S1: 12 sugar drops, each on walkable ground near the map's spots", () => {
     const want = (A0 + ((k + 0.5) / 12) * (B1 - A0)) * scale;
     assert.ok(Math.abs(d - want) <= 12, `drop ${k}: ${d.toFixed(1)} m along the path, map spot ${want.toFixed(1)} m`);
   });
-  const nook = stage.pieces.find((p) => p.type === "ribbon" && p.side);
+  const nook = stage.pieces.find((p) => p.type === "ribbon" && p.side && !p.niche); // (T136d: not a lane niche)
   assert.ok(stage.gems.some((g) => Math.hypot(g.x - (nook.points[0].x + nook.points[1].x) / 2, g.z - (nook.points[0].z + nook.points[1].z) / 2) < 0.5), "a drop in the side nook");
   assert.equal(stage.gems.filter((g) => Math.hypot(g.x - json.island.x, g.z - json.island.z) < json.island.r).length, 1, "leg 1: a drop on the macaron island");
 });
@@ -239,6 +256,9 @@ test("S1: 12 sugar drops, each on walkable ground near the map's spots", () => {
 // A on its downstream side until raft B is alongside, steps over onto B, rides B until it docks at the soggy raft (afloat), steps onto the
 // soggy raft and goes straight on to the stepping stones. A candy log about to reach her on a raft: she jumps it. Every other part follows
 // the rail as before (the leg 1 raft: wait at the jetty, ride, step off onto the island). The soggy raft is stepped like main.js does.
+// T136d: the canal breaks and the pillar hops are jumped like every gap (the rail follower); the rolling biscuit logs are stepped like main.js
+// does (createRoller / stepRoller with her feet; they start t0 s into their loops) and jumped when one is about to reach her (a touch is
+// counted: there must be none); at the crystal lift she waits 1 m before its shaft until it is down, steps on, rides to the top, steps off.
 function runBot(t0 = 0) {
   const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
   const cum = [0];
@@ -250,6 +270,11 @@ function runBot(t0 = 0) {
   const A = movers.find((m) => m.relay === "A"), B = movers.find((m) => m.relay === "B"), S = movers.find((m) => m.relay === "soggy");
   const logs = movers.filter((m) => m.relay === "log");
   const { I, toF, fromF } = RELAY;
+  const leg1Only = leg1.filter((m) => !m.elevator), LF = movers.find((m) => m.elevator);
+  const rollDefs = stage.rollers, rolls = rollDefs.map((d) => createRoller(d));
+  for (let k = 0; k < Math.round(t0 * 60); k++) rolls.forEach((r, i) => stepRoller(r, rollDefs[i], 1 / 60, null));
+  let liftState = "off", liftRides = 0, hits = 0, touching = false, rollJumps = 0, pitFrames = 0;
+  const pits = stage.pieces.filter((p) => p.catch), pillarsAll = stage.pieces.filter((p) => p.pillar);
   const railAhead = (pos, dist) => {
     const c = closestOnRail(RAIL, pos), t = Math.min(RAIL_LEN, c.t + dist);
     let i = 1; while (i < RAIL.length - 1 && cum[i] < t) i++;
@@ -297,6 +322,30 @@ function runBot(t0 = 0) {
         if (Math.abs(q.f - p.f) < L.d / 2 + 0.4 && gap > 0 && gap < L.w / 2 + cfg.player.radius + 0.45) { jump = true; logJumps++; }
       }
     }
+    rolls.forEach((r, i) => stepRoller(r, rollDefs[i], 1 / 60, pos)); // T136d: like main.js (rollers.update(dt, feet))
+    let rollJump = false;
+    if (grounded) for (let i = 0; i < rolls.length; i++) { // a biscuit log about to reach her: jump it
+      const r = rolls[i], d = rollDefs[i];
+      if (r.phase !== "roll") continue;
+      const L = Math.hypot(d.to.x - d.from.x, d.to.z - d.from.z), ux = (d.to.x - d.from.x) / L, uz = (d.to.z - d.from.z) / L;
+      const along = (pos.x - r.x) * ux + (pos.z - r.z) * uz, across = (pos.z - r.z) * ux - (pos.x - r.x) * uz;
+      if (Math.abs(across) < d.length / 2 + 0.4 && along > 1.0 && along < 1.9 && Math.abs(pos.y - r.y) < 0.5) { rollJump = true; rollJumps++; }
+    }
+    let liftHold = false, liftAim = null;
+    if (LF) { // T136d: the crystal lift
+      const q = liftLocal(LF, pos), lp = platformAt(LF, simT), floorY = LF.from.y - LF.h;
+      const fx = Math.sin(LF.yaw), fz = Math.cos(LF.yaw), P = (al) => ({ x: LF.from.x + fx * al, z: LF.from.z + fz * al });
+      const onLift = Math.abs(q.along) <= LF.d / 2 + 0.05 && Math.abs(q.lat) <= LF.w / 2 + 0.05 && Math.abs(pos.y - lp.y) < 0.1;
+      if (liftState === "off" && Math.abs(q.lat) < 2.5 && q.along > -LF.d / 2 - 3 && q.along < -LF.d / 2 - 0.3 && Math.abs(pos.y - floorY) < 0.1) liftState = "wait";
+      if (liftState === "wait") {
+        liftAim = P(-LF.d / 2 - 1.0); liftHold = true;
+        if (grounded && platformProgress(LF, simT) === 0 && cycle(LF, simT) < 0.4) liftState = "board";
+      }
+      if (liftState === "board") { liftAim = P(LF.d / 2 - 0.8); if (onLift) { liftState = "ride"; liftRides++; } }
+      if (liftState === "ride") { liftAim = P(LF.d / 2 - 0.8); liftHold = true; if (platformProgress(LF, simT) === 1 && onLift) liftState = "top"; }
+      if (liftState === "top" && pos.y > floorY + 1 && q.along > LF.d / 2 + 0.3) liftState = "done";
+    }
+    if (liftAim) aim = liftAim;
     if (!aim) aim = closestOnRail(RAIL, pos).t > RAIL_LEN - 9 ? front : railAhead(pos, 1.2);
     let dx = aim.x - pos.x, dz = aim.z - pos.z;
     const dist = Math.hypot(dx, dz), len = dist || 1; dx /= len; dz /= len;
@@ -306,14 +355,17 @@ function runBot(t0 = 0) {
     if (relay !== "off" && relay !== "done") {
       if (dist < 0.15 || (hold && dist < 0.4)) { moveX = 0; moveY = 0; } else if (dist < 0.6) { moveX *= dist / 0.6; moveY *= dist / 0.6; }
       input.jumpPressed = grounded && (jump || (ahead === -Infinity && dist > 0.6));
+    } else if (liftAim) { // T136d: waiting for / riding the lift (a step up onto it when it is down)
+      if (dist < 0.15 || (liftHold && dist < 0.4)) { moveX = 0; moveY = 0; } else if (dist < 0.6) { moveX *= dist / 0.6; moveY *= dist / 0.6; }
+      input.jumpPressed = grounded && liftState === "board" && ahead > pos.y + 0.12;
     } else {
       const gapAhead = ahead === -Infinity, onPlatform = world.onMover(pos);
       if (onPlatform && !wasOn) rides++;
       wasOn = onPlatform;
       const farX = pos.x + dx * 1.5, farZ = pos.z + dz * 1.5;
-      const platformNear = leg1.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
+      const platformNear = leg1Only.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
       const wait = grounded && !onPlatform && gapAhead && platformNear;
-      const ridden = leg1.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 3.2; });
+      const ridden = leg1Only.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 3.2; });
       const parkedFar = !!ridden && platformProgress(ridden, simT) >= 0.999;
       const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5].some((d) => { // the biscuit rafts are 6 m long
         const gx = pos.x + dx * d, gz = pos.z + dz * d, g = world.groundHeight(gx, gz, pos.y + 1);
@@ -322,7 +374,7 @@ function runBot(t0 = 0) {
       const ride = relay === "off" && onPlatform && !(parkedFar && staticAhead);
       const arrived = closestOnRail(RAIL, pos).t > RAIL_LEN - 9 && Math.hypot(front.x - pos.x, front.z - pos.z) < 0.4;
       if (wait || ride || arrived) { moveX = 0; moveY = 0; }
-      input.jumpPressed = grounded && hazard && !wait && !ride && !(onPlatform && gapAhead && relay === "off");
+      input.jumpPressed = (grounded && hazard && !wait && !ride && !(onPlatform && gapAhead && relay === "off")) || rollJump;
     }
     input.moveX = moveX; input.moveY = moveY;
     if (input.jumpPressed) jumps++;
@@ -331,6 +383,8 @@ function runBot(t0 = 0) {
       world.move(pos, out.vx, out.vy, out.vz, dt);
     });
     simT += 1 / 60;
+    { const t = rolls.some((r, i) => rollerTouches(r, rollDefs[i], pos, cfg.player)); if (t && !touching) hits++; touching = t; } // T136d: a log reaching her
+    if (world.groundedAt(pos) && pits.some((p) => Math.abs(pos.y - p.elev[0]) < 0.02) && pillarsAll.some((p) => Math.hypot(pos.x - p.x, pos.z - p.z) < 6)) pitFrames++; // T136d: a missed pillar hop
     if (world.groundedAt(pos) && noteGrounded(sg, pos, world.distanceToEdge(pos), world.onMover(pos), simT) && Math.hypot(pos.x - I.x, pos.z - I.z) < I.r) safeOnIsland = true;
     if (pos.y < stage.killY) { outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), relay ${relay}`; break; }
     const c = stage.checkpoints[0];
@@ -341,14 +395,17 @@ function runBot(t0 = 0) {
     if (simT - bestAt > 30) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), rail ${bestT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, relay ${relay}`; break; }
     if (nearGate(pos, stage.goal) && grounded) { outcome = "gate"; break; }
   }
-  return { outcome, note, simT: simT - t0, cp, key, rides, jumps, legs, logJumps, safeOnIsland };
+  return { outcome, note, simT: simT - t0, cp, key, rides, jumps, legs, logJumps, safeOnIsland, liftRides, hits, rollJumps, pitFrames };
 }
 
 test("S1 bot: spawn -> raft relay (leg 1 raft, island, rafts A + B, soggy raft) -> stones -> CP1 -> floodgate -> grotto climb -> key -> end gate, no fall", () => {
-  for (const t0 of [0, 2.5, 7.1]) { // three different start times (the rafts and logs at other points of their loops)
+  for (const t0 of [0, 2.5, 7.1, 11.3]) { // four different start times (the rafts, logs and the lift at other points of their loops)
     const r = runBot(t0);
-    console.log(`# S1 bot (start at t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, legs ${r.legs.join(" > ")}, leg 1 rides ${r.rides}, jumps ${r.jumps} (${r.logJumps} over logs), CP1 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
+    console.log(`# S1 bot (start at t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, legs ${r.legs.join(" > ")}, leg 1 rides ${r.rides}, jumps ${r.jumps} (${r.logJumps} over candy logs, ${r.rollJumps} frames jumping biscuit logs), lift rides ${r.liftRides}, log touches ${r.hits}, CP1 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
     assert.equal(r.outcome, "gate", r.note);
+    assert.equal(r.hits, 0, "no rolling log touched her (T136d)");
+    assert.equal(r.liftRides, 1, "rode the crystal lift once (T136d)");
+    assert.equal(r.pitFrames, 0, "no missed pillar hop (T136d)");
     assert.deepEqual(r.legs, ["island", "A", "B", "soggy"], "all three legs, in order");
     assert.ok(r.rides >= 1, "rode the leg 1 raft");
     assert.ok(r.safeOnIsland, "the island is safe ground (a fall in legs 2 + 3 comes back there)");
@@ -556,13 +613,13 @@ test("S1 look: the river crosses the path once, from the jetty past the stepping
   const [a, b] = runs[0], width = cum[b] - cum[a];
   assert.ok(width > 44 && width < 56, `the crossing is ${width.toFixed(1)} m of water (T136b: about 50 m)`);
   const m = stage.movers;
-  for (const d of m) { const n = nearestOnLine(plan.river, (d.from.x + d.to.x) / 2, (d.from.z + d.to.z) / 2); assert.ok(n.d < n.hw, "each raft and log floats on the river"); }
-  for (const p of stage.pieces.filter((q) => q.type === "disc")) { const n = nearestOnLine(plan.river, p.x, p.z); assert.ok(n.d < n.hw - p.r, "the island and each stepping stone stand in the river (T136b)"); }
+  for (const d of m.filter((q) => !q.elevator)) { const n = nearestOnLine(plan.river, (d.from.x + d.to.x) / 2, (d.from.z + d.to.z) / 2); assert.ok(n.d < n.hw, "each raft and log floats on the river"); }
+  for (const p of stage.pieces.filter((q) => q.type === "disc" && !q.pillar)) { const n = nearestOnLine(plan.river, p.x, p.z); assert.ok(n.d < n.hw - p.r, "the island and each stepping stone stand in the river (T136b)"); }
   assert.ok(plan.river.pts[0].s === 0 && plan.river.pts[plan.river.pts.length - 1].s > 380, "the river runs on out of sight both ways");
-  for (const q of plan.samples) { // the water never runs over the path anywhere else (allow the crossing span itself)
+  for (const q of plan.samples) { // the water never runs over the path anywhere else (allow the crossing span itself; T136d: the side streams cut the canal path on purpose, tested below)
     const d = closestOnRail(stage.rail.map((p) => [p.x, p.y, p.z]), q).t;
     if (d > cum[a] - 6 && d < cum[b] + 20) continue;
-    for (const w of plan.waters) { const n = nearestOnLine(w, q.x, q.z); assert.ok(n.d > n.hw + q.hw - 0.5 || (w === plan.channel && d < cum[b] + 40), `${w.name} clear of the path at ${d.toFixed(0)} m`); }
+    for (const w of plan.waters.filter((o) => !o.stream)) { const n = nearestOnLine(w, q.x, q.z); assert.ok(n.d > n.hw + q.hw - 0.5 || (w === plan.channel && d < cum[b] + 40), `${w.name} clear of the path at ${d.toFixed(0)} m`); }
   }
   const sp = keySpot(stage.goal, json.key), g = groundAt(plan, sp.x, sp.z);
   assert.ok(g.y < sp.floor - 1, "the ground stays under the grotto top");
@@ -655,4 +712,234 @@ test("T136c: the candy log is a closed solid (every edge in exactly two faces, o
   const cols = new Set();
   for (let v = 0; v < g.positions.length / 3; v++) cols.add([0, 1, 2].map((c) => g.colors[v * 4 + c].toFixed(2)).join(","));
   assert.ok(cols.size >= 2, "two stripe colours");
+});
+
+// ---- T136d: harder beats B and C (canal breaks, rolling biscuit logs, pillar hops, the crystal lift) ----
+const jumpReach = () => { // Mikoy's jump: peak height and the distance she covers at walking speed (controller rules)
+  const P = cfg.player, v0 = Math.sqrt(2 * P.gravity * P.jumpHeight), up = v0 / P.gravity, down = Math.sqrt((2 * P.jumpHeight) / (P.gravity * P.fallGravityMultiplier));
+  return { height: P.jumpHeight, dist: P.walkSpeed * (up + down) };
+};
+// a body dropped from (x, y, z) with no input: where it ends after `secs` (or when it goes under killY)
+function dropFrom(x, y, z, secs = 3) {
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: [] }), ctrl = createController(cfg), pos = { x, y, z };
+  for (let k = 0; k < secs * 60; k++) {
+    const out = step(ctrl, { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: false, sprint: false }, 1 / 60, world.groundedAt(pos));
+    world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+    if (pos.y < stage.killY) return { ...pos, fell: true };
+  }
+  return { ...pos, fell: false, grounded: world.groundedAt(pos) };
+}
+
+test("T136d canal path: 3 breaks of 1.5-1.8 m where side streams cut it, wafer edges on both lips, the streams flow into the channel, a fall lands in the stream", () => {
+  const st = stations(), brooks = st[7].out.flatMap((o) => o.brooks || []);
+  assert.equal(brooks.length, 3, "3 breaks");
+  assert.deepEqual(stage.brooks.map((b) => b.x), brooks.map((b) => b.x), "(the only brooks of the stage)");
+  const reach = jumpReach();
+  for (const b of brooks) {
+    assert.ok(b.gap >= 1.5 && b.gap <= 1.8, `gap ${b.gap} m`);
+    assert.ok(b.gap < reach.dist - 0.6, "an easy jump");
+    const d = dropFrom(b.x, b.y + 0.05, b.z);
+    assert.ok(d.fell, "nothing under the break: a fall goes into the stream (below killY: a heart, back to the last safe spot)");
+  }
+  assert.equal(plan.streams.length, 3, "a stream per break");
+  const left = (b) => ({ x: -Math.cos(b.yaw), z: Math.sin(b.yaw) });
+  for (const w of plan.streams) {
+    const b = w.brook, n = nearestOnLine(w, b.x, b.z), a = w.pts[0], z = w.pts[w.pts.length - 1], L = left(b);
+    assert.ok(n.d < 0.3 && n.hw > b.gap / 2, "it runs under its break, wider than the gap");
+    assert.ok((a.x - b.x) * L.x + (a.z - b.z) * L.z > 10, "from the dunes on the left of the path");
+    const c = nearestOnLine(plan.channel, z.x, z.z);
+    assert.ok(c.d < c.hw, "into the floodgate channel (the same flow look: glaze water, the channel's flow rate)");
+    assert.equal(w.k, plan.channel.k);
+    for (const q of plan.samples) { // it crosses the path only at its own break
+      if (Math.hypot(q.x - b.x, q.z - b.z) < 4.5) continue;
+      const m = nearestOnLine(w, q.x, q.z);
+      assert.ok(m.d > m.hw + q.hw - 0.5, `${w.name} clear of the path away from its break`);
+    }
+  }
+  const lips = plan.items.filter((it) => it.kind === "waferLip");
+  assert.equal(lips.length, 6, "wafer edges on both lips of every break");
+  for (const it of lips) {
+    const mk = (uv) => ({ positions: [], normals: [], colors: [], indices: [], counts: {}, part: it.kind, ...(uv ? { uvs: [], uvAt: null } : {}) });
+    const o = mk(), gl = mk(true), x = mk();
+    it.build(o, gl, x);
+    assert.ok(o.indices.length + gl.indices.length === 0 && x.indices.length > 0, "drawn in the shadow-receiving mesh");
+  }
+  let lipTris = 0; for (const c of cells.values()) lipTris += c.recv.counts.waferLip || 0;
+  assert.ok(lipTris >= 6 * 18, `wafer edge tris ${lipTris}`);
+});
+
+test("T136d debris lane: biscuit logs roll down the lane toward her a few seconds apart, gently; always a safe rhythm (jumpable, short, side niches)", () => {
+  const R = stage.rollers, P = cfg.player, reach = jumpReach();
+  assert.equal(R.length, 3, "3 logs taking turns");
+  const lane = R[0];
+  for (const d of R) {
+    assert.equal(d.look, "biscuit");
+    assert.deepEqual([d.from, d.to], [lane.from, lane.to], "one lane");
+    assert.ok(d.speed >= 1 && d.speed <= 2.5, `gentle ${d.speed} m/s`);
+    assert.ok(d.radius * 1.7 < reach.height - 0.5, "low enough to jump over");
+  }
+  assert.deepEqual(R.map((d) => d.delay), [0, 5, 10], "released 5 s apart");
+  const len = Math.hypot(lane.to.x - lane.from.x, lane.to.z - lane.from.z);
+  assert.ok(Math.abs(lane.rest + ROLL.warn + ROLL.pop + len / lane.speed - 15) < 0.01, "one log's loop is 15 s: the turns stay 5 s apart");
+  // rolling toward her: the log goes from the lane's far end to its near end (against the walking direction along the rail)
+  const t = (p) => closestOnRail(stage.rail.map((q) => [q.x, q.y, q.z]), p).t;
+  assert.ok(t(lane.from) > t(lane.to) + 20, "down the lane toward her");
+  // the rhythm: every 0.5 m along the lane, when a log covers that spot; each pass is short (well under 1 s) and the passes are >= 4 s apart
+  const rolls = R.map((d) => createRoller(d)), dt = 1 / 60, ux = (lane.to.x - lane.from.x) / len, uz = (lane.to.z - lane.from.z) / len;
+  const spots = []; for (let a = 0.5; a < len; a += 0.5) spots.push({ a, on: false, since: 0, passes: [] });
+  for (let k = 0; k < 90 * 60; k++) {
+    rolls.forEach((r, i) => stepRoller(r, R[i], dt, null));
+    const time = k * dt;
+    for (const sp of spots) {
+      const on = rolls.some((r) => r.phase === "roll" && Math.abs(((r.x - lane.from.x) * ux + (r.z - lane.from.z) * uz) - sp.a) < lane.radius + P.radius * 0.7);
+      if (on && !sp.on) sp.since = time;
+      if (!on && sp.on) sp.passes.push([sp.since, time]);
+      sp.on = on;
+    }
+  }
+  for (const sp of spots) {
+    assert.ok(sp.passes.length >= 4, `logs pass ${sp.a} m (${sp.passes.length})`);
+    for (const [a, b] of sp.passes) assert.ok(b - a < 1.0, `a pass blocks a spot ${(b - a).toFixed(2)} s`);
+    for (let i = 1; i < sp.passes.length; i++) assert.ok(sp.passes[i][0] - sp.passes[i - 1][1] >= 4, "never two logs close together");
+  }
+  // the side niches: off the lane's edge, out of every log's reach
+  const niches = stage.pieces.filter((p) => p.niche);
+  assert.equal(niches.length, 2, "2 side niches");
+  for (const n of niches) {
+    const c = n.points[n.points.length - 1], dx = c.x - lane.from.x, dz = c.z - lane.from.z, across = Math.abs(dz * ux - dx * uz);
+    assert.ok(across - 0.6 > lane.length / 2 + P.radius, `a niche ${across.toFixed(2)} m to the side (logs reach ${lane.length / 2} m)`);
+    const along = dx * ux + dz * uz;
+    assert.ok(along > 2 && along < len - 2, "along the lane");
+  }
+  // the rule (main.js: a touching log costs a heart): standing in its way she is touched; walking at it and jumping as it comes she is clear
+  // (as on the forest's rolling lane: a jump on the spot is too short for a log rolling at her); standing in a side niche she is never touched
+  const play = (mode) => {
+    const d = { ...lane, delay: 0 }, r = createRoller(d), world = createWorld({ player: P, pieces: stage.pieces, movers: [] }), ctrl = createController(cfg);
+    const mid = len / 2, niche = niches[0].points[niches[0].points.length - 1], nb = niches[0].points[0];
+    const pos = mode === "niche" ? { x: (niche.x * 2 + nb.x) / 3, y: lane.from.y, z: (niche.z * 2 + nb.z) / 3 } : { x: lane.from.x + ux * mid, y: lane.from.y, z: lane.from.z + uz * mid };
+    let touched = false, jumped = false;
+    for (let k = 0; k < 20 * 60; k++) {
+      stepRoller(r, d, dt, pos);
+      const along = (pos.x - r.x) * ux + (pos.z - r.z) * uz, g = world.groundedAt(pos), coming = r.phase === "roll" && along > 0;
+      const walk = mode === "jump" && coming && along < 5 && !jumped; // she walks at it (against its roll) and jumps when it is 1.9 m away
+      const press = mode === "jump" && g && !jumped && coming && along < 1.9;
+      if (press) jumped = true;
+      const out = step(ctrl, { moveX: walk || (jumped && !g) ? -ux : 0, moveY: walk || (jumped && !g) ? -uz : 0, jumpPressed: press, jumpHeld: true, sprint: false }, dt, g);
+      world.move(pos, out.vx, out.vy, out.vz, dt);
+      if (rollerTouches(r, d, pos, P)) touched = true;
+      if (r.phase === "pop") break;
+    }
+    return { touched, jumped };
+  };
+  assert.equal(play("stand").touched, true, "standing in its way: touched (a heart, the existing rolling-lane rule)");
+  const j = play("jump");
+  assert.ok(j.jumped && !j.touched, "walking at it and jumping it: clear");
+  assert.equal(play("niche").touched, false, "standing in a side niche: never touched");
+});
+
+test("T136d pillar hops: separate rock-candy pillars (tops >= 2.2 m across), gaps <= 1.8 m, rises <= 1.0 m; a miss lands on the catch floor one step down", () => {
+  const st = stations(), out = st[13].out.find((o) => o.pieces.some((p) => p.pillar));
+  const pillars = out.pieces.filter((p) => p.pillar), pit = out.pieces.find((p) => p.catch), land = out.pieces.find((p) => p.landing);
+  assert.equal(pillars.length, 5);
+  const start = out.rail[0], exit = { ...out.exit }, top = (p) => p.y + p.h / 2;
+  const fwd = (yaw) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
+  const f0 = fwd(st[13].yaw0), f1 = fwd(exit.yaw);
+  const hops = [];
+  { const q = pillars[0]; hops.push({ gap: (q.x - start.x) * f0.x + (q.z - start.z) * f0.z - q.r, rise: top(q) - start.y }); }
+  for (let i = 1; i < pillars.length; i++) { const a = pillars[i - 1], b = pillars[i]; hops.push({ gap: Math.hypot(b.x - a.x, b.z - a.z) - a.r - b.r, rise: top(b) - top(a) }); }
+  { const q = pillars[pillars.length - 1]; hops.push({ gap: (exit.x - q.x) * f1.x + (exit.z - q.z) * f1.z - q.r, rise: exit.y - top(q) }); }
+  for (const p of pillars) assert.ok(2 * p.r >= 2.2, `pillar top ${(2 * p.r).toFixed(1)} m across`);
+  for (const h of hops) { assert.ok(h.gap > 0.5 && h.gap <= 1.8 + 1e-6, `gap ${h.gap.toFixed(2)} m`); assert.ok(h.rise > 0 && h.rise <= 1.0, `rise ${h.rise.toFixed(2)} m`); }
+  console.log(`# S1 pillar hops: ${hops.map((h) => `${h.gap.toFixed(2)} / +${h.rise.toFixed(2)}`).join(", ")}`);
+  assert.ok(land && Math.abs(top(land) - exit.y) < 1e-6, "the last hop lands on the next ledge's block");
+  // the catch floor: under every gap, one step under the shelf; pillar 1 is the way back up (<= 1.0 m)
+  const pitY = pit.elev[0];
+  assert.ok(pit.elev.every((y) => Math.abs(y - pitY) < 1e-6) && Math.abs(start.y - pitY - 0.6) < 1e-6, "0.6 m under the shelf");
+  assert.ok(top(pillars[0]) - pitY <= 1.0, "pillar 1 is a step up from the catch floor");
+  for (let i = 1; i < pillars.length; i++) {
+    const a = pillars[i - 1], b = pillars[i], dir = { x: (b.x - a.x), z: (b.z - a.z) }, L = Math.hypot(dir.x, dir.z);
+    const g = { x: a.x + (dir.x / L) * (a.r + (L - a.r - b.r) / 2), z: a.z + (dir.z / L) * (a.r + (L - a.r - b.r) / 2) };
+    const d = dropFrom(g.x, top(a) + 0.3, g.z);
+    assert.ok(!d.fell && d.grounded && Math.abs(d.y - pitY) < 0.01, `a miss between pillars ${i} and ${i + 1} lands on the catch floor (${d.y.toFixed(2)})`);
+  }
+  const back = dropFrom(start.x + f0.x * 0.8, start.y + 0.3, start.z + f0.z * 0.8);
+  assert.ok(!back.fell && Math.abs(back.y - pitY) < 0.01, "a miss at the first hop too");
+});
+
+test("T136d crystal lift: about 3 m up and down slowly between the lower and the upper ledge, looping; the hop on and off <= 1.2 m at the right moment", () => {
+  const lifts = stage.movers.filter((m) => m.elevator);
+  assert.equal(lifts.length, 1);
+  const m = lifts[0], travel = m.to.y - m.from.y;
+  assert.equal(m.look, "crystalLift");
+  assert.ok(Math.abs(m.to.x - m.from.x) < 1e-9 && Math.abs(m.to.z - m.from.z) < 1e-9 && travel >= 3 && travel <= 4, `straight up ${travel.toFixed(2)} m`);
+  const v = travel / (m.period / 2 - m.pause);
+  assert.ok(v <= 1.1, `slow: ${v.toFixed(2)} m/s`);
+  assert.ok(m.pause >= 1.2, "waits at both stops");
+  // loops forever: the same place a period later, at the bottom and at the top once in every period
+  for (let c = 0; c < 5; c++) {
+    let lo = false, hi = false;
+    for (let t = c * m.period; t < (c + 1) * m.period; t += 0.05) { const k = platformProgress(m, t); lo ||= k === 0; hi ||= k === 1; assert.ok(Math.abs(platformAt(m, t).y - platformAt(m, t + m.period).y) < 1e-9); }
+    assert.ok(lo && hi, `cycle ${c}: down and up`);
+  }
+  const world = createWorld({ player: cfg.player, pieces: solidPieces(), movers: [] });
+  const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), at = (al) => ({ x: m.from.x + fx * al, z: m.from.z + fz * al });
+  const low = m.from.y - m.h;
+  const g0 = at(-m.d / 2 - 0.3);
+  assert.ok(Math.abs(world.groundHeight(g0.x, g0.z, low + 1) - low) < 1e-6, "the lower ledge right before it");
+  const onHop = Math.hypot(0, m.from.y - low); // at the bottom it rests on the lower floor: a step up, no gap
+  let upper = null; // the upper ledge's start (first ground at the top height past the lift)
+  for (let al = m.d / 2; al < m.d / 2 + 3; al += 0.01) { const p = at(al); if (Math.abs(world.groundHeight(p.x, p.z, m.to.y + 0.5) - m.to.y) < 1e-6) { upper = al; break; } }
+  assert.ok(upper !== null, "the upper ledge past it");
+  const offHop = upper - m.d / 2; // at the top: level, across the gap
+  assert.ok(onHop <= 1.2 && m.from.y - low <= 1.0 && offHop <= 1.2, `hop on ${onHop.toFixed(2)} m (a step up), hop off ${offHop.toFixed(2)} m`);
+  const gp = at(m.d / 2 + offHop / 2);
+  assert.ok(Math.abs(world.groundHeight(gp.x, gp.z, m.to.y + 1) - low) < 1e-6, "a missed hop off lands on the lower floor (not out of the level)");
+  // she rides it up in the real collision world: on at the bottom, carried to the top, still standing on it
+  const W2 = createWorld({ player: cfg.player, pieces: solidPieces(), movers: [m] }), ctrl = createController(cfg);
+  let t = -m.phase; const pos = { x: m.from.x, y: m.from.y, z: m.from.z };
+  for (let k = 0; k < Math.round((m.period / 2) * 60); k++, t += 1 / 60) {
+    W2.update(t, pos);
+    const out = step(ctrl, { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: false, sprint: false }, 1 / 60, W2.groundedAt(pos));
+    W2.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+  }
+  assert.ok(Math.abs(pos.y - m.to.y) < 0.02 && W2.onMover(pos), `carried to the top (${pos.y.toFixed(2)} of ${m.to.y})`);
+});
+
+test("T136d look: the crystal lift slab stays inside its footprint (top flat at 0), one shared glowing lift material with the light plugin; biscuit logs", async () => {
+  await loadMikoyEnv();
+  const { crystalLiftData, candyLogData, flipWinding } = await import("../src/actors/hazards.js");
+  const m = stage.movers.find((q) => q.elevator), g = crystalLiftData(m.w, m.d, m.h);
+  let maxY = -Infinity;
+  for (let i = 0; i < g.positions.length; i += 3) {
+    assert.ok(Math.abs(g.positions[i]) <= m.w / 2 + 1e-9 && Math.abs(g.positions[i + 2]) <= m.d / 2 + 1e-9, "inside the collision footprint");
+    maxY = Math.max(maxY, g.positions[i + 1]);
+  }
+  assert.ok(maxY <= 0.005, "nothing stands above the walking surface (the inlay sits 4 mm on it)");
+  // drawn from outside: every face stored like kit.js / trail.js faces ((b - a) x (c - a) into the solid; Babylon draws that side from outside),
+  // the normals outward. The slab is convex round (0, -h / 2, 0); the biscuit log round its axis (sides) or along it (caps).
+  const facing = (geo, out) => {
+    let into = 0, nOut = 0;
+    for (let t = 0; t < geo.indices.length; t += 3) {
+      const P = [0, 1, 2].map((e) => [0, 1, 2].map((c) => geo.positions[geo.indices[t + e] * 3 + c]));
+      const u = [0, 1, 2].map((i) => P[1][i] - P[0][i]), w = [0, 1, 2].map((i) => P[2][i] - P[0][i]);
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], o = out([0, 1, 2].map((c) => (P[0][c] + P[1][c] + P[2][c]) / 3));
+      if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) into++;
+      const vn = [0, 1, 2].map((c) => geo.normals[geo.indices[t] * 3 + c]);
+      if (vn[0] * o[0] + vn[1] * o[1] + vn[2] * o[2] > 0) nOut++;
+    }
+    return { into, nOut, n: geo.indices.length / 3 };
+  };
+  const lf = facing(g, (c) => [c[0], c[1] + m.h / 2, c[2]]);
+  assert.ok(lf.into === lf.n && lf.nOut === lf.n, `the lift slab is drawn from outside (${lf.into} / ${lf.nOut} of ${lf.n})`);
+  const R = stage.rollers[0], log = flipWinding(candyLogData(R.radius, R.length, "#D9A45B", "#F3D9A8"));
+  const bf = facing(log, (c) => (Math.abs(c[2]) > R.length / 2 - 1e-6 ? [0, 0, c[2]] : [c[0], c[1], 0]));
+  assert.ok(bf.into === bf.n && bf.nOut === bf.n, `the biscuit log is drawn from outside, closed with both caps (${bf.into} / ${bf.nOut} of ${bf.n})`);
+  const src = readFileSync(new URL("../src/actors/hazards.js", import.meta.url), "utf8");
+  assert.ok(/liftMat = new StandardMaterial\("crystal-lift-mat", scene\)/.test(src) && /seeThrough\(liftMat\)/.test(src), "one material, the light plugin at creation");
+  assert.ok(!/\.clone\(/.test(src), "no clone");
+  assert.ok(/def\.look === "biscuit"/.test(src) && /flipWinding\(candyLogData\(def\.radius, def\.length, BISCUIT\.band, BISCUIT\.cream\)\)/.test(src), "the biscuit log look: a closed roll (candyLogData)");
+  const kinds = new Set(plan.items.map((it) => it.kind));
+  for (const k of ["waferLip", "pillar", "liftShaft"]) assert.ok(kinds.has(k), `has ${k}`);
+  let pillarTris = 0; for (const c of cells.values()) pillarTris += c.recv.counts.pillar || 0;
+  assert.ok(pillarTris > 0, "the pillar tops' sugar rims receive her shadow");
 });

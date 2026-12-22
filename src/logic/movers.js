@@ -21,6 +21,7 @@
 //   { from: { x, y, z }, to: { x, y, z }, length, radius, speed, rest }
 //   from = where each log appears (y = floor top), to = where it pops; length = log length across the lane.
 //   A log shakes for ROLL.warn s at `from`, rolls to `to` at `speed`, pops, then the lane rests `rest` s.
+//   T136d (optional): delay (s, default 0) = extra wait before the first release (several logs taking turns on one lane, rollingLane count).
 
 export const MOVER = { pause: 0.8, minPeriod: 4, maxPeriod: 6, maxSpeed: 1.5 };
 export const ROLL = { warn: 1.5, pop: 0.35, maxSpeed: 3, minSpeed: 1, hold: 3, rest: 2 };
@@ -94,7 +95,7 @@ export function overLift(def, p, t) {
 // phase: "rest" (nothing shown) -> "warn" (shaking at `from`) -> "roll" -> "pop" -> "rest" ...
 export function createRoller(def) {
   return {
-    roller: true, phase: "rest", t: def.rest ?? ROLL.rest, s: 0, popped: "end",
+    roller: true, phase: "rest", t: (def.rest ?? ROLL.rest) - (def.delay || 0), s: 0, popped: "end",
     x: def.from.x, y: def.from.y, z: def.from.z, alive: false, radius: 0.7,
   };
 }

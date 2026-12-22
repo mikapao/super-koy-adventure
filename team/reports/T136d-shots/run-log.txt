@@ -1,0 +1,31 @@
+OK   spoke 1 loads
+shot 01-canal-break-stream
+shot 01b-canal-breaks-streams-into-the-channel
+OK   two biscuit logs on the lane, one 5-11 m from her
+shot 02-debris-lane-logs-rolling
+shot 02b-debris-lane-niches-from-above
+shot 03-pillar-hops
+shot 03b-pillar-hops-side-catch-floor
+OK   the lift comes down
+shot 04-crystal-lift-low
+OK   low again
+shot 04b-crystal-lift-low-side
+OK   down for the ride
+OK   the lift carries her up to the upper ledge: her y 9.99 (top 10)
+shot 05-crystal-lift-high-riding
+shot 05b-crystal-lift-high-side
+play segment candy-s1 frames 60..1000000000000: 0 shader links 
+OK   0 shader links during play after the first play frame (31 links in all)
+stats: {"meshes":243,"active":52,"materials":39}
+shot 06-overview-top
+shot 06b-beats-B-C-top
+logs: 
+exceptions: 0
+done fails=0
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [20:30:12]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=768ms start: loading
+log: [Super Koy] shaders warmed: 457 checks in 4699 ms
+log: [Super Koy] t=6361ms start: ready
+log: [Super Koy] t=7093ms start: fade in done
