@@ -305,3 +305,4 @@
 | 2026-12-22 | T136d done + committed | - | - |
 | 2026-12-22 | T137 Coder (Opus) start | 15% | 85% |
 | 2026-12-22 | T137 done + committed | - | - |
+| 2026-12-22 | T137b Coder (Sonnet) start | - | - |
