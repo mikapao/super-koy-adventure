@@ -11,7 +11,7 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
-import { seeThrough, warmSample } from "../pieces.js";
+import { seeThrough, warmSample, shadowReceiver } from "../pieces.js";
 import { hubSkyGeometry, SKY } from "./hubSky.js";
 import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js";
 
@@ -47,6 +47,11 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   const mat = new StandardMaterial("matSpokeOpaque", scene); // like matDessertOpaque: white diffuse, vertex colours, emissive 0.4
   mat.diffuseColor = Color3.White(); mat.emissiveColor = new Color3(0.4, 0.4, 0.4); mat.specularColor = Color3.Black();
   seeThrough(mat);
+  // T136c: the sugar glaze of the island and the stones: the opaque look with a broad, soft sheen (low specular power, no hard white dot)
+  const sugarMat = new StandardMaterial("matSpokeSugar", scene);
+  sugarMat.diffuseColor = Color3.White(); sugarMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
+  sugarMat.specularColor = new Color3(0.26, 0.22, 0.24); sugarMat.specularPower = 9;
+  seeThrough(sugarMat);
   const img = L.flow(); // the look's own calm flow texture (riverbank.js flowImage)
   const glazeTex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   glazeTex.name = "spokeGlazeTex";
@@ -59,6 +64,8 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   seeThrough(glazeMat);
 
   const warm = [meshOf(scene, "spoke-warm-opaque", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-glaze", tinyBuf(true), glazeMat, { uvs: true, frozen: false }), meshOf(scene, "spoke-warm-sky", tinyBuf(false), skyMat, { frozen: false })];
+  warm.push(meshOf(scene, "spoke-warm-recv", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-sugar", tinyBuf(false), sugarMat, { frozen: false })); // T136c: the shadow-receiving variants
+  shadowReceiver(warm[3]); shadowReceiver(warm[4]);
   warm[2].applyFog = false;
   for (const m of warm) { m.setEnabled(false); warmSample(m); } // warmShaders compiles them, then disposes them
 
@@ -79,6 +86,12 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     const g = L.cell(plan, key), meshes = [];
     if (g.opaque.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-opaque`, g.opaque, mat));
     if (g.glaze.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-glaze`, g.glaze, glazeMat, { uvs: true }));
+    for (const [part, gg, mm] of [["recv", g.recv, mat], ["sugar", g.sugar, sugarMat]]) { // T136c: they receive Mikoy's shadow (the blob fades out there, main.js updateShadow)
+      if (!gg || !gg.indices.length) continue;
+      const m = meshOf(scene, `spoke-decor-${key}-${part}`, gg, mm);
+      shadowReceiver(m);
+      meshes.push(m);
+    }
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
@@ -113,7 +126,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       built.clear();
       skyMeshes.forEach((m) => m.dispose());
       for (const m of warm) if (!m.isDisposed()) m.dispose();
-      skyMat.dispose(); mat.dispose(); glazeMat.dispose(); glazeTex.dispose();
+      skyMat.dispose(); mat.dispose(); sugarMat.dispose(); glazeMat.dispose(); glazeTex.dispose();
     },
   };
 }

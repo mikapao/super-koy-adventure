@@ -122,8 +122,8 @@ function raftMesh(scene, name, w, d, h, material) {
 // T136b: a drifting candy log (def.look "candyLog"): a round log along the platform's local z (def.d long, def.radius), bright pink / cream
 // stripes in vertex colours so it reads from far upstream, cream end caps. One mesh per log, all logs share one material.
 const CANDY_SIDES = 12, CANDY_BANDS = 8;
-function candyLogData(R, L, stripeHex) {
-  const a = Color3.FromHexString(stripeHex), b = Color3.FromHexString("#FFF6E8"), cap = Color3.FromHexString("#F8E3C4");
+export function candyLogData(R, L, stripeHex) {
+  const a = Color3.FromHexString(stripeHex), b = Color3.FromHexString("#FFF6E8");
   const positions = [], colors = [], indices = [];
   const ring = (z, c) => { // CANDY_SIDES + 1 vertices (the seam repeated), around local z
     const start = positions.length / 3;
@@ -133,12 +133,22 @@ function candyLogData(R, L, stripeHex) {
   for (let j = 0; j < CANDY_BANDS; j++) { // each band its own two rings: hard stripe edges
     const z0 = -L / 2 + (j * L) / CANDY_BANDS, z1 = -L / 2 + ((j + 1) * L) / CANDY_BANDS, c = j % 2 ? b : a;
     const r0 = ring(z0, c), r1 = ring(z1, c);
-    for (let k = 0; k < CANDY_SIDES; k++) indices.push(r0 + k, r1 + k, r0 + k + 1, r0 + k + 1, r1 + k, r1 + k + 1);
+    // T136c: wound so the face normal (b - a) x (c - a) points OUT of the log (the first version was inside out: the owner saw open curled sheets)
+    for (let k = 0; k < CANDY_SIDES; k++) indices.push(r0 + k, r0 + k + 1, r1 + k, r0 + k + 1, r1 + k + 1, r1 + k);
   }
-  for (const sgn of [-1, 1]) { // the end caps
-    const r0 = ring((sgn * L) / 2, cap), c0 = positions.length / 3;
-    positions.push(0, 0, (sgn * L) / 2); colors.push(cap.r, cap.g, cap.b, 1);
-    for (let k = 0; k < CANDY_SIDES; k++) { if (sgn > 0) indices.push(c0, r0 + k, r0 + k + 1); else indices.push(c0, r0 + k + 1, r0 + k); }
+  // T136c: both end caps are solid candy swirls: a centre fan of alternating wedges, then an outer ring of wedges (offset by one colour, the inner ring
+  // twisted a little) that meets the side ring vertex for vertex, so the log is a closed solid
+  const step = (Math.PI * 2) / CANDY_SIDES;
+  for (const sgn of [-1, 1]) {
+    const z = (sgn * L) / 2, innerR = R * 0.5, twist = step * 0.45;
+    const vert = (r, t, c) => { positions.push(Math.cos(t) * r, Math.sin(t) * r, z); colors.push(c.r, c.g, c.b, 1); return positions.length / 3 - 1; };
+    const face = (i0, i1, i2) => { if (sgn > 0) indices.push(i0, i1, i2); else indices.push(i0, i2, i1); }; // counter-clockwise seen from +z for the +z cap
+    for (let k = 0; k < CANDY_SIDES; k++) {
+      const c = k % 2 ? b : a, o = (k + 1) % 2 ? b : a, t0 = k * step, t1 = (k + 1) * step;
+      face(vert(0, 0, c), vert(innerR, t0 + twist, c), vert(innerR, t1 + twist, c)); // the centre wedge
+      const i0 = vert(innerR, t0 + twist, o), i1 = vert(innerR, t1 + twist, o), o0 = vert(R, t0, o), o1 = vert(R, t1, o); // the outer wedge (a twisted quad)
+      face(i0, o0, o1); face(i0, o1, i1);
+    }
   }
   const normals = [];
   VertexData.ComputeNormals(positions, indices, normals);

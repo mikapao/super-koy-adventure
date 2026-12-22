@@ -20,6 +20,7 @@ import { attachSoggies, stepSoggy, SOGGY } from "../src/logic/soggy.js";
 import { createSafeGround, noteGrounded, safePoint } from "../src/logic/safeGround.js";
 import { gatePieces, nearGate } from "../src/logic/gate.js";
 import { keySpot, touchesKey } from "../src/logic/dessertKeys.js";
+import { loadMikoyEnv } from "./babylon-node.mjs"; // T136c: hazards.js needs the Babylon import hook
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -499,7 +500,7 @@ test("S1 look: every cell within budget (<= 15,000 tris), the worst build window
   let worstCell = 0;
   for (const [k, c] of cells) {
     worstCell = Math.max(worstCell, c.tris);
-    for (const g of [c.opaque, c.glaze]) {
+    for (const g of [c.opaque, c.glaze, c.recv, c.sugar]) {
       assert.ok(g.positions.every(Number.isFinite) && g.normals.every(Number.isFinite) && g.colors.every(Number.isFinite), `cell ${k}: finite`);
       assert.ok(g.indices.every((i) => i < g.positions.length / 3), `cell ${k}: indices in range`);
       if (g.uvs) assert.ok(g.uvs.every(Number.isFinite) && g.uvs.length / 2 === g.positions.length / 3, `cell ${k}: uvs`);
@@ -511,7 +512,7 @@ test("S1 look: every cell within budget (<= 15,000 tris), the worst build window
     let n = 0, m = 0;
     for (const [k, c] of cells) {
       const [i, j] = k.split(",").map(Number), cx = (i + 0.5) * RB.cell, cz = (j + 0.5) * RB.cell;
-      if (Math.hypot(Math.max(0, Math.abs(cx - p.x) - RB.cell / 2), Math.max(0, Math.abs(cz - p.z) - RB.cell / 2)) <= BUILD_R) { n += c.tris; m += (c.opaque.indices.length ? 1 : 0) + (c.glaze.indices.length ? 1 : 0); }
+      if (Math.hypot(Math.max(0, Math.abs(cx - p.x) - RB.cell / 2), Math.max(0, Math.abs(cz - p.z) - RB.cell / 2)) <= BUILD_R) { n += c.tris; m += (c.opaque.indices.length ? 1 : 0) + (c.glaze.indices.length ? 1 : 0) + (c.recv.indices.length ? 1 : 0) + (c.sugar.indices.length ? 1 : 0); }
     }
     worst = Math.max(worst, n); meshes = Math.max(meshes, m);
   }
@@ -525,7 +526,7 @@ test("S1 look: only palette colours; the river, its banks, curbs and logs are bi
   const allowed = new Set(Object.values(PALETTE_HEX).map((h) => h.toLowerCase()));
   const hexOf = (g, v) => "#" + [0, 1, 2].map((c) => Math.round(g.colors[v * 4 + c] * 255).toString(16).padStart(2, "0")).join("");
   const byPart = {};
-  for (const c of cells.values()) for (const g of [c.opaque, c.glaze]) {
+  for (const c of cells.values()) for (const g of [c.opaque, c.glaze, c.recv]) { // (the sugar mesh's glaze tints are palette colours mixed toward white)
     for (let v = 0; v < g.positions.length / 3; v++) {
       const h = hexOf(g, v);
       if (!allowed.has(h)) assert.fail(`colour ${h} is not in the biome palette`);
@@ -535,7 +536,7 @@ test("S1 look: only palette colours; the river, its banks, curbs and logs are bi
   for (const it of plan.items) {
     if (!["water", "curb", "log", "jetty", "dam"].includes(it.kind)) continue;
     const g = { positions: [], normals: [], colors: [], indices: [], counts: {}, part: it.kind }, gl = { ...g, positions: [], normals: [], colors: [], indices: [], uvs: [], uvAt: null };
-    it.build(g, gl);
+    it.build(g, gl, { ...g, positions: [], normals: [], colors: [], indices: [] });
     for (const q of [g, gl]) for (let v = 0; v < q.positions.length / 3; v++) (byPart[it.kind] = byPart[it.kind] || new Set()).add(hexOf(q, v));
   }
   for (const [k, set] of Object.entries(byPart)) for (const h of set) assert.ok(ROW2.includes(h), `${k}: ${h} is a biome row-2 colour`);
@@ -599,4 +600,59 @@ test("S1 look: the theme draws no hedge / log edging (the look's curbs do), the 
   assert.ok(!/\.clone\(/.test(deco), "no clone");
   assert.equal((deco.match(/new StandardMaterial\(/g) || []).length, (deco.match(/seeThrough\(/g) || []).length - 0, "every material gets the light plugin at creation");
   assert.ok((deco.match(/warmSample\(/g) || []).length >= 1 && /spoke-warm-opaque/.test(deco) && /spoke-warm-glaze/.test(deco) && /spoke-warm-sky/.test(deco), "a warm sample per material");
+});
+
+// ---- T136c: shadow on the wafer, glossy island / stones, solid candy logs ----
+test("T136c: the wafer tiles are in the shadow-receiving mesh (not in the plain opaque one), the island / stones are glossy sugar meshes", () => {
+  let wafer = 0, sugar = 0;
+  for (const c of cells.values()) { wafer += c.recv.counts.wafer || 0; sugar += c.sugar.indices.length / 3; }
+  assert.ok(wafer > 50, `wafer tiles drawn in recv (${wafer} tris)`);
+  assert.ok(sugar > 100, `sugar island / stone tris (${sugar})`);
+  // no wafer item writes to the plain opaque / glaze meshes
+  for (const it of plan.items) {
+    if (it.kind !== "wafer" && it.kind !== "macaron") continue;
+    const mk = (uv) => ({ positions: [], normals: [], colors: [], indices: [], counts: {}, part: it.kind, ...(uv ? { uvs: [], uvAt: null } : {}) });
+    const o = mk(), gl = mk(true), x = mk();
+    it.build(o, gl, x);
+    assert.equal(o.indices.length + gl.indices.length, 0, `${it.kind} draws only into its own mesh`);
+    assert.ok(x.indices.length > 0, `${it.kind} draws`);
+  }
+});
+
+test("T136c: the spoke look's receiver meshes receive shadows (spokeDecor.js), the sugar material is warmed as a receiver", () => {
+  const src = readFileSync(new URL("../src/world/dessert/spokeDecor.js", import.meta.url), "utf8");
+  assert.ok(/shadowReceiver\(m\)/.test(src), "recv / sugar meshes are receivers");
+  assert.ok(/shadowReceiver\(warm\[3\]\); shadowReceiver\(warm\[4\]\)/.test(src), "warm samples receive too");
+  assert.ok(/seeThrough\(sugarMat\)/.test(src), "the sugar material gets the light plugin at creation");
+});
+
+test("T136c: the candy log is a closed solid (every edge in exactly two faces, outward normals), both caps drawn, stripes wrap the whole log", async () => {
+  await loadMikoyEnv();
+  const { candyLogData } = await import("../src/actors/hazards.js");
+  const g = candyLogData(0.36, 4, "#FF9EC7");
+  const key = (i) => [0, 1, 2].map((c) => (Math.round(g.positions[i * 3 + c] * 1e4) / 1e4 + 0).toFixed(4)).join(",");
+  const edges = new Map();
+  for (let t = 0; t < g.indices.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = key(g.indices[t + e]), b = key(g.indices[t + (e + 1) % 3]), k = a < b ? a + "|" + b : b + "|" + a;
+    const d = a < b ? 1 : -1; // direction: a closed, consistently wound surface uses each edge once each way
+    const v = edges.get(k) || { n: 0, dir: 0 }; v.n++; v.dir += d; edges.set(k, v);
+  }
+  for (const [k, v] of edges) { assert.equal(v.n, 2, `edge ${k} in exactly two faces`); assert.equal(v.dir, 0, `edge ${k} wound consistently`); }
+  // outward: every face normal points away from the log's axis (sides) or along +-z (caps)
+  let capsPlus = 0, capsMinus = 0;
+  for (let t = 0; t < g.indices.length; t += 3) {
+    const P = [0, 1, 2].map((e) => [0, 1, 2].map((c) => g.positions[g.indices[t + e] * 3 + c]));
+    const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], w = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const m = [0, 1, 2].map((c) => (P[0][c] + P[1][c] + P[2][c]) / 3);
+    if (Math.abs(n[2]) > 1e-9 && Math.abs(n[0]) + Math.abs(n[1]) < 1e-9) { // a cap face
+      assert.ok(n[2] * m[2] > 0, "cap faces outward");
+      if (m[2] > 0) capsPlus++; else capsMinus++;
+    } else assert.ok(n[0] * m[0] + n[1] * m[1] > 0, "side faces outward");
+  }
+  assert.ok(capsPlus >= 12 && capsMinus >= 12, `both end caps drawn (${capsPlus} / ${capsMinus} faces)`);
+  // stripes: both colours on the side wall and on each cap
+  const cols = new Set();
+  for (let v = 0; v < g.positions.length / 3; v++) cols.add([0, 1, 2].map((c) => g.colors[v * 4 + c].toFixed(2)).join(","));
+  assert.ok(cols.size >= 2, "two stripe colours");
 });

@@ -374,7 +374,7 @@ function planItems(plan) {
     if (rb.def === ribbons[0].piece) {
       for (let s = 0; s < 30 * plan.scale - 2; s += 2) {
         const a = ribbonPointAt(rb, s), b = ribbonPointAt(rb, s + 2), y = a.y + 0.008;
-        add(a.x, a.z, "wafer", (g) => {
+        add(a.x, a.z, "wafer", (gO, gG, g) => { // T136c: the tiles go in the shadow-receiving mesh (a plain layer 8 mm over the path hid Mikoy's shadow)
           for (let k = 0; k < 3; k++) {
             const f0 = -rb.hw + 0.4 + (k * (2 * rb.hw - 0.8)) / 3, f1 = f0 + (2 * rb.hw - 0.8) / 3 - 0.08;
             const P = (p, f) => [p.x - p.tz * f, y, p.z + p.tx * f];
@@ -404,13 +404,26 @@ function planItems(plan) {
   }
 
   // -- macaron shells round the stepping stones --
+  // T136c: the island and the stones wear a soft sugar glaze (the `sugar` mesh: broad low sheen, receives Mikoy's shadow): a lighter glaze band on
+  // the top, a pale lip and short glaze drips round the rim. Flat facets, no texture.
+  const glazeOf = (c, k) => [c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k]; // a palette colour tinted toward white (the glaze)
   discs.forEach((p, i) => {
     const top = p.y + p.h / 2 + 0.03, r = (p.r * 1.12 + 0.16) / 0.97, shells = [["straw", "meadow"], ["mint", "pista"], ["lav", "lavB"]][i % 3];
-    add(p.x, p.z, "macaron", (g) => {
+    add(p.x, p.z, "macaron", (gO, gG, g) => {
       frustum(g, p.x, p.z, r * 0.97, r * 0.9, top - 0.3, top + 0.02, 12, col(shells[0]), { top: col(shells[1]) }); // wraps the stone (its rim reaches ~1.1 r + 0.1)
       frustum(g, p.x, p.z, r * 0.84, r * 0.84, top - 0.48, top - 0.3, 12, col("van"));
       frustum(g, p.x, p.z, r * 0.86, r * 0.97, top - 0.82, top - 0.48, 12, col(shells[0]));
       frustum(g, p.x, p.z, r * 0.97, r * 0.97, RB.bedY, top - 0.82, 8, col(shells[0]));
+      const lip = glazeOf(col(shells[1]), 0.6), bandA = glazeOf(col(shells[1]), 0.16), bandB = glazeOf(col(shells[1]), 0.3), n = 12;
+      frustum(g, p.x, p.z, r * 0.938, r * 0.912, top - 0.1, top + 0.02, n, lip); // the pale glaze lip round the top edge
+      for (let k = 0; k < n; k++) { // a wet-glaze band: a slightly lighter ring on the top, broken into facets
+        const a0 = (k * 2 * Math.PI) / n, a1 = ((k + 1) * 2 * Math.PI) / n, q = (rr, a) => [p.x + Math.sin(a) * rr, top + 0.028, p.z + Math.cos(a) * rr];
+        quad(g, q(r * 0.46, a0), q(r * 0.46, a1), q(r * 0.74, a1), q(r * 0.74, a0), k % 2 ? bandA : bandB, UP);
+      }
+      for (let k = 0; k < n; k += 2) { // short glaze drips down the side
+        const a0 = (k * 2 * Math.PI) / n, a1 = ((k + 1) * 2 * Math.PI) / n, rr = r * 0.925, A = [p.x + Math.sin(a0) * rr, 0, p.z + Math.cos(a0) * rr], B = [p.x + Math.sin(a1) * rr, 0, p.z + Math.cos(a1) * rr];
+        drips(g, [A[0], A[2]], [B[0], B[2]], top - 0.02, 2, 0.16, lip, [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]);
+      }
     });
   });
 
@@ -699,8 +712,8 @@ function otherWaterCovers(plan, w, x, z) { return plan.waters.some((o) => o !== 
 export function buildRiverbankCell(plan, key) {
   const cell = plan.cells.get(key);
   const counts = {};
-  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true });
-  if (!cell) return { opaque, glaze, tris: 0 };
+  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts); // T136c: recv = opaque tiles that receive Mikoy's shadow; sugar = the glossy island / stones
+  if (!cell) return { opaque, glaze, recv, sugar, tris: 0 };
   const [ci, cj] = key.split(",").map(Number), x0 = ci * RB.cell, z0 = cj * RB.cell;
   // the ground (heights shared along cell borders: the same function on the same grid). A cell far from the path and the water gets
   // 2x coarser facets (its corners and centre are > 24 m from both).
@@ -737,7 +750,7 @@ export function buildRiverbankCell(plan, key) {
     }
   }
   opaque.part = "items";
-  for (const it of cell.items) { opaque.part = it.kind; glaze.part = it.kind; it.build(opaque, glaze); }
-  const tris = (opaque.indices.length + glaze.indices.length) / 3;
-  return { opaque, glaze, tris, counts };
+  for (const it of cell.items) { opaque.part = it.kind; glaze.part = it.kind; recv.part = it.kind; sugar.part = it.kind; it.build(opaque, glaze, it.kind === "wafer" ? recv : it.kind === "macaron" ? sugar : null); }
+  const tris = (opaque.indices.length + glaze.indices.length + recv.indices.length + sugar.indices.length) / 3;
+  return { opaque, glaze, recv, sugar, tris, counts };
 }
