@@ -192,7 +192,7 @@ const LIFT_GLOW = { base: 0.5, amp: 0.16, rate: 2.2 };
 // T136d: the same geometry wound the other way round (every triangle's last two corners swapped) with its normals recomputed. The biscuit logs
 // use candyLogData through it: candyLogData stores (b - a) x (c - a) pointing OUT of the log, but Babylon draws the faces whose (b - a) x (c - a)
 // points away from the viewer (kit.js tri and trail.js face store them that way), so as it is the log shows its inside (the far cap's swirl
-// seen through the open near end). The T136b / T136c candy logs keep candyLogData as it is (reported to the Commander).
+// seen through the open near end). The T136b / T136c drifting candy logs are drawn through flipWinding too (Commander fix after T136d).
 export function flipWinding(g) {
   const indices = g.indices.slice();
   for (let k = 0; k < indices.length; k += 3) { const t = indices[k + 1]; indices[k + 1] = indices[k + 2]; indices[k + 2] = t; }
@@ -239,7 +239,7 @@ export function createMovingPlatforms(scene, defs, theme) {
       const spin = new TransformNode(`mover-${i}-spin`, scene);
       spin.parent = root;
       spin.position.y = -(def.logDrop || 0);
-      const g = candyLogData(def.radius || 0.36, def.d, def.color || "#FF9EC7");
+      const g = flipWinding(candyLogData(def.radius || 0.36, def.d, def.color || "#FF9EC7")); // (drawn from outside: Babylon front faces, see flipWinding)
       const log = new Mesh(`mover-${i}-log`, scene);
       const vd = new VertexData();
       vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
