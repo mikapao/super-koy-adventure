@@ -1,0 +1,70 @@
+OK   the hub loads at gate S2
+hub: into gate S2: done at (26.32, 0.00, -5.12)
+OK   hub gate S2: the interact button shows
+OK   gate S2 -> candy-s2 loaded
+shot 01-start
+shot 02-bounce-drum-mid-air
+OK   drum 1 throws her up: peak 2.75 over the drum top 0.40 (bounce 2.4 m)
+shot 03a-drum-court-follow
+shot 03-drum-chain
+shot 03b-drum-3-bounce-side
+shot 04-pond-bobbing-islands
+shot 05-pond-drifting-islands-follow
+shot 05b-pond-drifting-islands-side
+shot 06-jelly-lantern
+shot 06b-lantern-island-3
+shot 07-spire-meadow-gumdrops
+shot 07b-pillar-1-bounce-pad
+shot 08-spire-climb-pad-turntable
+OK   the bounce pad throws her up: peak 8.47 (pad top 4.85)
+OK   a turntable pad comes round to pillar 2
+shot 09-turntable-ride
+OK   the turntable carries her round (on the pad while it moves 2.27 m): (59.88, 8.40, 313.31) -> (59.70, 8.40, 315.57)
+shot 09b-turntable-ride-side
+shot 10-key-end-gate
+to the key: done at (36.64, 14.00, 307.64)
+OK   key 2 picked up
+to the end gate: done at (35.28, 15.11, 304.73)
+OK   the end gate button shows
+OK   spoke 2 end gate -> the hub
+OK   back in the hub at gate S2's spawn: (25.03, 0.00, -4.87) vs (25.03, 0.00, -4.87)
+OK   banner "Key 2 found!"
+OK   key 2 saved [false,true,false,false,false]
+shot 11-hub-banner-key2-found
+play segment candy frames 44..73: 0 shader links 
+play segment candy-s2 frames 95..686: 0 shader links 
+play segment candy frames 692..now: 0 shader links 
+OK   0 shader links during play after the first play frame over 3 loads (29 links in all)
+OK   spoke 2 reloads
+stats: {"meshes":244,"active":77,"materials":27}
+shot 12-overview-top-beats-B-C
+logs: 
+exceptions: 0
+done fails=0
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [21:36:00]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=800ms start: loading
+log: [Super Koy] shaders warmed: 396 checks in 2744 ms
+log: [Super Koy] t=4262ms start: ready
+log: [Super Koy] t=4993ms start: fade in done
+log: [hub] gate S2 -> candy-s2
+log: [Super Koy] t=7945ms start: fade out
+log: [Super Koy] t=8676ms start: loading
+log: [Super Koy] shaders warmed: 574 checks in 2603 ms
+log: [Super Koy] t=12562ms start: ready
+log: [Super Koy] t=13292ms start: fade in done
+log: [spoke] key 2 picked up
+log: [spoke] candy-s2 -> candy @ gate2 (Key 2 found!)
+log: [Super Koy] t=102133ms start: fade out
+log: [Super Koy] t=102863ms start: loading
+log: [Super Koy] shaders warmed: 396 checks in 7 ms
+log: [Super Koy] t=103986ms start: ready
+log: [Super Koy] t=104716ms start: fade in done
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [21:37:49]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=1087ms start: loading
+log: [Super Koy] shaders warmed: 574 checks in 3724 ms
+log: [Super Koy] t=5822ms start: ready
+log: [Super Koy] t=6553ms start: fade in done

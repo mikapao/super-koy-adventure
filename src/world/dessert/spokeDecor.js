@@ -1,6 +1,7 @@
 // T136: Babylon side of a Dessert Town spoke's look (the plan and geometry are pure: riverbank.js for Spoke 1). Same streaming idea as the
 // Snow Mountain decor (decorSnow.js): built per RB.cell m cell near Mikoy, dropped when far; two meshes a cell (opaque, glaze). Plus the hub's
 // sky dome (hubSky.js; the page background is never seen) that follows the camera, and the glaze flow loop.
+// T137: Spoke 2 Marshmallow Meadow (meadow.js) adds a fourth material for the jelly lanterns (matSpokeGlow, made only for a look with `glow`).
 // Render rules (T48 / T49): the three materials are made ONCE here (never cloned), each with the light plugin at creation (seeThrough), and
 // one hidden sample mesh per material is registered with warmSample() so warmShaders compiles them before play (also right after a hub <->
 // spoke swap: the stage is built, then warmed, then played). No collision, not pickable, no shadows.
@@ -14,8 +15,15 @@ import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
 import { seeThrough, warmSample, shadowReceiver } from "../pieces.js";
 import { hubSkyGeometry, SKY } from "./hubSky.js";
 import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js";
+import { meadowPlan, buildMeadowCell, MB } from "./meadow.js"; // T137: Spoke 2 Marshmallow Meadow
 
-export const SPOKE_LOOKS = { riverbank: { plan: riverbankPlan, cell: buildRiverbankCell, size: RB.cell, flow: flowImage, rate: RB.flow.rate } };
+// T137: a look may also have `glow` (its cells return a `glow` geometry: drawn with matSpokeGlow, lit by itself: the jelly lanterns) and `track`
+// (its receiving meshes are blob-shadow surfaces too: the meadow's marshmallow blocks, islands, gumdrops and pillars stand on invisible
+// barrier colliders, so the blob ray needs a mesh to land on when the near shadows are off).
+export const SPOKE_LOOKS = {
+  riverbank: { plan: riverbankPlan, cell: buildRiverbankCell, size: RB.cell, flow: flowImage, rate: RB.flow.rate },
+  meadow: { plan: meadowPlan, cell: buildMeadowCell, size: MB.cell, flow: flowImage, rate: MB.flow.rate, glow: true, track: true },
+};
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
 
 function meshOf(scene, name, g, mat, { uvs = false, frozen = true } = {}) {
@@ -63,9 +71,14 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   glazeMat.specularColor = new Color3(0.42, 0.4, 0.4); glazeMat.specularPower = 28;
   seeThrough(glazeMat);
 
+  // T137: the jelly lanterns' glow (only for a look with `glow`): white diffuse + vertex colours, nearly all emissive (they read as lit at dusk)
+  const glowMat = L.glow ? new StandardMaterial("matSpokeGlow", scene) : null;
+  if (glowMat) { glowMat.diffuseColor = Color3.White(); glowMat.emissiveColor = new Color3(0.92, 0.92, 0.92); glowMat.specularColor = Color3.Black(); seeThrough(glowMat); }
+
   const warm = [meshOf(scene, "spoke-warm-opaque", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-glaze", tinyBuf(true), glazeMat, { uvs: true, frozen: false }), meshOf(scene, "spoke-warm-sky", tinyBuf(false), skyMat, { frozen: false })];
   warm.push(meshOf(scene, "spoke-warm-recv", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-sugar", tinyBuf(false), sugarMat, { frozen: false })); // T136c: the shadow-receiving variants
   shadowReceiver(warm[3]); shadowReceiver(warm[4]);
+  if (glowMat) warm.push(meshOf(scene, "spoke-warm-glow", tinyBuf(false), glowMat, { frozen: false })); // T137
   warm[2].applyFog = false;
   for (const m of warm) { m.setEnabled(false); warmSample(m); } // warmShaders compiles them, then disposes them
 
@@ -90,8 +103,10 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       if (!gg || !gg.indices.length) continue;
       const m = meshOf(scene, `spoke-decor-${key}-${part}`, gg, mm);
       shadowReceiver(m);
+      if (L.track) m.metadata = { track: true }; // T137: Mikoy's blob-shadow ray lands on it (and the camera keeps out of it)
       meshes.push(m);
     }
+    if (glowMat && g.glow && g.glow.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-glow`, g.glow, glowMat)); // T137
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
@@ -127,6 +142,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       skyMeshes.forEach((m) => m.dispose());
       for (const m of warm) if (!m.isDisposed()) m.dispose();
       skyMat.dispose(); mat.dispose(); sugarMat.dispose(); glazeMat.dispose(); glazeTex.dispose();
+      if (glowMat) glowMat.dispose();
     },
   };
 }

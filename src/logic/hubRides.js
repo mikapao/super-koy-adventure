@@ -4,6 +4,10 @@
 //                              in the collision world, driven by liftMoverTime() (logic/movers.js platformAt maps that time to its height)
 //   slidePath(def, t)          the Syrup Spiral Slide: a ¾-turn spiral down the outside of the cake drum (about 5 s, ease in / out)
 // The defs come from world/dessert/hubPlan.js assembleHub(): hub.bounce, hub.lift, hub.slide.
+// T137: the spoke bounce drums (Spoke 2 Marshmallow Meadow): a jelly drum in a rail stage is a disc piece with `drum: true` and `bounce` (m: how
+// high a landing throws her over the drum top). Unlike the hub drum it is not a scripted ride: landing on it gives her an upward speed and
+// she keeps her own steering in the air (the mid-air choice of the drum chain). padUnder / padSpeed are the rules; main.js and the tests
+// apply them after each physics step. The drum look (breath, squash) reuses drumBreath / drumSquash.
 // Positions are Mikoy's feet ({ x, y, z }); yaw is like Babylon rotation.y (she faces (sin yaw, cos yaw)).
 import { travelTime } from "./movers.js";
 
@@ -155,4 +159,30 @@ export function slideSlip(def, feet, walkSpeed = 4) {
   if (y < 0.08 || Math.abs(feet.y - y) > 0.5) return null;
   const v = walkSpeed + SLIDE_SLIP, rad = b * Math.PI / 180;
   return { x: -Math.sin(rad) * v, z: Math.cos(rad) * v };
+}
+
+// ---- T137: the spoke bounce drums ----
+export const PAD = { minBounce: 1, maxBounce: 5, onTop: 0.06 };
+/** The drum (a `drum: true` disc piece) her feet stand on (her centre over its top, feet within PAD.onTop of it), or null. */
+export function padUnder(pads, feet) {
+  for (const d of pads) {
+    const top = d.y + d.h / 2;
+    if (Math.abs(feet.y - top) <= PAD.onTop && Math.hypot(feet.x - d.x, feet.z - d.z) <= d.r) return d;
+  }
+  return null;
+}
+/** The upward speed (m/s) a drum gives her: enough to rise `bounce` m (clamped to PAD) under `gravity` (config.player.gravity). */
+export function padSpeed(pad, gravity) {
+  const h = Math.max(PAD.minBounce, Math.min(PAD.maxBounce, Number(pad.bounce) || 2));
+  return Math.sqrt(2 * gravity * h);
+}
+/** One physics step's drum rule on the controller state (logic/controller.js): standing on a drum (grounded, not rising) throws her up.
+ *  Returns the drum that launched her, or null. Her horizontal speed and steering stay her own; the rise is never cut (jumping = false). */
+export function padBounce(ctrl, pads, feet, grounded, gravity) {
+  if (!pads.length || !grounded || ctrl.vy > 0) return null;
+  const d = padUnder(pads, feet);
+  if (!d) return null;
+  ctrl.vy = padSpeed(d, gravity);
+  ctrl.jumping = false; ctrl.cut = false; ctrl.coyote = 0; ctrl.buffer = 0;
+  return d;
 }

@@ -41,7 +41,7 @@ import { createGems } from "./actors/gems.js";
 import { gemsBeforeCheckpoint } from "./logic/gems.js";
 import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
-import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
+import { createMovingPlatforms, createRollers, createDrums } from "./actors/hazards.js";
 import { attachSoggies, stepSoggy, resetSoggy } from "./logic/soggy.js"; // T136b: the soggy biscuit raft (Spoke 1)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
@@ -78,7 +78,7 @@ import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { assembleHub, onDrum, atSlideTop, inShaft } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub
-import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip } from "./logic/hubRides.js"; // T133
+import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip, padBounce } from "./logic/hubRides.js"; // T133 (T137: padBounce, the spoke drums)
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { hubGateAt, spokeOfGate, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
 import { PALETTES, resolveTheme } from "./world/themes.js";
@@ -229,6 +229,7 @@ async function boot() {
   let animals = null; // decorative forest animals (bunny, fawn, owl, butterflies, fireflies)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   let soggies = []; // T136b: the stage's soggy raft defs (each with its live state def.sog; logic/soggy.js)
+  let drumDefs = [], drums = null; // T137: the spoke bounce drums (`drum: true` disc pieces) and their look (actors/hazards.js createDrums)
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
   // T128: the Ice Wolf trial on the Snow Mountain summit lake (null elsewhere and with ?wolfdemo): { WB (logic/wolfBoss.js), layout, lake, fight,
@@ -376,6 +377,7 @@ async function boot() {
     if (platforms) { platforms.dispose(); platforms = null; }
     if (rollers) { rollers.dispose(); rollers = null; }
     soggies = []; // T136b
+    if (drums) { drums.dispose(); drums = null; } drumDefs = []; // T137
     if (arena) { arena.dispose(); arena = null; }
     if (wolfDemo) { wolfDemo.arena.dispose(); wolfDemo.wolf.dispose(); wolfDemo = null; } // T127
     if (wolfRun) { wolfRun.arena.dispose(); wolfRun.actor.dispose(); wolfRun = null; } // T128
@@ -522,6 +524,8 @@ async function boot() {
     soggies = attachSoggies(stage.moverDefs); // T136b: before the platforms are drawn (they read def.sog)
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
+    drumDefs = (stage.pieces || []).filter((p) => p.drum); // T137: before the shader warm-up (the drum material)
+    drums = drumDefs.length ? createDrums(scene, drumDefs) : null;
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     if (stage.kind === "hub") hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; // T133
     keyGot = false; // T135: the spoke key waits again on every load
@@ -1207,6 +1211,10 @@ async function boot() {
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     if (villagers) pushOut(pos, P.radius, villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her
     if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing
+    if (drumDefs.length) { // T137: a spoke drum throws her up (her steering stays her own: the mid-air choice); a happy boing
+      const d = padBounce(ctrl, drumDefs, pos, stage.world.groundedAt(pos), P.gravity);
+      if (d) { if (drums) drums.boing(d, gameTime); sfx.jump(); sparkles.burst(d.x, d.y + d.h / 2 + 0.25, d.z, 6); wasAir = 0; }
+    }
     player.position.set(pos.x, pos.y + half, pos.z);
     if (hubRun && !busy) { // T133: the Jelly Bounce Drum: standing on it for BOUNCE.dwell s, or landing on it, launches her
       if (stage.world.groundedAt(pos) && onDrum(stage.hub, pos, P.radius)) {
@@ -2119,6 +2127,7 @@ async function boot() {
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);
+    if (drums) drums.update(gameTime); // T137
     if (animals) animals.update(dt, pos.x, pos.z);
     updateCombat(dt);
     if (state !== "playing") return;

@@ -8,7 +8,9 @@ import { WOOD_U, WOOD_V, WOOD_NEUTRAL_UV } from "../world/textures/wood.js";
 import { geo, rgb, mix, frustum, capDisc } from "../world/decor/models.js";
 import { EDGING_COLORS } from "../world/decor/edging.js";
 import { flatMaterial, shadowCaster, seeThrough, woodTexture } from "../world/pieces.js";
-import { platformAt, platformProgress, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } from "../logic/movers.js";
+import { platformAt, platformProgress, createRoller, stepRoller, hitRoller, rollerTouches, ROLL, orbitAngle } from "../logic/movers.js";
+import { newGeo as kitGeo, frustum as kitFrustum, prism as kitPrism, tri as kitTri, quad as kitQuad, col as kitCol, UP as KIT_UP } from "../world/dessert/kit.js"; // T137
+import { drumBreath, drumSquash } from "../logic/hubRides.js"; // T137: the spoke drums wobble like the hub's Jelly Bounce Drum
 
 // Visuals for the moving set pieces (T28). The motion rules live in logic/movers.js and collision.js; this
 // file only draws them.
@@ -17,6 +19,11 @@ import { platformAt, platformProgress, createRoller, stepRoller, hitRoller, roll
 //   A log raft (T38, T53): rounded corners, bevelled top edge, the shared wood texture (grain along the raft's length), all inside def.w x def.d. Call update(gameTime) each frame (same time as world.update()).
 //   T136b: a def with look "candyLog" is drawn as a striped candy log rolling as it drifts (logic/movers.js drift); a def with a live soggy
 //   state (def.sog, logic/soggy.js) shakes and darkens with it (its sinking is in platformAt).
+//   T137: look "mallow" = a marshmallow island (a bobbing / drifting Spoke 2 pad: rounded, inside the footprint, glossy; lavender when it
+//   drifts), look "coneCap" = a cone-cap turntable pad (an ice-cream cone with a flat strawberry top and an arm to the pivot; the arm turns
+//   with the orbit, logic/movers.js orbit). Both share one material (made with the first one, the light plugin at creation).
+// createDrums(scene, defs) -> { update(t), boing(def, t), dispose() }   T137: the spoke bounce drums (`drum: true` disc pieces, logic/hubRides.js
+//   padBounce): a gumdrop base with mini marshmallow bumpers, a jelly cushion that breathes and squashes on a bounce, up-chevrons over it.
 // createRollers(scene, defs, theme, sparkles) -> { list, update(dt, feet), touching(feet, player), damage(r), dispose() }
 //   One log per rolling lane (T53: the shared wood texture, grain along the log, end caps with growth rings). list = logic logs (shot targets: { x, y, z, alive, radius }).
 
@@ -201,12 +208,101 @@ export function flipWinding(g) {
   return { ...g, indices, normals };
 }
 
+// ---- T137: the Spoke 2 pieces (pure geometry in the dessert kit's format: flat facets, vertex colours, palette colours only; every part
+// a closed solid drawn from outside, kit.js tri) ----
+const kitData = (g) => ({ positions: g.positions, normals: g.normals, colors: g.colors, indices: g.indices });
+// A closed square beam from a to b ([x, y, z]), t thick (a chevron arm, the turntable arm).
+function beam(g, a, b, t, colour) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d);
+  if (L < 1e-6) return;
+  const u = d.map((v) => v / L), ref = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let p = [u[1] * ref[2] - u[2] * ref[1], u[2] * ref[0] - u[0] * ref[2], u[0] * ref[1] - u[1] * ref[0]];
+  const pl = Math.hypot(...p); p = p.map((v) => (v / pl) * (t / 2));
+  const q = [u[1] * p[2] - u[2] * p[1], u[2] * p[0] - u[0] * p[2], u[0] * p[1] - u[1] * p[0]].map((v) => v / (t / 2) * (t / 2));
+  const C = (o, i, j) => [o[0] + p[0] * i + q[0] * j, o[1] + p[1] * i + q[1] * j, o[2] + p[2] * i + q[2] * j];
+  const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  for (let k = 0; k < 4; k++) {
+    const [i0, j0] = ring[k], [i1, j1] = ring[(k + 1) % 4], m = [p[0] * (i0 + i1) + q[0] * (j0 + j1), p[1] * (i0 + i1) + q[1] * (j0 + j1), p[2] * (i0 + i1) + q[2] * (j0 + j1)];
+    kitQuad(g, C(a, i0, j0), C(a, i1, j1), C(b, i1, j1), C(b, i0, j0), colour, m);
+  }
+  kitQuad(g, ...ring.map(([i, j]) => C(a, i, j)), colour, u.map((v) => -v));
+  kitQuad(g, ...ring.map(([i, j]) => C(b, i, j)), colour, u);
+}
+// An up-chevron (two closed beams meeting at the tip) centred at (0, y, 0), s wide, in the x-y plane turned by yaw.
+function chevron(g, y, s, yaw, colour) {
+  const c = Math.cos(yaw), sn = Math.sin(yaw), A = (lx, ly) => [lx * c, y + ly, -lx * sn];
+  beam(g, A(-s / 2, -s * 0.35), A(0.02, 0.02), 0.09, colour);
+  beam(g, A(-0.02, 0.02), A(s / 2, -s * 0.35), 0.09, colour);
+}
+export const DRUM_LOOKS = { // base / cushion / bumpers / chevrons (palette names): a plain drum, the berry super drum, the spire's bounce pad
+  plain: { base: "limeB", baseTop: "lime", jelly: "mag", jellyTop: "straw", bump: "marsh", chev: "lemon", chevrons: 2 },
+  super: { base: "lemon", baseTop: "lemon", jelly: "magB", jellyTop: "mag", bump: "meadow", chev: "magB", chevrons: 3 },
+  pad: { base: "mint", baseTop: "pista", jelly: "mag", jellyTop: "straw", bump: "marsh", chev: "lemon", chevrons: 2 },
+};
+/** A drum's three parts (local frame: y = 0 is the drum top, where she lands): `base` (the gumdrop body down to -h, a ring of mini marshmallow
+ *  bumpers round its foot), `jelly` (the cushion: y 0 .. jellyH, placed at -jellyH: it scales about its foot), `chev` (the floating
+ *  up-chevrons). r = the drum's radius (the collision disc), h = its height. */
+export function drumData(r, h, kind = "plain") {
+  const L = DRUM_LOOKS[kind] || DRUM_LOOKS.plain, jellyH = Math.min(0.2, h * 0.5), n = 10;
+  const base = kitGeo(), jelly = kitGeo(), chev = kitGeo();
+  kitFrustum(base, 0, 0, r * 0.98, r * 0.94, -h, -jellyH - 0.02, n, kitCol(L.base), { top: kitCol(L.baseTop), bottom: kitCol(L.base), rot: 18 });
+  kitFrustum(base, 0, 0, r * 1.02, r * 1.0, -h, -h + Math.min(0.1, h * 0.3), n, kitCol(L.baseTop), { top: kitCol(L.baseTop), bottom: kitCol(L.baseTop), rot: 18 }); // a foot band
+  for (let k = 0; k < 8; k++) { // the mini marshmallow bumpers (half in the base)
+    const a = (k / 8) * Math.PI * 2 + 0.2, x = Math.sin(a) * (r * 0.97), z = Math.cos(a) * (r * 0.97), bh = Math.min(0.24, h * 0.6);
+    kitFrustum(base, x, z, 0.13, 0.12, -h + 0.01, -h + bh, 7, kitCol(L.bump), { top: kitCol(L.bump), bottom: kitCol(L.bump) });
+  }
+  kitFrustum(jelly, 0, 0, r * 0.95, r * 0.92, 0, jellyH * 0.55, n, kitCol(L.jelly), { bottom: kitCol(L.jelly), rot: 18 });
+  kitFrustum(jelly, 0, 0, r * 0.92, r * 0.62, jellyH * 0.55, jellyH, n, kitCol(L.jelly), { top: kitCol(L.jellyTop), rot: 18 });
+  const s = Math.min(0.8, r * 0.75);
+  for (let k = 0; k < L.chevrons; k++) chevron(chev, 0.75 + k * 0.32, s * (1 - k * 0.12), 0, kitCol(L.chev));
+  return { base: kitData(base), jelly: kitData(jelly), chev: kitData(chev), jellyH };
+}
+// A rounded rectangle outline (convex, counter-clockwise in x/z), half sizes a / b, corner radius rr, `seg` steps a corner.
+function roundRect(a, b, rr, seg = 3) {
+  const pts = [], corners = [[a - rr, b - rr, 0], [-(a - rr), b - rr, 90], [-(a - rr), -(b - rr), 180], [a - rr, -(b - rr), 270]];
+  for (const [cx, cz, a0] of corners) for (let s = 0; s <= seg; s++) { const t = ((a0 + (s / seg) * 90) * Math.PI) / 180; pts.push([cx + Math.cos(t) * rr, cz + Math.sin(t) * rr]); }
+  return pts;
+}
+export const MALLOW_LOOKS = { bob: { side: "marsh", top: "meadow", band: "marsh" }, drift: { side: "lavB", top: "lav", band: "marsh" } };
+/** A marshmallow island (look "mallow"): a puffy rounded block inside the w x d footprint (local x / z), its top flat at y = 0 (the walking
+ *  surface), a pale soft-edged top, sides down to -depth (into the syrup), a glossy band. kind "bob" (white / pink) or "drift" (lavender). */
+export function mallowPadData(w, d, kind = "bob", depth = 1.0) {
+  const L = MALLOW_LOOKS[kind] || MALLOW_LOOKS.bob, g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.6, a * 0.45, b * 0.45);
+  const out = (i) => roundRect(a - i, b - i, Math.max(0.05, rr - i));
+  kitPrism(g, out(0.02), -depth, -0.16, kitCol(L.band), kitCol(L.side), kitCol(L.side));
+  kitPrism(g, out(0.12), -0.16, -0.06, kitCol(L.band), kitCol(L.band), kitCol(L.band)); // the soft upper edge (a little inset)
+  kitPrism(g, out(0.2), -0.06, 0, kitCol(L.top), kitCol(L.band), kitCol(L.band));
+  // a few sprinkles on the top (closed little bars)
+  const spr = ["lemon", "mint", "straw", "lav", "cherry"];
+  for (let k = 0; k < 5; k++) { const x = (((k * 37) % 10) / 10 - 0.5) * (w - 1.0), z = (((k * 61) % 10) / 10 - 0.5) * (d - 1.0), an = k * 1.3; beam(g, [x - Math.cos(an) * 0.1, 0.012, z - Math.sin(an) * 0.1], [x + Math.cos(an) * 0.1, 0.012, z + Math.sin(an) * 0.1], 0.04, kitCol(spr[k])); }
+  return kitData(g);
+}
+/** A cone-cap turntable pad (look "coneCap"), local frame: y = 0 its walking top, the arm toward the pivot along local +z (`arm` m long; the
+ *  pad's node turns with the orbit so it always points at the pivot): a strawberry-scoop top (octagon, inside the w x w footprint near its
+ *  corners) with cream drips, a wafer cone below it down to its tip, the arm (a candy stick) from the cone to the pivot. */
+export function coneCapData(w, arm) {
+  const g = kitGeo(), r = w * 0.6, n = 8;
+  kitFrustum(g, 0, 0, r * 0.96, r, -0.18, 0, n, kitCol("straw"), { top: kitCol("meadow"), bottom: kitCol("straw"), rot: 22.5 });
+  kitFrustum(g, 0, 0, r * 1.02, r * 1.04, -0.32, -0.18, n, kitCol("frost"), { top: kitCol("frost"), bottom: kitCol("frost"), rot: 22.5 }); // the cream rim
+  kitFrustum(g, 0, 0, 0.02, r * 0.98, -1.9, -0.32, n, kitCol("waferL"), { top: kitCol("waferTan"), bottom: kitCol("waferTan"), rot: 22.5, alt: [kitCol("waferL"), kitCol("waferTan")] }); // the wafer cone (tip down)
+  for (let k = 0; k < n; k += 2) { // cream drips down the rim
+    const a0 = ((k * 45 + 22.5) * Math.PI) / 180, a1 = (((k + 1) * 45 + 22.5) * Math.PI) / 180, R = r * 1.05;
+    const A = [Math.sin(a0) * R, -0.3, Math.cos(a0) * R], B = [Math.sin(a1) * R, -0.3, Math.cos(a1) * R], M = [(A[0] + B[0]) / 2 * 0.98, -0.62, (A[2] + B[2]) / 2 * 0.98], o = [(A[0] + B[0]) / 2, 0, (A[2] + B[2]) / 2];
+    kitTri(g, A, B, M, kitCol("frost"), o);
+    kitTri(g, A, M, B, kitCol("frost"), o.map((v) => -v)); // its back (a thin closed sheet)
+  }
+  beam(g, [0, -0.7, r * 0.5], [0, -0.7, arm], 0.16, kitCol("caneR"));
+  beam(g, [0, -0.55, r * 0.5], [0, -0.55, arm], 0.06, kitCol("pepW"));
+  return kitData(g);
+}
+
 // T136b: the soggy raft's wet colour (it darkens while it wobbles and sinks, and dries back as it comes up).
 const SOGGY_HEX = "#A8743E";
 
 export function createMovingPlatforms(scene, defs, theme) {
   let logMat = null; // T136b: one material for every candy log (made with the first one, the light plugin at creation)
   let liftMat = null; // T136d: one material for every crystal lift (made with the first one, the light plugin at creation)
+  let padMat = null; // T137: one material for every marshmallow island and turntable pad (made with the first one, the light plugin at creation)
   const items = defs.map((def, i) => {
     const root = new TransformNode(`mover-${i}`, scene);
     root.rotation.y = def.yaw || 0; // turned platforms (T32a): drawn like their rotated collision box
@@ -227,6 +323,24 @@ export function createMovingPlatforms(scene, defs, theme) {
       slab.material = liftMat;
       slab.metadata = { track: true }; // the blob shadow lands on it
       return { def, root, mat: null, meshes: [slab], nodes: [], glow: true };
+    }
+    if (def.look === "mallow" || def.look === "coneCap") { // T137: a Spoke 2 marshmallow island / a cone-cap turntable pad
+      if (!padMat) {
+        padMat = new StandardMaterial("mallow-pad-mat", scene); // the glossy sugar look (like matSpokeSugar: broad soft sheen, no hard dot)
+        padMat.diffuseColor = Color3.White(); padMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
+        padMat.specularColor = new Color3(0.26, 0.22, 0.24); padMat.specularPower = 9;
+        seeThrough(padMat);
+      }
+      const g = def.look === "mallow" ? mallowPadData(def.w, def.d, def.drifting ? "drift" : "bob") : coneCapData(def.w, def.orbit ? def.orbit.r : 2);
+      const pad = new Mesh(`mover-${i}-${def.look}`, scene);
+      const vd = new VertexData();
+      vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
+      vd.applyToMesh(pad);
+      pad.parent = root;
+      pad.material = padMat;
+      pad.metadata = { track: true }; // the blob shadow lands on it
+      shadowCaster(pad);
+      return { def, root, mat: null, meshes: [pad], nodes: [], orbit: !!def.orbit };
     }
     if (def.look === "candyLog") {
       if (!logMat) {
@@ -262,6 +376,7 @@ export function createMovingPlatforms(scene, defs, theme) {
     for (const it of items) {
       const p = platformAt(it.def, t);
       it.root.position.set(p.x, p.y, p.z);
+      if (it.orbit) it.root.rotation.y = orbitAngle(it.def, t) + Math.PI; // T137: the pad's arm points at the pivot
       if (it.spin) { // T136b: the log rolls as it drifts (local x = the drift direction)
         const dist = platformProgress(it.def, t) * Math.hypot(it.def.to.x - it.def.from.x, it.def.to.z - it.def.from.z);
         it.spin.rotation.z = -dist / (it.def.radius || 0.36);
@@ -285,6 +400,57 @@ export function createMovingPlatforms(scene, defs, theme) {
       for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.nodes.forEach((n) => n.dispose()); it.root.dispose(); if (it.mat) it.mat.dispose(); }
       if (logMat) { logMat.dispose(); logMat = null; }
       if (liftMat) { liftMat.dispose(); liftMat = null; }
+      if (padMat) { padMat.dispose(); padMat = null; }
+    },
+  };
+}
+
+// T137: the spoke bounce drums (`drum: true` disc pieces; their collision is the disc, the bounce is logic/hubRides.js padBounce in main.js).
+// Each drum: its base (static), its jelly cushion (breathes 0.97 .. 1.03; squashes and springs back after a bounce: drumSquash) and the
+// floating up-chevrons (they bob and lift a little after a bounce). One shared material (made here, before the shader warm-up, the light
+// plugin at creation), vertex colours, a soft sheen. Every mesh is a blob-shadow surface and casts a near shadow.
+export function createDrums(scene, defs) {
+  if (!defs.length) return { update() {}, boing() {}, dispose() {} };
+  const mat = new StandardMaterial("drum-jelly-mat", scene);
+  mat.diffuseColor = Color3.White(); mat.emissiveColor = new Color3(0.5, 0.5, 0.5);
+  mat.specularColor = new Color3(0.3, 0.26, 0.28); mat.specularPower = 10;
+  seeThrough(mat);
+  const meshOf = (name, g, parent) => {
+    const m = new Mesh(name, scene), vd = new VertexData();
+    vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
+    vd.applyToMesh(m);
+    m.parent = parent; m.material = mat; m.metadata = { track: true }; m.isPickable = false;
+    if (!/-chev$/.test(name)) shadowCaster(m); // (the floating chevrons cast no shadow: their spiky shadow read as dirt)
+    return m;
+  };
+  const items = defs.map((def, i) => {
+    const top = def.y + def.h / 2, g = drumData(def.r, def.h, def.pad ? "pad" : def.super ? "super" : "plain");
+    const root = new TransformNode(`drum-${i}`, scene);
+    root.position.set(def.x, top, def.z);
+    const base = meshOf(`drum-${i}-base`, g.base, root);
+    const cush = new TransformNode(`drum-${i}-cushion`, scene);
+    cush.parent = root; cush.position.y = -g.jellyH;
+    const jelly = meshOf(`drum-${i}-jelly`, g.jelly, cush);
+    const chevNode = new TransformNode(`drum-${i}-chev`, scene);
+    chevNode.parent = root;
+    const chev = meshOf(`drum-${i}-chev`, g.chev, chevNode);
+    return { def, root, cush, chevNode, meshes: [base, jelly, chev], boingT: -99, seed: i * 0.77 };
+  });
+  return {
+    update(t) {
+      for (const it of items) {
+        const since = t - it.boingT, sq = drumSquash(since);
+        it.cush.scaling.y = sq < 1 ? sq : drumBreath(t + it.seed);
+        it.cush.scaling.x = it.cush.scaling.z = sq < 1 ? 1 + (1 - sq) * 0.35 : 1;
+        it.chevNode.position.y = 0.08 * Math.sin((t + it.seed) * 3.2) + (since >= 0 && since < 0.6 ? 0.35 * Math.sin((since / 0.6) * Math.PI) : 0);
+        it.chevNode.rotation.y = (t + it.seed) * 0.9;
+      }
+    },
+    /** Drum `def` just threw her (game time t): its cushion squashes and springs back. */
+    boing(def, t) { const it = items.find((q) => q.def === def); if (it) it.boingT = t; },
+    dispose() {
+      for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.chevNode.dispose(); it.cush.dispose(); it.root.dispose(); }
+      mat.dispose();
     },
   };
 }

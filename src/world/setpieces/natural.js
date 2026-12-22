@@ -23,8 +23,12 @@ const FLOOR_T = 1;   // thickness of stones and stair blocks below their top
 const WALL_H = 0.8;  // stair side walls stand this far above each step
 
 // Straight path. params: length (20), width (6), walls (true; false = both edges open), color.
+// T137 (optional): air (true) = no ribbon, only the rail (open air or syrup between raw pieces / movers placed by the stage file, e.g. the
+// Spoke 2 islands and gumdrop steps), with breaks at both ends (the neighbouring ribbon ends are open); rise (m, default 0) climbs the rail
+// (eased). Without `air` the straight is as before (rise is ignored).
 export function straight(params, cursor) {
   const W = widthOf(params), L = clamp(num(params.length, 20), 1, 400);
+  if (params.air === true) return airRun(cursor, W, (T) => T.line(L, clamp(num(params.rise, 0), -20, 20)));
   const T = createTracer(cursor).line(L);
   return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
 }
@@ -37,10 +41,20 @@ export function bend(params, cursor) {
   const W = widthOf(params);
   const rise = clamp(num(params.rise, 0), -10, 10);
   const angle = clamp(num(params.angle, 90), 5, 180) * DEG * (params.dir === "left" ? -1 : 1);
+  if (params.air === true) { // T137: rail only (see straight); the climb may be steep (raw steps carry her up), the radius is kept
+    const Ra = Math.max(MIN_RADIUS, num(params.radius, Math.max(8, W)));
+    return airRun(cursor, W, (T) => T.arc(angle, Ra, rise));
+  }
   const R = Math.max(MIN_RADIUS, W / 2 + 1, num(params.radius, Math.max(8, W)), rise ? slopeLength(rise) / Math.abs(angle) : 0);
   const T = createTracer(cursor).arc(angle, R, rise);
   const L = Math.abs(angle) * R;
   return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };
+}
+
+// T137: a rail-only run (straight / bend with `air`): no pieces, breaks at both ends.
+function airRun(cursor, W, trace) {
+  const T = trace(createTracer(cursor));
+  return { path: [], pieces: [], rail: T.rail(), exit: T.exit(W), breakStart: true, breakEnd: true };
 }
 
 // Gentle S-bends that end on the starting heading and line. params: length (30, 10-200), amplitude (degrees

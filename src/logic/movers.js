@@ -16,6 +16,12 @@
 //                           `lift` m higher (eased over LIFT_RAMP m before the touch), so a log rolls up onto a raft deck and across it.
 //     sog                   a live soggy-raft state (logic/soggy.js createSoggy, attached at load): the top is `sog.dy` m lower (it sinks
 //                           and comes back up; the motion along from -> to is unchanged).
+//   T137 options (all optional; without them a platform moves exactly as before):
+//     bob { amp, period }   a marshmallow island bobbing on the syrup: the top is amp * sin(2 PI (t + phase) / period) m higher (on top of the
+//                           from -> to motion; a bobbing island that does not drift has from = to).
+//     orbit { x, z, r, dir } the cone-cap turntable: the platform rides round the pivot (x, z) on radius r at constant speed, one turn per
+//                           `period` s (dir +1 = clockwise seen from above, -1 = the other way; the angle starts at `a0` radians, 0 = +z), at
+//                           from.y; the box keeps its yaw (only its centre moves), so it is a carousel pad, not a spinning box.
 //
 // Rolling lane def (made by the rollingLane set piece):
 //   { from: { x, y, z }, to: { x, y, z }, length, radius, speed, rest }
@@ -56,6 +62,10 @@ export function platformProgress(def, t) {
 
 // Top-centre { x, y, z } of the platform at game time t.
 export function platformAt(def, t) {
+  if (def.orbit) { // T137: the cone-cap turntable
+    const a = orbitAngle(def, t), o = def.orbit;
+    return { x: o.x + Math.sin(a) * o.r, y: def.from.y + bobOffset(def, t), z: o.z + Math.cos(a) * o.r };
+  }
   const k = platformProgress(def, t);
   const p = {
     x: def.from.x + (def.to.x - def.from.x) * k,
@@ -68,7 +78,20 @@ export function platformAt(def, t) {
   }
   if (def.over && def.lift) p.y += def.lift * overLift(def, p, t); // T136b: up onto a raft deck
   if (def.sog) p.y -= def.sog.dy || 0; // T136b: a soggy raft dunking under
+  if (def.bob) p.y += bobOffset(def, t); // T137: a bobbing marshmallow island
   return p;
+}
+
+// T137: the bob of a marshmallow island (0 without `bob`).
+export function bobOffset(def, t) {
+  const b = def.bob;
+  if (!b || !(b.period > 0)) return 0;
+  return (b.amp || 0) * Math.sin((2 * Math.PI * (t + (def.phase || 0))) / b.period);
+}
+// T137: the turntable's angle (radians, 0 = the pad straight +z of the pivot; like Babylon rotation.y: x = sin, z = cos) at time t.
+export function orbitAngle(def, t) {
+  const o = def.orbit;
+  return (o.a0 || 0) + (o.dir === -1 ? -1 : 1) * (2 * Math.PI * (t + (def.phase || 0))) / def.period;
 }
 
 // T136b: how far (0..1) a drifting def at p is up on one of its `over` platforms at time t: 1 while their footprints overlap, easing to 0
