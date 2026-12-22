@@ -39,10 +39,12 @@ export const RB = {
   // the S1 map's length (dessert-spoke-maps.html; T136b: the river beat's stations 4 + 5 are 35 m + 18 m, the raft relay and the stones);
   // zones are in map metres, scaled to the built rail
   mapLen: 395,
+  // T137b: the stepping stones are 1.69 m longer (gaps of 2 m so a walk cannot cross them): map metres past `shiftAt` are that much further on the rail
+  shiftAt: 146, shift: 1.69,
   zones: [[0, "bank"], [80, "river"], [157, "canal"], [197, "dam"], [227, "debris"], [267, "grotto"]],
   // T136b: the river is about 50 m wide where it crosses the path (the jetty to the far end of the stepping stones)
   // (full width for crossFull m of the river each side of the crossing, back to hw over crossReach m: T136 had 12 and 34 for a 30 m crossing)
-  river: { hwCross: 25, hw: 10, crossFull: 4, crossReach: 24, reach: 190, from: 93, to: 142.5 },
+  river: { hwCross: 25, hw: 10, crossFull: 4, crossReach: 24, reach: 190, from: 93, to: 145.2 },
   channel: { hw: 4 },
   stream: { hw: 1.25 },          // T136d: the side streams through the canal breaks (half width)
   curb: { len: 1.7, step: 1.9, depth: 0.6, out: 0.33, top: 0.42, under: 0.45 },
@@ -115,7 +117,7 @@ export function riverbankPlan(stage) {
   const rail = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
   const cum = [0];
   for (let i = 1; i < rail.length; i++) cum.push(cum[i - 1] + Math.hypot(rail[i][0] - rail[i - 1][0], rail[i][2] - rail[i - 1][2]));
-  const railLen = cum[cum.length - 1], scale = railLen / RB.mapLen;
+  const railLen = cum[cum.length - 1], scale = (railLen - RB.shift) / RB.mapLen;
   const railAt = (d) => {
     d = Math.max(0, Math.min(railLen, d));
     let i = 1; while (i < rail.length - 1 && cum[i] < d) i++;
@@ -123,8 +125,9 @@ export function riverbankPlan(stage) {
     const tx = (b[0] - a[0]) / L, tz = (b[2] - a[2]) / L;
     return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, z: a[2] + (b[2] - a[2]) * f, tx, tz, lx: -tz, lz: tx }; // (lx, lz) = left
   };
-  const M = (d) => railAt(d * scale); // a point at map metres d
-  const zoneAt = (dRail) => { const d = dRail / scale; let z = RB.zones[0][1]; for (const [d0, name] of RB.zones) if (d >= d0) z = name; return z; };
+  const M = (d) => railAt(d * scale + (d >= RB.shiftAt ? RB.shift : 0)); // a point at map metres d
+  const mapOf = (dRail) => (dRail >= RB.shiftAt * scale + RB.shift ? dRail - RB.shift : dRail) / scale; // rail metres -> map metres
+  const zoneAt = (dRail) => { const d = mapOf(dRail); let z = RB.zones[0][1]; for (const [d0, name] of RB.zones) if (d >= d0) z = name; return z; };
   const dOf = (x, z) => closestOnRail(rail, { x, z }).t;
   const walk = createWalkTest(stage.pieces);
 
@@ -221,7 +224,7 @@ export function riverbankPlan(stage) {
   });
   const waters = [river, channel, ...streams];
   const plan = {
-    stage, rail, railLen, scale, railAt, M, zoneAt, walk, samples, ribbons, stairs, discs, edgeDist, river, channel, streams, reservoir, fall, waters,
+    stage, rail, railLen, scale, railAt, M, mapOf, zoneAt, walk, samples, ribbons, stairs, discs, edgeDist, river, channel, streams, reservoir, fall, waters,
     cells: new Map(), counts: {},
   };
   plan.items = planItems(plan);
@@ -673,7 +676,7 @@ function planItems(plan) {
     } }
 
   // -- the grotto: rock-candy crystal walls along both sides (low over the overlook's outer side), clusters on top --
-  const overlook = (q) => { const d = closestOnRail(plan.rail, q).t / plan.scale; return d >= 338 && d <= 354; };
+  const overlook = (q) => { const d = plan.mapOf(closestOnRail(plan.rail, q).t); return d >= 338 && d <= 354; };
   const wallAt = (x, z, yPath, tall, seed) => {
     const r0 = rng(seed), cc = CRYSTAL_COLS[Math.floor(r0() * CRYSTAL_COLS.length)];
     const h = tall ? 0.7 + r0() * 1.1 : 0.4 + r0() * 0.3, rot = r0() * 60, r = RB.crystal.r * (0.9 + r0() * 0.25);

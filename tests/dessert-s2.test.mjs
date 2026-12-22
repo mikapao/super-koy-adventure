@@ -167,7 +167,11 @@ const bestGap = (a, b) => { // over the movers' cycles
   return { g, rise };
 };
 
-test("S2 beats B + C: every hop gap <= 1.8 m and every step <= 1.0 m at the best timing (the bounce pad's flight onto pillar 2 excepted)", () => {
+// T137b: a piece's landing catch past its drawn edge (collision.js: a mover's top r + LAND_PAD = 0.6 m, a disc / box r = 0.35 m, a path end 0)
+const CATCH = { mover: P.radius + 0.25, solid: P.radius, ribbon: 0 };
+const catchOf = (o) => (o.from ? CATCH.mover : o.type === "ribbon" ? CATCH.ribbon : CATCH.solid);
+
+test("S2 beats B + C: every hop gap <= 1.8 m (pond: 1.0 m real gap after both catches, <= 2.6 m drawn) and every step <= 1.0 m at the best timing (the bounce pad's flight onto pillar 2 excepted)", () => {
   const H = hops();
   let n = 0;
   for (let h = 1; h < H.length; h++) {
@@ -177,7 +181,10 @@ test("S2 beats B + C: every hop gap <= 1.8 m and every step <= 1.0 m at the best
     const prev = H[h - 1][0].pad ? H[h - 2] : H[h - 1];
     const best = prev.map((a) => bestGap(a, b)).sort((x, y) => x.g - y.g)[0];
     n++;
-    assert.ok(best.g <= 1.8, `hop ${h} (${b.mallow || b.look}): best gap ${best.g.toFixed(2)} m`);
+    if (b.beat === "B") { // T137b: a level hop that needs a jump: the real gap (drawn - both catches) is >= 1.0 m, the drawn gap still a walking jump
+      const real = best.g - catchOf(b) - catchOf(prev[0]);
+      assert.ok(real >= 1.0 - 1e-6 && best.g <= 2.6, `hop ${h} (${b.mallow || b.look}): drawn ${best.g.toFixed(2)} m, real ${real.toFixed(2)} m`);
+    } else assert.ok(best.g <= 1.8, `hop ${h} (${b.mallow || b.look}): best gap ${best.g.toFixed(2)} m`);
     if (H[h - 1][0].pad) { assert.ok(best.rise > P.jumpHeight + 0.5, "pillar 2 is the bounce pad's (out of a plain jump's reach)"); continue; }
     assert.ok(best.rise <= 1.0 + 1e-6, `hop ${h} (${b.mallow || b.look}): rise ${best.rise.toFixed(2)} m`);
   }
@@ -187,7 +194,76 @@ test("S2 beats B + C: every hop gap <= 1.8 m and every step <= 1.0 m at the best
   for (const beat of ["B", "C"]) {
     const list = H.filter((l) => l && l[0].beat === beat);
     const g0 = Math.min(...ends.map((e) => bestGap(e, list[0][0]).g)), g1 = Math.min(...ends.map((e) => bestGap(list[list.length - 1][0], e).g));
-    assert.ok(g0 <= 1.8 && g1 <= 1.8, `beat ${beat}: in ${g0.toFixed(2)} m, out ${g1.toFixed(2)} m`);
+    const lim = beat === "B" ? 2.6 : 1.8;
+    assert.ok(g0 <= lim && g1 <= lim, `beat ${beat}: in ${g0.toFixed(2)} m, out ${g1.toFixed(2)} m`);
+  }
+});
+
+// ---- T137b: a hop that needs a jump cannot be walked across (the harness: team/reports/T137b-shots/tools/walkoff.mjs) ----
+function walkKit(world, cfg) {
+  const topOf = (o, t) => (o.from ? platformAt(o, t).y : o.y + o.h / 2);
+  const cen = (o, t) => (o.from ? platformAt(o, t) : { x: o.x, z: o.z });
+  const inside = (o, x, z, t) => {
+    if (o.type === "disc") return Math.hypot(x - o.x, z - o.z) <= o.r + 1e-6;
+    const c = o.from ? platformAt(o, t) : o, yaw = o.yaw || 0, dx = x - c.x, dz = z - c.z;
+    return Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) <= o.w / 2 + 1e-6 && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) <= o.d / 2 + 1e-6;
+  };
+  // mode "walk" | "sprint" (never jumps) | "jump" (walks, jumps when she is `jumpAt` m before A's edge). { landed } = standing on B afterwards.
+  function run(A, B, t0, mode, jumpAt = 0.3) {
+    world.update(t0, null); // every mover to t0 before she is placed
+    const ca = cen(A, t0), cb = cen(B, t0);
+    let dx = cb.x - ca.x, dz = cb.z - ca.z; const L = Math.hypot(dx, dz); dx /= L; dz /= L;
+    let edge = 0; while (inside(A, ca.x + dx * (edge + 0.02), ca.z + dz * (edge + 0.02), t0)) edge += 0.02;
+    const s0 = Math.max(0, edge - 0.5);
+    const pos = { x: ca.x + dx * s0, y: topOf(A, t0) + 0.001, z: ca.z + dz * s0 };
+    const ctrl = createController(cfg), low = Math.min(topOf(A, t0), topOf(B, t0)) - 2.5;
+    let t = t0, jumped = false;
+    for (let i = 0; i < 60 * 3 && pos.y > low; i++) {
+      world.update(t, pos);
+      const gr = world.groundedAt(pos);
+      let jp = false;
+      if (mode === "jump" && !jumped && gr) { const c = cen(A, t); if ((pos.x - c.x) * dx + (pos.z - c.z) * dz >= edge - jumpAt) { jp = true; jumped = true; } }
+      const out = step(ctrl, { moveX: dx, moveY: dz, jumpPressed: jp, jumpHeld: true, sprint: mode === "sprint" }, 1 / 60, gr);
+      world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+      t += 1 / 60;
+      if (world.groundedAt(pos) && inside(B, pos.x, pos.z, t) && Math.abs(pos.y - topOf(B, t)) < 0.1) return { landed: true, jumped };
+    }
+    return { landed: false, jumped };
+  }
+  return { run, topOf };
+}
+
+// a path end as a 2 m box on the path (for the walk off the shore / onto the far shore)
+const endPad = ([rb, i]) => {
+  const j = i ? i - 1 : 1, a = rb.points[i], b = rb.points[j], L = Math.hypot(a.x - b.x, a.z - b.z), tx = (b.x - a.x) / L, tz = (b.z - a.z) / L;
+  return { type: "obox", x: a.x + tx, z: a.z + tz, y: rb.elev[i] - 0.5, h: 1, w: rb.width, d: 2, yaw: Math.atan2(tx, tz) };
+};
+
+test("T137b S2: walking or sprinting straight at a pond / spire hop without jumping ends in the syrup; a jump at a walk lands", () => {
+  const world = createWorld({ player: P, pieces: stage.pieces, movers: stage.movers });
+  const K = walkKit(world, cfg);
+  const H = hops(), ends = ribbonEnds();
+  const pairs = [];
+  for (let h = 1; h < H.length; h++) {
+    const a = H[h - 1][0], b = H[h][0];
+    if (b.beat === "A" || a.beat !== b.beat || b.pad || a.pad) continue;
+    pairs.push([a, b, `hop ${h} ${a.mallow || a.look} -> ${b.mallow || b.look}`]);
+  }
+  const pond = H.filter((l) => l && l[0].beat === "B");
+  // the shores: the ramp's last 2 m -> the first island, the last island -> the next ramp's first 2 m
+  const pondAt = (list, near) => { const o = list[0], c = o.from ? platformAt(o, 0) : o; return ends.map(endPad).sort((u, v) => Math.hypot(u.x - c.x, u.z - c.z) - Math.hypot(v.x - c.x, v.z - c.z))[near ? 0 : 0]; };
+  pairs.push([pondAt(pond[0]), pond[0][0], "shore -> first island"], [pond[pond.length - 1][0], pondAt(pond[pond.length - 1]), "last island -> shore"]);
+  assert.ok(pairs.length >= 30, `${pairs.length} hops`);
+  const STEP = 0.25, TMAX = 14;
+  for (const [a, b, name] of pairs) {
+    const moving = !!(a.from || b.from);
+    let canJump = false;
+    for (let t = 0; t < (moving ? TMAX : STEP); t += STEP) {
+      assert.ok(!K.run(a, b, t, "walk").landed, `${name}: a walk crossed at t ${t}`);
+      assert.ok(!K.run(a, b, t, "sprint").landed, `${name}: a sprint crossed at t ${t}`);
+      for (const ja of [0.3, 0.0]) if (!canJump && K.run(a, b, t, "jump", ja).landed) canJump = true;
+    }
+    assert.ok(canJump, `${name}: no walking jump lands`);
   }
 });
 
@@ -234,7 +310,7 @@ test("S2 pond: the islands bob gently (period 3-4 s) and are never under the syr
     let lo = Infinity, hi = -Infinity;
     for (let t = 0; t < 8; t += 0.05) { const y = platformAt(m, t).y; lo = Math.min(lo, y); hi = Math.max(hi, y); }
     assert.ok(lo > water + 0.15, `never under (lowest top ${lo.toFixed(2)})`);
-    assert.ok(hi - lo > 0.2 && hi - lo < 0.5, "a gentle bob");
+    assert.ok(hi - lo > 0.1 && hi - lo < 0.5, "a gentle bob (T137b: small enough that a sprint cannot drop onto a lower neighbour across the gap)");
     assert.ok(Math.abs(platformAt(m, 0).x - m.from.x) < 1e-9, "no horizontal motion");
   }
   const phases = new Set(bob.map((m) => m.phase));
@@ -249,7 +325,7 @@ test("S2 pond: the islands bob gently (period 3-4 s) and are never under the syr
   for (let i = 1; i < drift.length; i++) {
     let lo = Infinity, hi = 0;
     for (let t = 0; t < drift[i].period; t += 0.05) { const g = edgeGap(drift[i - 1], drift[i], t); lo = Math.min(lo, g); hi = Math.max(hi, g); }
-    assert.ok(lo <= 1.5 && hi > 1.8, `drifters ${i - 1} -> ${i}: gap ${lo.toFixed(2)} .. ${hi.toFixed(2)} m`);
+    assert.ok(lo <= 2.4 && hi > lo + 0.4, `drifters ${i - 1} -> ${i}: gap ${lo.toFixed(2)} .. ${hi.toFixed(2)} m`);
   }
 });
 
@@ -321,7 +397,7 @@ function runBot(t0 = 0, choice = "wall") {
       } else if (tgt.from && !tgt.bob && grounded) { // a moving target (drifting / turntable; a bobbing island stays in reach): wait at the edge until it is in reach
         const gap = cur ? edgeGap(cur, tgt, simT) : Math.hypot(c.x - pos.x, c.z - pos.z) - halfOf(tgt) - 0.4;
         const later = cur ? edgeGap(cur, tgt, simT + 0.5) : gap;
-        ready = gap < (tgt.orbit ? 0.9 : 1.35) && later < 1.6;
+        ready = tgt.orbit ? gap < 0.9 && later < 1.6 : gap < 2.35 && later < 2.9; // T137b: drifting islands line up 2.2 m apart
         if (!ready && cur) { // stand 0.3 m inside the current surface's edge facing the target
           const cc = centre(cur, simT), dx = c.x - cc.x, dz = c.z - cc.z, L = Math.hypot(dx, dz) || 1, k = Math.max(0, halfOf(cur) - 0.55);
           aim = { x: cc.x + (dx / L) * k, z: cc.z + (dz / L) * k };

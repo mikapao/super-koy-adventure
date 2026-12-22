@@ -414,7 +414,7 @@ test("S1 bot: spawn -> raft relay (leg 1 raft, island, rafts A + B, soggy raft) 
 });
 
 // ---- the relay (T136b) ----
-test("S1 relay: leg 2 rafts pass alongside each other (<= 1.2 m) in every 6 s cycle; every hop <= 1.8 m at its best; no shortcut", () => {
+test("S1 relay: leg 2 rafts pass alongside each other (<= 1.2 m) in every 6 s cycle; every hop <= 1.8 m at its best (soggy raft -> first stone <= 2.0 m, T137b); no shortcut", () => {
   const A = relayDef("A"), B = relayDef("B"), S = relayDef("soggy"), L1 = stage.movers.find((m) => !m.relay);
   assert.notEqual(A.period, B.period, "different periods");
   for (const m of [A, B, S]) { assert.equal(m.yaw, RELAY.yaw); assert.ok(travelDistance(m) / (m.period / 2 - m.pause) <= 1.5 + 0.01, "<= 1.5 m/s"); }
@@ -443,7 +443,9 @@ test("S1 relay: leg 2 rafts pass alongside each other (<= 1.2 m) in every 6 s cy
     "B -> soggy": hop((t) => rectGap(rectAt(B, t), sRect)),
     "soggy -> first stone": stone.f - stone.r - (sRect.f + sRect.d / 2),
   };
-  for (const [k, g] of Object.entries(hops)) assert.ok(g <= 1.8, `${k}: ${g.toFixed(2)} m`);
+  // T137b: the soggy raft -> the first stone is a hop that needs a jump: its real gap after both catches (a mover 0.6 m, a disc 0.35 m) is >= 1.0 m
+  for (const [k, g] of Object.entries(hops)) assert.ok(g <= (k === "soggy -> first stone" ? 2.0 + 1e-6 : 1.8), `${k}: ${g.toFixed(2)} m`);
+  assert.ok(hops["soggy -> first stone"] - 0.6 - 0.35 >= 1.0 - 1e-6, `soggy -> first stone: real gap ${(hops["soggy -> first stone"] - 0.95).toFixed(2)} m`);
   console.log(`# S1 relay hops at best: ${Object.entries(hops).map(([k, g]) => `${k} ${g.toFixed(2)}`).join(", ")}`);
   // no way round a leg: the island never comes near B, A never near the soggy raft (both further than any jump, 2.6 m)
   assert.ok(hop((t) => islandGap(rectAt(B, t))) > 2.6, "island -> B is out of reach");
@@ -942,4 +944,83 @@ test("T136d look: the crystal lift slab stays inside its footprint (top flat at 
   for (const k of ["waferLip", "pillar", "liftShaft"]) assert.ok(kinds.has(k), `has ${k}`);
   let pillarTris = 0; for (const c of cells.values()) pillarTris += c.recv.counts.pillar || 0;
   assert.ok(pillarTris > 0, "the pillar tops' sugar rims receive her shadow");
+});
+
+// ---- T137b: a hop that needs a jump cannot be walked across (the harness: team/reports/T137b-shots/tools/walkoff.mjs) ----
+function walkKit(world, cfg) {
+  const topOf = (o, t) => (o.from ? platformAt(o, t).y : o.y + o.h / 2);
+  const cen = (o, t) => (o.from ? platformAt(o, t) : { x: o.x, z: o.z });
+  const inside = (o, x, z, t) => {
+    if (o.type === "disc") return Math.hypot(x - o.x, z - o.z) <= o.r + 1e-6;
+    const c = o.from ? platformAt(o, t) : o, yaw = o.yaw || 0, dx = x - c.x, dz = z - c.z;
+    return Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) <= o.w / 2 + 1e-6 && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) <= o.d / 2 + 1e-6;
+  };
+  // mode "walk" | "sprint" (never jumps) | "jump" (walks, jumps when she is `jumpAt` m before A's edge). { landed } = standing on B afterwards.
+  function run(A, B, t0, mode, jumpAt = 0.3) {
+    world.update(t0, null); // every mover to t0 before she is placed
+    const ca = cen(A, t0), cb = cen(B, t0);
+    let dx = cb.x - ca.x, dz = cb.z - ca.z; const L = Math.hypot(dx, dz); dx /= L; dz /= L;
+    let edge = 0; while (inside(A, ca.x + dx * (edge + 0.02), ca.z + dz * (edge + 0.02), t0)) edge += 0.02;
+    const s0 = Math.max(0, edge - 0.5);
+    const pos = { x: ca.x + dx * s0, y: topOf(A, t0) + 0.001, z: ca.z + dz * s0 };
+    const ctrl = createController(cfg), low = Math.min(topOf(A, t0), topOf(B, t0)) - 2.5;
+    let t = t0, jumped = false;
+    for (let i = 0; i < 60 * 3 && pos.y > low; i++) {
+      world.update(t, pos);
+      const gr = world.groundedAt(pos);
+      let jp = false;
+      if (mode === "jump" && !jumped && gr) { const c = cen(A, t); if ((pos.x - c.x) * dx + (pos.z - c.z) * dz >= edge - jumpAt) { jp = true; jumped = true; } }
+      const out = step(ctrl, { moveX: dx, moveY: dz, jumpPressed: jp, jumpHeld: true, sprint: mode === "sprint" }, 1 / 60, gr);
+      world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+      t += 1 / 60;
+      if (world.groundedAt(pos) && inside(B, pos.x, pos.z, t) && Math.abs(pos.y - topOf(B, t)) < 0.1) return { landed: true, jumped };
+    }
+    return { landed: false, jumped };
+  }
+  return { run, topOf };
+}
+
+const endPad = (rb, i) => { // a path end as a 2 m box on the path
+  const j = i ? i - 1 : 1, a = rb.points[i], b = rb.points[j], L = Math.hypot(a.x - b.x, a.z - b.z), tx = (b.x - a.x) / L, tz = (b.z - a.z) / L;
+  return { type: "obox", x: a.x + tx, z: a.z + tz, y: rb.elev[i] - 0.5, h: 1, w: rb.width, d: 2, yaw: Math.atan2(tx, tz) };
+};
+const discGap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r;
+
+test("T137b S1: the stepping stones, the canal breaks and the pillar hops cannot be walked or sprinted across; a jump at a walk lands", () => {
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: stage.movers });
+  const K = walkKit(world, cfg);
+  const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
+  const along = (o) => closestOnRail(RAIL, o).t;
+  const ribbons = stage.pieces.filter((p) => p.type === "ribbon" && !p.side && !p.catch && !p.liftLow);
+  const pairs = [];
+  // the macaron stepping stones: the soggy raft -> stone 1 -> ... -> stone 4 -> the far bank (the path's next ribbon)
+  const stones = stage.pieces.filter((p) => p.type === "disc" && p.stone && p.r < 2).sort((a, b) => along(a) - along(b));
+  assert.equal(stones.length, 4);
+  const soggy = stage.movers.find((m) => m.soggy);
+  const bank = ribbons.map((rb) => ({ rb, d: Math.hypot(rb.points[0].x - stones[3].x, rb.points[0].z - stones[3].z) })).sort((u, v) => u.d - v.d)[0].rb;
+  pairs.push([soggy, stones[0], "soggy raft -> stone 1", 0.6 + 0.35], ...[1, 2, 3].map((k) => [stones[k - 1], stones[k], `stone ${k} -> ${k + 1}`, 0.7]), [stones[3], endPad(bank, 0), "stone 4 -> far bank", 0.35]);
+  // the canal breaks: a path end -> the next path piece 1.0 .. 2.0 m on
+  const breaks = [];
+  for (const r of ribbons) if (r.openEnd) for (const q of ribbons) if (q !== r && q.openStart) { const g = Math.hypot(q.points[0].x - r.points[r.points.length - 1].x, q.points[0].z - r.points[r.points.length - 1].z); if (g > 1.0 && g < 2.2) breaks.push([r, q]); }
+  assert.equal(breaks.length, 3, "3 canal breaks");
+  breaks.forEach(([r, q], k) => pairs.push([endPad(r, r.points.length - 1), endPad(q, 0), `canal break ${k + 1}`, 0]));
+  // the pillar hops: the shelf (pit face) -> pillar 1 ... pillar 5 -> the landing block
+  const pillars = stage.pieces.filter((p) => p.pillar).sort((a, b) => along(a) - along(b));
+  const pit = stage.pieces.find((p) => p.pitFace), landing = stage.pieces.find((p) => p.landing);
+  assert.equal(pillars.length, 5);
+  [pit, ...pillars, landing].slice(0, -1).forEach((a, k, all) => pairs.push([a, [...pillars, landing][k], `pillar hop ${k + 1}`, 0.7]));
+  // geometry: the stones' real gaps (drawn gap - both catches) are >= 1.0 m
+  assert.ok(discGap(stones[0], stones[1]) - 0.7 >= 1.0 - 1e-6, "stone gaps");
+  const STEP = 0.5;
+  for (const [a, b, name] of pairs) {
+    const moving = !!(a.from || b.from);
+    for (let t = 0; t < (moving ? 6 : STEP); t += STEP) {
+      assert.ok(!K.run(a, b, t, "walk").landed, `${name}: a walk crossed`);
+      assert.ok(!K.run(a, b, t, "sprint").landed, `${name}: a sprint crossed`);
+    }
+    let canJump = false;
+    for (let t = 0; t < (moving ? 6 : STEP); t += STEP) for (const ja of [0.3, 0.0]) if (!canJump && K.run(a, b, t, "jump", ja).landed) canJump = true;
+    assert.ok(canJump, `${name}: no walking jump lands`);
+  }
+  assert.ok(pairs.length >= 14, `${pairs.length} hops`);
 });

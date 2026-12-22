@@ -1,0 +1,30 @@
+OK   spoke 2 loads
+island 1 top -0.40, r 3; next piece mover-5 (2.2 x 2.2 m, bobbing true)
+OK   S2 island 1 -> bobbing island: walked at it without jumping -> fell (lowest y -2.02, top -0.40)
+OK   S2 island 1 -> bobbing island: jumped at a walk -> landed (lowest y -0.52, now (25.25, -0.52, 169.96))
+shot 01-s2-pond-phone
+shot 02-s2-pond-drifting-phone
+shot 03-s2-pond-side-gaps
+shot 04-s2-walk-off-falling
+OK   spoke 1 loads
+OK   S1 stone 1 -> stone 2: walked at it without jumping -> fell (lowest y -2.31, top -0.60)
+OK   S1 stone 1 -> stone 2: jumped at a walk -> landed (lowest y -0.60, now (-24.45, -0.60, 120.64))
+shot 05-s1-stones-phone
+shot 06-s1-stones-side
+logs: 
+exceptions: 0
+done fails=0
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [22:14:49]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=763ms start: loading
+log: [Super Koy] shaders warmed: 574 checks in 4442 ms
+log: [Super Koy] t=5814ms start: ready
+log: [Super Koy] t=6544ms start: fade in done
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [22:15:27]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=643ms start: loading
+log: [Super Koy] shaders warmed: 457 checks in 2084 ms
+log: [Super Koy] t=3696ms start: ready
+log: [Super Koy] t=4427ms start: fade in done
