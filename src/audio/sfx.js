@@ -51,6 +51,8 @@ export const EXTRA_SOUNDS = {
   // T114: the falling icicles: a tiny shaky tinkle when one starts to warn, a bright glassy crack + tinkles when it shatters (soft, short)
   icicleShake: [N(0, 100, 0.07, 0.12, "sine", 102), N(0.05, 103, 0.07, 0.1, "sine", 99), N(0.1, 100, 0.07, 0.1, "sine", 103)],
   icicleCrack: [N(0, 96, 0.09, 0.3, "triangle", 70), N(0, 108, 0.12, 0.12, "sine", 100), N(0.05, 103, 0.18, 0.15, "sine", 96), N(0.09, 108, 0.2, 0.1, "sine", 103), N(0.13, 100, 0.25, 0.1, "sine", 108)],
+  // T136b: the soggy biscuit raft: a soft low wobbly "squelch" (two quick downward slides) when it starts to wobble and again as it sinks
+  squelch: [N(0, 62, 0.14, 0.3, "sine", 50), N(0.1, 58, 0.18, 0.26, "triangle", 45), N(0.1, 70, 0.12, 0.06, "sine", 62)],
   crystalDone: [N(0, 72, 0.9, 0.3, "sine"), N(0.07, 76, 0.9, 0.3, "sine"), N(0.14, 79, 0.9, 0.3, "sine"), N(0.21, 84, 1.1, 0.32, "sine"), N(0.21, 96, 0.8, 0.1, "sine")],
 };
 

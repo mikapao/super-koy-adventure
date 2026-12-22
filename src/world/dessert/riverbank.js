@@ -13,9 +13,9 @@
 // What is drawn (decor only: no colliders; the walking surface is the trail of the path pieces, the theme has no edging here):
 //   - the ground: a faceted biscuit / caramel plain at RB.plainY, gentle dunes rising away from the path, carved into a valley under the
 //     river and the channel; the reservoir is a raised basin west of the dam;
-//   - the caramel river (about 30 m wide where it crosses the path between the jetty and the landing, narrower up and down stream, both
-//     ends 190 m out in the haze), the floodgate channel (from the open floodgate in the dam, south beside the canal path, west under the
-//     macaron stepping stones into the river), the reservoir behind the dam: glaze water with ripple streaks and floating biscuit flakes;
+//   - the caramel river (T136b: about 50 m wide where it crosses the path, from the jetty past the macaron island and the stepping stones,
+//     narrower up and down stream, both ends 190 m out in the haze), the floodgate channel (from the open floodgate in the dam, south
+//     beside the canal path, into the river on the right of the far bank), the reservoir behind the dam: glaze water with ripple streaks and floating biscuit flakes;
 //   - toasted riverbank curbs along every closed path edge outside the grotto (and along the water's edges), jetty faces at the open ends
 //     over water, macaron shells round the stepping stones, candy reeds on the banks, hollow and segmented biscuit logs (the debris lane);
 //   - the floodgate (towers, beam, the raised gate, caramel pouring into the channel) and the 2 pressure plates on the dam (stand-in: open);
@@ -32,10 +32,14 @@ import { keySpot } from "../../logic/dessertKeys.js";
 export const RB = {
   cell: 90,                      // metres per decor cell (built near Mikoy, dropped when far: spokeDecor.js)
   plainY: -0.75, waterY: -0.95, bedY: -2.4, reservoirY: 0.25,
-  mapLen: 392,                   // the S1 map's length (dessert-spoke-maps.html); zones are in map metres, scaled to the built rail
-  zones: [[0, "bank"], [80, "river"], [154, "canal"], [194, "dam"], [224, "debris"], [264, "grotto"]],
-  river: { hwCross: 15, hw: 10, crossReach: 34, reach: 190 },
-  channel: { hw: 4, hwStones: 6.4 },
+  // the S1 map's length (dessert-spoke-maps.html; T136b: the river beat's stations 4 + 5 are 35 m + 18 m, the raft relay and the stones);
+  // zones are in map metres, scaled to the built rail
+  mapLen: 395,
+  zones: [[0, "bank"], [80, "river"], [157, "canal"], [197, "dam"], [227, "debris"], [267, "grotto"]],
+  // T136b: the river is about 50 m wide where it crosses the path (the jetty to the far end of the stepping stones)
+  // (full width for crossFull m of the river each side of the crossing, back to hw over crossReach m: T136 had 12 and 34 for a 30 m crossing)
+  river: { hwCross: 25, hw: 10, crossFull: 4, crossReach: 24, reach: 190, from: 93, to: 142.5 },
+  channel: { hw: 4 },
   curb: { len: 1.7, step: 1.9, depth: 0.6, out: 0.33, top: 0.42, under: 0.45 },
   grid: [22, 12, 6],             // ground facets per cell side: near the path / water (~4 m), the middle distance (7.5 m), far out (15 m)
   crystal: { step: 2.2, r: 1.5, off: 1.45 },
@@ -159,44 +163,41 @@ export function riverbankPlan(stage) {
 
   // ---- the river: crosses the path square-on between the jetty tip and the landing; upstream it runs back south along the left (west)
   // of the bank path, downstream out east ----
-  const jettyTip = M(80 + 12 + 3), landing = M(80 + 12 + 36 - 6);
+  const jettyTip = M(RB.river.from), landing = M(RB.river.to); // T136b: from the jetty's foot to past the stepping stones
   const dJ = dOf(jettyTip.x, jettyTip.z), dL = dOf(landing.x, landing.z), C = railAt((dJ + dL) / 2);
   const u = { x: C.tx, z: C.tz }, nL = { x: C.lx, z: C.lz };
   const P0 = M(0), P30 = M(30), P65 = M(65);
   const off = (p, l, f = 0) => ({ x: p.x + p.lx * l + p.tx * f, z: p.z + p.lz * l + p.tz * f });
   const riverCtrl = [
     off(P0, 46, -200), off(P0, 42, -70), off(P30, 36), off(P65, 36),
-    { x: C.x + nL.x * 36 - u.x * 14, z: C.z + nL.z * 36 - u.z * 14 },
-    { x: C.x + nL.x * 16 - u.x * 1, z: C.z + nL.z * 16 - u.z * 1 }, { x: C.x, z: C.z },
-    { x: C.x - nL.x * 16 + u.x * 1, z: C.z - nL.z * 16 + u.z * 1 },
+    { x: C.x + nL.x * 40 - u.x * 14, z: C.z + nL.z * 40 - u.z * 14 },
+    { x: C.x + nL.x * 20, z: C.z + nL.z * 20 }, { x: C.x, z: C.z }, // T136b: straight across the path for 20 m each way (the river is 50 m wide here)
+    { x: C.x - nL.x * 20, z: C.z - nL.z * 20 },
     { x: C.x - nL.x * 60 + u.x * 14, z: C.z - nL.z * 60 + u.z * 14 }, { x: C.x - nL.x * 200 + u.x * 50, z: C.z - nL.z * 200 + u.z * 50 },
   ];
   const river = { name: "river", pts: catmull(riverCtrl, 3), y: RB.waterY, k: RB.flow.k.river };
   { const c = nearestOnLine(river, C.x, C.z); const sC = c.s;
-    river.pts.forEach((p) => { p.hw = lerp(RB.river.hwCross, RB.river.hw, smooth((Math.abs(p.s - sC) - 12) / RB.river.crossReach)); });
+    river.pts.forEach((p) => { p.hw = lerp(RB.river.hwCross, RB.river.hw, smooth((Math.abs(p.s - sC) - RB.river.crossFull) / RB.river.crossReach)); });
     river.sCross = sC; }
 
-  // ---- the floodgate channel: from the gate at the dam's foot south beside the canal path (on its right), west under the stepping stones,
-  // into the river ----
+  // ---- the floodgate channel: from the gate at the dam's foot south beside the canal path (on its right), into the river on the right of
+  // the far bank (T136b: the stepping stones now stand in the river itself) ----
   const R = (d, l, f = 0) => { const p = M(d); return { x: p.x - p.lx * l + p.tx * f, z: p.z - p.lz * l + p.tz * f }; }; // l m to the right
-  const stones = M(80 + 12 + 36 + 14 - 6.5);
-  const chCtrl = [R(198, 6.5), R(188, 11), R(170, 11), R(156, 11), R(146, 10.5), R(140, 6),
-    { x: stones.x, z: stones.z }, { x: stones.x + stones.lx * 10, z: stones.z + stones.lz * 10 }];
-  const nearRiver = nearestOnLine(river, chCtrl[chCtrl.length - 1].x + stones.lx * 8, chCtrl[chCtrl.length - 1].z + stones.lz * 8);
-  const rp = river.pts[nearRiver.i];
+  const chCtrl = [R(201, 6.5), R(191, 11), R(173, 11), R(159, 11), R(150, 11.5), R(143, 12)];
+  const nearRiver = nearestOnLine(river, chCtrl[chCtrl.length - 1].x, chCtrl[chCtrl.length - 1].z);
+  const rp = river.pts[Math.max(0, nearRiver.i - 2)];
   chCtrl.push({ x: rp.x, z: rp.z });
   const channel = { name: "channel", pts: catmull(chCtrl, 2.5), y: RB.waterY, k: RB.flow.k.channel };
-  { const c = nearestOnLine(channel, stones.x, stones.z);
-    channel.pts.forEach((p) => { p.hw = lerp(RB.channel.hwStones, RB.channel.hw, smooth((Math.abs(p.s - c.s) - 4) / 8)); }); }
+  channel.pts.forEach((p) => { p.hw = RB.channel.hw; });
 
   // ---- the reservoir behind the dam (left of the dam path): a raised caramel basin ----
-  const dam0 = M(200), dam1 = M(222), damMid = M(211);
+  const dam0 = M(203), dam1 = M(225), damMid = M(214);
   const resC = { x: damMid.x + damMid.lx * 17, z: damMid.z + damMid.lz * 17 };
   const reservoir = { x: resC.x, z: resC.z, rx: 12, rz: 9, yaw: Math.atan2(dam1.x - dam0.x, dam1.z - dam0.z), y: RB.reservoirY };
 
   // ---- the waterfall: off the outside (right) of the overlook bend, pouring from a toasted cliff into a pool on the plain ----
   // (ahead and to the right of the bend's start, so it is in view while she walks round the overlook; it faces the overlook's middle)
-  const ov0 = M(338), ovMid = M(346), fx0 = ov0.x + ov0.tx * 20 - ov0.lx * 18, fz0 = ov0.z + ov0.tz * 20 - ov0.lz * 18;
+  const ov0 = M(341), ovMid = M(349), fx0 = ov0.x + ov0.tx * 20 - ov0.lx * 18, fz0 = ov0.z + ov0.tz * 20 - ov0.lz * 18;
   const fall = { x: fx0, z: fz0, top: 16, pool: RB.plainY + 0.3, yaw: Math.atan2(ovMid.x - fx0, ovMid.z - fz0), w: 4.2, poolR: 5 };
 
   const waters = [river, channel];
@@ -505,7 +506,7 @@ function planItems(plan) {
     }
   }
   { // the floodgate at the dam's foot (right side) over the channel's start: two biscuit towers, a toasted beam, the gate raised (open)
-    const g0 = channel.pts[0], p = M(198), lx = -p.lx, lz = -p.lz; // right of the path
+    const g0 = channel.pts[0], p = M(201), lx = -p.lx, lz = -p.lz; // right of the path
     const across = { x: g0.tx, z: g0.tz }, side = { x: -g0.tz, z: g0.tx };
     const top = 2.6;
     add(g0.x, g0.z, "floodgate", (g, gl) => {

@@ -1,0 +1,59 @@
+hub: into gate S1: done at (-26.33, 0.00, -5.12)
+OK   hub gate S1: the interact button shows
+OK   gate S1 -> candy-s1 loaded (no story)
+OK   spoke 1 start (0.00, 0.00, 2.00)
+OK   spoke look: sky dome, 3 materials, 21 decor meshes {"sky":true,"mats":["matSpokeSky","matSpokeOpaque","matSpokeGlaze"],"cells":21,"edging":0}
+shot run-01-start
+bank path -> the jetty: done at (-7.83, -0.60, 84.19)
+shot 02-leg1-raft-and-island
+leg 1: the raft to the island: done at (-13.06, -0.60, 95.39)
+OK   on the macaron island
+shot 03-leg2-rafts-and-log
+leg 2: the view: done at (-16.48, -0.60, 98.32)
+shot 04-hop-A-to-B-1
+shot 04-hop-A-to-B-2
+shot 04-hop-A-to-B-3
+shot 04-hop-A-to-B-4
+shot 04-hop-A-to-B-5
+shot 04-hop-A-to-B-6
+shot 05-soggy-wobble
+shot 06a-soggy-sinking-with-her
+shot 06-soggy-under-back-on-island
+legs 2 + 3: staying on the soggy raft: done at (-15.91, -0.60, 97.84)
+OK   the soggy raft sank with her: back on the island (the last safe spot) (-15.91, -0.60, 97.84); falls so far [[-19.9,111.8,"{\"wait\":\"(() => { const n = g.scene().getTransform"]]
+shot 07-soggy-back-up
+the soggy raft comes back up: done at (-15.91, -0.60, 97.84)
+shot 08-on-the-soggy-raft
+legs 2 + 3 + the stones: done at (-28.78, -0.60, 129.87)
+OK   over the relay and the stones (no fall): (-28.78, -0.60, 129.87); log jumps 0, falls [[-19.9,111.8,"{\"wait\":\"(() => { const n = g.scene().getTransform"]]
+up the far bank to CP1: done at (-29.76, 0.00, 139.39)
+OK   CP1 saved for Continue {"stage":"candy-s1","index":0,"gems":[1],"gemTotal":12}
+shot run-04-floodgate-dam
+shot run-05-debris-lane
+canal, dam, debris lane: done at (-6.46, 1.00, 240.26)
+shot run-06-grotto-turn
+shot run-07-ledge-flight
+shot run-08-waterfall-overlook
+the grotto climb: done at (-102.56, 10.60, 249.70)
+OK   on the grotto top: (-102.56, 10.60, 249.70)
+shot run-09-key-end-gate
+to the key: done at (-106.46, 10.60, 247.88)
+OK   key 1 picked up
+to the end gate: done at (-110.54, 11.30, 245.98)
+OK   the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   back in the hub at gate S1's spawn: (-25.03, 0.00, -4.87) vs (-25.03, 0.00, -4.87)
+OK   banner "Key 1 found!"
+OK   key 1 saved [true,false,false,false,false]
+shot run-11-hub-banner-key1-found
+  hub -> spoke 1 -> hub play segment candy frames 50..71: 2 shader links ["WEBGL2,SM_LIGHTTYPE_DIRECTIONALLIGHT,SM_FLOAT,SM_ESM,SM_DEPTHTEXTURE,SM_NORMALBIAS,SM_DIRECTIONINLIGHTDATA,SM_USEDISTANC","WEBGL2,SM_LIGHTTYPE_DIRECTIONALLIGHT,SM_FLOAT,SM_ESM,SM_DEPTHTEXTURE,SM_NORMALBIAS,SM_DIRECTIONINLIGHTDATA,SM_USEDISTANC"]
+  hub -> spoke 1 -> hub play segment candy-s1 frames 99..1896: 0 shader links
+  hub -> spoke 1 -> hub play segment candy frames 1902..now: 0 shader links
+FAIL hub -> spoke 1 -> hub: 0 shader links during play over 3 loads (33 links in all)
+OK   spoke 1 loads directly for the free-camera shots
+shot run-10-overview-top
+shot 09-river-relay-top
+shot run-08b-waterfall-from-the-overlook
+console: ["debug: [vite] connecting...","debug: [vite] connected.","log: [hub] gate S1 -> candy-s1","log: [spoke] key 1 picked up","log: [spoke] candy-s1 -> candy @ gate1 (Key 1 found!)","debug: [vite] connecting...","debug: [vite] connected."]
+exceptions: 0
+1 FAILED CHECKS

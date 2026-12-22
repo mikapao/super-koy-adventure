@@ -196,7 +196,8 @@ export function gapRun(params, cursor) {
 
 // Irregular round stones (disc pieces) zig-zagging a little across the path, with a gap (<= 2 m edge to edge)
 // before, between and after them. params: count (4), stone (2, typical diameter, min 1.5), gap (1.2, max 2),
-// sway (0.6, side-to-side offset, capped so the centre line crosses every stone), color.
+// sway (0.6, side-to-side offset, capped so the centre line crosses every stone), color. T136b (optional): after (m, 0-60) = the open water
+// after the last stone instead of `gap` (raw movers from the stage file cross it: the Caramel Riverbank's raft relay).
 const STONE_VAR = [0.05, 0.16, -0.1, 0.2, -0.04, 0.12, -0.14, 0.08, -0.08, 0.18];
 export function steppingStones(params, cursor) {
   const F = frame2(cursor);
@@ -216,7 +217,7 @@ export function steppingStones(params, cursor) {
       s += Math.sqrt(reach * reach - dl * dl);
     }
   }
-  s += radii[n - 1] + gap;
+  s += radii[n - 1] + (params.after !== undefined ? clamp(num(params.after, gap), 0, 60) : gap); // T136b: `after` = open water after the last stone
   const T = createTracer(cursor).line(s);
   return { path: [], pieces, rail: T.rail(), exit: T.exit(), breakStart: true, breakEnd: true };
 }
@@ -320,7 +321,8 @@ export const rampDown = (params, cursor) => ramp(params, cursor, -1);
 
 // A gap with a leaf platform sliding back and forth across it (any yaw; a turned platform carries `yaw`). The lead path's end and the tail
 // path's start are open (docks). params: lead (3), tail (3), platform (3, length along the path), platformWidth
-// (3), travel (3, slide distance), period (6, 4-6 s), phase (0), width (6), walls, color, raftColor (T136, optional: the raft's tint only).
+// (3), travel (3, slide distance), period (6, 4-6 s), phase (0), width (6), walls, color, raftColor (T136, optional: the raft's tint only),
+// noTail (T136b, optional: true = no tail path; the section ends at the raft's far end over open water, with a break).
 // Slide speed is kept <= 1.5 m/s by shortening `travel`; the ends pause 0.8 s.
 export function movingPlatform(params, cursor) {
   const F = frame2(cursor);
@@ -345,13 +347,17 @@ export function movingPlatform(params, cursor) {
   const T = createTracer(cursor);
   T.line(lead);
   const near = T.ribbon(W, { openEnd: true, openEdges: openSides(params, lead) }, look(params));
-  T.skip(gap).line(tail);
-  const far = T.ribbon(W, { openStart: true, openEdges: openSides(params, tail) }, look(params));
+  // T136b: noTail = open water after the raft's far end (no tail path; the next section starts there with a break, e.g. a macaron island)
+  const noTail = params.noTail === true;
+  T.skip(gap);
+  let far = null;
+  if (!noTail) { T.line(tail); far = T.ribbon(W, { openStart: true, openEdges: openSides(params, tail) }, look(params)); }
   const a = F.point(lead + D), b = F.point(lead + D + travel);
   const mover = { from: a, to: b, w: round(w), h: 0.4, d: round(d), period, pause: MOVER.pause, phase: num(params.phase, 0) };
   if (!aligned) mover.yaw = round(yaw);
   if (params.color) mover.color = params.color;
   if (typeof params.raftColor === "string") mover.color = params.raftColor; // T136: tints the raft only (a Dessert Town biscuit raft), not the docks
+  if (noTail) return { path: [near], pieces: [], rail: T.rail(), movers: [mover], exit: T.exit(W), breakEnd: true };
   return { path: [near, far], pieces: [], rail: T.rail(), movers: [mover], exit: T.exit(W) };
 }
 

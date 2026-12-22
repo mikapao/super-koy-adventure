@@ -8,13 +8,15 @@ import { WOOD_U, WOOD_V, WOOD_NEUTRAL_UV } from "../world/textures/wood.js";
 import { geo, rgb, mix, frustum, capDisc } from "../world/decor/models.js";
 import { EDGING_COLORS } from "../world/decor/edging.js";
 import { flatMaterial, shadowCaster, seeThrough, woodTexture } from "../world/pieces.js";
-import { platformAt, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } from "../logic/movers.js";
+import { platformAt, platformProgress, createRoller, stepRoller, hitRoller, rollerTouches, ROLL } from "../logic/movers.js";
 
 // Visuals for the moving set pieces (T28). The motion rules live in logic/movers.js and collision.js; this
 // file only draws them.
 //
 // createMovingPlatforms(scene, defs, theme) -> { update(t), dispose() }
 //   A log raft (T38, T53): rounded corners, bevelled top edge, the shared wood texture (grain along the raft's length), all inside def.w x def.d. Call update(gameTime) each frame (same time as world.update()).
+//   T136b: a def with look "candyLog" is drawn as a striped candy log rolling as it drifts (logic/movers.js drift); a def with a live soggy
+//   state (def.sog, logic/soggy.js) shakes and darkens with it (its sinking is in platformAt).
 // createRollers(scene, defs, theme, sparkles) -> { list, update(dt, feet), touching(feet, player), damage(r), dispose() }
 //   One log per rolling lane (T53: the shared wood texture, grain along the log, end caps with growth rings). list = logic logs (shot targets: { x, y, z, alive, radius }).
 
@@ -117,20 +119,86 @@ function raftMesh(scene, name, w, d, h, material) {
   return mesh;
 }
 
+// T136b: a drifting candy log (def.look "candyLog"): a round log along the platform's local z (def.d long, def.radius), bright pink / cream
+// stripes in vertex colours so it reads from far upstream, cream end caps. One mesh per log, all logs share one material.
+const CANDY_SIDES = 12, CANDY_BANDS = 8;
+function candyLogData(R, L, stripeHex) {
+  const a = Color3.FromHexString(stripeHex), b = Color3.FromHexString("#FFF6E8"), cap = Color3.FromHexString("#F8E3C4");
+  const positions = [], colors = [], indices = [];
+  const ring = (z, c) => { // CANDY_SIDES + 1 vertices (the seam repeated), around local z
+    const start = positions.length / 3;
+    for (let k = 0; k <= CANDY_SIDES; k++) { const t = (k / CANDY_SIDES) * Math.PI * 2; positions.push(Math.cos(t) * R, Math.sin(t) * R, z); colors.push(c.r, c.g, c.b, 1); }
+    return start;
+  };
+  for (let j = 0; j < CANDY_BANDS; j++) { // each band its own two rings: hard stripe edges
+    const z0 = -L / 2 + (j * L) / CANDY_BANDS, z1 = -L / 2 + ((j + 1) * L) / CANDY_BANDS, c = j % 2 ? b : a;
+    const r0 = ring(z0, c), r1 = ring(z1, c);
+    for (let k = 0; k < CANDY_SIDES; k++) indices.push(r0 + k, r1 + k, r0 + k + 1, r0 + k + 1, r1 + k, r1 + k + 1);
+  }
+  for (const sgn of [-1, 1]) { // the end caps
+    const r0 = ring((sgn * L) / 2, cap), c0 = positions.length / 3;
+    positions.push(0, 0, (sgn * L) / 2); colors.push(cap.r, cap.g, cap.b, 1);
+    for (let k = 0; k < CANDY_SIDES; k++) { if (sgn > 0) indices.push(c0, r0 + k, r0 + k + 1); else indices.push(c0, r0 + k + 1, r0 + k); }
+  }
+  const normals = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  return { positions, colors, indices, normals };
+}
+
+// T136b: the soggy raft's wet colour (it darkens while it wobbles and sinks, and dries back as it comes up).
+const SOGGY_HEX = "#A8743E";
+
 export function createMovingPlatforms(scene, defs, theme) {
+  let logMat = null; // T136b: one material for every candy log (made with the first one, the light plugin at creation)
   const items = defs.map((def, i) => {
     const root = new TransformNode(`mover-${i}`, scene);
     root.rotation.y = def.yaw || 0; // turned platforms (T32a): drawn like their rotated collision box
+    if (def.look === "candyLog") {
+      if (!logMat) {
+        logMat = new StandardMaterial("candy-log-mat", scene);
+        logMat.diffuseColor = Color3.White();
+        logMat.emissiveColor = new Color3(0.42, 0.42, 0.42);
+        logMat.specularColor = Color3.Black();
+        seeThrough(logMat);
+      }
+      const spin = new TransformNode(`mover-${i}-spin`, scene);
+      spin.parent = root;
+      spin.position.y = -(def.logDrop || 0);
+      const g = candyLogData(def.radius || 0.36, def.d, def.color || "#FF9EC7");
+      const log = new Mesh(`mover-${i}-log`, scene);
+      const vd = new VertexData();
+      vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
+      vd.applyToMesh(log);
+      log.parent = spin;
+      log.material = logMat;
+      log.isPickable = false;
+      return { def, root, spin, mat: null, meshes: [log], nodes: [spin] };
+    }
     const mat = raftMaterial(scene, def.color);
     const raft = raftMesh(scene, `mover-${i}-raft`, def.w, def.d, def.h || 0.4, mat);
     raft.parent = root;
-    return { def, root, mat, meshes: [raft] };
+    const it = { def, root, mat, meshes: [raft], nodes: [] };
+    if (def.soggy) { const c = mat.diffuseColor; it.dry = new Color3(c.r, c.g, c.b); it.wet = Color3.FromHexString(SOGGY_HEX); } // colours (not materials): the one raft material is lerped
+    return it;
   });
 
   function update(t) {
     for (const it of items) {
       const p = platformAt(it.def, t);
       it.root.position.set(p.x, p.y, p.z);
+      if (it.spin) { // T136b: the log rolls as it drifts (local x = the drift direction)
+        const dist = platformProgress(it.def, t) * Math.hypot(it.def.to.x - it.def.from.x, it.def.to.z - it.def.from.z);
+        it.spin.rotation.z = -dist / (it.def.radius || 0.36);
+      }
+      const sog = it.def.sog;
+      if (sog && it.dry) { // T136b: the soggy raft shakes and darkens (logic/soggy.js)
+        const sh = sog.shake || 0;
+        it.root.position.x += Math.sin(t * 37) * sh;
+        it.root.position.z += Math.cos(t * 29) * sh * 0.6;
+        it.root.rotation.x = Math.sin(t * 23) * sh * 0.9;
+        it.root.rotation.z = Math.cos(t * 19) * sh * 0.9;
+        Color3.LerpToRef(it.dry, it.wet, sog.soak || 0, it.mat.diffuseColor);
+      }
     }
   }
   update(0);
@@ -138,7 +206,8 @@ export function createMovingPlatforms(scene, defs, theme) {
   return {
     update,
     dispose() {
-      for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.root.dispose(); it.mat.dispose(); }
+      for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.nodes.forEach((n) => n.dispose()); it.root.dispose(); if (it.mat) it.mat.dispose(); }
+      if (logMat) { logMat.dispose(); logMat = null; }
     },
   };
 }

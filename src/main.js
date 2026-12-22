@@ -42,6 +42,8 @@ import { gemsBeforeCheckpoint } from "./logic/gems.js";
 import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers } from "./actors/hazards.js";
+import { attachSoggies, stepSoggy, resetSoggy } from "./logic/soggy.js"; // T136b: the soggy biscuit raft (Spoke 1)
+import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, dessertIntroSeen, markDessertIntroSeen } from "./logic/progress.js";
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
@@ -226,6 +228,7 @@ async function boot() {
   let enemies = null; // walker enemies of the loaded stage (mushroom / sprout / stump)
   let animals = null; // decorative forest animals (bunny, fawn, owl, butterflies, fireflies)
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
+  let soggies = []; // T136b: the stage's soggy raft defs (each with its live state def.sog; logic/soggy.js)
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
   // T128: the Ice Wolf trial on the Snow Mountain summit lake (null elsewhere and with ?wolfdemo): { WB (logic/wolfBoss.js), layout, lake, fight,
@@ -372,6 +375,7 @@ async function boot() {
     if (animals) { animals.dispose(); animals = null; }
     if (platforms) { platforms.dispose(); platforms = null; }
     if (rollers) { rollers.dispose(); rollers = null; }
+    soggies = []; // T136b
     if (arena) { arena.dispose(); arena = null; }
     if (wolfDemo) { wolfDemo.arena.dispose(); wolfDemo.wolf.dispose(); wolfDemo = null; } // T127
     if (wolfRun) { wolfRun.arena.dispose(); wolfRun.actor.dispose(); wolfRun = null; } // T128
@@ -515,6 +519,7 @@ async function boot() {
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
     enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);
+    soggies = attachSoggies(stage.moverDefs); // T136b: before the platforms are drawn (they read def.sog)
     platforms = createMovingPlatforms(scene, stage.moverDefs, stage.theme);
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
@@ -605,6 +610,7 @@ async function boot() {
     // T126: the shot cooldown is kept in game-clock seconds (shooter.readyAt); the clock restarts at 0 here, so a readyAt left from the
     // previous stage (its clock at e.g. 600 s) blocked every shot of the new stage until the new clock caught up (shoot "dead" after Next).
     Object.assign(shooter, createShooter());
+    for (const d of soggies) resetSoggy(d.sog); // T136b: the soggy raft afloat again
     stage.world.update(0); // moving platforms back to their start
     const nCp = stage.checkpoints.length;
     if (lastCp) startCp = nCp - 1; // T127 dev: &cp=arena = the last checkpoint
@@ -1181,6 +1187,11 @@ async function boot() {
     const mx = fx * inp.y + fz * inp.x;
     const mz = fz * inp.y - fx * inp.x;
 
+    // T136b: the soggy raft counts her time on it, wobbles (squelch), sinks and comes back up; platformAt reads its depth (def.sog.dy).
+    for (const d of soggies) {
+      const ev = stepSoggy(d.sog, d, dt, pos, platformAt(d, gameTime));
+      if (ev === "wobble" || ev === "sink") sfx.squelch();
+    }
     // Moving platforms slide to the current time and carry Mikoy when she rides one. (T133: the hub's one platform is the lift cabin: its own clock.)
     stage.world.update(hubRun ? liftMoverTime(hubRun.lift) : gameTime, pos);
     const grounded = stage.world.groundedAt(pos);

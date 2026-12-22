@@ -7,6 +7,15 @@
 //   yaw (optional, radians like obox) turns the box: w along its local x, d along its local z (collision.js).
 //   from / to = top-centre of the platform at its two ends (y = top surface); w / d = size in x / z; h = thickness.
 //   One cycle (period s): pause at `from`, slide to `to`, pause at `to`, slide back. Constant speed while sliding.
+//   T136b options (all optional; without them a platform moves exactly as before):
+//     drift { sink, edge }  one way only: from `from` to `to` at constant speed over the whole period, then again from `from` (no pause; a
+//                           Dessert Town candy log drifting down the caramel river). It is `sink` m lower at both ends of its run, rising
+//                           over the first `edge` of the cycle and sinking over the last `edge` (0..0.5), so it comes up from under the
+//                           water and goes back under (out in the haze), never popping in.
+//     over [defs], lift     plain platform defs (copies of the rafts it crosses): while its footprint meets one of them at time t it is
+//                           `lift` m higher (eased over LIFT_RAMP m before the touch), so a log rolls up onto a raft deck and across it.
+//     sog                   a live soggy-raft state (logic/soggy.js createSoggy, attached at load): the top is `sog.dy` m lower (it sinks
+//                           and comes back up; the motion along from -> to is unchanged).
 //
 // Rolling lane def (made by the rollingLane set piece):
 //   { from: { x, y, z }, to: { x, y, z }, length, radius, speed, rest }
@@ -37,6 +46,7 @@ export function platformSpeed(def) {
 export function platformProgress(def, t) {
   const P = def.period, pause = def.pause, T = travelTime(def);
   const u = ((((t + (def.phase || 0)) % P) + P) % P);
+  if (def.drift) return u / P; // T136b: one way, constant speed
   if (u < pause) return 0;
   if (u < pause + T) return (u - pause) / T;
   if (u < 2 * pause + T) return 1;
@@ -46,11 +56,36 @@ export function platformProgress(def, t) {
 // Top-centre { x, y, z } of the platform at game time t.
 export function platformAt(def, t) {
   const k = platformProgress(def, t);
-  return {
+  const p = {
     x: def.from.x + (def.to.x - def.from.x) * k,
     y: def.from.y + (def.to.y - def.from.y) * k,
     z: def.from.z + (def.to.z - def.from.z) * k,
   };
+  if (def.drift) { // T136b: under the water at both ends of the run
+    const e = clamp(def.drift.edge ?? 0.1, 0.01, 0.5), f = clamp(Math.min(k, 1 - k) / e, 0, 1);
+    p.y -= (def.drift.sink || 0) * (1 - f * f * (3 - 2 * f));
+  }
+  if (def.over && def.lift) p.y += def.lift * overLift(def, p, t); // T136b: up onto a raft deck
+  if (def.sog) p.y -= def.sog.dy || 0; // T136b: a soggy raft dunking under
+  return p;
+}
+
+// T136b: how far (0..1) a drifting def at p is up on one of its `over` platforms at time t: 1 while their footprints overlap, easing to 0
+// over LIFT_RAMP m of clearance.
+export const LIFT_RAMP = 0.6;
+export function overLift(def, p, t) {
+  let best = 0;
+  const yaw = def.yaw || 0;
+  for (const o of def.over) {
+    const q = platformAt(o, t), oy = o.yaw || 0, c = Math.cos(oy), s = Math.sin(oy);
+    const dx = p.x - q.x, dz = p.z - q.z, lx = dx * c - dz * s, lz = dx * s + dz * c; // the def's centre in o's frame (collision.js oboxLocal)
+    const rel = yaw - oy, rc = Math.abs(Math.cos(rel)), rs = Math.abs(Math.sin(rel));
+    const ex = rc * def.w / 2 + rs * def.d / 2, ez = rs * def.w / 2 + rc * def.d / 2; // the def's half extents in o's frame
+    const out = Math.max(0, Math.abs(lx) - o.w / 2 - ex, Math.abs(lz) - o.d / 2 - ez);
+    const f = clamp(1 - out / LIFT_RAMP, 0, 1);
+    best = Math.max(best, f * f * (3 - 2 * f));
+  }
+  return best;
 }
 
 // ---- Rolling logs ----

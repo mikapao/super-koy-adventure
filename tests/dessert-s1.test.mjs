@@ -2,6 +2,8 @@
 //   - the path follows the approved spoke map (team/plans/dessert-spoke-maps.html SPOKES[0]): station lengths (+-10 %), turns, heights, the
 //     total, CP1 after the far bank, the key 8 m before the end; every step <= 1.0 m, every gap <= 1.8 m (rafts docked at their ends);
 //   - a bot walks from the spawn to the end gate in the real collision world (rafts included), past CP1 and the key, with no fall;
+//   - T136b: the river is a three-leg raft relay (leg 1 raft -> macaron island -> leg 2: rafts A and B passing alongside each other with
+//     drifting candy logs -> leg 3: the soggy raft -> the stepping stones); the bot waits for its timing on every leg;
 //   - the look: decor cells stay inside the triangle budget, no NaN, palette colours from biome row 2, the river crosses the path once.
 // Run: node --test tests/dessert-s1.test.mjs
 import { test } from "node:test";
@@ -13,7 +15,9 @@ import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
 import { createLoop } from "../src/core/loop.js";
 import { closestOnRail } from "../src/logic/rail.js";
-import { platformAt, platformProgress } from "../src/logic/movers.js";
+import { platformAt, platformProgress, travelDistance } from "../src/logic/movers.js";
+import { attachSoggies, stepSoggy, SOGGY } from "../src/logic/soggy.js";
+import { createSafeGround, noteGrounded, safePoint } from "../src/logic/safeGround.js";
 import { gatePieces, nearGate } from "../src/logic/gate.js";
 import { keySpot, touchesKey } from "../src/logic/dessertKeys.js";
 
@@ -23,8 +27,9 @@ const json = read("../public/stages/candy-s1.json");
 const stage = assembleStage(json);
 const DEG = Math.PI / 180;
 
-// The map (SPOKES[0].segs): [length m, turn deg (+ = left), rise m]
-const MAP = [[30, 0, 0], [50, 25, 0], [12, 0, -0.6], [36, 0, 0], [14, -20, 0], [12, 0, 0.6], [40, -30, 0], [30, 0, 1.0], [40, 40, 0], [10, 90, 0],
+// The map (SPOKES[0].segs): [length m, turn deg (+ = left), rise m]. T136b: stations 4 + 5 (36 m + 14 m on the map) are now the raft relay
+// (35 m: jetty, leg 1 raft, macaron island, legs 2 + 3 over open water) and four stepping stones + the turn onto the far bank (18 m).
+const MAP = [[30, 0, 0], [50, 25, 0], [12, 0, -0.6], [35, 0, 0], [18, -20, 0], [12, 0, 0.6], [40, -30, 0], [30, 0, 1.0], [40, 40, 0], [10, 90, 0],
   [24, 0, 2.4], [16, -60, 1.2], [24, 0, 3.0], [16, 70, 0.6], [20, 0, 2.4], [18, 0, 0]];
 const MAP_TOTAL = MAP.reduce((s, m) => s + m[0], 0);
 const railLen = (r) => { let L = 0; for (let i = 1; i < r.length; i++) L += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); return L; };
@@ -80,7 +85,10 @@ test("S1 path: the 16 map stations in order, lengths within 10 %, the turns, the
   assert.equal(Math.min(...ys), -0.6, "the jetty and the rafts are the low point");
   assert.ok(Math.abs(Math.max(...ys) - 10.6) < 0.01, "the grotto top at 10.6 m");
   // the kinds the map asks for
-  assert.ok(st[4].types.filter((t) => t === "movingPlatform").length === 2, "2 rafts");
+  assert.ok(st[4].types.filter((t) => t === "movingPlatform").length === 1, "the leg 1 raft");
+  assert.ok(st[4].out.some((o) => o.pieces.some((p) => p.type === "disc" && p.r >= 3)), "the macaron island");
+  const relay = (k) => json.movers.filter((m) => m.relay === k).length;
+  assert.deepEqual([relay("A"), relay("B"), relay("soggy"), relay("log")], [1, 1, 1, 4], "legs 2 + 3: rafts A and B, the soggy raft, 4 candy logs");
   assert.ok(st[5].types.includes("steppingStones"), "stepping stones");
   for (const n of [11, 13, 15]) assert.ok(st[n].out.some((o) => o.pieces.some((p) => p.stair)), `station ${n}: ledges`);
   assert.ok(st[9].types.includes("sideNook"), "the debris lane's side nook");
@@ -151,10 +159,27 @@ test("S1 path: every step is at most 1.0 m; every slope is gentle", () => {
   }
 });
 
-test("S1 path: every gap is at most 1.8 m; the rafts touch the jetty at one end and the far side at the other", () => {
+// ---- the raft relay frame (T136b): f = metres along the path from the macaron island's far edge, r = metres to the right (downstream) ----
+const RELAY = (() => {
+  const I = json.island, A = json.movers.find((m) => m.relay === "A"), yaw = A.yaw;
+  const fw = { x: Math.sin(yaw), z: Math.cos(yaw) }, rt = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+  const O = { x: I.x + fw.x * I.r, z: I.z + fw.z * I.r };
+  const toF = (p) => { const dx = p.x - O.x, dz = p.z - O.z; return { f: dx * fw.x + dz * fw.z, r: dx * rt.x + dz * rt.z }; };
+  const fromF = (f, r) => ({ x: O.x + fw.x * f + rt.x * r, z: O.z + fw.z * f + rt.z * r });
+  const after = json.sections.find((s) => s.island).after;
+  return { I, O, toF, fromF, after, yaw };
+})();
+// Edge-to-edge gap between two same-yaw rectangles { f, r, d (along f), w (along r) }.
+const rectGap = (a, b) => Math.hypot(Math.max(0, Math.abs(a.f - b.f) - (a.d + b.d) / 2), Math.max(0, Math.abs(a.r - b.r) - (a.w + b.w) / 2));
+const rectAt = (m, t) => ({ ...RELAY.toF(platformAt(m, t)), d: m.d, w: m.w });
+// Edge-to-edge gap from the island (a disc) to a rectangle.
+const islandGap = (b) => { const c = RELAY.toF(RELAY.I); const ff = Math.max(0, Math.abs(c.f - b.f) - b.d / 2), rr = Math.max(0, Math.abs(c.r - b.r) - b.w / 2); return Math.max(0, Math.hypot(ff, rr) - RELAY.I.r); };
+const relayDef = (k) => json.movers.find((m) => m.relay === k);
+
+test("S1 path: every gap is at most 1.8 m; the leg 1 raft touches the jetty at one end and the island at the other", () => {
   const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: [] });
-  const movers = stage.movers;
-  assert.equal(movers.length, 2, "2 rafts");
+  const movers = stage.movers.filter((m) => !m.relay);
+  assert.equal(movers.length, 1, "the leg 1 raft (the relay rafts are checked in the relay tests below)");
   const underMover = (x, z) => movers.some((m) => {
     const yaw = m.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
     for (const k of [0, 0.5, 1]) {
@@ -169,20 +194,22 @@ test("S1 path: every gap is at most 1.8 m; the rafts touch the jetty at one end 
     const a = stage.rail[i], b = stage.rail[i + 1], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.05);
     for (let k = 0; k < n; k++) {
       const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n, y = a.y + ((b.y - a.y) * k) / n;
-      const g = world.groundHeight(x, z, y + 1.2);
+      const g = world.groundHeight(x, z, y + 1.2), q = RELAY.toF({ x, z });
+      if (q.f > -0.01 && q.f < RELAY.after + 0.01) { run = 0; continue; } // the relay's open water (legs 2 + 3): tested below
       if (g === -Infinity && !underMover(x, z)) { run += Math.hypot(b.x - a.x, b.z - a.z) / n; worst = Math.max(worst, run); } else run = 0;
     }
   }
   assert.ok(worst <= 1.8, `widest gap along the path ${worst.toFixed(2)} m`);
   assert.ok(worst >= 0.8, `the stepping-stone gaps are there (1.2 m edge to edge; less along the centre line): widest ${worst.toFixed(2)} m`);
-  // each raft at `from` reaches back to its near dock, at `to` on to its far dock (the gap between is 0)
+  // the leg 1 raft at `from` reaches back to the jetty, at `to` on to the island (0.8 m short of it: a small hop)
   for (const m of movers) {
     const fwd = { x: (m.to.x - m.from.x), z: (m.to.z - m.from.z) }, L = Math.hypot(fwd.x, fwd.z);
     const u = { x: fwd.x / L, z: fwd.z / L };
     const back = { x: m.from.x - u.x * (m.d / 2 + 0.15), z: m.from.z - u.z * (m.d / 2 + 0.15) };
     const ahead = { x: m.to.x + u.x * (m.d / 2 + 0.15), z: m.to.z + u.z * (m.d / 2 + 0.15) };
     assert.ok(Math.abs(world.groundHeight(back.x, back.z, m.from.y + 1) - m.from.y) < 0.01, "near dock right behind the raft at its start");
-    assert.ok(Math.abs(world.groundHeight(ahead.x, ahead.z, m.to.y + 1) - m.to.y) < 0.01, "far dock right ahead of the raft at its end");
+    const isl = { x: m.to.x + u.x * (m.d / 2 + 0.8 + 0.2), z: m.to.z + u.z * (m.d / 2 + 0.8 + 0.2) };
+    assert.ok(Math.abs(world.groundHeight(isl.x, isl.z, m.to.y + 1) - m.to.y) < 0.01, "the island 0.8 m ahead of the raft at its end");
     assert.ok(m.period >= 6 && L / (m.period / 2 - m.pause) <= 1.5 + 1e-6, "a slow loop (<= 1.5 m/s)");
   }
 });
@@ -203,15 +230,25 @@ test("S1: 12 sugar drops, each on walkable ground near the map's spots", () => {
   });
   const nook = stage.pieces.find((p) => p.type === "ribbon" && p.side);
   assert.ok(stage.gems.some((g) => Math.hypot(g.x - (nook.points[0].x + nook.points[1].x) / 2, g.z - (nook.points[0].z + nook.points[1].z) / 2) < 0.5), "a drop in the side nook");
+  assert.equal(stage.gems.filter((g) => Math.hypot(g.x - json.island.x, g.z - json.island.z) < json.island.r).length, 1, "leg 1: a drop on the macaron island");
 });
 
 // ---- the bot: the forest stage-run rules (tests/stages/forest-v2-bots.mjs) plus the stone gate's slabs ----
-function runBot() {
+// T136b: on the river it plays the relay like a careful child: on the macaron island it waits by lane A until raft A has just docked, rides
+// A on its downstream side until raft B is alongside, steps over onto B, rides B until it docks at the soggy raft (afloat), steps onto the
+// soggy raft and goes straight on to the stepping stones. A candy log about to reach her on a raft: she jumps it. Every other part follows
+// the rail as before (the leg 1 raft: wait at the jetty, ride, step off onto the island). The soggy raft is stepped like main.js does.
+function runBot(t0 = 0) {
   const RAIL = stage.rail.map((p) => [p.x, p.y || 0, p.z]);
   const cum = [0];
   for (let i = 1; i < RAIL.length; i++) cum.push(cum[i - 1] + Math.hypot(RAIL[i][0] - RAIL[i - 1][0], RAIL[i][2] - RAIL[i - 1][2]));
   const RAIL_LEN = cum[cum.length - 1];
-  const movers = stage.movers;
+  const movers = stage.movers.map((m) => ({ ...m })); // own copies: the live soggy state
+  const soggies = attachSoggies(movers);
+  const leg1 = movers.filter((m) => !m.relay);
+  const A = movers.find((m) => m.relay === "A"), B = movers.find((m) => m.relay === "B"), S = movers.find((m) => m.relay === "soggy");
+  const logs = movers.filter((m) => m.relay === "log");
+  const { I, toF, fromF } = RELAY;
   const railAhead = (pos, dist) => {
     const c = closestOnRail(RAIL, pos), t = Math.min(RAIL_LEN, c.t + dist);
     let i = 1; while (i < RAIL.length - 1 && cum[i] < t) i++;
@@ -224,56 +261,228 @@ function runBot() {
   const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: false };
   const spot = keySpot(stage.goal, json.key);
   const front = { x: stage.goal.x - Math.sin(stage.goal.yaw) * 0.55, z: stage.goal.z - Math.cos(stage.goal.yaw) * 0.55 };
-  let simT = 0, outcome = "timeout", note = "", cp = null, key = null, rides = 0, wasOn = false, bestT = -Infinity, bestAt = 0, jumps = 0;
-  while (simT < 900) {
+  const cycle = (d, t) => (((t + d.phase) % d.period) + d.period) % d.period;
+  const onDef = (d, t) => { const p = platformAt(d, t), q = toF(pos), c = toF(p); return Math.abs(q.f - c.f) <= d.d / 2 + 0.05 && Math.abs(q.r - c.r) <= d.w / 2 + 0.05 && Math.abs(pos.y - p.y) < 0.1; };
+  const sg = createSafeGround();
+  let simT = t0, outcome = "timeout", note = "", cp = null, key = null, rides = 0, wasOn = false, bestT = -Infinity, bestAt = t0, jumps = 0;
+  let relay = "off", logJumps = 0, safeOnIsland = false;
+  const legs = [];
+  while (simT - t0 < 900) {
+    for (const d of soggies) stepSoggy(d.sog, d, 1 / 60, pos, platformAt(d, simT));
     world.update(simT, pos);
     const grounded = world.groundedAt(pos);
-    const nearEnd = closestOnRail(RAIL, pos).t > RAIL_LEN - 9;
-    const aim = nearEnd ? front : railAhead(pos, 1.2);
+    const q = toF(pos);
+    let aim = null, jump = false, hold = false;
+    if (relay === "off" && grounded && Math.hypot(pos.x - I.x, pos.z - I.z) < I.r - 0.3) { relay = "island"; legs.push("island"); }
+    if (relay !== "off" && relay !== "done") {
+      const pa = toF(platformAt(A, simT)), pb = toF(platformAt(B, simT)), ps = toF(platformAt(S, simT));
+      if (relay === "island") {
+        aim = fromF(-1.2, -1.9);
+        hold = Math.hypot(q.f + 1.2, q.r + 1.9) < 0.4;
+        if (hold && grounded && platformProgress(A, simT) === 0 && cycle(A, simT) < 0.3) relay = "toA";
+      }
+      if (relay === "toA") { aim = fromF(pa.f, pa.r + 0.6); if (onDef(A, simT) && Math.abs(q.f - pa.f) < 0.6) { relay = "A"; legs.push("A"); } }
+      if (relay === "A") { aim = fromF(pa.f, pa.r + 0.9); if (Math.abs(pa.f - pb.f) <= 2.6 && onDef(A, simT)) relay = "toB"; }
+      if (relay === "toB") { aim = fromF(pb.f, pb.r - 0.2); if (onDef(B, simT) && Math.abs(q.r - pb.r) < 0.6) { relay = "B"; legs.push("B"); } }
+      if (relay === "B") {
+        aim = fromF(pb.f + 1.2, pb.r - 0.6);
+        if (platformProgress(B, simT) === 0 && cycle(B, simT) < 0.3 && S.sog.phase === "idle" && onDef(B, simT)) relay = "toS";
+      }
+      if (relay === "toS") { aim = fromF(ps.f, ps.r - 0.4); if (onDef(S, simT) && Math.abs(q.f - ps.f) < 1) { relay = "done"; legs.push("soggy"); } }
+      if (grounded) for (const L of logs) { // a candy log about to reach her: jump it
+        const lp = platformAt(L, simT), p = toF(lp);
+        if (lp.y < pos.y + 0.15) continue;
+        const gap = q.r - p.r; // the logs drift toward +r
+        if (Math.abs(q.f - p.f) < L.d / 2 + 0.4 && gap > 0 && gap < L.w / 2 + cfg.player.radius + 0.45) { jump = true; logJumps++; }
+      }
+    }
+    if (!aim) aim = closestOnRail(RAIL, pos).t > RAIL_LEN - 9 ? front : railAhead(pos, 1.2);
     let dx = aim.x - pos.x, dz = aim.z - pos.z;
-    const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+    const dist = Math.hypot(dx, dz), len = dist || 1; dx /= len; dz /= len;
+    let moveX = dx, moveY = dz;
     const ahead = world.groundHeight(pos.x + dx * 0.4, pos.z + dz * 0.4, pos.y + 1);
     const hazard = ahead === -Infinity || ahead < pos.y - 0.3 || ahead > pos.y + 0.12;
-    const gapAhead = ahead === -Infinity, onPlatform = world.onMover(pos);
-    if (onPlatform && !wasOn) rides++;
-    wasOn = onPlatform;
-    const farX = pos.x + dx * 1.5, farZ = pos.z + dz * 1.5;
-    const platformNear = movers.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
-    const wait = grounded && !onPlatform && gapAhead && platformNear;
-    const ridden = movers.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 3.2; });
-    const parkedFar = !!ridden && platformProgress(ridden, simT) >= 0.999;
-    const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5].some((d) => { // the biscuit rafts are 6 m long
-      const gx = pos.x + dx * d, gz = pos.z + dz * d, g = world.groundHeight(gx, gz, pos.y + 1);
-      return g !== -Infinity && Math.abs(g - pos.y) <= 0.05 && !world.onMover({ x: gx, y: g, z: gz });
-    });
-    const hold = wait || (onPlatform && !(parkedFar && staticAhead));
-    const arrived = nearEnd && Math.hypot(front.x - pos.x, front.z - pos.z) < 0.4;
-    input.moveX = hold || arrived ? 0 : dx; input.moveY = hold || arrived ? 0 : dz;
-    input.jumpPressed = grounded && hazard && !hold && !(onPlatform && gapAhead);
+    if (relay !== "off" && relay !== "done") {
+      if (dist < 0.15 || (hold && dist < 0.4)) { moveX = 0; moveY = 0; } else if (dist < 0.6) { moveX *= dist / 0.6; moveY *= dist / 0.6; }
+      input.jumpPressed = grounded && (jump || (ahead === -Infinity && dist > 0.6));
+    } else {
+      const gapAhead = ahead === -Infinity, onPlatform = world.onMover(pos);
+      if (onPlatform && !wasOn) rides++;
+      wasOn = onPlatform;
+      const farX = pos.x + dx * 1.5, farZ = pos.z + dz * 1.5;
+      const platformNear = leg1.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
+      const wait = grounded && !onPlatform && gapAhead && platformNear;
+      const ridden = leg1.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 3.2; });
+      const parkedFar = !!ridden && platformProgress(ridden, simT) >= 0.999;
+      const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5].some((d) => { // the biscuit rafts are 6 m long
+        const gx = pos.x + dx * d, gz = pos.z + dz * d, g = world.groundHeight(gx, gz, pos.y + 1);
+        return g !== -Infinity && Math.abs(g - pos.y) <= 0.05 && !world.onMover({ x: gx, y: g, z: gz });
+      });
+      const ride = relay === "off" && onPlatform && !(parkedFar && staticAhead);
+      const arrived = closestOnRail(RAIL, pos).t > RAIL_LEN - 9 && Math.hypot(front.x - pos.x, front.z - pos.z) < 0.4;
+      if (wait || ride || arrived) { moveX = 0; moveY = 0; }
+      input.jumpPressed = grounded && hazard && !wait && !ride && !(onPlatform && gapAhead && relay === "off");
+    }
+    input.moveX = moveX; input.moveY = moveY;
     if (input.jumpPressed) jumps++;
     loop.frame(1 / 60, input, (inp, dt) => {
       const out = step(ctrl, { moveX: inp.moveX, moveY: inp.moveY, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, world.groundedAt(pos));
       world.move(pos, out.vx, out.vy, out.vz, dt);
     });
     simT += 1 / 60;
-    if (pos.y < stage.killY) { outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)})`; break; }
+    if (world.groundedAt(pos) && noteGrounded(sg, pos, world.distanceToEdge(pos), world.onMover(pos), simT) && Math.hypot(pos.x - I.x, pos.z - I.z) < I.r) safeOnIsland = true;
+    if (pos.y < stage.killY) { outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), relay ${relay}`; break; }
     const c = stage.checkpoints[0];
-    if (cp === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 3 && Math.abs(pos.y - c.y) < 2) cp = simT;
-    if (key === null && touchesKey(spot, pos, cfg.player.radius)) key = simT;
+    if (cp === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 3 && Math.abs(pos.y - c.y) < 2) cp = simT - t0;
+    if (key === null && touchesKey(spot, pos, cfg.player.radius)) key = simT - t0;
     const near = closestOnRail(RAIL, pos);
     if (near.t > bestT + 0.5) { bestT = near.t; bestAt = simT; }
-    if (simT - bestAt > 10) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), rail ${bestT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m`; break; }
+    if (simT - bestAt > 30) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), rail ${bestT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, relay ${relay}`; break; }
     if (nearGate(pos, stage.goal) && grounded) { outcome = "gate"; break; }
   }
-  return { outcome, note, simT, cp, key, rides, jumps };
+  return { outcome, note, simT: simT - t0, cp, key, rides, jumps, legs, logJumps, safeOnIsland };
 }
 
-test("S1 bot: spawn -> raft crossing -> CP1 -> floodgate -> grotto climb -> key -> end gate, no fall (real collision world, rafts moving)", () => {
-  const r = runBot();
-  console.log(`# S1 bot: ${r.outcome} in ${r.simT.toFixed(1)} s, rafts ridden ${r.rides}, jumps ${r.jumps}, CP1 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
-  assert.equal(r.outcome, "gate", r.note);
-  assert.ok(r.rides >= 2, "rode both rafts");
-  assert.ok(r.cp !== null && r.key !== null && r.cp < r.key, "CP1, then the key");
+test("S1 bot: spawn -> raft relay (leg 1 raft, island, rafts A + B, soggy raft) -> stones -> CP1 -> floodgate -> grotto climb -> key -> end gate, no fall", () => {
+  for (const t0 of [0, 2.5, 7.1]) { // three different start times (the rafts and logs at other points of their loops)
+    const r = runBot(t0);
+    console.log(`# S1 bot (start at t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, legs ${r.legs.join(" > ")}, leg 1 rides ${r.rides}, jumps ${r.jumps} (${r.logJumps} over logs), CP1 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
+    assert.equal(r.outcome, "gate", r.note);
+    assert.deepEqual(r.legs, ["island", "A", "B", "soggy"], "all three legs, in order");
+    assert.ok(r.rides >= 1, "rode the leg 1 raft");
+    assert.ok(r.safeOnIsland, "the island is safe ground (a fall in legs 2 + 3 comes back there)");
+    assert.ok(r.cp !== null && r.key !== null && r.cp < r.key, "CP1, then the key");
+  }
+});
+
+// ---- the relay (T136b) ----
+test("S1 relay: leg 2 rafts pass alongside each other (<= 1.2 m) in every 6 s cycle; every hop <= 1.8 m at its best; no shortcut", () => {
+  const A = relayDef("A"), B = relayDef("B"), S = relayDef("soggy"), L1 = stage.movers.find((m) => !m.relay);
+  assert.notEqual(A.period, B.period, "different periods");
+  for (const m of [A, B, S]) { assert.equal(m.yaw, RELAY.yaw); assert.ok(travelDistance(m) / (m.period / 2 - m.pause) <= 1.5 + 0.01, "<= 1.5 m/s"); }
+  const P = A.period * B.period; // one joint loop
+  for (let c = 0; c < P / A.period; c++) {
+    let best = Infinity, side = 0;
+    for (let t = c * A.period; t < (c + 1) * A.period; t += 0.02) {
+      const a = rectAt(A, t), b = rectAt(B, t);
+      best = Math.min(best, rectGap(a, b));
+      side = Math.max(side, (a.d + b.d) / 2 - Math.abs(a.f - b.f)); // metres side by side
+    }
+    assert.ok(best <= 1.2, `cycle ${c}: closest ${best.toFixed(2)} m`);
+    assert.ok(side >= 1.5, `cycle ${c}: side by side ${side.toFixed(2)} m`);
+  }
+  // they also drift apart (the timing matters): at times further than a jump (2.6 m)
+  let far = 0;
+  for (let t = 0; t < P; t += 0.05) if (rectGap(rectAt(A, t), rectAt(B, t)) > 2.6) far++;
+  assert.ok(far > 0, "A and B are sometimes out of reach");
+  // the hops at their best timing
+  const hop = (fn) => { let best = Infinity; for (let t = 0; t < P; t += 0.02) best = Math.min(best, fn(t)); return best; };
+  const sRect = rectAt(S, 0), stone = stage.pieces.filter((p) => p.type === "disc" && p.r < 3).map((p) => ({ ...RELAY.toF(p), r: p.r })).sort((a, b) => a.f - b.f)[0];
+  const hops = {
+    "leg 1 raft -> island": hop((t) => islandGap({ ...RELAY.toF(platformAt(L1, t)), d: L1.d, w: L1.w })),
+    "island -> A": hop((t) => islandGap(rectAt(A, t))),
+    "A -> B": hop((t) => rectGap(rectAt(A, t), rectAt(B, t))),
+    "B -> soggy": hop((t) => rectGap(rectAt(B, t), sRect)),
+    "soggy -> first stone": stone.f - stone.r - (sRect.f + sRect.d / 2),
+  };
+  for (const [k, g] of Object.entries(hops)) assert.ok(g <= 1.8, `${k}: ${g.toFixed(2)} m`);
+  console.log(`# S1 relay hops at best: ${Object.entries(hops).map(([k, g]) => `${k} ${g.toFixed(2)}`).join(", ")}`);
+  // no way round a leg: the island never comes near B, A never near the soggy raft (both further than any jump, 2.6 m)
+  assert.ok(hop((t) => islandGap(rectAt(B, t))) > 2.6, "island -> B is out of reach");
+  assert.ok(hop((t) => rectGap(rectAt(A, t), sRect)) > 2.6, "A -> soggy is out of reach");
+});
+
+test("S1 relay: candy logs drift down the river across leg 2 at a steady speed (never stopping), a few seconds apart, under water at both ends", () => {
+  const logs = json.movers.filter((m) => m.relay === "log");
+  const lanes = new Set(logs.map((L) => RELAY.toF(L.from).f.toFixed(1)));
+  assert.equal(lanes.size, 2, "2 lanes");
+  const crossings = [];
+  for (const L of logs) {
+    assert.ok(L.drift && L.look === "candyLog" && /^#[0-9a-f]{6}$/i.test(L.color), "a drifting candy log");
+    const a = RELAY.toF(L.from), b = RELAY.toF(L.to);
+    assert.ok(b.r - a.r > 25, "downstream (left to right), well past the path both ways");
+    assert.ok(a.f > 0.5 && a.f + L.d / 2 < RELAY.toF(platformAt(relayDef("soggy"), 0)).f - 2, "its lane is inside leg 2 (clear of the island and the soggy raft)");
+    const v = travelDistance(L) / L.period;
+    assert.ok(v >= 1 && v <= 2.5, `gentle speed ${v.toFixed(2)} m/s`);
+    let prev = null;
+    for (let t = 0; t < L.period; t += 0.05) { // never stops: it moves the same distance every step
+      const p = platformAt(L, t);
+      if (prev) { const d = Math.hypot(p.x - prev.x, p.z - prev.z); if (d < 5) assert.ok(Math.abs(d - v * 0.05) < 1e-3, "steady drift"); }
+      prev = p;
+    }
+    const ends = [platformAt(L, -L.phase + 0.001), platformAt(L, -L.phase + L.period * 0.2)];
+    assert.ok(ends[0].y < L.from.y - 1.2 && Math.abs(ends[1].y - L.from.y) < 1e-6, "under the caramel at the ends, afloat in the middle");
+    // when (in its loop) it crosses the path centre line
+    crossings.push(((L.period * (0 - a.r) / (b.r - a.r) - L.phase) % L.period + L.period) % L.period);
+  }
+  crossings.sort((x, y) => x - y);
+  const P = logs[0].period, gaps = crossings.map((c, i) => ((crossings[(i + 1) % crossings.length] - c) + P) % P || P);
+  assert.ok(Math.max(...gaps) <= 6 && Math.min(...gaps) >= 2, `a log crosses the path every ${gaps.map((g) => g.toFixed(1)).join(" / ")} s`);
+  // over a raft it rolls up onto the deck (its collision top stays above her feet, so it nudges her; she can jump it: 1.6 m)
+  const L = logs[0], A = relayDef("A");
+  let lifted = 0;
+  for (let t = 0; t < L.period * 3; t += 0.05) { const p = platformAt(L, t); if (p.y > L.from.y + L.lift - 1e-6) lifted++; }
+  assert.ok(lifted > 0, "rolls up onto raft A");
+  assert.ok(L.from.y - 0.15 > A.from.y && L.from.y + L.lift - A.from.y <= 1.0, "a nudge, low enough to jump");
+});
+
+// Raft A held still at its island dock (from = to), one candy log of its lane rolling over it: she stands in the log's lane on A's upstream
+// half (or jumps it as it reaches her). Reports whether she ends in the river.
+function logNudge(jumpIt) {
+  const A0 = relayDef("A"), A = { ...A0, to: A0.from };
+  const L0 = json.movers.find((m) => m.relay === "log" && Math.abs(RELAY.toF(m.from).f - RELAY.toF(A.from).f) < 2.5), L = { ...L0, over: [A] };
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: [A, L] });
+  const ctrl = createController(cfg);
+  const a = rectAt(A, 0), lane = RELAY.toF(L.from).f, herR = a.r - 0.6;
+  let t = 0;
+  while (RELAY.toF(platformAt(L, t)).r > herR - 4 || RELAY.toF(platformAt(L, t)).r < herR - 4.1) t += 0.005; // 2 s before it reaches her
+  const c = RELAY.fromF(lane, herR), pos = { x: c.x, y: A.from.y, z: c.z };
+  let fell = false, jumped = false;
+  for (let k = 0; k < 60 * 6; k++, t += 1 / 60) {
+    world.update(t, pos);
+    const g = world.groundedAt(pos), l = RELAY.toF(platformAt(L, t)), q = RELAY.toF(pos);
+    const press = jumpIt && g && !jumped && q.r - l.r > 0 && q.r - l.r < L.w / 2 + cfg.player.radius + 0.45;
+    if (press) jumped = true;
+    const out = step(ctrl, { moveX: 0, moveY: 0, jumpPressed: press, jumpHeld: true, sprint: false }, 1 / 60, g);
+    world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+    if (pos.y < stage.killY) { fell = true; break; }
+  }
+  return { fell, jumped, end: RELAY.toF(pos), y: pos.y };
+}
+
+test("S1 relay: a candy log reaching the raft she stands on nudges her off into the river, unless she jumps it", () => {
+  assert.equal(logNudge(false).fell, true, "standing still: pushed off");
+  const j = logNudge(true);
+  assert.ok(j.jumped && !j.fell, "jumping it: not in the river");
+  console.log(`# S1 log nudge: jumping it she ends at r ${j.end.r.toFixed(2)} (raft A r ${rectAt(relayDef("A"), 0).r.toFixed(2)} +- 1.5), y ${j.y.toFixed(2)}`);
+  assert.ok(Math.abs(j.end.r - rectAt(relayDef("A"), 0).r) < 1.5 && Math.abs(j.y - relayDef("A").from.y) < 0.05, "jumping it: back on the raft deck");
+});
+
+test("S1 relay: the soggy raft wobbles about 2 s after she lands, sinks with her (back to the last safe spot), and always comes back up", () => {
+  const movers = stage.movers.map((m) => ({ ...m }));
+  const [S] = attachSoggies(movers);
+  assert.ok(S && S.relay === "soggy" && movers.filter((m) => m.soggy).length === 1, "one soggy raft");
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers });
+  const ctrl = createController(cfg);
+  const top = platformAt(S, 0), pos = { x: top.x, y: top.y, z: top.z };
+  const seen = [];
+  let t = 0, fellAt = null;
+  for (let k = 0; k < 60 * 20; k++, t += 1 / 60) {
+    const ev = stepSoggy(S.sog, S, 1 / 60, fellAt === null ? pos : null, platformAt(S, t));
+    if (ev) seen.push([ev, +t.toFixed(2)]);
+    world.update(t, pos);
+    if (fellAt === null) {
+      const out = step(ctrl, { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: false, sprint: false }, 1 / 60, world.groundedAt(pos));
+      world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+      if (pos.y + cfg.player.height / 2 < stage.killY) fellAt = t; // main.js: the player's centre under killY
+    }
+  }
+  const at = (e) => (seen.find((s) => s[0] === e) || [])[1];
+  assert.ok(Math.abs(at("wobble") - SOGGY.calm) < 0.05, `wobbles ${at("wobble")} s after she lands`);
+  assert.ok(Math.abs(at("sink") - at("wobble") - SOGGY.wobble) < 0.05, "then sinks");
+  assert.ok(fellAt !== null && fellAt > at("sink") && fellAt < at("sink") + SOGGY.sink + 0.2, `she goes under with it (${fellAt && fellAt.toFixed(2)} s): below killY = back to the last safe spot`);
+  assert.ok(Math.abs(at("rise") - at("sink") - SOGGY.sink - SOGGY.under) < 0.05 && Math.abs(at("up") - at("rise") - SOGGY.rise) < 0.05, "stays under, then bobs back up");
+  assert.ok(Math.abs(platformAt(S, t).y - S.from.y) < 1e-9 && S.sog.phase === "idle", "afloat again, and waits for her next landing");
 });
 
 // ---- the look (src/world/dessert/riverbank.js; Babylon side spokeDecor.js) ----
@@ -333,7 +542,7 @@ test("S1 look: only palette colours; the river, its banks, curbs and logs are bi
   assert.ok(byPart.water && byPart.curb && byPart.log && byPart.jetty, "river, curbs, logs and jetty faces are drawn");
 });
 
-test("S1 look: the river crosses the path once, between the jetty and the landing (about 30 m wide there); the channel runs under the stones", () => {
+test("S1 look: the river crosses the path once, from the jetty past the stepping stones (about 50 m wide there)", () => {
   const rail = [], cum = [];
   for (let i = 0; i < stage.rail.length - 1; i++) { // the rail every 0.25 m
     const a = stage.rail[i], b = stage.rail[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 0.25));
@@ -344,10 +553,10 @@ test("S1 look: the river crosses the path once, between the jetty and the landin
   wet.forEach((w, i) => { if (w && !wet[i - 1]) runs.push([i, i]); if (w) runs[runs.length - 1][1] = i; });
   assert.equal(runs.length, 1, `one river crossing (${JSON.stringify(runs)})`);
   const [a, b] = runs[0], width = cum[b] - cum[a];
-  assert.ok(width > 24 && width < 34, `the crossing is ${width.toFixed(1)} m of water`);
+  assert.ok(width > 44 && width < 56, `the crossing is ${width.toFixed(1)} m of water (T136b: about 50 m)`);
   const m = stage.movers;
-  for (const d of m) { const n = nearestOnLine(plan.river, (d.from.x + d.to.x) / 2, (d.from.z + d.to.z) / 2); assert.ok(n.d < n.hw, "each raft floats on the river"); }
-  for (const p of stage.pieces.filter((q) => q.type === "disc")) { const n = nearestOnLine(plan.channel, p.x, p.z); assert.ok(n.d < n.hw + 0.5, "each stepping stone stands in the channel"); }
+  for (const d of m) { const n = nearestOnLine(plan.river, (d.from.x + d.to.x) / 2, (d.from.z + d.to.z) / 2); assert.ok(n.d < n.hw, "each raft and log floats on the river"); }
+  for (const p of stage.pieces.filter((q) => q.type === "disc")) { const n = nearestOnLine(plan.river, p.x, p.z); assert.ok(n.d < n.hw - p.r, "the island and each stepping stone stand in the river (T136b)"); }
   assert.ok(plan.river.pts[0].s === 0 && plan.river.pts[plan.river.pts.length - 1].s > 380, "the river runs on out of sight both ways");
   for (const q of plan.samples) { // the water never runs over the path anywhere else (allow the crossing span itself)
     const d = closestOnRail(stage.rail.map((p) => [p.x, p.y, p.z]), q).t;
@@ -368,7 +577,7 @@ test("S1 look: curbs, crystal walls, reeds and logs stand off the walkable path;
   }
   assert.deepEqual(bad.slice(0, 10), [], `${bad.length} items on the path`);
   const bits = plan.items.filter((it) => it.kind === "bits");
-  assert.ok(bits.length > 300, `${bits.length} floor-bit groups`);
+  assert.ok(bits.length > 280, `${bits.length} floor-bit groups`); // T136b: less bank path by the river (was > 300)
   assert.ok(bits.every((it) => plan.edgeDist(it.x, it.z, 5) < 0), "floor bits on the path");
   const kinds = new Set(plan.items.map((it) => it.kind));
   for (const k of ["curb", "jetty", "macaron", "water", "streak", "reeds", "log", "reservoir", "dam", "floodgate", "plate", "crystalWall", "arch", "waterfall", "pedestal", "wafer", "bits"]) assert.ok(kinds.has(k), `has ${k}`);
