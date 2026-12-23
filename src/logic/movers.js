@@ -28,6 +28,8 @@
 //   from = where each log appears (y = floor top), to = where it pops; length = log length across the lane.
 //   A log shakes for ROLL.warn s at `from`, rolls to `to` at `speed`, pops, then the lane rests `rest` s.
 //   T136d (optional): delay (s, default 0) = extra wait before the first release (several logs taking turns on one lane, rollingLane count).
+//   T138 (optional): noHold (true) = the lane keeps its rhythm while she stands near `from` (a Cupcake Cliffs frosting drip sliding across a
+//   switchback ledge: it starts on time, she times her crossing); without it a log waits while she is within ROLL.hold m, as before.
 
 export const MOVER = { pause: 0.8, minPeriod: 4, maxPeriod: 6, maxSpeed: 1.5 };
 export const ROLL = { warn: 1.5, pop: 0.35, maxSpeed: 3, minSpeed: 1, hold: 3, rest: 2 };
@@ -126,7 +128,7 @@ export function createRoller(def) {
 // Advances the log by dt. `feet` (optional) = the player's feet; while the player is within ROLL.hold metres
 // of the spot where logs appear, no new log is released (the warning keeps shaking instead).
 export function stepRoller(r, def, dt, feet) {
-  const near = !!feet && Math.hypot(feet.x - def.from.x, feet.z - def.from.z) < ROLL.hold && Math.abs(feet.y - def.from.y) < 2;
+  const near = !def.noHold && !!feet && Math.hypot(feet.x - def.from.x, feet.z - def.from.z) < ROLL.hold && Math.abs(feet.y - def.from.y) < 2;
   const len = Math.hypot(def.to.x - def.from.x, def.to.z - def.from.z);
   r.t += dt;
   if (r.phase === "rest") {

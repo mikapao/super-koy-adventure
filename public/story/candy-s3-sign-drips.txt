@@ -1,0 +1,6 @@
+# T138 Dessert Town sign post: Spoke 3, switchback 2, before the frosting drips sliding across the ledge. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
+# (npm test) happy because every script needs one. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Tetesan krim meluncur dari tebing. Tunggu tetesannya lewat, lalu cepat menyeberang!
+narrator: Tetesan yang bergoyang sebentar lagi meluncur. Kalau tertabrak, hatimu berkurang satu.

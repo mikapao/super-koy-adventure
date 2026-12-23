@@ -48,11 +48,14 @@ not fit is skipped. The shipped file has no question lines (random, 5 questions,
 Three rounds, each a fresh board of 6 pairs (round 1 soup vegetables, round 2 bread and baking, round 3 fruit and cake). The
 counter "Masak n/3" counts finished rounds; Selesai keeps the finished rounds and the round in progress starts again.
 
-## Sign posts (`snow-sign-*.txt`, `candy-s1-sign-*.txt`, `candy-s2-sign-*.txt`)
+## Sign posts (`snow-sign-*.txt`, `candy-s1-sign-*.txt`, `candy-s2-sign-*.txt`, `candy-s3-sign-*.txt`)
 A sign post is a short script of one or two `narrator:` lines (keep each under 140 characters); the `[scene ...]` line is not shown, it only keeps
 the script checker happy. Stand next to a post and press the talk button. Dessert Town (T137e): Spoke 1 raft crossing `candy-s1-sign-raft`,
 the soggy raft + second rafts `candy-s1-sign-soggy`, the broken canal `candy-s1-sign-canal`, the rolling biscuits `candy-s1-sign-logs`, the pillar
 hops `candy-s1-sign-pillars`, the crystal lift `candy-s1-sign-lift`; Spoke 2 bounce drum `candy-s2-sign-drum`, drum court `candy-s2-sign-court`, pond
 islands `candy-s2-sign-pond`, drifting islands `candy-s2-sign-drift`, bounce pad `candy-s2-sign-pad`, turntable `candy-s2-sign-turntable`.
+Spoke 3 (T138): the cave's stepping ledges `candy-s3-sign-ledges`, the turning liner pads `candy-s3-sign-liners`, the cracks `candy-s3-sign-cracks`,
+the sliding drips `candy-s3-sign-drips`, the moving wafer `candy-s3-sign-wafer`, the stepped ledges round the cream swirl `candy-s3-sign-climb`, the
+cream lift `candy-s3-sign-lift`.
 Hub name signs (T137f), one in front of each spoke gate: `candy-hub-sign-1` ... `candy-hub-sign-5` (line 1 = the spoke's name, line 2 = what waits inside; the name
 painted on the board itself is in `src/world/dessert/hubPlan.js` / `dessertKeys.js` SPOKES).

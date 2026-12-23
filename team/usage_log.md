@@ -320,3 +320,4 @@
 | 2026-12-23 | T134f done + committed; T134g Coder (Opus) start | - | - |
 | 2026-12-23 | T134g done + committed | - | - |
 | 2026-12-23 | T138 Coder (Opus) start | - | - |
+| 2026-12-23 | T138 Commander review | - | - |

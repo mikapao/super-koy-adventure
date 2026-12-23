@@ -296,6 +296,86 @@ export function coneCapData(w, arm) {
   return kitData(g);
 }
 
+// ---- T138: the Spoke 3 Cupcake Cliffs pieces (pure geometry, kit format: flat facets, palette colours, closed solids drawn from outside;
+// local frame: y = 0 the walking top, everything inside the w x d footprint, only sprinkles / wafer ridges up to 0.03 over the top) ----
+// A closed band between two outlines at y0 (outline A) and y1 (outline B, same point count), alternating side colours (pleats), with a
+// bottom (A) and a top (B) face: a pleated cup when B is wider.
+function bandSolid(g, A, B, y0, y1, cols, top, bottom) {
+  const n = A.length, cx = A.reduce((s, p) => s + p[0], 0) / n, cz = A.reduce((s, p) => s + p[1], 0) / n;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, out = [(A[i][0] + A[j][0] + B[i][0] + B[j][0]) / 4 - cx, 0, (A[i][1] + A[j][1] + B[i][1] + B[j][1]) / 4 - cz];
+    kitQuad(g, [A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], [B[j][0], y1, B[j][1]], [B[i][0], y1, B[i][1]], cols[i % cols.length], out);
+    if (top) kitTri(g, [cx, y1, cz], [B[i][0], y1, B[i][1]], [B[j][0], y1, B[j][1]], top, KIT_UP);
+    if (bottom) kitTri(g, [cx, y0, cz], [A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], bottom, [0, -1, 0]);
+  }
+}
+const SPRINKLES = ["lemon", "mint", "straw", "lav", "cherry", "pepW"];
+function sprinkleTop(g, w, d, n, seed = 0) {
+  for (let k = 0; k < n; k++) {
+    const x = ((((k + seed) * 37) % 10) / 10 - 0.5) * (w - 0.9), z = ((((k + seed) * 61) % 10) / 10 - 0.5) * (d - 0.9), an = (k + seed) * 1.3;
+    beam(g, [x - Math.cos(an) * 0.09, 0.014, z - Math.sin(an) * 0.09], [x + Math.cos(an) * 0.09, 0.014, z + Math.sin(an) * 0.09], 0.04, kitCol(SPRINKLES[(k + seed) % SPRINKLES.length]));
+  }
+}
+/** T138: a moving wafer platform (look "wafer", the switchback crevasse): a rounded wafer slab, two cream filling layers in its sides, a grid of
+ *  low wafer ridges on the top (0.02 m) and a frosting edge with short drips on the two long sides. */
+export function waferPadData(w, d) {
+  const g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.3, a * 0.25, b * 0.25), out = (i) => roundRect(a - i, b - i, Math.max(0.05, rr - i));
+  const layers = [[-0.55, -0.4, "waferB"], [-0.4, -0.33, "van"], [-0.33, -0.18, "waferB"], [-0.18, -0.11, "van"], [-0.11, 0, "waferL"]];
+  layers.forEach(([y0, y1, c], k) => kitPrism(g, out(k % 2 ? 0.05 : 0.02), y0, y1, kitCol(c), kitCol(c), kitCol(c)));
+  for (let k = 1; k < 4; k++) { // the wafer grid ridges (closed beams just over the top)
+    const x = -a + (w * k) / 4, z = -b + (d * k) / 4;
+    beam(g, [x, 0.012, -b + 0.25], [x, 0.012, b - 0.25], 0.05, kitCol("waferTan"));
+    beam(g, [-a + 0.25, 0.012, z], [a - 0.25, 0.012, z], 0.05, kitCol("waferTan"));
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { // pink frosting drips down the two long sides (thin closed sheets)
+    const x0 = -a + 0.3 + ((w - 0.6) * k) / 4, x1 = x0 + (w - 0.6) / 4 * 0.7, z = s * (b + 0.012), o = [0, 0, s];
+    const A = [x0, -0.02, z], B = [x1, -0.02, z], M = [(x0 + x1) / 2, -0.3 - 0.08 * (k % 2), z];
+    kitTri(g, A, B, M, kitCol("straw"), o); kitTri(g, A, M, B, kitCol("straw"), o.map((v) => -v));
+  }
+  return kitData(g);
+}
+/** T138: a cupcake-liner turntable pad (look "liner", the wrapper cave): a pleated paper cup (16 stripes, pink / vanilla) narrowing down to a
+ *  base, a frosting top flat at 0 with a soft rim and sprinkles, all inside the w x d footprint (a rounded square: the collision box). */
+export function linerPadData(w, d) {
+  const g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.7, a * 0.5, b * 0.5), seg = 4;
+  const rect = (i, s = 1) => roundRect((a - i) * s, (b - i) * s, Math.max(0.1, (rr - i) * s), seg);
+  bandSolid(g, rect(0.02, 0.72), rect(0.02), -1.05, -0.24, ["straw", "van"].map(kitCol), kitCol("van"), kitCol("straw"));
+  kitPrism(g, rect(0.06), -0.24, -0.1, kitCol("frost"), kitCol("frost"), kitCol("frost")); // the frosting rim
+  kitPrism(g, rect(0.14), -0.1, 0, kitCol("meadow"), kitCol("meadow"), kitCol("meadow")); // the frosting top (pink)
+  sprinkleTop(g, w, d, 6, 2);
+  return kitData(g);
+}
+/** T138: the rising-and-falling cream lift (look "creamLift", the summit climb): a cocoa sponge slab with a vanilla cream layer and a pink
+ *  frosting top (flat at 0), frosting drips round its rim, and a cream drip cone hanging under it (it reads as the thing to ride). */
+export function creamLiftData(w, d) {
+  const g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.45, a * 0.3, b * 0.3), out = (i) => roundRect(a - i, b - i, Math.max(0.05, rr - i));
+  kitPrism(g, out(0.04), -0.6, -0.26, kitCol("cocoa"), kitCol("cocoa"), kitCol("cocoaD"));
+  kitPrism(g, out(0.02), -0.26, -0.16, kitCol("van"), kitCol("van"), kitCol("van"));
+  kitPrism(g, out(0.02), -0.16, 0, kitCol("straw"), kitCol("straw"), kitCol("straw"));
+  const R = out(0.02), n = R.length;
+  for (let i = 0; i < n; i += 2) { // drips over the rim (thin closed sheets)
+    const p = R[i], q = R[(i + 1) % n], o = [(p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2], ol = Math.hypot(o[0], o[2]) || 1, e = [o[0] / ol * 0.012, 0, o[2] / ol * 0.012];
+    const A = [p[0] + e[0], -0.14, p[1] + e[2]], B = [q[0] + e[0], -0.14, q[1] + e[2]], M = [(p[0] + q[0]) / 2 + e[0], -0.42 - 0.1 * (i % 3), (p[1] + q[1]) / 2 + e[2]];
+    kitTri(g, A, B, M, kitCol("straw"), o); kitTri(g, A, M, B, kitCol("straw"), o.map((v) => -v));
+  }
+  kitFrustum(g, 0, 0, Math.min(a, b) * 0.55, 0.02, -0.605, -0.6 - Math.min(1.0, 0.4 * Math.max(w, d)), 8, kitCol("van"), { top: kitCol("van"), bottom: kitCol("van"), rot: 22.5 }); // the hanging cream drip (a closed cone just under the slab)
+  sprinkleTop(g, w, d, 5, 7);
+  return kitData(g);
+}
+/** T138: a frosting drip sliding across a switchback ledge (roller look "drip"): a soft pink blob (length m along local x, the drip's width
+ *  across its slide) with a white glaze cap and a short tail pointing back uphill (local -z), sitting on y = 0. A closed solid. */
+export function dripBlobData(length, radius) {
+  const g = kitGeo(), hx = length / 2, h = radius * 1.5;
+  bandSolid(g, roundRect(hx, radius * 1.1, Math.min(hx, radius * 1.1) * 0.9, 3), roundRect(hx * 0.8, radius * 0.9, Math.min(hx * 0.8, radius * 0.9) * 0.9, 3), 0, h * 0.55, ["straw"].map(kitCol), null, kitCol("straw"));
+  bandSolid(g, roundRect(hx * 0.8, radius * 0.9, Math.min(hx * 0.8, radius * 0.9) * 0.9, 3), roundRect(hx * 0.42, radius * 0.45, Math.min(hx * 0.42, radius * 0.45) * 0.9, 3), h * 0.55, h, ["frost"].map(kitCol), kitCol("frost"), null);
+  const T = [[-hx * 0.5, 0.0, -radius * 0.6], [hx * 0.5, 0.0, -radius * 0.6], [0, 0.0, -radius * 2.6], [0, h * 0.42, -radius * 0.7]]; // the tail (a closed tetrahedron)
+  const m = [0, 1, 2].map((k) => (T[0][k] + T[1][k] + T[2][k] + T[3][k]) / 4);
+  for (const [p, q, r] of [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]]) { const c = [0, 1, 2].map((k) => (T[p][k] + T[q][k] + T[r][k]) / 3 - m[k]); kitTri(g, T[p], T[q], T[r], kitCol("straw"), c); }
+  return kitData(g);
+}
+
+const T138_PADS = { wafer: waferPadData, liner: linerPadData, creamLift: creamLiftData }; // T138: drawn with the shared pad material (glossy sugar)
+
 // T136b: the soggy raft's wet colour (it darkens while it wobbles and sinks, and dries back as it comes up).
 const SOGGY_HEX = "#A8743E";
 
@@ -324,14 +404,14 @@ export function createMovingPlatforms(scene, defs, theme) {
       slab.metadata = { track: true }; // the blob shadow lands on it
       return { def, root, mat: null, meshes: [slab], nodes: [], glow: true };
     }
-    if (def.look === "mallow" || def.look === "coneCap") { // T137: a Spoke 2 marshmallow island / a cone-cap turntable pad
+    if (def.look === "mallow" || def.look === "coneCap" || T138_PADS[def.look]) { // T137: a Spoke 2 marshmallow island / a cone-cap turntable pad (T138: the Spoke 3 wafer platform, liner pads, cream lift)
       if (!padMat) {
         padMat = new StandardMaterial("mallow-pad-mat", scene); // the glossy sugar look (like matSpokeSugar: broad soft sheen, no hard dot)
         padMat.diffuseColor = Color3.White(); padMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
         padMat.specularColor = new Color3(0.26, 0.22, 0.24); padMat.specularPower = 9;
         seeThrough(padMat);
       }
-      const g = def.look === "mallow" ? mallowPadData(def.w, def.d, def.drifting ? "drift" : "bob") : coneCapData(def.w, def.orbit ? def.orbit.r : 2);
+      const g = T138_PADS[def.look] ? T138_PADS[def.look](def.w, def.d) : def.look === "mallow" ? mallowPadData(def.w, def.d, def.drifting ? "drift" : "bob") : coneCapData(def.w, def.orbit ? def.orbit.r : 2);
       const pad = new Mesh(`mover-${i}-${def.look}`, scene);
       const vd = new VertexData();
       vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
@@ -340,7 +420,7 @@ export function createMovingPlatforms(scene, defs, theme) {
       pad.material = padMat;
       pad.metadata = { track: true }; // the blob shadow lands on it
       shadowCaster(pad);
-      return { def, root, mat: null, meshes: [pad], nodes: [], orbit: !!def.orbit };
+      return { def, root, mat: null, meshes: [pad], nodes: [], orbit: !!def.orbit && def.look === "coneCap" }; // (T138: a liner pad keeps its yaw, like its collision box)
     }
     if (def.look === "candyLog") {
       if (!logMat) {
@@ -472,16 +552,19 @@ export function createRollers(scene, defs, theme, sparkles) {
     const spin = new TransformNode(`roller-${i}-spin`, scene);
     spin.parent = root;
     spin.position.y = def.radius;
-    const biscuit = def.look === "biscuit";
+    const biscuit = def.look === "biscuit", drip = def.look === "drip"; // T138: a frosting drip (Spoke 3 switchbacks): a soft blob that slides, no roll
     const mat = new StandardMaterial(`roller-${i}-bark`, scene); // own material: the warning glow pulses per log
-    if (!biscuit) mat.diffuseTexture = wood.tex;
-    mat.diffuseColor = biscuit ? new Color3(0.62, 0.62, 0.62) : new Color3(0.45, 0.45, 0.45);
+    if (!biscuit && !drip) mat.diffuseTexture = wood.tex;
+    mat.diffuseColor = drip ? new Color3(0.7, 0.7, 0.7) : biscuit ? new Color3(0.62, 0.62, 0.62) : new Color3(0.45, 0.45, 0.45);
     mat.emissiveColor = glow;
     mat.specularColor = Color3.Black();
     seeThrough(mat);
     const log = new Mesh(`roller-${i}-log`, scene);
     const vd = new VertexData();
-    if (biscuit) {
+    if (drip) {
+      const g = dripBlobData(def.length, def.radius);
+      vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+    } else if (biscuit) {
       const g = flipWinding(candyLogData(def.radius, def.length, BISCUIT.band, BISCUIT.cream)); // (drawn from outside: see flipWinding)
       vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
     } else {
@@ -491,11 +574,12 @@ export function createRollers(scene, defs, theme, sparkles) {
     }
     vd.applyToMesh(log);
     log.parent = spin;
-    if (biscuit) log.rotation.y = Math.PI / 2; // (candyLogData runs along local z) axis across the lane (local x)
+    if (drip) log.position.y = -def.radius; // T138: the blob sits on the ledge (dripBlobData: y = 0 its foot; the spin node is radius m up)
+    else if (biscuit) log.rotation.y = Math.PI / 2; // (candyLogData runs along local z) axis across the lane (local x)
     else log.rotation.z = Math.PI / 2; // axis across the lane (local x)
     log.material = mat;
     const meshes = [log];
-    if (!biscuit) { // A stripe along the bark so the rolling shows.
+    if (!biscuit && !drip) { // A stripe along the bark so the rolling shows.
       const stripe = CreateBox(`roller-${i}-stripe`, { width: def.length - 0.2, height: 0.08, depth: 0.16 }, scene);
       stripe.parent = spin;
       stripe.position.y = def.radius - 0.02;
@@ -504,7 +588,7 @@ export function createRollers(scene, defs, theme, sparkles) {
     }
     meshes.forEach((m) => { m.isPickable = false; shadowCaster(m); }); // T44: rolling logs cast a near shadow
     root.setEnabled(false);
-    return { def, r, root, spin, mat, meshes, popT: 0 };
+    return { def, r, root, spin, mat, meshes, popT: 0, drip };
   });
 
   function draw(it) {
@@ -515,6 +599,7 @@ export function createRollers(scene, defs, theme, sparkles) {
     spin.position.x = 0;
     spin.position.y = def.radius;
     root.scaling.setAll(1);
+    if (it.drip) spin.scaling.setAll(1);
     mat.emissiveColor = glow;
     if (r.phase === "warn") {
       // Shake side to side, rock back and forth and glow brighter in pulses: "here it comes".
@@ -523,7 +608,8 @@ export function createRollers(scene, defs, theme, sparkles) {
       spin.rotation.x = Math.sin(r.t * 14) * 0.25;
       mat.emissiveColor = Color3.Lerp(glow, bright, 0.5 + 0.5 * Math.sin(r.t * 12));
     } else if (r.phase === "roll") {
-      spin.rotation.x = r.s / def.radius; // rolling toward local +z: the top moves forward
+      if (it.drip) { spin.rotation.x = 0; spin.scaling.x = 1 + 0.06 * Math.sin(r.s * 5); spin.scaling.y = 1 - 0.06 * Math.sin(r.s * 5); } // T138: a drip slides and wobbles
+      else spin.rotation.x = r.s / def.radius; // rolling toward local +z: the top moves forward
     } else if (r.phase === "pop") {
       root.scaling.setAll(Math.max(0.01, 1 - r.t / ROLL.pop));
     }

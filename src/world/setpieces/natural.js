@@ -37,6 +37,10 @@ export function straight(params, cursor) {
 // radius (centre-line radius, default max(8, width), never below 6 m or width / 2 + 1), width (6), walls, color.
 // T136: rise (m, default 0; optional): the bend climbs (or drops) this much, eased like a ramp; the radius grows when the climb would be
 // steeper than ~0.3 (a Dessert Town grotto shelf). Without it the bend is flat, as before.
+// T138 (optional): hairpin (true) = a switchback hairpin: the radius may go below MIN_RADIUS, down to width / 2 + 0.6 (the inner edge stays
+// 0.6 m from the turn's centre), e.g. a 180-degree turn in 10 m on a 4.5 m ledge (the Cupcake Cliffs switchbacks). Without it the radius
+// rules are as before.
+export const HAIRPIN_INNER = 0.6;
 export function bend(params, cursor) {
   const W = widthOf(params);
   const rise = clamp(num(params.rise, 0), -10, 10);
@@ -45,7 +49,8 @@ export function bend(params, cursor) {
     const Ra = Math.max(MIN_RADIUS, num(params.radius, Math.max(8, W)));
     return airRun(cursor, W, (T) => T.arc(angle, Ra, rise));
   }
-  const R = Math.max(MIN_RADIUS, W / 2 + 1, num(params.radius, Math.max(8, W)), rise ? slopeLength(rise) / Math.abs(angle) : 0);
+  const rMin = params.hairpin === true ? W / 2 + HAIRPIN_INNER : Math.max(MIN_RADIUS, W / 2 + 1); // T138
+  const R = Math.max(rMin, num(params.radius, Math.max(8, W)), rise ? slopeLength(rise) / Math.abs(angle) : 0);
   const T = createTracer(cursor).arc(angle, R, rise);
   const L = Math.abs(angle) * R;
   return { path: [T.ribbon(W, { openEdges: openSides(params, L) }, look(params))], pieces: [], rail: T.rail(), exit: T.exit(W) };

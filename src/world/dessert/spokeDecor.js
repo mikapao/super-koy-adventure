@@ -2,6 +2,7 @@
 // Snow Mountain decor (decorSnow.js): built per RB.cell m cell near Mikoy, dropped when far; two meshes a cell (opaque, glaze). Plus the hub's
 // sky dome (hubSky.js; the page background is never seen) that follows the camera, and the glaze flow loop.
 // T137: Spoke 2 Marshmallow Meadow (meadow.js) adds a fourth material for the jelly lanterns (matSpokeGlow, made only for a look with `glow`).
+// T138: Spoke 3 Cupcake Cliffs (cliffs.js) uses the same materials (its glow = the cave's sprinkle lights); its plan's groundAt is passed on.
 // Render rules (T48 / T49): the three materials are made ONCE here (never cloned), each with the light plugin at creation (seeThrough), and
 // one hidden sample mesh per material is registered with warmSample() so warmShaders compiles them before play (also right after a hub <->
 // spoke swap: the stage is built, then warmed, then played). No collision, not pickable, no shadows.
@@ -16,6 +17,7 @@ import { seeThrough, warmSample, shadowReceiver } from "../pieces.js";
 import { hubSkyGeometry, SKY } from "./hubSky.js";
 import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js";
 import { meadowPlan, buildMeadowCell, MB } from "./meadow.js"; // T137: Spoke 2 Marshmallow Meadow
+import { cliffsPlan, buildCliffsCell, CB } from "./cliffs.js"; // T138: Spoke 3 Cupcake Cliffs
 
 // T137: a look may also have `glow` (its cells return a `glow` geometry: drawn with matSpokeGlow, lit by itself: the jelly lanterns) and `track`
 // (its receiving meshes are blob-shadow surfaces too: the meadow's marshmallow blocks, islands, gumdrops and pillars stand on invisible
@@ -23,6 +25,8 @@ import { meadowPlan, buildMeadowCell, MB } from "./meadow.js"; // T137: Spoke 2 
 export const SPOKE_LOOKS = {
   riverbank: { plan: riverbankPlan, cell: buildRiverbankCell, size: RB.cell, flow: flowImage, rate: RB.flow.rate },
   meadow: { plan: meadowPlan, cell: buildMeadowCell, size: MB.cell, flow: flowImage, rate: MB.flow.rate, glow: true, track: true },
+  // T138: the cliffs' plan also has groundAt (the cream in the pits / cracks: a fall floor, stage.groundAt)
+  cliffs: { plan: cliffsPlan, cell: buildCliffsCell, size: CB.cell, flow: flowImage, rate: CB.flow.rate, glow: true, track: true },
 };
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
 
@@ -133,6 +137,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   return {
     shade: null,
     plan,
+    groundAt: typeof plan.groundAt === "function" ? plan.groundAt : null, // T138: a look's fall floor (Cupcake Cliffs: the cream in the pits and cracks)
     update,
     counts: () => ({ cells: built.size, triangles: stats.tris, skyTriangles: skyGeo.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
     dispose() {

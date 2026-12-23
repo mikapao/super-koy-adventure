@@ -3,4 +3,4 @@
 # (npm test) happy because every script needs one. Keep each line under 140 characters.
 [scene forest_scene01]
 narrator: Cupcake Cliffs.
-narrator: Panjat tebing kue mangkuk yang tinggi, lompat dari kue ke kue, dan hati-hati sama krim yang licin!
+narrator: Masuki gua bungkus kue mangkuk, naiki jalan zig-zag tebing krim, lalu panjat pijakan wafer sampai ke ceri di puncak!

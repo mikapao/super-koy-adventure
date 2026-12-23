@@ -124,7 +124,7 @@ export function buildStage(scene, stageJson, playerSpec) {
     key: keyLook, // T135: the spoke's key ({ n, spot, setGot(on), update(t) }) or null
     // Call with Mikoy's feet (x, z) each frame: enables the chunks within +-80 m of rail distance, disables/disposes the rest.
     update(x, z) { chunks.update(x, z); if (decor) decor.update(x, z); },
-    groundAt: snowBiomes ? snowBiomes.groundAt : null, // T115: the drawn ground's height (snow stage only; visual, no collision)
+    groundAt: snowBiomes ? snowBiomes.groundAt : spokeDecor && spokeDecor.groundAt ? spokeDecor.groundAt : null, // T115: the drawn ground's height (snow stage only; visual, no collision). T138: a spoke look's fall floor (Cupcake Cliffs: the cream in its pits and cracks)
     chunkCounts: () => chunks.counts(),
     decorCounts: () => (decor ? decor.counts() : null), // { items, chunks, built, active, triangles, ground, billboards, meshes }
     dispose() {
