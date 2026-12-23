@@ -54,3 +54,5 @@ the script checker happy. Stand next to a post and press the talk button. Desser
 the soggy raft + second rafts `candy-s1-sign-soggy`, the broken canal `candy-s1-sign-canal`, the rolling biscuits `candy-s1-sign-logs`, the pillar
 hops `candy-s1-sign-pillars`, the crystal lift `candy-s1-sign-lift`; Spoke 2 bounce drum `candy-s2-sign-drum`, drum court `candy-s2-sign-court`, pond
 islands `candy-s2-sign-pond`, drifting islands `candy-s2-sign-drift`, bounce pad `candy-s2-sign-pad`, turntable `candy-s2-sign-turntable`.
+Hub name signs (T137f), one in front of each spoke gate: `candy-hub-sign-1` ... `candy-hub-sign-5` (line 1 = the spoke's name, line 2 = what waits inside; the name
+painted on the board itself is in `src/world/dessert/hubPlan.js` / `dessertKeys.js` SPOKES).

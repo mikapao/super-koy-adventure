@@ -1,0 +1,42 @@
+  before A hub play segment candy frames 24..1000000000000: 0 shader links
+OK   before A hub: 0 shader links during play over 1 loads (22 links in all)
+OK   5 hub signs built, mesh on (740 tris)
+[["hub-s1","Caramel Riverbank",-23.92,-2.2],["hub-s2","Marshmallow Meadow",23,-6.92],["hub-s3","Cupcake Cliffs",-13.15,5.1],["hub-s4","Crumbly Biscuit Ruins",13.15,5.1],["hub-s5","Candy Cane Sky-Bridge",2.4,7.4]]
+shot 01-gate-S1-sign
+shot 11-sign-S1-name-close
+shot 02-gate-S2-sign
+shot 12-sign-S2-name-close
+shot 03-gate-S3-sign
+shot 13-sign-S3-name-close
+shot 04-gate-S4-sign
+shot 14-sign-S4-name-close
+shot 05-gate-S5-sign
+shot 15-sign-S5-name-close
+shot 20-courtyard-S1-sign-and-glowing-gate
+shot 20b-courtyard-S2-sign-and-glowing-gate
+shot 20c-courtyard-wide
+shot 21-courtyard-far-S1
+OK   A hub: 0 shader links since the stage is ready (0)
+OK   sign 1: the talk button shows beside the sign
+shot 30-sign-S1-talk-button
+shot 31-sign-S1-dialog
+shot 32-sign-S1-dialog-line2
+sign 1: dialog closed
+OK   sign 5: the talk button shows beside the sign
+shot 30-sign-S5-talk-button
+shot 31-sign-S5-dialog
+shot 32-sign-S5-dialog-line2
+sign 5: dialog closed
+OK   A dialogs: 0 shader links since the stage is ready (0)
+  before B spoke 1 end zone play segment candy frames 21..1000000000000: 0 shader links
+OK   before B spoke 1 end zone: 0 shader links during play over 1 loads (22 links in all)
+B: to the end gate: reached {"x":-109.72158540109312,"y":11.3,"z":256.39495492944803}
+OK   B: after the spoke 1 -> hub swap the 5 signs are there again
+shot 40-hub-after-return-signs
+OK   B return to hub: 0 shader links since the stage is ready (0)
+  final play segment candy-s1 frames 33..138: 0 shader links
+  final play segment candy frames 160..1000000000000: 0 shader links
+OK   final: 0 shader links during play over 2 loads (34 links in all)
+console: ["debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","log: [spoke] key 1 picked up","log: [spoke] candy-s1 -> candy @ gate1 (Key 1 found!)"]
+exceptions: 0
+ALL CHECKS PASSED

@@ -559,6 +559,7 @@ async function boot() {
       if (assembled && assembled.snowballs && snowMat) { snowRun = createSnowballRun(assembled.snowballs); snowView = buildSnowballView(scene, snowRun, snowMat); snowView.enableForWarm(); }
       if (assembled && assembled.signs && woodMat) { signList = assembled.signs; signView = buildSigns(scene, signList, woodMat); }
       else if (stage.returnTo && Array.isArray(data.signs) && data.signs.length) { signList = data.signs; signView = buildSigns(scene, signList, null, "dessert"); } // T137e: the dessert signs of a spoke (stage file "signs")
+      else if (stage.kind === "hub" && stage.hub.signs && stage.hub.signs.length) { signList = stage.hub.signs; signView = buildSigns(scene, signList, null, "dessert"); } // T137f: the name signs at the 5 hub gates (hubPlan.js hubSigns)
     }
     if (assembled && assembled.crystals) { crystalRun = createCrystalRun(assembled.crystals); crystalView = buildCrystalView(scene, crystalRun); crystalView.enableForWarm(); } // T113: before the shader warm-up
     { // T114: the crystal ice cave of the Snow Mountain: the hazard icicles (before the shader warm-up) and the cave light's base values

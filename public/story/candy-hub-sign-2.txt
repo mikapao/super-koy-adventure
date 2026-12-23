@@ -1,0 +1,6 @@
+# T137f Dessert Town hub sign post 2: the name board in front of the gate of spoke 2. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
+# (npm test) happy because every script needs one. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Marshmallow Meadow.
+narrator: Pantul-pantul di atas drum jeli dan lompati pulau-pulau marshmallow di kolam sirup!

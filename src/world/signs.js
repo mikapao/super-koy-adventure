@@ -12,6 +12,8 @@ import { SIGN } from "./setpieces/wind.js";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { seeThrough } from "./pieces.js";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { newGeo, box as kbox, canePost, ball } from "./dessert/kit.js"; // T137e: the dessert sign
 
 const COL = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [k, hex(v)]));
@@ -56,9 +58,11 @@ export function dessertSignGeometry(signs) {
     kbox(g, 0, V.boardY - V.boardH / 2 - 0.02, 0.1, V.boardW + 0.12, 0.07, 0.12, 0, "toasted");
     kbox(g, -V.boardW / 2 - 0.03, V.boardY, 0.1, 0.07, V.boardH + 0.16, 0.12, 0, "toasted");
     kbox(g, V.boardW / 2 + 0.03, V.boardY, 0.1, 0.07, V.boardH + 0.16, 0.12, 0, "toasted");
-    kbox(g, 0, V.boardY + 0.15, 0.15, V.boardW - 0.5, 0.05, 0.03, 0, "waferTan");                       // three lines of "writing"
-    kbox(g, 0, V.boardY, 0.15, V.boardW - 0.3, 0.07, 0.03, 0, "waferTan");
-    kbox(g, 0, V.boardY - 0.15, 0.15, V.boardW - 0.7, 0.05, 0.03, 0, "waferTan");
+    if (!sg.name) { // three lines of "writing" (a named sign (T137f) carries its painted name board instead)
+      kbox(g, 0, V.boardY + 0.15, 0.15, V.boardW - 0.5, 0.05, 0.03, 0, "waferTan");
+      kbox(g, 0, V.boardY, 0.15, V.boardW - 0.3, 0.07, 0.03, 0, "waferTan");
+      kbox(g, 0, V.boardY - 0.15, 0.15, V.boardW - 0.7, 0.05, 0.03, 0, "waferTan");
+    }
     kbox(g, 0, V.boardY + V.boardH / 2 + 0.1, 0.1, V.boardW + 0.04, 0.1, 0.16, 0, "straw");             // the strawberry icing cap
     ball(g, 0, V.boardY + V.boardH / 2 + 0.22, 0.1, 0.09, 6, "cherry");                                   // a cherry on top
     const c = Math.cos(sg.yaw || 0), s = Math.sin(sg.yaw || 0), k0 = out.positions.length / 3, n = g.positions.length / 3;
@@ -72,6 +76,59 @@ export function dessertSignGeometry(signs) {
   }
   out.tris = out.indices.length / 3;
   return out;
+}
+
+// T137f: the painted name boards of the hub's signs: one quad per named sign, just in front of the wafer board, uv into the 2 x 3 name atlas
+// (NAME_ATLAS: cell n-1 holds spoke n's name + number badge). Returns { positions, normals, uvs, indices, tris }.
+export const NAME_ATLAS = { size: 1024, cols: 2, rows: 3, cellW: 512, cellH: 256 };
+const NAME_BREAK = { "Candy Cane Sky-Bridge": 2 }; // "Candy Cane / Sky-Bridge"; the others break after the first word ("Crumbly / Biscuit Ruins")
+export function nameUV(n) { // the uv rectangle of spoke n (1..): { u0, v0, u1, v1 } (v measured from the TOP of the canvas, 0..1)
+  const A = NAME_ATLAS, i = Math.max(0, (n | 0) - 1), cx = i % A.cols, cy = Math.floor(i / A.cols);
+  return { u0: (cx * A.cellW) / A.size, u1: ((cx + 1) * A.cellW) / A.size, v0: (cy * A.cellH) / A.size, v1: ((cy + 1) * A.cellH) / A.size };
+}
+export function signNameGeometry(signs) {
+  const V = SIGN_VIEW, out = { positions: [], normals: [], uvs: [], indices: [] };
+  for (const sg of signs || []) {
+    if (!sg.name) continue;
+    const c = Math.cos(sg.yaw || 0), s = Math.sin(sg.yaw || 0), k0 = out.positions.length / 3, hw = V.boardW / 2 + 0.02, hh = V.boardH / 2, z = 0.146, t = nameUV(sg.n);
+    // Babylon is left-handed: seen from +z (the board side) local +x runs to the LEFT, so the left-hand corner is x = +hw
+    const corners = [[hw, V.boardY + hh, t.u0, t.v0], [-hw, V.boardY + hh, t.u1, t.v0], [-hw, V.boardY - hh, t.u1, t.v1], [hw, V.boardY - hh, t.u0, t.v1]];
+    for (const [x, y, u, v] of corners) {
+      out.positions.push(sg.x + x * c + z * s, sg.y + y, sg.z - x * s + z * c);
+      out.normals.push(s, 0, c);
+      out.uvs.push(u, v); // canvas row 0 = the top; the texture is not flipped (invertY false): v counts down from the top
+    }
+    out.indices.push(k0, k0 + 2, k0 + 1, k0, k0 + 3, k0 + 2);
+  }
+  out.tris = out.indices.length / 3;
+  return out;
+}
+
+// Paints the 5 spoke names into one canvas texture (made once at build): friendly dark brown rounded lettering on a wafer-tan plate with a
+// red number badge. Browser only (DynamicTexture). `names` = [{ n, name }].
+export function drawNameAtlas(scene, names) {
+  const A = NAME_ATLAS, tex = new DynamicTexture("texDessertSignNames", { width: A.size, height: A.size }, scene, true, Texture.TRILINEAR_SAMPLINGMODE, undefined, false);
+  tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const ctx = tex.getContext(), font = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",Verdana,sans-serif';
+  ctx.fillStyle = "#EBD3A1"; ctx.fillRect(0, 0, A.size, A.size);
+  for (const { n, name } of names) {
+    const t = nameUV(n), x0 = t.u0 * A.size, y0 = t.v0 * A.size, W = A.cellW, H = A.cellH;
+    ctx.fillStyle = "#F4E2B8"; ctx.fillRect(x0, y0, W, H); // the plate
+    ctx.strokeStyle = "#D9B77A"; ctx.lineWidth = 8; ctx.strokeRect(x0 + 8, y0 + 8, W - 16, H - 16);
+    ctx.beginPath(); ctx.arc(x0 + 62, y0 + H / 2, 44, 0, Math.PI * 2); ctx.fillStyle = "#D8435B"; ctx.fill(); // the number badge
+    ctx.lineWidth = 6; ctx.strokeStyle = "#FFF4DC"; ctx.stroke();
+    ctx.fillStyle = "#FFFFFF"; ctx.font = `bold 64px ${font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(n), x0 + 62, y0 + H / 2 + 4);
+    const words = name.split(" "), cut = NAME_BREAK[name] ?? 1; // the line break after `cut` words
+    const lines = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")], maxW = W - 160 - 24, cx = x0 + 120 + maxW / 2;
+    let px = 72;
+    ctx.font = `bold ${px}px ${font}`;
+    const wide = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    if (wide > maxW) px = Math.floor((px * maxW) / wide);
+    ctx.font = `bold ${px}px ${font}`; ctx.fillStyle = "#4A2A14";
+    lines.forEach((l, i) => ctx.fillText(l, cx, y0 + H / 2 + (i - 0.5) * (px * 1.08) + 4));
+  }
+  tex.update(false);
+  return tex;
 }
 
 // The sign she can talk to: the nearest post within SIGN.near m (horizontal) and about her own height. Returns { index, sign, dist } or null.
@@ -97,6 +154,22 @@ export function buildSigns(scene, signs, mat, look = "wood") {
     own.specularColor = Color3.Black();
     seeThrough(own);
   }
+  let nameMesh = null, nameMat = null, nameTex = null;
+  const ng = dessert ? signNameGeometry(signs) : null;
+  if (ng && ng.tris > 0) { // T137f: one shared name material (never cloned, the light plugin at creation), the atlas drawn once
+    nameTex = drawNameAtlas(scene, signs.filter((q) => q.name).map((q) => ({ n: q.n, name: q.name })));
+    nameMat = new StandardMaterial("matDessertSignName", scene);
+    nameMat.diffuseTexture = nameTex;
+    nameMat.diffuseColor = Color3.White();
+    nameMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
+    nameMat.specularColor = Color3.Black();
+    seeThrough(nameMat);
+    nameMesh = new Mesh("dessert-sign-names", scene);
+    const nv = new VertexData();
+    nv.positions = ng.positions; nv.normals = ng.normals; nv.uvs = ng.uvs; nv.indices = ng.indices;
+    nv.applyToMesh(nameMesh);
+    nameMesh.material = nameMat; nameMesh.isPickable = false; nameMesh.checkCollisions = false; nameMesh.freezeWorldMatrix();
+  }
   const mesh = new Mesh(dessert ? "dessert-signs" : "snow-signs", scene), vd = new VertexData();
   vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices; if (!dessert) vd.uvs = g.uvs;
   vd.applyToMesh(mesh);
@@ -105,8 +178,8 @@ export function buildSigns(scene, signs, mat, look = "wood") {
   mesh.checkCollisions = false;
   mesh.freezeWorldMatrix();
   return {
-    meshes: [mesh], tris: g.tris,
+    meshes: nameMesh ? [mesh, nameMesh] : [mesh], tris: g.tris + (ng ? ng.tris : 0),
     headPoint: (i) => ({ x: signs[i].x, y: signs[i].y + SIGN_VIEW.height + 0.9, z: signs[i].z }), // where the speech-bubble hint floats
-    dispose() { mesh.dispose(); if (own) own.dispose(); },
+    dispose() { mesh.dispose(); if (own) own.dispose(); if (nameMesh) nameMesh.dispose(); if (nameMat) nameMat.dispose(); if (nameTex) nameTex.dispose(); },
   };
 }

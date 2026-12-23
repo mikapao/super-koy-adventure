@@ -517,3 +517,69 @@ test("T137e signs: a sign is solid (walking into it pushes her out)", () => {
     }
   }
 });
+
+// ================= T137f: name signs at the 5 hub gates =================
+test("T137f hub signs: one sign per gate 2.5-5 m in front of it, beside the approach: off the trigger, the spawn and the walk to the arch, solid, clear of the props", () => {
+  assert.equal(hub.hub.signs.length, 5);
+  const solid = hub.pieces.filter((p) => p.tag === "sign");
+  assert.equal(solid.length, 5, "one solid collider per sign");
+  const world = createWorld({ player: cfg.player, pieces: hub.pieces, movers: [hub.hub.lift.mover] });
+  hub.hub.gates.forEach((g, i) => {
+    const sg = hub.hub.signs[i];
+    assert.equal(sg.gate, g.id); assert.equal(sg.n, i + 1); assert.equal(sg.name, SPOKES[i].name, "the board shows the spoke's name");
+    const yaw = g.goal.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), tx = g.x - fx * HUB_GATE.frontIn, tz = g.z - fz * HUB_GATE.frontIn;
+    const dFront = Math.hypot(sg.x - g.x, sg.z - g.z);
+    assert.ok(dFront >= 2.5 && dFront <= 5, `${g.id}: ${dFront.toFixed(2)} m from the gate`);
+    assert.ok(Math.hypot(sg.x - tx, sg.z - tz) > HUB_GATE.r + 1.2, `${g.id}: off the trigger`);
+    assert.equal(hubGateAt(hub.hub.gates, { x: sg.x, y: sg.y, z: sg.z }), null);
+    assert.ok(Math.hypot(sg.x - g.spawn.x, sg.z - g.spawn.z) >= 1.5, `${g.id}: off the spawn`);
+    assert.ok(Math.abs(sg.y - g.y) < 1e-9, "on the tier floor");
+    // the board faces back along the spoke (toward the way she walks up)
+    assert.ok(Math.sin(sg.yaw) * (-fx) + Math.cos(sg.yaw) * (-fz) > 0.99, `${g.id}: board faces inward`);
+    // walking from the spawn straight to the trigger is never blocked by the sign
+    const pos = { x: g.spawn.x, y: g.spawn.y, z: g.spawn.z };
+    for (let k = 0; k < 400 && Math.hypot(tx - pos.x, tz - pos.z) > 0.25; k++) { const d = Math.hypot(tx - pos.x, tz - pos.z); world.move(pos, ((tx - pos.x) / d) * 3, 0, ((tz - pos.z) / d) * 3, 1 / 60); }
+    assert.equal(hubGateAt(hub.hub.gates, pos) && hubGateAt(hub.hub.gates, pos).id, g.id, `${g.id}: the trigger is reachable`);
+    // clear of every other solid (>= 0.6 m between footprints)
+    for (const p of hub.pieces) {
+      if (p === solid[i] || (p.type !== "disc" && p.type !== "obox") || /^tier|^plaza|^sign/.test(p.tag || "")) continue;
+      const r = p.type === "disc" ? p.r : Math.hypot(p.w, p.d) / 2;
+      assert.ok(Math.hypot(p.x - sg.x, p.z - sg.z) - r - 0.54 >= 0.6 || Math.abs(p.y - sg.y) > 8, `${g.id}: too close to ${p.tag}`);
+    }
+  });
+});
+
+test("T137f hub signs: the 5 scripts exist, the first line is the spoke's name, the second says what waits inside, and they pass the story checker", () => {
+  const cast = parseCast(readFileSync(new URL("../public/story/cast.txt", import.meta.url), "utf8"));
+  hub.hub.signs.forEach((sg, i) => {
+    assert.equal(sg.script, `candy-hub-sign-${i + 1}`);
+    const text = readFileSync(new URL(`../public/story/${sg.script}.txt`, import.meta.url), "utf8");
+    assert.ok(/^\[scene forest_scene01\]/m.test(text), `${sg.script}: dummy scene line`);
+    const lines = text.split("\n").filter((l) => /^narrator:/.test(l));
+    assert.equal(lines.length, 2, sg.script);
+    for (const l of lines) assert.ok(l.length - "narrator: ".length < 140, `${sg.script}: ${l.length} characters`);
+    assert.ok(lines[0].includes(SPOKES[i].name), `${sg.script}: names ${SPOKES[i].name}`);
+    const res = parseScript(text, cast.cast);
+    assert.deepEqual(res.errors, [], sg.script);
+  });
+  assert.ok(/sky|langit|awan/i.test(readFileSync(new URL("../public/story/candy-hub-sign-5.txt", import.meta.url), "utf8")), "S5 says it leads up high");
+});
+
+test("T137f hub signs: the name board quad (uv inside the atlas cell of its spoke), no writing bars on a named sign, small triangle count", async () => {
+  await loadMikoyEnv();
+  const { signNameGeometry, nameUV, dessertSignGeometry, NAME_ATLAS } = await import("../src/world/signs.js");
+  const ng = signNameGeometry(hub.hub.signs);
+  assert.equal(ng.tris, 10);
+  assert.ok(ng.positions.every(Number.isFinite) && ng.uvs.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+  const cells = new Set();
+  for (let s = 0; s < 5; s++) {
+    const t = nameUV(s + 1);
+    for (let k = 0; k < 4; k++) { const u = ng.uvs[(s * 4 + k) * 2]; assert.ok(u >= t.u0 - 1e-9 && u <= t.u1 + 1e-9, `sign ${s + 1} u`); }
+    cells.add(`${t.u0},${t.v0}`);
+    assert.ok(t.u1 <= 1 && t.v1 <= 1);
+  }
+  assert.equal(cells.size, 5, "5 different atlas cells");
+  assert.ok(NAME_ATLAS.cols * NAME_ATLAS.rows >= 5);
+  const named = dessertSignGeometry(hub.hub.signs.slice(0, 1)), plain = dessertSignGeometry([{ ...hub.hub.signs[0], name: "" }]);
+  assert.ok(plain.tris > named.tris, `the three writing bars are left out of a named sign (${plain.tris} vs ${named.tris})`);
+});

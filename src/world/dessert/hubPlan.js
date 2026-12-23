@@ -45,6 +45,8 @@ export const HUB_DEFAULTS = {
     { id: "S4", tier: 2, bearing: 31, r: 17.5 },
     { id: "S5", tier: 3, x: 0, z: 11.0, bearing: 90 },
   ],
+  // T137f: a dessert sign post in front of every gate: `in` m inside the arch along the spoke, `side` m to the side (sides: +1 / -1 per gate)
+  signs: { in: 3.6, side: 2.4, sides: [1, 1, -1, 1, 1], h: 2.2 },
   pedestals: [
     { id: "T1", x: -25.2, y: 0, z: -12.4, r: 1.4, h: 1.6, label: "2" },
     { id: "T2", x: 10.8, y: 12, z: -12.8, r: 1.1, h: 1.4, label: "4" },
@@ -262,6 +264,10 @@ export function assembleHub(json) {
     return { id: g.id, tier: g.tier, x: p.x, y, z: p.z, bearing: g.bearing, goal, spawn: sp2 };
   });
 
+  // -- T137f: the 5 name signs (one solid obox each, beside the approach to the gate: off the trigger, the spawn and the route to the arch) --
+  const signs = hubSigns(H, gates);
+  signs.forEach((sg) => obox(sg.x, sg.z, sg.y, sg.y + H.signs.h, 0.76, 0.76, -sg.yaw, "sign"));
+
   // -- key pedestals (static) --
   const pedestals = H.pedestals.map((q) => ({ ...q }));
   pedestals.forEach((q) => push({ type: "disc", x: q.x, z: q.z, r: q.r, y: q.y + q.h / 2, h: q.h, tag: "pedestal" }));
@@ -303,11 +309,24 @@ export function assembleHub(json) {
     camera: (json && json.camera) || null,
     hub: {
       H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY, landings }, stream: H.stream, arch: A,
-      drum: { ...D, stepA, stepB, stepDir }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals,
+      drum: { ...D, stepA, stepB, stepDir }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals, signs,
       props, pieces, // T134: hubDecor.js keeps the floor bits off every collider footprint
     },
   };
 }
+
+// T137f: the name sign posts of the hub gates (pure). [{ id, script, n, name, x, y, z, yaw, gate }]: 3.6 m inside each arch, 2.4 m to one side,
+// the board faces back along the spoke (the way she walks up to the gate). Scripts public/story/candy-hub-sign-<n>.txt.
+export function hubSigns(H, gates) {
+  const S = H.signs || {};
+  return gates.map((g, i) => {
+    const u = polar(1, g.bearing), side = (S.sides && S.sides[i]) || 1, d = num(S.in, 3.6), w = num(S.side, 2.4);
+    const lx = u.z, lz = -u.x; // the sideways direction
+    const sp = spokeNames[i] || "";
+    return { id: `hub-${g.id.toLowerCase()}`, script: `candy-hub-sign-${i + 1}`, n: i + 1, name: sp, gate: g.id, x: g.x - u.x * d + lx * side * w, y: g.y, z: g.z - u.z * d + lz * side * w, yaw: Math.atan2(-u.x, -u.z) };
+  });
+}
+const spokeNames = ["Caramel Riverbank", "Marshmallow Meadow", "Cupcake Cliffs", "Crumbly Biscuit Ruins", "Candy Cane Sky-Bridge"];
 
 // T134: where the plaza props stand (pure). Returns { fountain, trees, borders, canes, steps }:
 //   fountain { x, z, basinR, h, columnR, columnH, bearing, r }; trees [{ x, z, r, h, discY, discR, spin, yaw (the disc faces along the
