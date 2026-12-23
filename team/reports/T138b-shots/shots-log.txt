@@ -1,0 +1,27 @@
+01-tunnel-benches: her feet (-115.72, 12.710, 70.47)
+shot 01-tunnel-benches
+01b-tunnel-benches-side: her feet (-116.41, 12.732, 72.35)
+shot 01b-tunnel-benches-side
+02-pit-cream-step-lights: her feet (-104.11, 12.343, 56.09)
+shot 02-pit-cream-step-lights
+02b-pit-cream-follow: her feet (-104.11, 12.343, 56.09)
+shot 02b-pit-cream-follow
+03-cave-exit: her feet (-107.30, 13.500, 115.58)
+shot 03-cave-exit
+03b-cave-exit-left: her feet (-107.97, 13.500, 118.15)
+shot 03b-cave-exit-left
+03c-cut-side: her feet (-106.21, 13.500, 119.88)
+shot 03c-cut-side
+03d-cut-from-above: her feet (-106.31, 13.500, 120.87)
+shot 03d-cut-from-above
+03e-portal-from-cut: her feet (-106.84, 13.514, 122.80)
+shot 03e-portal-from-cut
+04-summit-near-gate: her feet (-162.39, 30.735, 82.31)
+shot 04-summit-near-gate
+04b-summit-feet-side: her feet (-162.39, 30.735, 82.31)
+shot 04b-summit-feet-side
+05b-crack-cream-above: her feet (-112.80, 16.300, 140.09)
+shot 05b-crack-cream-above
+06-crevasse-cream: her feet (-133.66, 19.600, 142.00)
+shot 06-crevasse-cream
+exceptions: 0 

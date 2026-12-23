@@ -8,7 +8,10 @@
 //   - beat A: 6 step lights over a cream pit, two liner pads turning round a candle; beat B: two cracks, three sliding drips (`noHold`), CP3,
 //     a moving wafer platform; beat C: the plaza (a catch floor), 9 ledge columns round the cream swirl, the rising cream lift;
 //   - a bot plays the whole spoke with the real collision world (movers, drips, the fall floors) from several start times;
-//   - the look: budgets, palette, closed meshes for the new movers, walkable surfaces drawn in receiving meshes, the material rules.
+//   - the look: budgets, palette, closed meshes for the new movers, walkable surfaces drawn in receiving meshes, the material rules;
+//   - T138b (owner round 1): her standing height matches the drawn top on every surface she can reach (the summit sank her 0.6-0.8 m); every
+//     cliff wall / end wall / slot / pit wall / cut parapet closed up its whole height at both ends and standing on what is under it; the
+//     tunnel's pillowy chocolate benches; the marbled cream texture (seamless) and the pits' seamless cream uvs.
 // Run: node --test tests/dessert-s3.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -676,7 +679,7 @@ test("S3 look: every walkable beat surface (step lights, ledges, landing, plaza)
 
 test("S3 look: spokeDecor registers the cliffs look (glow, track) and passes its fall floor on (stage.groundAt), no clone; the lights glow", () => {
   const src = readFileSync(new URL("../src/world/dessert/spokeDecor.js", import.meta.url), "utf8");
-  assert.ok(/cliffs: \{ plan: cliffsPlan, cell: buildCliffsCell, size: CB\.cell, flow: flowImage, rate: CB\.flow\.rate, glow: true, track: true \}/.test(src), "the cliffs look is registered");
+  assert.ok(/cliffs: \{ plan: cliffsPlan, cell: buildCliffsCell, size: CB\.cell, flow: creamImage, rate: CB\.flow\.rate, glow: true, track: true \}/.test(src), "the cliffs look is registered (T138b: its glaze texture is the marbled cream, creamTex.js)");
   assert.ok(/groundAt: typeof plan\.groundAt === "function" \? plan\.groundAt : null/.test(src), "the plan's fall floor is passed on");
   const stg = readFileSync(new URL("../src/world/stage.js", import.meta.url), "utf8");
   assert.ok(/spokeDecor && spokeDecor\.groundAt \? spokeDecor\.groundAt : null/.test(stg), "stage.groundAt (main.js: a fall once she sinks 1.5 m into it)");
@@ -735,4 +738,258 @@ test("T138 options: bend `hairpin` (radius below 6 m) and rollers `noHold`; with
   const a = createRoller(lane), b = createRoller({ ...lane, noHold: false }), feet = { x: 0, y: 0, z: 0.5 };
   for (let i = 0; i < 600; i++) { stepRoller(a, lane, 1 / 60, feet); stepRoller(b, { ...lane, noHold: false }, 1 / 60, feet); assert.equal(a.phase, b.phase); }
   assert.notEqual(a.phase, "roll", "a plain lane holds while she stands at its start (as before)");
+});
+
+// ---- T138b (owner round 1) ----
+import { ribbonElevation, ribbonLocal, ribbonEdgeOpen } from "../src/world/ribbon.js";
+import { newGeo } from "../src/world/dessert/kit.js";
+import { creamImage, CREAM } from "../src/world/dessert/creamTex.js";
+import { PARAPET, BENCH, plainAt } from "../src/world/dessert/cliffs.js";
+const itemGeos = (it) => { const gs = [0, 1, 2, 3, 4].map((i) => newGeo({}, { uv: i === 1 })); it.build(...gs); return gs; };
+const trisOf = (g) => { const out = []; for (let t = 0; t < g.indices.length; t += 3) out.push([0, 1, 2].map((e) => [g.positions[g.indices[t + e] * 3], g.positions[g.indices[t + e] * 3 + 1], g.positions[g.indices[t + e] * 3 + 2]])); return out; };
+
+test("T138b standing: on every surface she can reach and stand on (paths, beat tops, plaza, the summit's path, rims and ridge) her feet are within 0.03 m of the drawn top and nothing drawn cuts through her", () => {
+  const world = createWorld({ player: P, pieces: stage.pieces, movers: [] });
+  // the drawn triangles (every decor item but the floor bits: sprinkle / crumb decals) in a 1 m grid; the stage's own ribbons (the trail)
+  const grid = new Map(), TR = [];
+  for (const it of plan.items) {
+    if (it.kind === "bits") continue;
+    for (const g of itemGeos(it)) for (const V of trisOf(g)) {
+      const id = TR.length; TR.push({ V, kind: it.kind });
+      const xs = V.map((v) => Math.floor(v[0])), zs = V.map((v) => Math.floor(v[2]));
+      if ((Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...zs) - Math.min(...zs) + 1) > 4000) continue; // (the plain far below)
+      for (let i = Math.min(...xs); i <= Math.max(...xs); i++) for (let j = Math.min(...zs); j <= Math.max(...zs); j++) { const k = i + "," + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id); }
+    }
+  }
+  const rbs = stage.pieces.filter((p) => p.type === "ribbon").map(createRibbon);
+  const drawnAt = (x, z) => {
+    const out = [];
+    for (const id of grid.get(Math.floor(x) + "," + Math.floor(z)) || []) {
+      const { V: [a, b, c], kind } = TR[id], d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d, v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) out.push({ y: a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v, kind });
+    }
+    for (const rb of rbs) { const L = ribbonLocal(rb, x, z); if (L && L.s >= 0 && L.s <= rb.length && Math.abs(L.t) <= rb.hw) out.push({ y: ribbonElevation(rb, L.s), kind: "path" }); }
+    return out;
+  };
+  const solids = stage.pieces.filter((p) => p.type !== "ribbon" && p.type !== "ramp");
+  const inBody = (x, z, y) => solids.some((p) => { // a solid through her body (she would be pushed out of it)
+    if (p.y + p.h / 2 <= y + 0.16 || p.y - p.h / 2 >= y + P.height - 0.01) return false;
+    if (p.type === "disc") return Math.hypot(x - p.x, z - p.z) < p.r + P.radius - 0.01;
+    const c = Math.cos(p.yaw || 0), s = Math.sin(p.yaw || 0), dx = x - p.x, dz = z - p.z;
+    return Math.abs(dx * c - dz * s) < p.w / 2 + P.radius - 0.01 && Math.abs(dx * s + dz * c) < p.d / 2 + P.radius - 0.01;
+  });
+  // candidate spots: the ribbons (centre to her edge limit), every solid top (a tight one 0.05 m past its drawn edge), the summit's rim ramps
+  const raw = [];
+  for (const rb of rbs) for (let sv = 0.25; sv < rb.length; sv += 0.5) for (let k = -4; k <= 4; k++) { const t = (k / 4) * (rb.hw - P.radius), q = ribbonPointAt(rb, sv); raw.push({ x: q.x - q.tz * t, z: q.z + q.tx * t, y: q.y, on: "path" }); }
+  for (const p of solids) {
+    const top = p.y + p.h / 2, pad = p.tight ? 0.05 : 0, on = p.cliff || (p.ridgeWall ? "ridge" : p.plazaRim ? "plaza rim" : p.swirlWall ? "swirl" : p.cherryWall ? "cherry" : p.sign ? "sign" : "piece");
+    if (p.type === "disc") { for (let r = 0; r <= p.r + pad + 1e-6; r += Math.max(0.3, (p.r + pad) / 8)) for (let a = 0; a < 2 * Math.PI; a += r > 0 ? Math.min(1, 0.5 / r) : 7) raw.push({ x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r, y: top, on }); }
+    else { const c = Math.cos(p.yaw || 0), s = Math.sin(p.yaw || 0), W = p.w / 2 + pad, D = p.d / 2 + pad; for (let lx = -W; lx <= W + 1e-6; lx += Math.max(0.2, W / 4)) for (let lz = -D; lz <= D + 1e-6; lz += Math.max(0.2, D / 6)) raw.push({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, y: top, on }); }
+  }
+  for (const p of stage.pieces.filter((q) => q.type === "ramp")) for (let f = 0.05; f < 1; f += 0.15) for (const l of [-1, 0, 1]) { const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, L = Math.hypot(dx, dz); raw.push({ x: p.from.x + dx * f - (dz / L) * l * p.w / 2, z: p.from.z + dz * f + (dx / L) * l * p.w / 2, y: p.from.y + (p.to.y - p.from.y) * f, on: "summit rim" }); }
+  // where she really stands at each spot (a higher surface within her step / snap takes her up); drop spots nothing holds or a solid fills
+  const spots = [];
+  for (const sp of raw) {
+    let y = sp.y, g = world.groundHeight(sp.x, sp.z, y);
+    if (!(g > y - 1e-4)) continue;
+    for (let k = 0; k < 6 && g > y + 1e-4; k++) { y = g; g = world.groundHeight(sp.x, sp.z, y); }
+    if (inBody(sp.x, sp.z, y)) continue;
+    const rb = rbs.findIndex((r) => { const L = ribbonLocal(r, sp.x, sp.z); return L && L.s >= 0 && L.s <= r.length && Math.abs(L.t) <= r.hw && Math.abs(ribbonElevation(r, L.s) - y) < 1e-3; });
+    spots.push({ ...sp, y, rb });
+  }
+  for (const m of stage.movers) for (let t = 0; t < (m.period || 8) * 2; t += 0.2) { const q = platformAt(m, t); spots.push({ x: q.x, z: q.z, y: q.y, on: "mover", rb: -1, link: true }); } // (links only: the actors have their own test)
+  // reachable from the spawn: a jump reaches 4.5 m out and jumpHeight up (falls any depth); off a path only through an open end / edge or onto
+  // a joining path (a closed edge is a wall)
+  const CELLR = 4.5, sg = new Map();
+  spots.forEach((s, i) => { const k = Math.floor(s.x / CELLR) + "," + Math.floor(s.z / CELLR); if (!sg.has(k)) sg.set(k, []); sg.get(k).push(i); });
+  const leaves = (s, t) => {
+    if (s.rb < 0 || t.rb === s.rb || (t.rb >= 0 && Math.abs(t.y - s.y) <= 0.5)) return true;
+    const rb = rbs[s.rb], n = Math.ceil(Math.hypot(t.x - s.x, t.z - s.z) / 0.1);
+    for (let k = 1; k <= n; k++) {
+      const L = ribbonLocal(rb, s.x + ((t.x - s.x) * k) / n, s.z + ((t.z - s.z) * k) / n);
+      if (!L) return true;
+      if (L.s < 0) return rb.openStart; if (L.s > rb.length) return rb.openEnd;
+      if (Math.abs(L.t) > rb.hw) return ribbonEdgeOpen(rb, L.s, Math.sign(L.t));
+    }
+    return true;
+  };
+  let start = 0; spots.forEach((s, i) => { if (Math.hypot(s.x - stage.spawn.x, s.y - stage.spawn.y, s.z - stage.spawn.z) < Math.hypot(spots[start].x - stage.spawn.x, spots[start].y - stage.spawn.y, spots[start].z - stage.spawn.z)) start = i; });
+  const seen = new Uint8Array(spots.length), queue = [start]; seen[start] = 1;
+  while (queue.length) {
+    const s = spots[queue.pop()], cx = Math.floor(s.x / CELLR), cz = Math.floor(s.z / CELLR);
+    for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) for (const j of sg.get(a + "," + b) || []) {
+      const t = spots[j];
+      if (seen[j] || Math.hypot(t.x - s.x, t.z - s.z) > 4.5 || t.y > s.y + P.jumpHeight || !leaves(s, t)) continue;
+      seen[j] = 1; queue.push(j);
+    }
+  }
+  const OFF = [[0, 0], ...[0.08, 0.15].flatMap((r) => Array.from({ length: 12 }, (_, k) => [Math.sin((k * Math.PI) / 6) * r, Math.cos((k * Math.PI) / 6) * r]))]; // her centre and two rings (a tight top holds her past its drawn edge)
+  let n = 0; const on = {}, bad = [];
+  spots.forEach((sp, i) => {
+    if (!seen[i] || sp.link) return;
+    n++; on[sp.on] = (on[sp.on] || 0) + 1;
+    let sink = 0, what = "", near = Infinity;
+    for (const [ox, oz] of OFF) for (const h of drawnAt(sp.x + ox, sp.z + oz)) {
+      if (!ox && !oz && h.y > sp.y + 0.031 && h.y < sp.y + P.height && h.y - sp.y > sink) { sink = h.y - sp.y; what = h.kind; }
+      if (Math.abs(h.y - sp.y) < Math.abs(near)) near = h.y - sp.y;
+    }
+    if (sink > 0 || Math.abs(near) > 0.031) bad.push(`${sp.on} (${sp.x.toFixed(2)}, ${sp.y.toFixed(2)}, ${sp.z.toFixed(2)}): ${sink ? `${what} drawn ${sink.toFixed(2)} m over her feet` : `the nearest drawn top ${near.toFixed(2)} m off`}`);
+  });
+  console.log(`# T138b standing: ${n} reachable spots: ${Object.entries(on).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+  assert.ok(n > 8000, `${n} spots`); // (spots are named by the piece they were sampled on: a spot sampled on the summit ridge stands on its path or rims)
+  for (const k of ["path", "stepLight", "ledge", "landing", "plaza", "summit rim"]) assert.ok(on[k] > 20, `spots on ${k}: ${on[k]}`);
+  assert.deepEqual(bad.slice(0, 12), [], `${bad.length} spots where her feet and the drawn top differ`);
+});
+
+test("T138b summit: a jump from the last upper ledge onto the summit top (every lateral line, every take-off point, walking or sprinting) lands on its path or rims at their drawn height, or misses and falls to the plaza; never under the top", () => {
+  const world = createWorld({ player: P, pieces: stage.pieces.concat(gatePieces(stage.goal)), movers: stage.movers });
+  const ups = stage.pieces.filter((p) => p.cliff === "ledge" && p.beat === "C"), L = ups[ups.length - 1];
+  const sum = createRibbon(stage.pieces.find((p) => p.type === "ribbon" && Math.min(...p.elev) > C.plaza.y + 7)), q0 = ribbonPointAt(sum, 0);
+  const rims = stage.pieces.filter((p) => p.ridgeRim);
+  const drawnTop = (x, z) => { const Lc = ribbonLocal(sum, x, z); if (!Lc || Lc.s < 0 || Lc.s > sum.length) return null; if (Math.abs(Lc.t) <= sum.hw) return ribbonElevation(sum, Lc.s); if (Math.abs(Lc.t) <= sum.hw + CB.rim) return ribbonElevation(sum, Lc.s) - 0.08; return null; };
+  let landed = 0, missed = 0;
+  for (const lat of [-3.5, -2.5, -1.5, -0.5, 0, 0.5, 1.5, 2.5, 3.5]) for (const early of [-0.6, -0.3, 0, 0.3, 0.6, 1.0, 1.4]) for (const sprint of [false, true]) {
+    const A = { x: L.x - q0.tz * lat * 0.35, z: L.z + q0.tx * lat * 0.35 }, B = { x: q0.x + q0.tx * 3 - q0.tz * lat, z: q0.z + q0.tz * 3 + q0.tx * lat };
+    let dx = B.x - A.x, dz = B.z - A.z; const d = Math.hypot(dx, dz); dx /= d; dz /= d;
+    const pos = { x: A.x, y: L.y + L.h / 2 + 0.001, z: A.z }, ctrl = createController(cfg);
+    let jumped = false, worst = 0, at = "", settled = 0;
+    for (let i = 0; i < 300 && pos.y > C.plaza.y + 0.5; i++) {
+      world.update(i / 60, pos);
+      const gr = world.groundedAt(pos), toStart = (q0.x - pos.x) * dx + (q0.z - pos.z) * dz;
+      let jp = false; if (!jumped && gr && toStart <= 1.5 + early) { jp = true; jumped = true; }
+      const out = step(ctrl, { moveX: dx, moveY: dz, jumpPressed: jp, jumpHeld: true, sprint }, 1 / 60, gr);
+      world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
+      settled = world.groundedAt(pos) ? settled + 1 : 0; // (a landing may step up over the end wall's 0.08 m lip for a frame: count her settled, 3 frames on the ground)
+      if (settled >= 3 && pos.y > L.y + L.h / 2 + 0.2) { const top = drawnTop(pos.x, pos.z); if (top !== null && top - pos.y > worst) { worst = top - pos.y; at = `(${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})`; } }
+    }
+    assert.ok(worst <= 0.03, `lat ${lat} early ${early} ${sprint ? "sprint" : "walk"}: ${worst.toFixed(2)} m under the drawn top at ${at}`);
+    if (pos.y > C.plaza.y + 5) landed++; else missed++;
+  }
+  assert.ok(landed > 20, `${landed} jumps land on the summit (${missed} miss and fall to the plaza)`);
+  assert.ok(rims.length >= 40 && rims.every((p) => p.barrier && Math.abs(p.w / 2 + P.radius - CB.rim / 2) < 1e-3), "the summit's rims: barrier ramps, her centre over the drawn rim");
+  const ridge = stage.pieces.filter((p) => p.ridgeWall);
+  assert.ok(ridge.length >= 40 && ridge.every((p) => p.tight && p.wall && p.barrier), "the ridge: tight solid slabs");
+  for (const p of stage.pieces.filter((q) => q.plazaRim || q.swirlWall)) assert.ok(p.y + p.h / 2 > 31.9 + P.jumpHeight + 0.2, "the plaza's rim ring and the swirl are taller than any jump from the summit");
+});
+
+// the vertical faces of one item, grouped by plane; at both ends of each plane the faces must cover one unbroken height range
+function wallEnds(gs) {
+  const planes = new Map();
+  for (const g of gs) for (const V of trisOf(g)) {
+    const u = [V[1][0] - V[0][0], V[1][1] - V[0][1], V[1][2] - V[0][2]], v = [V[2][0] - V[0][0], V[2][1] - V[0][1], V[2][2] - V[0][2]];
+    let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const L = Math.hypot(nx, ny, nz);
+    if (L < 1e-9) continue; nx /= L; ny /= L; nz /= L;
+    if (Math.abs(ny) > 0.05) continue;
+    const h = Math.hypot(nx, nz); nx /= h; nz /= h; if (nx < -1e-9 || (Math.abs(nx) < 1e-9 && nz < 0)) { nx = -nx; nz = -nz; }
+    const key = [nx * 1000, nz * 1000, (nx * V[0][0] + nz * V[0][2]) * 100].map((c) => Math.round(c) + 0).join(","); // (+ 0: no "-0" keys)
+    if (!planes.has(key)) planes.set(key, { nx, nz, tris: [] });
+    planes.get(key).tris.push(V);
+  }
+  const out = [];
+  for (const pl of planes.values()) {
+    const U = (p) => -pl.nz * p[0] + pl.nx * p[2], us = pl.tris.flatMap((V) => V.map(U)), ends = [Math.min(...us), Math.max(...us)];
+    if (ends[1] - ends[0] < 0.05) continue;
+    for (const ue of ends) {
+      const iv = [];
+      for (const V of pl.tris) { const at = V.filter((p) => Math.abs(U(p) - ue) < 1e-4); if (at.length >= 2) iv.push([Math.min(...at.map((p) => p[1])), Math.max(...at.map((p) => p[1]))]); }
+      if (!iv.length) continue;
+      iv.sort((a, b) => a[0] - b[0]);
+      let top = iv[0][1], gap = 0;
+      for (const [lo, hi] of iv.slice(1)) { if (lo > top + 1e-3) gap = Math.max(gap, lo - top); top = Math.max(top, hi); }
+      const p = pl.tris.flatMap((V) => V).find((q) => Math.abs(U(q) - ue) < 1e-4);
+      out.push({ x: p[0], z: p[2], bottom: iv[0][0], top, gap });
+    }
+  }
+  return out;
+}
+
+test("T138b walls: every cliff wall, end wall, slot, pit wall, ledge column and cut parapet is closed up its whole height at both ends (no step, no wedge gap), stands on what is under it, and the parapets sit exactly on the rim", () => {
+  const counts = {};
+  for (const it of plan.items.filter((q) => ["body", "endwall", "slot", "pitwall", "ledge", "parapet"].includes(q.kind))) {
+    const gs = itemGeos(it), ends = wallEnds([gs[0], gs[3]]);
+    counts[it.kind] = (counts[it.kind] || 0) + 1;
+    for (const e of ends) assert.ok(e.gap <= 0.002, `${it.kind} at (${e.x.toFixed(1)}, ${e.z.toFixed(1)}): a ${e.gap.toFixed(3)} m gap in its wall`);
+    if (it.kind === "body" && ends.length) { // down into the plain (or onto the cupcake / plaza it stands on)
+      const low = Math.min(...ends.map((e) => e.bottom));
+      for (const e of ends) assert.ok(low <= plan.baseAt(e.x, e.z) + 1e-6 && (low <= plainAt(e.x, e.z) || plan.baseAt(e.x, e.z) > plainAt(e.x, e.z)), `cliff wall at (${e.x.toFixed(1)}, ${e.z.toFixed(1)}): its bottom ${low.toFixed(2)} reaches the ground (plain ${plainAt(e.x, e.z).toFixed(2)})`);
+    }
+  }
+  for (const k of ["body", "endwall", "slot", "pitwall", "ledge", "parapet"]) assert.ok(counts[k] > 0, `${k} walls checked`);
+  // the parapets: one unbroken band per side on the rim (her path's height - 0.08 under every corner), PARAPET.t thick, no sliver
+  const rbs = stage.pieces.filter((p) => p.type === "ribbon").map(createRibbon).filter((rb) => C.tunnel.cut.pts.some((q) => { const L = ribbonLocal(rb, q[0], q[2]); return L && Math.abs(L.t) < 0.6 && L.s >= 0 && L.s <= rb.length; })), rimY = (x, z) => { let best = null; for (const rb of rbs) { const L = ribbonLocal(rb, x, z); if (L && L.s >= -0.01 && L.s <= rb.length + 0.01 && Math.abs(L.t) <= rb.hw + CB.rim + 0.1 && (!best || Math.abs(L.t) < best.t)) best = { t: Math.abs(L.t), y: ribbonElevation(rb, L.s) - 0.08 }; } return best ? best.y : null; };
+  let corners = 0;
+  for (const it of plan.items.filter((q) => q.kind === "parapet")) {
+    const gs = itemGeos(it);
+    for (const e of wallEnds([gs[0]])) { const y = rimY(e.x, e.z); assert.ok(y !== null && Math.abs(e.bottom - y) < 0.005, `parapet corner (${e.x.toFixed(2)}, ${e.z.toFixed(2)}): bottom ${e.bottom.toFixed(3)} on the rim ${y && y.toFixed(3)}`); assert.ok(e.top - e.bottom >= 0.6 - PARAPET.frost - 0.01, "no knife-thin sliver"); corners++; }
+    const tops = trisOf(gs[3]).filter((V) => V.every((p) => Math.abs(p[1] - V[0][1]) < 2) && (V[1][0] - V[0][0]) * (V[2][2] - V[0][2]) - (V[2][0] - V[0][0]) * (V[1][2] - V[0][2]) !== 0);
+    assert.ok(tops.length > 0, "a top");
+  }
+  assert.ok(corners >= 20, `${corners} parapet corners checked`);
+});
+
+test("T138b benches: pillowy chocolate-bar benches beside the path in the wrapper cave (a crown >= 0.4 m over the floor, grooves between the bars, the crown lit lighter than the lip), outside her walking strip, closed at every run end", () => {
+  const benches = plan.items.filter((it) => it.kind === "bench");
+  assert.ok(benches.length >= 12, `${benches.length} bench bars (both sides each)`);
+  const T = C.tunnel.pts, lat = (x, z) => { let best = Infinity; for (let i = 0; i < T.length - 1; i++) { const ax = T[i][0], az = T[i][2], dx = T[i + 1][0] - ax, dz = T[i + 1][2] - az, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); best = Math.min(best, Math.hypot(x - ax - dx * u, z - az - dz * u)); } return best; };
+  const floorY = (x, z) => { let best = Infinity, y = 0; for (let i = 0; i < T.length - 1; i++) { const ax = T[i][0], az = T[i][2], dx = T[i + 1][0] - ax, dz = T[i + 1][2] - az, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = Math.hypot(x - ax - dx * u, z - az - dz * u); if (d < best) { best = d; y = T[i][1] + (T[i + 1][1] - T[i][1]) * u; } } return y; };
+  let crown = 0, crownLit = 0, lipDark = 0;
+  for (const it of benches) {
+    const gs = itemGeos(it), g = gs[3];
+    assert.equal(gs[0].indices.length + gs[1].indices.length + gs[2].indices.length + gs[4].indices.length, 0, "only in the glossy receiving mesh");
+    for (let v = 0; v < g.positions.length / 3; v++) {
+      const x = g.positions[v * 3], y = g.positions[v * 3 + 1], z = g.positions[v * 3 + 2], l = lat(x, z), h = y - floorY(x, z);
+      assert.ok(l >= BENCH.lat[0] - 0.01, `a bench vertex ${l.toFixed(2)} m from the centre (the path is ${BENCH.lat[0]} m)`);
+      crown = Math.max(crown, h);
+      const lum = g.colors[v * 4] + g.colors[v * 4 + 1] + g.colors[v * 4 + 2];
+      if (h > 0.4) crownLit = Math.max(crownLit, lum); else if (l < BENCH.lat[1] + 0.01 && h > 0.05) lipDark = Math.max(lipDark, lum);
+    }
+  }
+  // closed (all the bars together: neighbouring bars share their groove line): every edge is used twice, but the floor line (the base) and
+  // the side buried in the tunnel wall
+  const key = (p) => p.map((c) => c.toFixed(4)).join(","), edges = new Map();
+  for (const it of benches) for (const V of trisOf(itemGeos(it)[3])) for (let e = 0; e < 3; e++) { const a = key(V[e]), b = key(V[(e + 1) % 3]), k = a < b ? a + "|" + b : b + "|" + a; edges.set(k, (edges.get(k) || 0) + 1); }
+  for (const [k, c] of edges) if (c === 1) {
+    const ps = k.split("|").map((s) => s.split(",").map(Number));
+    assert.ok(ps.every((p) => Math.abs(p[1] - floorY(p[0], p[2]) + 0.06) < 0.02 || lat(p[0], p[2]) > BENCH.lat[BENCH.lat.length - 1] - 0.02), `an open bench edge off the floor and the wall at (${ps[0].map((c) => c.toFixed(2)).join(", ")})`);
+  }
+  assert.ok(crown >= 0.4, `the crown ${crown.toFixed(2)} m over the floor`);
+  assert.ok(crownLit > lipDark + 0.2, `the crown (${crownLit.toFixed(2)}) lighter than the lip (${lipDark.toFixed(2)})`);
+  assert.ok(BENCH.k[0] < 0.75 && BENCH.k[1] === 1, "grooves between the bars");
+});
+
+test("T138b cream: the cliffs' glaze texture is the marbled strawberry-vanilla cream (seamless both ways, soft, no streaks); the pits' cream runs on without a seam; S1 / S2 keep the caramel flow", () => {
+  const img = creamImage(), S = img.w, at = (im, x, y, c) => im.data[(((y + S) % S) * S + ((x + S) % S)) * 4 + c];
+  // seamless: the tile drawn with its origin moved is the same tile rolled
+  const sh = creamImage(S, { shift: [37, 81] });
+  let diff = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 3; c++) diff = Math.max(diff, Math.abs(at(sh, x, y, c) - at(img, x + 37, y + 81, c)));
+  assert.ok(diff <= 1, `the tile wraps (max difference ${diff})`);
+  let edge = 0; for (let k = 0; k < S; k++) for (let c = 0; c < 3; c++) edge = Math.max(edge, Math.abs(at(img, S - 1, k, c) - at(img, 0, k, c)), Math.abs(at(img, k, S - 1, c) - at(img, k, 0, c)));
+  assert.ok(edge <= 24, `no seam at the tile's edges (${edge})`);
+  // pink and vanilla both, soft (no hard steps between neighbours), not streaky (as much change along u as along v)
+  let pink = 0, van = 0, step = 0, gu = 0, gv = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const r = at(img, x, y, 0), g = at(img, x, y, 1), b = at(img, x, y, 2);
+    if (r - g > 45) pink++; if (r - g < 22 && g > 225) van++;
+    const du = Math.abs(at(img, x + 1, y, 1) - g), dv = Math.abs(at(img, x, y + 1, 1) - g); gu += du; gv += dv; step = Math.max(step, du, dv); void b;
+  }
+  assert.ok(pink > S * S * 0.2 && van > S * S * 0.1, `pink ${pink} / vanilla ${van} texels`);
+  assert.ok(step <= 40, `soft blends (largest step ${step})`);
+  assert.ok(gu / gv < 2 && gv / gu < 2, `no streaks (change along u ${gu} / v ${gv})`);
+  assert.ok(CREAM.px === S);
+  // the pits' cream: every corner shared by two quads has one uv (the texture runs on), u by arc length along the tunnel
+  const cream = plan.items.filter((it) => it.kind === "cream");
+  assert.equal(cream.length, C.pits.length, "one cream strip per pit");
+  for (const it of cream) {
+    const g = itemGeos(it)[1], uvOf = new Map();
+    assert.ok(g.indices.length >= 6 * 8, "a strip of quads");
+    for (let v = 0; v < g.positions.length / 3; v++) {
+      const k = [0, 1, 2].map((c) => g.positions[v * 3 + c].toFixed(4)).join(","), uv = [g.uvs[v * 2], g.uvs[v * 2 + 1]];
+      if (uvOf.has(k)) assert.ok(Math.abs(uvOf.get(k)[0] - uv[0]) < 1e-6 && Math.abs(uvOf.get(k)[1] - uv[1]) < 1e-6, `one uv per corner at ${k}`); else uvOf.set(k, uv);
+    }
+  }
+  const src = readFileSync(new URL("../src/world/dessert/spokeDecor.js", import.meta.url), "utf8");
+  assert.ok(/riverbank: \{ plan: riverbankPlan, cell: buildRiverbankCell, size: RB\.cell, flow: flowImage/.test(src) && /meadow: \{ plan: meadowPlan, cell: buildMeadowCell, size: MB\.cell, flow: flowImage/.test(src), "S1 / S2 keep the caramel flow glints");
+  assert.ok(!/new StandardMaterial\("matSpokeCream"/.test(src), "no extra material: the one glaze material gets the look's texture");
 });

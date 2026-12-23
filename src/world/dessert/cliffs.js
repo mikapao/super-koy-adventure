@@ -30,7 +30,7 @@ import { col, newGeo, tri, quad, UP, DOWN, prism, frustum, box, ball, drips, can
 import { createRibbon, ribbonPointAt } from "../ribbon.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
-export { flowImage } from "./riverbank.js"; // the calm flow glints (spokeDecor.js makes the look's glaze texture from it)
+export { creamImage } from "./creamTex.js"; // T138b: the look's glaze texture (spokeDecor.js; it was the caramel's flow glints, riverbank.js)
 
 export const CB = {
   cell: 90,                   // metres per decor cell (built near Mikoy, dropped when far: spokeDecor.js)
@@ -45,6 +45,11 @@ export const CB = {
   // flow: the texture scrolls `rate` tiles a second; a surface maps u = -(metres along its flow) * k (cream 0.25 m/s, the valve's pour 1 m/s)
   flow: { rate: 0.06, k: { cream: 0.24, pour: 0.28 }, across: 1 / 5 },
 };
+export const PARAPET = { t: 0.6, frost: 0.4 }; // T138b: the open cut's parapets: thickness on the rim, frosting band at the top
+// T138b: the chocolate benches beside the path in the wrapper cave: pillowy chocolate-bar segments (`len` m each, grooves between them) across
+// the floor from the path edge (lat[0] = the path's half width) into the tunnel wall; h = the bulge over the floor at each lat, along = the
+// rise inside a segment (v 0..1: groove, shoulder, shoulder, groove; k = the bulge's scale there)
+export const BENCH = { len: 3, lat: [3.0, 3.1, 3.35, 3.9, 4.85, 5.95], h: [0, 0.17, 0.33, 0.44, 0.46, 0.38], v: [0, 0.16, 0.84, 1], k: [0.6, 1, 1, 0.6] };
 const DEG = Math.PI / 180;
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -56,6 +61,7 @@ function noise2(x, y, seed) {
   return a + (b - a) * sx + (c + (d - c) * sx - a - (b - a) * sx) * sy;
 }
 export const cellKey = (x, z) => `${Math.floor(x / CB.cell)},${Math.floor(z / CB.cell)}`;
+const CREAM_TINT = "marsh"; // T138b: the cream's vertex colour (near white: the cream texture paints the pink and vanilla, creamTex.js)
 const toward = (c, k) => [c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k]; // a palette colour glazed toward white
 
 // distance from (x, z) to a polyline [[x, z] | [x, y, z] | {x, z}] (and the arc length there, the index of its segment)
@@ -94,7 +100,7 @@ export function cliffsPlan(stage) {
   if (plaza) cakes.push({ x: plaza.x, z: plaza.z, r: plaza.r, top: plaza.y - 0.6, kind: "summit", dome: false, plaza: true, i: cakes.length });
   // what a cliff body stands on at (x, z): the highest flat-topped cupcake under it (the plaza: its frosting top), else the plain
   const baseAt = (x, z) => {
-    let y = CB.plainY - 0.4;
+    let y = plainAt(x, z) - 0.3; // T138b: into the plain's mounds (it was the flat plain level - 0.4: the walls hung over the dips)
     for (const c of cakes) if (Math.hypot(x - c.x, z - c.z) < c.r - 0.3) y = Math.max(y, c.plaza ? plaza.y - 0.05 : c.top + (c.dome ? 0 : 0.35));
     return y;
   };
@@ -175,6 +181,16 @@ function layeredWall(g, a, b, yb, yt, out, salt = 0) {
   if (ym > yb + 0.05) quad(g, [a[0], yb, a[1]], [b[0], yb, b[1]], [b[0], ym, b[1]], [a[0], ym, a[1]], col("cocoaD"), out);
   for (const [y0, y1, c] of layerBands(ym, yt, salt)) quad(g, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], col(c), out);
 }
+// T138b: the same wall when its bottom / top slope (yb0 / yt0 at a, yb1 / yt1 at b): every absolute band is clipped to the wall at both ends
+// (a band that ends inside the quad becomes a triangle), so walls along a rising path meet their frosting cap and their neighbours without
+// steps or wedge gaps (T138 drew each 2 m piece flat at its lower end: the owner saw the stepped, floating cake layers at the cave exit).
+function slopedWall(g, a, b, yb0, yb1, yt0, yt1, out, salt = 0) {
+  if (yt0 - yb0 < 0.01 && yt1 - yb1 < 0.01) return;
+  const m0 = Math.min(yt0, Math.max(yb0, yt0 - CB.layered)), m1 = Math.min(yt1, Math.max(yb1, yt1 - CB.layered)), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const Q = (lo0, hi0, lo1, hi1, c) => { if (hi0 - lo0 < 1e-4 && hi1 - lo1 < 1e-4) return; quad(g, [a[0], lo0, a[1]], [b[0], lo1, b[1]], [b[0], hi1, b[1]], [a[0], hi0, a[1]], col(c), out); };
+  Q(Math.min(yb0, m0), m0, Math.min(yb1, m1), m1, "cocoaD"); // plain cocoa sponge under the layered top 8 m
+  for (const [y0, y1, c] of layerBands(Math.min(m0, m1), Math.max(yt0, yt1), salt)) Q(cl(y0, m0, yt0), cl(y1, m0, yt0), cl(y0, m1, yt1), cl(y1, m1, yt1), c);
+}
 const FROST = { terrace: "straw", ledge: "straw", cave: "van", switch: "straw", rim: "meadow", climb: "van", summit: "straw" };
 
 // A cupcake-liner pleat ring (frustum) with zig-zag relief: n pleats, radius r0 at y0, r1 at y1, alternating colours; `skip(k, y0, y1)` leaves a
@@ -226,7 +242,7 @@ function planItems(plan) {
         add(mx, mz, "body", (gO, gG, gR, gS) => {
           const out = [(a.lx + b.lx) / 2, 0, (a.lz + b.lz) / 2], yt = Math.min(a.y, b.y), base = Math.min(baseAt(a.x, a.z), baseAt(b.x, b.z));
           if (base > yt - 0.05) return; // (it stands on the plaza at its own height: no wall)
-          if (yt - CB.cap > base + 0.05) layeredWall(gO, [a.x, a.z], [b.x, b.z], base, yt - CB.cap, out, salt);
+          if (Math.max(a.y, b.y) - CB.cap > base + 0.05) slopedWall(gO, [a.x, a.z], [b.x, b.z], base, base, Math.max(base, a.y - CB.cap), Math.max(base, b.y - CB.cap), out, salt); // T138b: up to the cap at both ends
           quad(gS, [a.x, Math.max(base, a.y - CB.cap), a.z], [b.x, Math.max(base, b.y - CB.cap), b.z], [b.x, b.y, b.z], [a.x, a.y, a.z], col(frost), out); // the frosting cap
           quad(gS, [a.ix, a.y, a.iz], [b.ix, b.y, b.iz], [b.x, b.y, b.z], [a.x, a.y, a.z], toward(col(frost), 0.25), UP); // the rim
           if (i % 2 === 0) drips(gS, [a.x, a.z], [b.x, b.z], Math.min(a.y, b.y) - CB.cap + 0.02, 2, 0.35 + 0.25 * ((i * 7) % 3) / 2, col(frost), out);
@@ -234,20 +250,28 @@ function planItems(plan) {
         });
       }
       if (K.some((k) => k === "cut")) { // the open cut: frosting parapets that taper from the portal (TUNNEL cut h) to 0.6 m at leg 1
+        // T138b: one continuous parapet per side (0.6 m thick on the outer part of the rim): every piece starts where the last one ended
+        // (sloped bottom on the rim, sloped top: no steps, no wedge spikes), its bottom sits exactly on the rim, the run's two ends are closed
         const cutLen = cut.pts.length > 1 ? lineDist(cut.pts, cut.pts[cut.pts.length - 1][0], cut.pts[cut.pts.length - 1][2]).s : 1, h0 = cut.h || 4;
         const hAt = (q) => 0.6 + (h0 - 0.6) * smooth(1 - lineDist(cut.pts, q.x, q.z).s / (cutLen + 1e-6));
+        const T = PARAPET.t, F = PARAPET.frost, V = S.map((q, i) => ({ o: [E[i].x, E[i].z], n: [E[i].x - E[i].lx * T, E[i].z - E[i].lz * T], y0: E[i].y, top: E[i].y + hAt(q), l: [E[i].lx, E[i].lz] }));
+        const isCut = (i) => i >= 0 && i < n && K[i] === "cut" && K[i + 1] === "cut";
         for (let i = 0; i < n; i++) {
-          if (K[i] !== "cut" || K[i + 1] !== "cut") continue;
-          const a = E[i], b = E[i + 1], ha = hAt(S[i]), hb = hAt(S[i + 1]);
-          add((a.x + b.x) / 2, (a.z + b.z) / 2, "parapet", (gO, gG, gR, gS) => {
-            const t = 0.6, ia = [a.x - a.lx * t, a.z - a.lz * t], ib = [b.x - b.lx * t, b.z - b.lz * t], out = [a.lx, 0, a.lz];
-            layeredWall(gO, [ia[0], ia[1]], [ib[0], ib[1]], a.y - 0.05, a.y + Math.min(ha, hb) - 0.4, out.map((v) => -v), 1); // the inner face (toward the path)
-            layeredWall(gO, [a.x, a.z], [b.x, b.z], a.y - 0.05, a.y + Math.min(ha, hb) - 0.4, out, 1);
-            const P = (p, h, y) => [p[0], y + h, p[1]];
-            quad(gS, P(ia, ha - 0.4, a.y), P(ib, hb - 0.4, b.y), P([b.x, b.z], hb - 0.4, b.y), P([a.x, a.z], ha - 0.4, a.y), col("straw"), [0, 1, 0]);
-            for (const [p, q, o] of [[ia, ib, out.map((v) => -v)], [[a.x, a.z], [b.x, b.z], out]]) quad(gS, P(p, Math.min(ha, hb) - 0.4, a.y), P(q, Math.min(ha, hb) - 0.4, b.y), P(q, hb, b.y), P(p, ha, a.y), col("straw"), o);
-            quad(gS, P(ia, ha, a.y), P(ib, hb, b.y), P([b.x, b.z], hb, b.y), P([a.x, a.z], ha, a.y), col("van"), UP);
-            if (i % 2 === 0) drips(gS, ia, ib, a.y + Math.min(ha, hb) - 0.4, 2, 0.4, col("straw"), out.map((v) => -v));
+          if (!isCut(i)) continue;
+          const a = V[i], b = V[i + 1], first = !isCut(i - 1), last = !isCut(i + 1);
+          add((a.o[0] + b.o[0]) / 2, (a.o[1] + b.o[1]) / 2, "parapet", (gO, gG, gR, gS) => {
+            const out = [(a.l[0] + b.l[0]) / 2, 0, (a.l[1] + b.l[1]) / 2], inw = out.map((v) => -v), P = (p, y) => [p[0], y, p[1]];
+            slopedWall(gO, a.o, b.o, a.y0, b.y0, a.top - F, b.top - F, out, 1); // the outer face (it carries on the cliff wall under the rim)
+            slopedWall(gO, a.n, b.n, a.y0, b.y0, a.top - F, b.top - F, inw, 1); // the inner face (toward the path)
+            for (const [p, q, o] of [[a.o, b.o, out], [a.n, b.n, inw]]) quad(gS, P(p, a.top - F), P(q, b.top - F), P(q, b.top), P(p, a.top), col("straw"), o); // the frosting band
+            quad(gS, P(a.n, a.top), P(b.n, b.top), P(b.o, b.top), P(a.o, a.top), col("van"), UP); // the cream top
+            if (i % 2 === 0) drips(gS, a.n, b.n, Math.min(a.top, b.top) - F + 0.02, 2, 0.4, col("straw"), inw);
+            for (const [v, w, end] of [[a, b, first], [b, a, last]]) { // the run's ends: a closed face across the parapet
+              if (!end) continue;
+              const d = [v.o[0] - w.o[0], 0, v.o[1] - w.o[1]];
+              slopedWall(gO, v.n, v.o, v.y0, v.y0, v.top - F, v.top - F, d, 1);
+              quad(gS, P(v.n, v.top - F), P(v.o, v.top - F), P(v.o, v.top), P(v.n, v.top), col("straw"), d);
+            }
           });
         }
       }
@@ -280,7 +304,7 @@ function planItems(plan) {
         drips(gS, [P(0, sd * w, 0)[0], P(0, sd * w, 0)[2]], [P(L, sd * w, 0)[0], P(L, sd * w, 0)[2]], yt - CB.cap, Math.max(1, Math.round(L / 0.8)), 0.45, col("straw"), [-lx * sd, 0, -lz * sd]);
       }
       gG.uvAt = (q) => [-(q[0] * tx + q[2] * tz) * CB.flow.k.cream, (q[0] * lx + q[2] * lz) * CB.flow.across];
-      quad(gG, P(-0.1, -w, sl.cream), P(L + 0.1, -w, sl.cream), P(L + 0.1, w, sl.cream), P(-0.1, w, sl.cream), col("meadow"), UP);
+      quad(gG, P(-0.1, -w, sl.cream), P(L + 0.1, -w, sl.cream), P(L + 0.1, w, sl.cream), P(-0.1, w, sl.cream), col(CREAM_TINT), UP); // (T138b: the cream texture paints it)
       gG.uvAt = null;
       const nb = Math.max(2, Math.round(L * 1.2));
       for (let k = 0; k < nb; k++) { const q = P(((k + 0.5) / nb) * L, (((k * 37) % 10) / 10 - 0.5) * 2 * sl.hw, sl.cream + 0.02); ball(gS, q[0], q[1], q[2], 0.16 + 0.06 * (k % 3), 6, col(k % 2 ? "straw" : "frost"), { sy: 0.5, half: true }); } // cream bubbles
@@ -292,7 +316,6 @@ function planItems(plan) {
     const T = tunnel.pts, hw = tunnel.hw, H = tunnel.h, n = T.length;
     const tcum = [0]; for (let i = 1; i < n; i++) tcum.push(tcum[i - 1] + Math.hypot(T[i][0] - T[i - 1][0], T[i][2] - T[i - 1][2]));
     const pitRange = (C.pits || []).map((p) => { const a = lineDist(T, p.from.x, p.from.z).s, b = lineDist(T, p.to.x, p.to.z).s; return { a, b, cream: p.cream, p }; });
-    const inPit = (s) => pitRange.find((r) => s > r.a + 0.02 && s < r.b - 0.02) || null;
     const frame = (i) => { const a = T[Math.max(0, i - 1)], b = T[Math.min(n - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, tx = (b[0] - a[0]) / L, tz = (b[2] - a[2]) / L; return { x: T[i][0], y: T[i][1], z: T[i][2], tx, tz, lx: -tz, lz: tx }; };
     const PROF = [[-1, -2.8], [-1, 3.0], [-0.86, 4.5], [-0.52, 5.55], [0, H], [0.52, 5.55], [0.86, 4.5], [1, 3.0], [1, -2.8]]; // lat (x hw, + = left) / dy
     const ringAt = (i) => { const f = frame(i), pl = i % 2 ? 0.1 : -0.06; return PROF.map(([l, dy], k) => { const wob = (k === 0 || k === 1 || k === 7 || k === 8) ? pl : 0; const lat = l * (hw + wob); return [f.x + f.lx * lat, f.y + dy, f.z + f.lz * lat]; }); };
@@ -305,18 +328,6 @@ function planItems(plan) {
           const m = [(A[k][0] + B[k + 1][0]) / 2, (A[k][1] + B[k + 1][1]) / 2, (A[k][2] + B[k + 1][2]) / 2];
           quad(gR, A[k], B[k], B[k + 1], A[k + 1], col(cc), [axis[0] - m[0], axis[1] - m[1], axis[2] - m[2]]);
         }
-        // the floor beside the path (the ribbon is drawn by the chunks) or the cream across a pit
-        const sMid = (tcum[i] + tcum[j]) / 2, pit = inPit(sMid), fj = frame(j);
-        if (pit) {
-          gG.uvAt = (q) => [-(q[0] * f.tx + q[2] * f.tz) * CB.flow.k.cream, (q[0] * f.lx + q[2] * f.lz) * CB.flow.across];
-          quad(gG, [f.x + f.lx * hw, pit.cream, f.z + f.lz * hw], [fj.x + fj.lx * hw, pit.cream, fj.z + fj.lz * hw], [fj.x - fj.lx * hw, pit.cream, fj.z - fj.lz * hw], [f.x - f.lx * hw, pit.cream, f.z - f.lz * hw], col("meadow"), UP); // strawberry cream
-          gG.uvAt = null;
-        } else {
-          for (const sd of [1, -1]) {
-            const w0 = 3.0, Q = (fr, l) => [fr.x + fr.lx * l * sd, fr.y - 0.07, fr.z + fr.lz * l * sd];
-            quad(gR, Q(f, w0), Q(fj, w0), Q(fj, hw), Q(f, hw), col(i % 5 === 0 ? "cocoaD" : "cocoa"), UP);
-          }
-        }
       });
       if (i % 2 === 0) { // the sprinkle lights: a warm bulb on each wall every 2 m (alternating colours), strung on a cocoa cord
         const LC = ["lampY", "lampP", "lampC", "lemon"];
@@ -328,6 +339,55 @@ function planItems(plan) {
             beam(gO, [x, y + 0.15, z], [x2, y2 + 0.15, z2], 0.04, "cocoaD");
           }
         });
+      }
+    }
+    // T138b: a point of the tunnel at arc length s (its rail, interpolated between the 1 m rings), lat m to the left, dy over the floor
+    const Ltun = tcum[n - 1];
+    const tunAt = (sv, lat, dy) => {
+      sv = Math.max(0, Math.min(Ltun, sv));
+      let i = 0; while (i < n - 2 && tcum[i + 1] < sv) i++;
+      const u = (sv - tcum[i]) / Math.max(1e-6, tcum[i + 1] - tcum[i]), A = frame(i), B = frame(i + 1);
+      let tx = A.tx + (B.tx - A.tx) * u, tz = A.tz + (B.tz - A.tz) * u; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      return [A.x + (B.x - A.x) * u - tz * lat, A.y + (B.y - A.y) * u + dy, A.z + (B.z - A.z) * u + tx * lat];
+    };
+    const tunTan = (sv) => { const a = tunAt(sv - 0.05, 0, 0), b = tunAt(sv + 0.05, 0, 0), L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L]; };
+    // the cream across each pit: one strip from wall to wall, uvs by arc length along the tunnel (u) and metres across (v), so the cream
+    // texture runs on without a seam from quad to quad (T138 mapped each 1 m quad on its own ring's axes: a jump in the texture every metre)
+    for (const r of pitRange) {
+      const a0 = r.a - 0.2, b0 = r.b + 0.2, m = Math.max(1, Math.ceil(b0 - a0)), mid = tunAt((a0 + b0) / 2, 0, 0);
+      add(mid[0], mid[2], "cream", (gO, gG) => {
+        for (let k = 0; k < m; k++) {
+          const sa = a0 + ((b0 - a0) * k) / m, sb = a0 + ((b0 - a0) * (k + 1)) / m, C = (sv, lat) => { const q = tunAt(sv, lat, 0); return [q[0], r.cream, q[2]]; };
+          const uv = new Map([[0, [-sa * CB.flow.k.cream, hw * CB.flow.across]], [1, [-sb * CB.flow.k.cream, hw * CB.flow.across]], [2, [-sb * CB.flow.k.cream, -hw * CB.flow.across]], [3, [-sa * CB.flow.k.cream, -hw * CB.flow.across]]]);
+          const Q = [C(sa, hw), C(sb, hw), C(sb, -hw), C(sa, -hw)];
+          gG.uvAt = (q) => uv.get(Q.findIndex((v) => v[0] === q[0] && v[2] === q[2]));
+          quad(gG, Q[0], Q[1], Q[2], Q[3], col(CREAM_TINT), UP);
+          gG.uvAt = null;
+        }
+      });
+    }
+    // the chocolate benches on the floor beside the path (outside the pits): pillowy chocolate-bar segments, the light catches their crowns,
+    // the lip toward the path and the grooves fall into shade; closed at every end (a pit edge, the mouth, the portal) down to the floor
+    { const runs = []; let s0 = 0;
+      for (const r of [...pitRange].sort((p, q) => p.a - q.a)) { if (r.a - s0 > 0.5) runs.push([s0, r.a]); s0 = Math.max(s0, r.b); }
+      if (Ltun - s0 > 0.5) runs.push([s0, Ltun]);
+      const B = BENCH, base = -0.06, colAt = (ia, ib) => (ia === 0 ? col("cocoaD") : ia === 1 || ib === 0 || ib === B.v.length - 2 ? col("cocoa") : ia === 3 ? toward(col("choc"), 0.14) : col("choc")); // (the crown catches the light)
+      for (const [ra, rb] of runs) {
+        const m = Math.max(1, Math.round((rb - ra) / B.len));
+        for (let k = 0; k < m; k++) {
+          const sa = ra + ((rb - ra) * k) / m, sb = ra + ((rb - ra) * (k + 1)) / m, mid = tunAt((sa + sb) / 2, 0, 0), first = k === 0, last = k === m - 1;
+          add(mid[0], mid[2], "bench", (gO, gG, gR, gS) => {
+            for (const sd of [1, -1]) {
+              const Pt = (iv, ia) => tunAt(sa + (sb - sa) * B.v[iv], sd * B.lat[ia], base + B.h[ia] * B.k[iv]);
+              for (let iv = 0; iv < B.v.length - 1; iv++) for (let ia = 0; ia < B.lat.length - 1; ia++) quad(gS, Pt(iv, ia), Pt(iv + 1, ia), Pt(iv + 1, ia + 1), Pt(iv, ia + 1), colAt(ia, iv), UP);
+              for (const [iv, end] of [[0, first], [B.v.length - 1, last]]) { // the closed end of a run
+                if (!end) continue;
+                const t = tunTan(sa + (sb - sa) * B.v[iv]), want = iv === 0 ? t.map((v) => -v) : t, sv = sa + (sb - sa) * B.v[iv];
+                for (let ia = 0; ia < B.lat.length - 1; ia++) quad(gS, tunAt(sv, sd * B.lat[ia], base), tunAt(sv, sd * B.lat[ia + 1], base), Pt(iv, ia + 1), Pt(iv, ia), col("cocoaD"), want);
+              }
+            }
+          });
+        }
       }
     }
     // the pits' end walls: across the tunnel from the path's end down into the cream
@@ -449,7 +509,7 @@ function planItems(plan) {
         frustum(gS, p.x, p.z, p.r * 0.55, p.r * 0.7, cream - 0.6, top - 0.32, 10, col("van"), { rot: 9 }); // a cream column out of the pit
         frustum(gS, p.x, p.z, p.r * 0.96, p.r, top - 0.32, top - 0.1, 14, col("waferB"), { bottom: col("waferTan"), rot: 4 });
         frustum(gS, p.x, p.z, p.r, p.r * 0.97, top - 0.1, top, 14, col("waferL"), { top: col("waferL"), rot: 4 }); // the wafer top she stands on
-        for (let k = 0; k < 3; k++) { const o = (k - 1) * p.r * 0.5; beam(gS, [p.x - p.r * 0.6, top + 0.012, p.z + o], [p.x + p.r * 0.6, top + 0.012, p.z + o], 0.04, "waferTan"); beam(gS, [p.x + o, top + 0.012, p.z - p.r * 0.6], [p.x + o, top + 0.012, p.z + p.r * 0.6], 0.04, "waferTan"); } // the wafer grid
+        for (let k = 0; k < 3; k++) { const o = (k - 1) * p.r * 0.5; beam(gS, [p.x - p.r * 0.6, top + 0.006, p.z + o], [p.x + p.r * 0.6, top + 0.006, p.z + o], 0.04, "waferTan"); beam(gS, [p.x + o, top + 0.006, p.z - p.r * 0.6], [p.x + o, top + 0.006, p.z + p.r * 0.6], 0.04, "waferTan"); } // the wafer grid (T138b: <= 0.03 m proud of the top)
         for (let k = 0; k < 8; k++) { const a = (k / 8) * 2 * Math.PI + 0.2; ball(gL, p.x + Math.sin(a) * p.r * 0.985, top - 0.2, p.z + Math.cos(a) * p.r * 0.985, 0.1, 4, col(["lampY", "lampP", "lampC", "lemon"][k % 4])); } // the sprinkle lights round the rim
       });
     } else if (p.cliff === "ledge" || p.cliff === "landing") {
@@ -460,7 +520,7 @@ function planItems(plan) {
         // the column: cocoa sponge and vanilla cream bands (absolute), a pink frosting collar under the wafer slab with drips
         for (let k = 0; k < 4; k++) { const A = corners[k], B = corners[(k + 1) % 4], mx = (A[0] + B[0]) / 2 - p.x, mz = (A[1] + B[1]) / 2 - p.z; layeredWall(gO, A, B, bottom, top - 0.75, [mx, 0, mz], 1); quad(gS, [A[0], top - 0.75, A[1]], [B[0], top - 0.75, B[1]], [B[0], top - 0.4, B[1]], [A[0], top - 0.4, A[1]], col("straw"), [mx, 0, mz]); drips(gS, A, B, top - 0.73, 3, 0.5, col("straw"), [mx, 0, mz]); }
         box(gS, p.x, top - 0.2, p.z, p.w, 0.4, p.d, p.yaw, col("waferB"), { top: col("waferL") }); // the wafer slab (its top = the collision top)
-        for (let k = 1; k < 4; k++) { const A = W(-a + 0.2, -b + (p.d * k) / 4), B = W(a - 0.2, -b + (p.d * k) / 4); beam(gS, [A[0], top + 0.012, A[1]], [B[0], top + 0.012, B[1]], 0.05, "waferTan"); const D = W(-a + (p.w * k) / 4, -b + 0.2), E = W(-a + (p.w * k) / 4, b - 0.2); beam(gS, [D[0], top + 0.012, D[1]], [E[0], top + 0.012, E[1]], 0.05, "waferTan"); }
+        for (let k = 1; k < 4; k++) { const A = W(-a + 0.2, -b + (p.d * k) / 4), B = W(a - 0.2, -b + (p.d * k) / 4); beam(gS, [A[0], top + 0.004, A[1]], [B[0], top + 0.004, B[1]], 0.05, "waferTan"); const D = W(-a + (p.w * k) / 4, -b + 0.2), E = W(-a + (p.w * k) / 4, b - 0.2); beam(gS, [D[0], top + 0.004, D[1]], [E[0], top + 0.004, E[1]], 0.05, "waferTan"); } // (T138b: <= 0.03 m proud)
       });
     }
   }
@@ -535,8 +595,9 @@ function planItems(plan) {
   if (stage.goal && stage.key) {
     const sp = keySpot(stage.goal, stage.key);
     add(sp.x, sp.z, "pedestal", (gO, gG, g) => {
-      frustum(g, sp.x, sp.z, 0.95, 0.85, sp.floor - 0.02, sp.floor + 0.07, 12, col("waferB"), { top: col("straw") });
-      frustum(g, sp.x, sp.z, 0.6, 0.55, sp.floor + 0.07, sp.floor + 0.11, 12, col("frost"), { top: col("cherry") });
+      // T138b: an inlay flush with the path (<= 0.03 m proud: she walks over it to the key; it was a 0.11 m step she sank into)
+      frustum(g, sp.x, sp.z, 0.95, 0.9, sp.floor - 0.02, sp.floor + 0.015, 12, col("waferB"), { top: col("straw") });
+      frustum(g, sp.x, sp.z, 0.6, 0.58, sp.floor + 0.015, sp.floor + 0.028, 12, col("frost"), { top: col("cherry") });
     });
   }
 

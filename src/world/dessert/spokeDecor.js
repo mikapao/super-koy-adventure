@@ -18,6 +18,7 @@ import { hubSkyGeometry, SKY } from "./hubSky.js";
 import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js";
 import { meadowPlan, buildMeadowCell, MB } from "./meadow.js"; // T137: Spoke 2 Marshmallow Meadow
 import { cliffsPlan, buildCliffsCell, CB } from "./cliffs.js"; // T138: Spoke 3 Cupcake Cliffs
+import { creamImage } from "./creamTex.js"; // T138b: the cliffs' organic strawberry-vanilla cream (its glaze texture)
 
 // T137: a look may also have `glow` (its cells return a `glow` geometry: drawn with matSpokeGlow, lit by itself: the jelly lanterns) and `track`
 // (its receiving meshes are blob-shadow surfaces too: the meadow's marshmallow blocks, islands, gumdrops and pillars stand on invisible
@@ -25,8 +26,9 @@ import { cliffsPlan, buildCliffsCell, CB } from "./cliffs.js"; // T138: Spoke 3 
 export const SPOKE_LOOKS = {
   riverbank: { plan: riverbankPlan, cell: buildRiverbankCell, size: RB.cell, flow: flowImage, rate: RB.flow.rate },
   meadow: { plan: meadowPlan, cell: buildMeadowCell, size: MB.cell, flow: flowImage, rate: MB.flow.rate, glow: true, track: true },
-  // T138: the cliffs' plan also has groundAt (the cream in the pits / cracks: a fall floor, stage.groundAt)
-  cliffs: { plan: cliffsPlan, cell: buildCliffsCell, size: CB.cell, flow: flowImage, rate: CB.flow.rate, glow: true, track: true },
+  // T138: the cliffs' plan also has groundAt (the cream in the pits / cracks: a fall floor, stage.groundAt). T138b: its glaze texture is the
+  // marbled cream (creamTex.js) instead of the caramel's flow glints; the same one material, the same scroll (CB.flow.rate)
+  cliffs: { plan: cliffsPlan, cell: buildCliffsCell, size: CB.cell, flow: creamImage, rate: CB.flow.rate, glow: true, track: true },
 };
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
 
@@ -64,7 +66,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   sugarMat.diffuseColor = Color3.White(); sugarMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
   sugarMat.specularColor = new Color3(0.26, 0.22, 0.24); sugarMat.specularPower = 9;
   seeThrough(sugarMat);
-  const img = L.flow(); // the look's own calm flow texture (riverbank.js flowImage)
+  const img = L.flow(); // the look's own flow texture (riverbank.js flowImage; the cliffs: creamTex.js creamImage)
   const glazeTex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   glazeTex.name = "spokeGlazeTex";
   glazeTex.wrapU = glazeTex.wrapV = Texture.WRAP_ADDRESSMODE;

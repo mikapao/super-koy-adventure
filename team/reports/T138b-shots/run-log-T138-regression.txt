@@ -1,0 +1,61 @@
+OK   the hub loads at gate S3
+hub: into gate S3: done at (-14.46, 12.00, 8.69)
+OK   hub gate S3: the interact button shows
+OK   gate S3 -> candy-s3 loaded
+OK   the spoke starts on Tier 2 (Y 12.00)
+OK   hopped onto step light 3: (-107.11, 12.41, 58.08)
+OK   a liner pad comes round to the near dock
+OK   the liner pad carries her round (2.34 m)
+OK   jumped the crack: (-114.69, 16.30, 145.58)
+OK   a frosting drip slides across leg 2
+to CP3: done at (-126.94, 18.90, 142.04)
+OK   CP3 saved {"stage":"candy-s3","index":0}
+OK   the cream lift carries her up to 28.29 (top 28.3)
+OK   the talk button shows at the sign
+OK   the sign's dialog opens
+OK   the dialog closes
+to the key: done at (-144.21, 31.90, 86.67)
+OK   key 3 picked up
+to the end gate: done at (-142.10, 32.83, 87.40)
+OK   the end gate button shows
+OK   spoke 3 end gate -> the hub
+OK   back in the hub at gate S3's spawn: (-13.29, 12.00, 7.98) vs (-13.29, 12.00, 7.98)
+OK   banner "Key 3 found!"
+OK   key 3 saved [false,false,true,false,false], done [false,false,true,false,false]
+play segment candy frames 26..99: 0 shader links 
+play segment candy-s3 frames 121..1988: 0 shader links 
+play segment candy frames 2004..now: 0 shader links 
+OK   0 shader links during play after the first play frame over 3 loads (31 links in all)
+OK   spoke 3 reloads
+stats: {"meshes":224,"active":66,"materials":30}
+exceptions: 0 
+done fails=0
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [23:20:30]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=751ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 1208 ms
+log: [Super Koy] t=2931ms start: ready
+log: [Super Koy] t=3664ms start: fade in done
+log: [hub] gate S3 -> candy-s3
+log: [Super Koy] t=6130ms start: fade out
+log: [Super Koy] t=6863ms start: loading
+log: [Super Koy] shaders warmed: 452 checks in 445 ms
+log: [Super Koy] t=7968ms start: ready
+log: [Super Koy] t=8699ms start: fade in done
+log: [spoke] key 3 picked up
+log: [spoke] candy-s3 -> candy @ gate3 (Key 3 found!)
+log: [Super Koy] t=115462ms start: fade out
+log: [Super Koy] t=116193ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 159 ms
+log: [Super Koy] t=117068ms start: ready
+log: [Super Koy] t=117798ms start: fade in done
+log: [hub] gate S3 lights up
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [23:22:34]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=505ms start: loading
+log: [Super Koy] shaders warmed: 452 checks in 1193 ms
+log: [Super Koy] t=2418ms start: ready
+log: [Super Koy] t=3149ms start: fade in done

@@ -26,8 +26,10 @@ import { SETPIECES_V2 } from "../../../../src/world/setpieces/index.js";
 import { frame2 } from "../../../../src/world/setpieces/path.js";
 import { createRibbon, ribbonPointAt } from "../../../../src/world/ribbon.js";
 import { placeSigns, railDist } from "./signSpots.mjs";
+import { CB } from "../../../../src/world/dessert/cliffs.js"; // T138b: the drawn frosting rim width (the summit ridge's collision follows it)
 
 const DEG = Math.PI / 180;
+const P_RADIUS = JSON.parse(readFileSync("src/config.json", "utf8")).player.radius;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const arcR = (len, deg) => +(len / (deg * DEG)).toFixed(4);
 const Y0 = 12; // Tier 2 of the hub
@@ -307,25 +309,51 @@ const st0 = assembleStage({ ...json, pieces, movers, rollers });
     const R = Math.min(6.5, clearAt(sx, sz) - 1.0);
     if (R < 2.5) throw new Error(`the swirl has no room (${R.toFixed(2)} m)`);
     json.cliffs.swirl = { x: r3(sx), z: r3(sz), r: r3(R), y0: PLAZA_Y, top: r3(PLAZA_Y + 12.5) };
-    pieces.push({ type: "disc", x: r3(sx), y: r3(PLAZA_Y + 6), z: r3(sz), r: r3(R), h: 12, barrier: true, wall: true, swirlWall: true });
+    // T138b: as tall as the drawn swirl with its tip (12.5 + 2.2 m; was 12 m): a top she could reach from the summit's rim would hold her over
+    // the thin drawn tip
+    pieces.push({ type: "disc", x: r3(sx), y: r3(PLAZA_Y + 14.7 / 2), z: r3(sz), r: r3(R), h: 14.7, barrier: true, wall: true, swirlWall: true });
   }
-  // the barrier ring round the plaza's rim (3 m over it), left open where the rim walk comes in
+  // the barrier ring round the plaza's rim, left open where the rim walk comes in. T138b: 13 m tall (was 3 m): its top is out of reach from
+  // every ledge, the lift and the summit (a top she could land on would hold her high over the drawn rim roll)
+  const RIM_H = 13;
   const rimWalk = secs.filter((q) => q.sec.station === 13).flatMap((q) => q.out.rail);
   const n = Math.ceil((2 * Math.PI * R) / 2.2);
   for (let k = 0; k < n; k++) {
     const a = (k / n) * 2 * Math.PI, b = ((k + 1) / n) * 2 * Math.PI, A = { x: cx + Math.sin(a) * R, z: cz + Math.cos(a) * R }, B = { x: cx + Math.sin(b) * R, z: cz + Math.cos(b) * R }, M = { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2 };
     if (rimWalk.some((p) => Math.hypot(p.x - M.x, p.z - M.z) < WR / 2 + 2.4)) continue;
-    pieces.push({ type: "obox", x: r3(M.x), y: r3(PLAZA_Y + 1.5), z: r3(M.z), w: 0.5, h: 3, d: r3(Math.hypot(B.x - A.x, B.z - A.z) + 0.3), yaw: r3(Math.atan2(B.x - A.x, B.z - A.z)), barrier: true, wall: true, plazaRim: true });
+    pieces.push({ type: "obox", x: r3(M.x), y: r3(PLAZA_Y + RIM_H / 2), z: r3(M.z), w: 0.5, h: RIM_H, d: r3(Math.hypot(B.x - A.x, B.z - A.z) + 0.3), yaw: r3(Math.atan2(B.x - A.x, B.z - A.z)), barrier: true, wall: true, plazaRim: true });
   }
-  // under the summit top (stations 18-19 + the goal pad): a solid cream ridge from the plaza up (so she never walks through it from the plaza)
-  const top = st0.pieces.filter((p) => p.type === "ribbon" && !p.side && Math.min(...p.elev) > PLAZA_Y + 7);
+  // under the summit top (stations 18-19 + the goal pad): a solid cream ridge from the plaza up (so she never walks through it from the plaza).
+  // T138b: it is exactly the drawn cliff body (cliffs.js: the path, a frosting rim of CB.rim on both sides drawn 0.08 m under the path, the
+  // end walls' tops at the same height) and nowhere lower than what is drawn over it: 0.5 m slabs whose tops sit at the rim height of their
+  // low end, `tight` and inset by the tight pad (they hold her only with her centre over the drawn shape, where the path or a rim is always
+  // higher and takes her up), plus `ramp` strips along the two rims at the rim's own height. So a short jump onto the summit lands on the path
+  // or on a rim, else she slides down its face (T138: the old ridge stood 0.6 m under the path and 0.5 m wider than it; landing on it she
+  // walked the whole summit sunk into the cream, owner shot 4).
+  const top = st0.pieces.filter((p) => p.type === "ribbon" && !p.side && Math.min(...p.elev) > PLAZA_Y + 7), TIGHT = 0.12; // (collision.js TIGHT_PAD)
   for (const rb of top) {
-    const g = createRibbon(rb), n2 = Math.max(1, Math.ceil(g.length / 2));
+    const g = createRibbon(rb), half = rb.width / 2 + CB.rim, rimY = (s) => ribbonPointAt(g, s).y - 0.08;
+    const n2 = Math.max(1, Math.ceil(g.length / 0.5));
     for (let i = 0; i < n2; i++) {
-      const a = ribbonPointAt(g, (g.length * i) / n2), b = ribbonPointAt(g, (g.length * (i + 1)) / n2), y = Math.min(a.y, b.y) - 0.6;
-      pieces.push({ type: "obox", x: r3((a.x + b.x) / 2), y: r3((y + PLAZA_Y) / 2), z: r3((a.z + b.z) / 2), w: r3(rb.width + 1.0), h: r3(y - PLAZA_Y), d: r3(Math.hypot(b.x - a.x, b.z - a.z) + 0.2), yaw: r3(Math.atan2(b.x - a.x, b.z - a.z)), barrier: true, wall: true, ridgeWall: true });
+      const s0 = (g.length * i) / n2, s1 = (g.length * (i + 1)) / n2, a = ribbonPointAt(g, s0), b = ribbonPointAt(g, s1), y = Math.min(rimY(s0), rimY(s1));
+      const e0 = i === 0 ? -TIGHT : 0.01, e1 = i === n2 - 1 ? -TIGHT : 0.01, tx = (b.x - a.x) / (s1 - s0), tz = (b.z - a.z) / (s1 - s0); // (inner joins overlap 1 cm)
+      const A = { x: a.x - tx * e0, z: a.z - tz * e0 }, B = { x: b.x + tx * e1, z: b.z + tz * e1 };
+      pieces.push({ type: "obox", x: r3((A.x + B.x) / 2), y: r3((y + PLAZA_Y) / 2), z: r3((A.z + B.z) / 2), w: r3(2 * (half - TIGHT)), h: r3(y - PLAZA_Y), d: r3(Math.hypot(B.x - A.x, B.z - A.z)), yaw: r3(Math.atan2(B.x - A.x, B.z - A.z)), barrier: true, wall: true, tight: true, ridgeWall: true });
+    }
+    // the rims (drawn from the path edge out to CB.rim, 0.08 m under the path): walk-on ramps, 1 m long, at the rim's height; a ramp holds her
+    // `radius` past its half width, so its centre line is the rim's and her centre stays over the drawn strip
+    const R = P_RADIUS, hwR = CB.rim / 2 - R, n3 = Math.max(1, Math.ceil(g.length));
+    for (const side of [1, -1]) for (let i = 0; i < n3; i++) {
+      const s0 = Math.max(0, (g.length * i) / n3 - 0.01), s1 = Math.min(g.length, (g.length * (i + 1)) / n3 + 0.01), a = ribbonPointAt(g, s0), b = ribbonPointAt(g, s1), off = rb.width / 2 + CB.rim / 2;
+      const P0 = { x: a.x - a.tz * side * off, z: a.z + a.tx * side * off }, P1 = { x: b.x - b.tz * side * off, z: b.z + b.tx * side * off };
+      pieces.push({ type: "ramp", from: { x: r3(P0.x), y: r3(rimY(s0)), z: r3(P0.z) }, to: { x: r3(P1.x), y: r3(rimY(s1)), z: r3(P1.z) }, w: r3(2 * hwR), barrier: true, ridgeRim: true });
     }
   }
+  // T138b: the giant cherry on its cream dollop beside the end gate (cliffs.js draws it 3 m before the goal, 6.2 m to its right; dollop r 2.2 ->
+  // 1.6 from 4 m under the goal to 0.3 m over it, the cherry r 2.0 on top): a solid column, so walking along the summit's right rim she stops at
+  // the dollop instead of walking under the cherry
+  { const g0 = st0.goal, fx = Math.sin(g0.yaw), fz = Math.cos(g0.yaw), x = g0.x - fx * 3 + fz * 6.2, z = g0.z - fz * 3 - fx * 6.2;
+    pieces.push({ type: "disc", x: r3(x), y: r3(g0.y + 0.15), z: r3(z), r: 1.7, h: 8.3, barrier: true, wall: true, cherryWall: true }); }
 }
 json.pieces = pieces;
 json.movers = movers;
