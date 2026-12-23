@@ -14,7 +14,7 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { seeThrough, warmSample, gateGeometry } from "../pieces.js";
 import { regularPoly, polar, bearingOf } from "./hubPlan.js";
-import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, canePost, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT, CANE } from "./kit.js";
+import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, canePost, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT, CANE, insetPoly, extrude, tetra, bevelBlock } from "./kit.js";
 import { hubDecor, glazeImage, GLAZE } from "./hubDecor.js";
 import { hubLandGeometry, hubRiverGeometry, HILLS, BANK } from "./hubLand.js"; // T134c: the landscape to the horizon; T134e: the river
 import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, clouds and the far range
@@ -66,13 +66,128 @@ function addGate(g, goal) {
 export const HELIX = { r: 1.95, pitch: 5, seg: 14 };
 const SLIDE_CANE_BAND = 0.8; // T134b: the slide posts' stripe (even on every post; longer than the courtyard canes' 0.45: the posts are up to 11 m tall)
 
-// T134b: the Tier 3 column's dressing (cream stripes at these heights, wafer pilasters, candy studs), the portal arch, the lift's top
+// T134b: the Tier 3 column's dressing (cream stripes at these heights, wafer pilasters, candy studs), the lift's top
 // crossbar. (T134c: the horizon hills, HILLS, moved to hubLand.js; T134e: the stream's banks, BANK, too, with the river.)
 export const COLUMN = { stripes: [16.2, 21.0], stripeH: 0.55, pilaster: { w: 0.8, out: 0.12 }, studs: [-1.75, 1.75], studY: 23.9, studR: 0.26 };
-export const PORTAL_ARCH = { ri: [2.4, 2.0], ro: [3.6, 3.1], half: 0.6, stones: 7, caps: 15, capLift: 0.02, capH: 0.14, capOver: 0.04, scallop: 0.8 };
+
+// ---- T134f: the portal, after the owner's reference (team/art/dessert-portal-gate-ref.webp) ----
+// A wafer platform (the embossed waffle top on matDessertWafer like the bridge deck, a toasted rim ring, layered wafer-sheet sides with
+// vanilla cream filling lines, a few sprinkles and crumbs) under a grey chiselled stone gate: two square pillars of stacked blocks and 7
+// wedge stones (voussoirs) between the T133 ellipses, every block with 45-degree bevels, a few darker chip facets and crack slivers; on every
+// arch stone a thick strawberry icing cap, and on both faces an icing tongue with one long drip; pink icing collars round the pillar tops
+// with a zig-zag of hanging drips. Every piece is a closed solid (kit.js bevelBlock / extrude / tetra) and the icing stands off the stone
+// (never in a stone plane). Size, position and opening as before (the colliders in hubPlan.js are unchanged: pad disc, posts 1.2 x 3.6 m).
+export const PORTAL_ARCH = {
+  ri: [2.4, 2.0], ro: [3.6, 3.1], half: 0.6, stones: 7, springY: 3.6, bev: 0.07,
+  cap: { lift: 0.01, h: 0.2, over: 0.07, end: 0.05, chamfer: 0.08 },                            // per stone, over its top (extrados) face
+  tongue: { off: 0.012, t: 0.034, top: 0.05, ends: 0.06, v: 0.3, neck: 0.16, mid: 0.09, bulb: 0.18, margin: 0.05 }, // the icing on the faces
+  // the drips: place along the stone's top (0 = its left end; the higher end gives a long drip room) and wanted length (shortened to stay on the stone)
+  front: { f: [0.62, 0.64, 0.58, 0.44, 0.42, 0.36, 0.4], len: [0.5, 0.8, 0.52, 0.74, 0.5, 0.78, 0.5] },
+  back: { f: [0.66, 0.6, 0.62, 0.56, 0.4, 0.38, 0.34], len: [0.62, 0.5, 0.76, 0.48, 0.72, 0.56, 0.6] },
+  post: { x: 3, w: 1.2, blocks: [1.32, 1.15, 1.15], sink: 0.02, bev: 0.06 },                       // blocks from y -0.02 up to the springing
+  collar: { y0: 3.26, y1: 3.62, out: 0.08, chamfer: 0.08, drips: [0.5, 0.3, 0.46, 0.34], dOut: 0.06, dIn: 0.012, tuck: 0.05 },
+  pad: { ring: 3.5, layers: [[0.12, "toasted"], [0.09, "van"], [0.36, "waferTan"], [0.09, "van"], [0.36, "waferL"], [0.09, "van"], [0.36, "waferTan"], [0.09, "van"], [0.36, "waferL"], [0.09, "van"], [null, "waferTan"]],
+    sprinkles: 18, crumbBearings: [40, 140, 215, 250, 290, 325] },
+};
+// The portal's pieces: writes into g (opaque) and wafer (the pad top); returns the closed pieces (own geos, also appended to g) for the tests.
+function portalGeometry(P, g, wafer, counts) {
+  const PA = PORTAL_ARCH, parts = { stones: [], caps: [], tongues: [], posts: [], collars: [], collarDrips: [], faces: [] };
+  const piece = (list) => { const k = newGeo(counts); k.part = "portal"; list.push(k); return k; };
+  // -- the wafer platform: the waffle top (inner disc + a toasted ring, both on the wafer material), wafer sheets with cream filling down the sides
+  wafer.part = "portal";
+  frustum(wafer, P.x, P.z, PA.pad.ring, PA.pad.ring, P.top, P.top, 12, null, { top: C.waffle, rot: 15 });
+  { const a = regularPoly(PA.pad.ring, 12, 15), b = regularPoly(P.r, 12, 15);
+    for (let i = 0; i < 12; i++) { const j = (i + 1) % 12; quad(wafer, [P.x + a[i][0], P.top, P.z + a[i][1]], [P.x + a[j][0], P.top, P.z + a[j][1]], [P.x + b[j][0], P.top, P.z + b[j][1]], [P.x + b[i][0], P.top, P.z + b[i][1]], C.waffle2, UP); } }
+  { let y = P.top;
+    for (const [h, cn] of PA.pad.layers) { const y1 = h === null ? P.bottom : Math.max(P.bottom, y - h); frustum(g, P.x, P.z, P.r, P.r, y1, y, 12, C[cn], { rot: 15 }); y = y1; } }
+  // -- the stone gate: the arch plane frame (u = x, v = y, w toward the camera side, -z)
+  const F = { o: [0, 0, P.archZ], U: [1, 0, 0], V: [0, 1, 0], W: [0, 0, -1] }, H = PA.half; // Q corners are world (x, y)
+  const E = (r, q) => [r[0] * Math.cos(q), PA.springY + r[1] * Math.sin(q)];
+  const inConvex = (Q, p) => Q.every((a, i) => { const b = Q[(i + 1) % Q.length]; return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0; });
+  const toward = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const centre = (Q) => [Q.reduce((s, p) => s + p[0], 0) / Q.length, Q.reduce((s, p) => s + p[1], 0) / Q.length];
+  // the pillars: stacked blocks (faces alternate the two greys), a crack on one front and one back face each, chipped bevels
+  const PO = PA.post;
+  for (const sd of [-1, 1]) {
+    let y = P.top - PO.sink;
+    PO.blocks.forEach((h, b) => {
+      const x0 = P.x + sd * PO.x - PO.w / 2, x1 = x0 + PO.w, Q = [[x0, y], [x1, y], [x1, y + h], [x0, y + h]], ctr = centre(Q);
+      const cr = (edge, f) => ({ edge, f, w: 0.035, tip: toward([Q[edge][0] + (Q[(edge + 1) % 4][0] - Q[edge][0]) * f, Q[edge][1] + (Q[(edge + 1) % 4][1] - Q[edge][1]) * f], ctr, 0.62), colour: C.slateK });
+      const geo = piece(parts.posts);
+      bevelBlock(geo, F, Q, -H, H, PO.bev, { face: b % 2 ? C.slate : C.slateL, side: C.slate, chip: C.slateD,
+        chips: [[1], [3], [2]][b].map((e) => (sd < 0 ? e : (e + 2) % 4)), chipsBack: [[0], [1], [3]][b],
+        crack: b === 1 ? cr(sd < 0 ? 2 : 3, 0.35) : null, crackBack: b === 0 ? cr(sd < 0 ? 1 : 3, 0.55) : null });
+      appendGeo(g, geo);
+      y += h;
+    });
+  }
+  // the 7 arch stones: [ia, ib, ob, oa] (counter-clockwise), faces in the two greys (the keystone light), a crack or a chip on most
+  const T = PA.tongue;
+  for (let k = 0; k < PA.stones; k++) {
+    const qa = Math.PI - (k * Math.PI) / PA.stones, qb = Math.PI - ((k + 1) * Math.PI) / PA.stones;
+    const Q = [E(PA.ri, qa), E(PA.ri, qb), E(PA.ro, qb), E(PA.ro, qa)].map(([x, y]) => [P.x + x, y]), ctr = centre(Q);
+    const cr = (edge, f, k2 = 0.6) => ({ edge, f, w: 0.035, tip: toward(toward(Q[edge], Q[(edge + 1) % 4], f), ctr, k2), colour: C.slateK });
+    const geo = piece(parts.stones);
+    bevelBlock(geo, F, Q, -H, H, PA.bev, { face: k === 3 || k % 2 === 0 ? C.slateL : C.slate, side: C.slate, chip: C.slateD,
+      chips: [[0], [], [1], [3, 0], [], [0], [1]][k], chipsBack: [[], [0], [], [1], [3], [], [0]][k],
+      crack: [cr(1, 0.45), null, cr(0, 0.6, 0.5), null, cr(3, 0.5), null, cr(0, 0.35, 0.5)][k],
+      crackBack: [null, cr(3, 0.5), null, cr(0, 0.4, 0.5), null, cr(1, 0.55), null][k] });
+    appendGeo(g, geo);
+    // the icing cap over the stone's top face: a chunky 6-sided section (chamfered top edges) PA.cap.lift off it, past both faces
+    const oa = Q[3], ob = Q[2], L = Math.hypot(ob[0] - oa[0], ob[1] - oa[1]), t2 = [(ob[0] - oa[0]) / L, (ob[1] - oa[1]) / L], n2 = [-t2[1], t2[0]];
+    { const CP = PA.cap, A = [oa[0] + t2[0] * CP.end, oa[1] + t2[1] * CP.end], len = L - 2 * CP.end, zf = P.archZ - H - CP.over, zb = P.archZ + H + CP.over;
+      const sec = [[CP.lift, zf], [CP.lift + 0.55 * CP.h, zf], [CP.lift + CP.h, zf + CP.chamfer], [CP.lift + CP.h, zb - CP.chamfer], [CP.lift + 0.55 * CP.h, zb], [CP.lift, zb]]
+        .map(([h, z]) => [A[0] + n2[0] * h, A[1] + n2[1] * h, z]);
+      const cap = piece(parts.caps); extrude(cap, sec, [t2[0] * len, t2[1] * len, 0], C.straw); appendGeo(g, cap); }
+    // the icing tongue on each face: from under the cap a V down to a neck, then one long drip with a round bulb (kept on the stone's face)
+    const Qm = insetPoly(Q, PA.bev + T.margin);
+    for (const side of ["front", "back"]) {
+      const S = PA[side], at = (f, h) => [oa[0] + t2[0] * f * L + n2[0] * h, oa[1] + t2[1] * f * L + n2[1] * h];
+      const T0 = at(T.ends, T.top), T1 = at(1 - T.ends, T.top), c = at(S.f[k], -T.v);
+      const outline = (len) => [T0, T1, [c[0] + T.neck / 2, c[1]], [c[0] + T.mid / 2, c[1] - 0.55 * len], [c[0] + T.bulb / 2, c[1] - len + 0.07], [c[0], c[1] - len - 0.03],
+        [c[0] - T.bulb / 2, c[1] - len + 0.07], [c[0] - T.mid / 2, c[1] - 0.55 * len], [c[0] - T.neck / 2, c[1]]];
+      let len = S.len[k];
+      while (len > 0.16 && !outline(len).slice(2).every((p) => inConvex(Qm, p))) len -= 0.02;
+      const z = side === "front" ? P.archZ - H - T.off : P.archZ + H + T.off, d = side === "front" ? -T.t : T.t;
+      const tg = piece(parts.tongues); extrude(tg, outline(len).map(([x, y]) => [x, y, z]), [0, 0, d], C.straw); appendGeo(g, tg);
+      parts.faces.push({ stone: k, side, Q, outline: outline(len), len });
+    }
+  }
+  // the icing collars round the pillar tops (8-sided: chamfered corners) and their zig-zag of hanging drips (closed tetrahedra) on all 4 sides
+  const CO = PA.collar;
+  for (const sd of [-1, 1]) {
+    const cx = P.x + sd * PO.x, cz = P.archZ, hs = PO.w / 2 + CO.out, ch = CO.chamfer;
+    const oct = [[hs, -hs + ch], [hs, hs - ch], [hs - ch, hs], [-hs + ch, hs], [-hs, hs - ch], [-hs, -hs + ch], [-hs + ch, -hs], [hs - ch, -hs]];
+    const col = piece(parts.collars); extrude(col, oct.map(([a, b]) => [cx + a, CO.y0, cz + b]), [0, CO.y1 - CO.y0, 0], C.straw); appendGeo(g, col);
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const tx = -nz, tz = nx, span = hs - ch, n = CO.drips.length, yT = CO.y0 + CO.tuck;
+      const pt = (along, out, y) => [cx + nx * out + tx * along, y, cz + nz * out + tz * along];
+      for (let j = 0; j < n; j++) {
+        const a = -span + (2 * span * j) / n, b = -span + (2 * span * (j + 1)) / n, m = (a + b) / 2;
+        const dr = piece(parts.collarDrips);
+        tetra(dr, pt(a, PO.w / 2 + CO.dOut, yT), pt(b, PO.w / 2 + CO.dOut, yT), pt(m, PO.w / 2 + CO.dIn, yT), pt(m, PO.w / 2 + CO.dIn, CO.y0 - CO.drips[(j + (nx + nz > 0 ? 0 : 1)) % n]), C.straw);
+        appendGeo(g, dr);
+      }
+    }
+  }
+  // -- sprinkles on the wafer top (flat, BITS-like 6 mm over it, never overlapping, clear of the pillars) and a few crumbs at the rim
+  const crumbs = PA.pad.crumbBearings.map((b, i) => { const p = polar(3.85 + 0.12 * (i % 2), b); return { x: P.x + p.x, z: P.z + p.z, s: 0.2 + 0.04 * (i % 3) }; });
+  crumbs.forEach((c, i) => KIT.crumb(g, { x: c.x, y: P.top, z: c.z, s: c.s, h: c.s * 0.5, a: i * 0.9, colour: ["waferTan", "waffle2", "biscuit"][i % 3], top: ["waffle2", "biscuit", "waferTan"][i % 3] }));
+  { let seed = 1340, placed = 0; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, took = [];
+    for (let tries = 0; placed < PA.pad.sprinkles && tries < 2000; tries++) {
+      const r = Math.sqrt(rnd()) * 3.9, a = rnd() * 360, p = polar(r, a), x = P.x + p.x, z = P.z + p.z, L = 0.42;
+      if (Math.abs(Math.abs(x - P.x) - PO.x) < PO.w / 2 + 0.3 && Math.abs(z - P.archZ) < PO.w / 2 + 0.3) continue; // a pillar
+      if (took.some((q) => Math.hypot(q.x - x, q.z - z) < L + 0.08) || crumbs.some((c) => Math.hypot(c.x - x, c.z - z) < c.s + L / 2 + 0.05)) continue;
+      KIT.plane(g, { x, y: P.top + 0.006, z, w: L, d: 0.13, yaw: rnd() * Math.PI, colour: ["straw", "mint", "cherry", "lemon"][placed % 4] });
+      took.push({ x, z }); placed++;
+    }
+    parts.sprinkles = took; parts.crumbs = crumbs; }
+  return parts;
+}
 
 // ---- the whole hub ----
-// hub = assembleHub(json).hub. Returns { static, glaze, jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, counts, tris }. jelly is
+// hub = assembleHub(json).hub. Returns { static, glaze, wafer, jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, liftTop, portal (T134f: the
+// closed gate pieces, the tongue outlines, sprinkles, crumbs), counts, tris }. jelly is
 // local to the drum's top centre (x, z = 0, y = 0 at the jelly's foot), cabin local to the cabin floor's top centre, the cogs local to their
 // axles (axis = z), helix local to the shaft axis (y = world y). T134: glaze (with uvs) = the glaze material's surfaces; lollies = the
 // spinning lollipop discs ({ geo, pivot, yaw, phase, spin }); bits = the floor bits; lamps = the Tier 3 rim lamps (hubDecor.js).
@@ -133,54 +248,9 @@ export function hubGeometry(hub) {
 
   // T134e: the chocolate river (water, banks, the waterfall) is hubLand.js hubRiverGeometry; buildHubLook merges it into the glaze, wafer
   // and land meshes (its triangles count in the landscape budget)
-  // the south portal (T134b: pastel sugar-stone, not grey): a pink sugar-stone pad, lavender posts with pink icing capitals, an arch of 7
-  // wedge stones (an odd count: the keystone sits on the apex, no seam there) under a chunky faceted icing cap with scallops
+  // the south portal (T134f: the owner's reference): the wafer platform and the grey chiselled stone gate with pink icing (portalGeometry)
   g.part = "portal";
-  const P = hub.portal, PA = PORTAL_ARCH;
-  frustum(g, P.x, P.z, P.r, P.r, P.bottom, P.top, 12, C.lav, { top: C.meadow, rot: 15 });
-  const scallops = (c, t, down, n, len, colour, want) => { // n faceted half-disc scallops hanging from the edge c - t*len/2 .. c + t*len/2
-    for (let j = 0; j < n; j++) {
-      const R = len / n / 2, m = [c[0] + t[0] * (-len / 2 + R * (2 * j + 1)), c[1] + t[1] * (-len / 2 + R * (2 * j + 1)), c[2] + t[2] * (-len / 2 + R * (2 * j + 1))];
-      const pt = (f) => { const cs2 = Math.cos(f), sn = Math.sin(f) * PA.scallop; return [m[0] + (t[0] * cs2 + down[0] * sn) * R, m[1] + (t[1] * cs2 + down[1] * sn) * R, m[2] + (t[2] * cs2 + down[2] * sn) * R]; };
-      for (let k = 0; k < 4; k++) tri(g, m, pt((k * Math.PI) / 4), pt(((k + 1) * Math.PI) / 4), colour, want);
-    }
-  };
-  for (const sd of [-1, 1]) {
-    box(g, sd * 3, P.top + 1.65, P.archZ, 1.2, 3.3, 1.2, 0, C.lavB, { noBottom: true });
-    box(g, sd * 3, P.top + 3.45, P.archZ, 1.36, 0.3, 1.36, 0, C.straw); // the icing capital the arch springs from
-    const y = P.top + 3.3, h = 0.68;
-    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scallops([sd * 3 + nx * h, y, P.archZ + nz * h], [nz, 0, nx], [0, -1, 0], 3, 1.36, C.straw, [nx, 0, nz]);
-  }
-  { const E = (r, q) => [r[0] * Math.cos(q), P.top + 3.6 + r[1] * Math.sin(q)]; // (x, y) on the inner / outer ellipse at angle q
-    const zf = P.archZ - PA.half, zb = P.archZ + PA.half;
-    for (let k = 0; k < PA.stones; k++) {
-      const qa = Math.PI - (k * Math.PI) / PA.stones, qb = Math.PI - ((k + 1) * Math.PI) / PA.stones;
-      const ia = E(PA.ri, qa), ib = E(PA.ri, qb), oa = E(PA.ro, qa), ob = E(PA.ro, qb);
-      const cc = k === (PA.stones - 1) / 2 ? C.mint : k % 2 ? C.meadow : C.lavB;
-      const v = (p, z) => [p[0], p[1], z];
-      quad(g, v(ia, zf), v(ib, zf), v(ob, zf), v(oa, zf), cc, [0, 0, -1]);
-      quad(g, v(ia, zb), v(ib, zb), v(ob, zb), v(oa, zb), cc, [0, 0, 1]);
-      const qm = (qa + qb) / 2;
-      quad(g, v(ia, zf), v(ib, zf), v(ib, zb), v(ia, zb), cc, [-Math.cos(qm) / PA.ri[0], -Math.sin(qm) / PA.ri[1], 0]); // the soffit
-      quad(g, v(oa, zf), v(ob, zf), v(ob, zb), v(oa, zb), cc, [Math.cos(qm) / PA.ro[0], Math.sin(qm) / PA.ro[1], 0]);   // the top (under the icing)
-    }
-    // the icing cap: PA.capLift over the stones' top face, PA.capH thick, PA.capOver past both faces, scallops down both faces
-    const nrm = (q) => { const n = [Math.cos(q) / PA.ro[0], Math.sin(q) / PA.ro[1]], l = Math.hypot(...n); return [n[0] / l, n[1] / l]; };
-    const onCap = (q, d) => { const p = E(PA.ro, q), n = nrm(q); return [p[0] + n[0] * d, p[1] + n[1] * d]; };
-    const zcf = zf - PA.capOver, zcb = zb + PA.capOver;
-    for (let k = 0; k < PA.caps; k++) {
-      const qa = Math.PI - (k * Math.PI) / PA.caps, qb = Math.PI - ((k + 1) * Math.PI) / PA.caps, qm = (qa + qb) / 2, nm = nrm(qm);
-      const la = onCap(qa, PA.capLift), lb = onCap(qb, PA.capLift), ha = onCap(qa, PA.capLift + PA.capH), hb = onCap(qb, PA.capLift + PA.capH);
-      const v = (p, z) => [p[0], p[1], z], out = [nm[0], nm[1], 0];
-      quad(g, v(ha, zcf), v(hb, zcf), v(hb, zcb), v(ha, zcb), C.straw, out);
-      quad(g, v(la, zcf), v(lb, zcf), v(lb, zcb), v(la, zcb), C.straw, [-nm[0], -nm[1], 0]);
-      quad(g, v(la, zcf), v(lb, zcf), v(hb, zcf), v(ha, zcf), C.straw, [0, 0, -1]);
-      quad(g, v(la, zcb), v(lb, zcb), v(hb, zcb), v(ha, zcb), C.straw, [0, 0, 1]);
-      if (k === 0 || k === PA.caps - 1) { const q = k === 0 ? qa : qb, lo = k === 0 ? la : lb, hi = k === 0 ? ha : hb; quad(g, v(lo, zcf), v(lo, zcb), v(hi, zcb), v(hi, zcf), C.straw, [0, -1, 0]); }
-      const t = [lb[0] - la[0], lb[1] - la[1]], tl = Math.hypot(...t), c = [(la[0] + lb[0]) / 2, (la[1] + lb[1]) / 2];
-      for (const [z, w] of [[zcf, -1], [zcb, 1]]) scallops([c[0], c[1], z], [t[0] / tl, t[1] / tl, 0], [-nm[0], -nm[1], 0], 1, tl, C.straw, [0, 0, w]);
-    } }
-  for (const sd of [-1, 1]) stick(g, [sd * 2.35, P.top, P.archZ + 0.62], [sd * 2.35, 3.6, P.archZ + 0.62], 0.14, C.lav); // a lavender glow trim inside the arch (the camera looks through it at the spawn)
+  const portal = portalGeometry(hub.portal, g, wafer, counts);
 
   // the humped waffle + chocolate bridge with chocolate rails, and the welcome arch
   g.part = "bridge"; wafer.part = "bridge";
@@ -372,7 +442,7 @@ export function hubGeometry(hub) {
   const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: liftTop.cogs[0].x, y: axleY, z: cogZ }, cogB: { x: liftTop.cogs[1].x, y: axleY, z: cogZ } };
 
   const tris = [g, glaze, wafer, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
-  return { static: g, glaze, wafer, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, counts, tris };
+  return { static: g, glaze, wafer, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
 }
 
 // ---- Babylon: the hub's meshes ----

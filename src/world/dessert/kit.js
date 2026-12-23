@@ -33,6 +33,8 @@ export const PALETTE_HEX = {
   cyan: "#DDF6FA", cyanD: "#8ED6E2", lampY: "#F6C445", lampP: "#F27BAA", lampC: "#5FD3E0",
   // T134b: the candy-cane red (a stronger red than cherry, so the canes read against the cream walls; the white stripe is pepW)
   caneR: "#C8102E",
+  // T134f: the portal's chiselled stone (the owner's gate reference): cool grey faces, a lighter grey, the chip facets and the cracks
+  slate: "#A8ACB3", slateL: "#C3C7CD", slateD: "#868B94", slateK: "#5A5F69",
 };
 export const PALETTE = Object.fromEntries(Object.entries(PALETTE_HEX).map(([k, v]) => [k, hex(v)]));
 /** A palette colour by name ([r, g, b] 0..1); throws for a name that is not in the biome palette. */
@@ -213,6 +215,93 @@ export function frustumOval(g, cx, cz, r0, r1, y0, y1, n, colour, rot, sx, sz, t
     quad(g, a0, b0, b1, a1, colour, m);
     if (top) tri(g, [cx, y1, cz], a1, b1, top, UP);
   }
+}
+
+// ---- T134f: closed solids (the portal's stone gate): every edge is shared by exactly two triangles (no T-junction, no open shell) ----
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const norm3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+/** A convex counter-clockwise 2D polygon [[u, v], ...] moved inward by d (every edge parallel to its original, d in). */
+export function insetPoly(Q, d) {
+  const n = Q.length, lines = [];
+  for (let i = 0; i < n; i++) {
+    const p = Q[i], q = Q[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
+    lines.push({ p: [p[0] - (dy / l) * d, p[1] + (dx / l) * d], dir: [dx / l, dy / l] }); // the left side (-dy, dx) is the inside of a CCW polygon
+  }
+  return Q.map((_, i) => {
+    const A = lines[(i + n - 1) % n], B = lines[i], den = A.dir[0] * B.dir[1] - A.dir[1] * B.dir[0];
+    const t = ((B.p[0] - A.p[0]) * B.dir[1] - (B.p[1] - A.p[1]) * B.dir[0]) / den;
+    return [A.p[0] + A.dir[0] * t, A.p[1] + A.dir[1] * t];
+  });
+}
+/** Ear-clipping triangulation of a simple 2D polygon (either winding): [[i0, i1, i2], ...] index triples. */
+export function earClip(P) {
+  const area = P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
+  const idx = P.map((_, i) => i);
+  if (area < 0) idx.reverse();
+  const crs = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const inTri = (p, a, b, c) => crs(a, b, p) >= -1e-12 && crs(b, c, p) >= -1e-12 && crs(c, a, p) >= -1e-12;
+  const out = [];
+  while (idx.length > 3) {
+    let cut = false;
+    for (let k = 0; k < idx.length && !cut; k++) {
+      const i0 = idx[(k + idx.length - 1) % idx.length], i1 = idx[k], i2 = idx[(k + 1) % idx.length];
+      if (crs(P[i0], P[i1], P[i2]) <= 1e-12) continue; // reflex or straight: not an ear
+      if (idx.some((j) => j !== i0 && j !== i1 && j !== i2 && inTri(P[j], P[i0], P[i1], P[i2]))) continue;
+      out.push([i0, i1, i2]); idx.splice(k, 1); cut = true;
+    }
+    if (!cut) throw new Error("earClip: not a simple polygon");
+  }
+  out.push(idx.slice());
+  return out;
+}
+/** A closed prism: the planar simple polygon pts ([x, y, z] corners) and the same moved by d, joined by walls (o.side = their colour). */
+export function extrude(g, pts, d, colour, o = {}) {
+  const n = pts.length;
+  let N = [0, 0, 0]; // Newell's normal: pts run counter-clockwise round N
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; N = add3(N, [(p[1] - q[1]) * (p[2] + q[2]), (p[2] - q[2]) * (p[0] + q[0]), (p[0] - q[0]) * (p[1] + q[1])]); }
+  const ax = [0, 1, 2].reduce((m, i) => (Math.abs(N[i]) > Math.abs(N[m]) ? i : m), 0), [u, v] = [0, 1, 2].filter((k) => k !== ax);
+  const top = pts.map((p) => add3(p, d)), back = [-d[0], -d[1], -d[2]];
+  for (const [a, b, c] of earClip(pts.map((p) => [p[u], p[v]]))) { tri(g, top[a], top[b], top[c], colour, d); tri(g, pts[a], pts[b], pts[c], colour, back); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, pts[i], pts[j], top[j], top[i], o.side || colour, cross(sub(pts[j], pts[i]), N)); }
+}
+/** A closed tetrahedron (every face turned outward). */
+export function tetra(g, a, b, c, d, colour) {
+  const m = [0, 1, 2].map((k) => (a[k] + b[k] + c[k] + d[k]) / 4);
+  for (const [p, q, r] of [[a, b, c], [a, b, d], [a, c, d], [b, c, d]]) tri(g, p, q, r, colour, sub([0, 1, 2].map((k) => (p[k] + q[k] + r[k]) / 3), m));
+}
+/** A chiselled block: the convex CCW 2D polygon Q ([u, v]) in frame F ({ o, U, V, W }: point = o + u U + v V + w W) from w0 to w1, its two
+ *  faces (w0, w1) inset by `bev` and joined to the sides by 45-degree bevels. o: { face, side, bevel, chip (colour), chips: [edge] (front
+ *  bevels in the chip colour), chipsBack, crack: { edge, f, w, tip: [u, v], colour } (a dark sliver from that face edge to the tip; the
+ *  face is fanned from the tip and the bevel under that edge split at the same points: no T-junction), crackBack }. */
+export function bevelBlock(g, F, Q, w0, w1, bev, o = {}) {
+  const P = (p, w) => [F.o[0] + p[0] * F.U[0] + p[1] * F.V[0] + w * F.W[0], F.o[1] + p[0] * F.U[1] + p[1] * F.V[1] + w * F.W[1], F.o[2] + p[0] * F.U[2] + p[1] * F.V[2] + w * F.W[2]];
+  const dir = (p, w) => [p[0] * F.U[0] + p[1] * F.V[0] + w * F.W[0], p[0] * F.U[1] + p[1] * F.V[1] + w * F.W[1], p[0] * F.U[2] + p[1] * F.V[2] + w * F.W[2]];
+  const n = Q.length, Qi = insetPoly(Q, bev), face = o.face, side = o.side || face, bevC = o.bevel || side;
+  const out2 = (i) => { const p = Q[i], q = Q[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return [dy / l, -dx / l]; };
+  for (const [wf, wr, sg, crack, chips] of [[w1, w1 - bev, 1, o.crack, o.chips], [w0, w0 + bev, -1, o.crackBack, o.chipsBack]]) {
+    const wantF = dir([0, 0], sg);
+    let s1 = null, s2 = null;
+    if (crack) {
+      const a = Qi[crack.edge], b = Qi[(crack.edge + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = crack.w / (2 * L);
+      const at = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      s1 = at(crack.f - h); s2 = at(crack.f + h);
+      const ring = [];
+      for (let i = 0; i < n; i++) { ring.push(Qi[i]); if (i === crack.edge) ring.push(s1, s2); }
+      for (let k = 0; k < ring.length; k++) {
+        const a2 = ring[k], b2 = ring[(k + 1) % ring.length];
+        tri(g, P(crack.tip, wf), P(a2, wf), P(b2, wf), a2 === s1 ? crack.colour : face, wantF);
+      }
+    } else for (let k = 1; k < n - 1; k++) tri(g, P(Qi[0], wf), P(Qi[k], wf), P(Qi[k + 1], wf), face, wantF);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, want = add3(norm3(dir(out2(i), 0)), wantF), cc = chips && chips.includes(i) ? o.chip : bevC;
+      if (crack && crack.edge === i) {
+        const q = P(Q[i], wr);
+        tri(g, q, P(Qi[i], wf), P(s1, wf), cc, want); tri(g, q, P(s1, wf), P(s2, wf), cc, want);
+        tri(g, q, P(s2, wf), P(Qi[j], wf), cc, want); tri(g, q, P(Qi[j], wf), P(Q[j], wr), cc, want);
+      } else quad(g, P(Qi[i], wf), P(Qi[j], wf), P(Q[j], wr), P(Q[i], wr), cc, want);
+    }
+  }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, P(Q[i], w1 - bev), P(Q[j], w1 - bev), P(Q[j], w0 + bev), P(Q[i], w0 + bev), side, dir(out2(i), 0)); }
 }
 
 // ---- the 10 base meshes of the biome sheet (palette names only) ----

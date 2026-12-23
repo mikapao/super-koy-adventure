@@ -1,0 +1,14 @@
+ready: Mikoy {"x":0,"y":0,"z":-51.6}, camera {"x":0,"y":4.6,"z":-61.1,"lx":0,"ly":2.2,"lz":-51.6}
+shot 01-owner-view
+shot 01b-owner-view-turned
+shot 02-reference-view
+shot 02b-reference-view-in-arch
+shot 03-from-bridge
+shot 03b-from-bridge-end
+shot 04-icing-front
+shot 04b-icing-back
+shot 05-collar
+shot 06-pad
+shot 07-pad-side-join
+OK   0 shader links after the stage was ready (0)
+OK   no console errors (0) 

@@ -550,3 +550,128 @@ test("T134e safety: the river has no colliders; off the bridge there is nothing 
   assert.ok(n > 300);
   assert.equal(json.fallCostsHeart, undefined, "fallCostsHeart unchanged (hub default)");
 });
+
+// ---- T134f: the wafer portal platform + the grey stone gate with pink icing (the owner's reference) ----
+// A closed, consistently wound shell: every directed edge (a -> b, by position) has exactly one reverse (b -> a) in another triangle.
+function closedShell(geo, label) {
+  const key = (i) => [0, 1, 2].map((k) => geo.positions[i * 3 + k].toFixed(5)).join(",");
+  const edges = new Map();
+  for (let t = 0; t < geo.indices.length; t += 3) for (let k = 0; k < 3; k++) {
+    const e = `${key(geo.indices[t + k])}|${key(geo.indices[t + (k + 1) % 3])}`;
+    edges.set(e, (edges.get(e) || 0) + 1);
+  }
+  for (const [e, n] of edges) {
+    const [a, b] = e.split("|");
+    assert.equal(n, 1, `${label}: edge ${e} used ${n} times one way`);
+    assert.equal(edges.get(`${b}|${a}`), 1, `${label}: edge ${e} has no twin (open shell or T-junction)`);
+  }
+}
+const portalParts = async () => { await loadMikoyEnv(); const { hubGeometry, PORTAL_ARCH } = await import("../src/world/dessert/hubGeo.js"); return { g: hubGeometry(hub), PA: PORTAL_ARCH }; };
+const isPal = (geo, i, name) => { const c = PALETTE[name]; return Math.abs(geo.colors[i * 4] - c[0]) < 1e-9 && Math.abs(geo.colors[i * 4 + 1] - c[1]) < 1e-9 && Math.abs(geo.colors[i * 4 + 2] - c[2]) < 1e-9; };
+
+test("T134f gate: 7 arch stones + 2 x 3 pillar blocks in the stone greys, caps / tongues / collars / collar drips in strawberry icing, every piece a closed shell", async () => {
+  const { g, PA } = await portalParts(), p = g.portal;
+  for (const [k, h] of Object.entries({ slate: "#A8ACB3", slateL: "#C3C7CD", slateD: "#868B94", slateK: "#5A5F69" })) assert.equal(PALETTE_HEX[k], h, `palette ${k}`);
+  assert.equal(p.stones.length, PA.stones); assert.equal(PA.stones, 7);
+  assert.equal(p.posts.length, 2 * PA.post.blocks.length);
+  assert.equal(p.caps.length, 7); assert.equal(p.tongues.length, 14); assert.equal(p.collars.length, 2); assert.equal(p.collarDrips.length, 2 * 4 * PA.collar.drips.length);
+  const stoneCols = ["slate", "slateL", "slateD", "slateK"];
+  for (const [list, label, cols] of [[p.stones, "stone", stoneCols], [p.posts, "pillar block", stoneCols], [p.caps, "cap", ["straw"]], [p.tongues, "tongue", ["straw"]], [p.collars, "collar", ["straw"]], [p.collarDrips, "collar drip", ["straw"]]]) {
+    list.forEach((geo, i) => {
+      checkGeo(geo, `${label} ${i}`);
+      closedShell(geo, `${label} ${i}`);
+      for (let v = 0; v < geo.positions.length / 3; v++) assert.ok(cols.some((c) => isPal(geo, v, c)), `${label} ${i}: colour not ${cols.join(" / ")}`);
+    });
+  }
+  // the stones show chips (slateD facets) and crack slivers (slateK)
+  const has = (name) => p.stones.filter((s) => { for (let v = 0; v < s.positions.length / 3; v++) if (isPal(s, v, name)) return true; return false; }).length;
+  assert.ok(has("slateK") >= 5 && has("slateD") >= 4, `cracks on ${has("slateK")} stones, chips on ${has("slateD")}`);
+  // every piece is in the opaque hub mesh too (appended), counted as "portal"
+  const n = [...p.stones, ...p.posts, ...p.caps, ...p.tongues, ...p.collars, ...p.collarDrips].reduce((s, q) => s + q.indices.length / 3, 0);
+  assert.ok(g.counts.portal >= n && g.counts.portal <= 2000, `portal ${g.counts.portal} tris (pieces ${n})`);
+});
+
+test("T134f gate: the icing never shares a plane with the stone (no z-fighting) and stands off its faces; the tongues' drips stay on their stone", async () => {
+  const { g, PA } = await portalParts(), p = g.portal;
+  const icing = [...p.caps, ...p.tongues, ...p.collars, ...p.collarDrips].flatMap(trisOf), stone = [...p.stones, ...p.posts].flatMap(trisOf);
+  for (const a of icing) for (const b of stone) assert.ok(!coplanarOverlap(a, b), "an icing triangle lies in a stone face plane");
+  // the tongues lie PA.tongue.off in front of the stone faces (front: z < archZ - half, back: z > archZ + half)
+  const P = hub.portal, zf = P.archZ - PA.half, zb = P.archZ + PA.half;
+  for (const t of p.tongues) { const zs = []; for (let i = 2; i < t.positions.length; i += 3) zs.push(t.positions[i]);
+    const front = Math.max(...zs) < P.archZ;
+    if (front) assert.ok(Math.max(...zs) <= zf - PA.tongue.off + 1e-9); else assert.ok(Math.min(...zs) >= zb + PA.tongue.off - 1e-9); }
+  // a drip (the neck down to the bulb) stays inside its stone's face, a margin in from the bevel
+  const inside = (Q, q) => Q.every((a, i) => { const b = Q[(i + 1) % Q.length]; return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0; });
+  for (const f of p.faces) {
+    assert.ok(f.len >= 0.45 - 1e-9, `stone ${f.stone} ${f.side}: drip ${f.len.toFixed(2)} m (a long drip)`);
+    const Q = f.Q, cx = Q.reduce((s, q) => s + q[0], 0) / 4, cy = Q.reduce((s, q) => s + q[1], 0) / 4;
+    for (const q of f.outline.slice(2)) assert.ok(inside(Q, q), `stone ${f.stone} ${f.side}: drip point (${q[0].toFixed(2)}, ${q[1].toFixed(2)}) off the stone`);
+    assert.ok(Math.hypot(cx, cy) > 0); // (Q is the stone's own outline)
+  }
+  // the caps sit over every stone's top face (its outer edge oa -> ob): every cap corner at least PA.cap.lift outside it, never in the stone
+  p.caps.forEach((c, k) => {
+    const Q = p.faces.find((f) => f.stone === k).Q, oa = Q[3], ob = Q[2], L = Math.hypot(ob[0] - oa[0], ob[1] - oa[1]), n2 = [-(ob[1] - oa[1]) / L, (ob[0] - oa[0]) / L];
+    for (let i = 0; i < c.positions.length; i += 3) {
+      const h = (c.positions[i] - oa[0]) * n2[0] + (c.positions[i + 1] - oa[1]) * n2[1];
+      assert.ok(h >= PA.cap.lift - 1e-9, `cap ${k}: a corner ${h.toFixed(3)} m off the stone's top`);
+    }
+  });
+});
+
+test("T134f gate: same size, place and opening as before (the colliders and the camera unchanged)", async () => {
+  const { g, PA } = await portalParts(), p = g.portal, P = hub.portal;
+  assert.deepEqual([PA.ri, PA.ro, PA.half, PA.springY], [[2.4, 2.0], [3.6, 3.1], 0.6, 3.6]);
+  // no stone or icing inside the opening (the inner ellipse over the springing, the straight sides under it); the collars stand
+  // PA.collar.out proud of the pillars all round, like the T134b capitals did (1.36 m wide)
+  const pieces = [...p.stones, ...p.posts, ...p.caps, ...p.tongues].map((q) => [q, 0]).concat([...p.collars, ...p.collarDrips].map((q) => [q, PA.collar.out]));
+  assert.ok(PA.collar.out <= 0.08);
+  for (const [geo, slack] of pieces) for (let i = 0; i < geo.positions.length; i += 3) {
+    const x = geo.positions[i], y = geo.positions[i + 1];
+    const open = y <= PA.springY ? Math.abs(x) < PA.ri[0] - slack - 1e-9 : (x / PA.ri[0]) ** 2 + ((y - PA.springY) / PA.ri[1]) ** 2 < 1 - 1e-9 && !(slack && y < PA.collar.y1 + 1e-9 && Math.abs(x) >= PA.ri[0] - slack - 1e-9);
+    assert.ok(!open || y < P.top - 0.001, `a vertex in the opening at (${x.toFixed(2)}, ${y.toFixed(2)})`);
+  }
+  // the pillar blocks fill the post colliders (1.2 x 1.2 from the pad top to the springing)
+  const posts = stage.pieces.filter((q) => q.tag === "portal-post");
+  assert.equal(posts.length, 2);
+  for (const sd of [-1, 1]) {
+    const blocks = p.posts.filter((b) => Math.sign(b.positions[0]) === sd), xs = [], ys = [], zs = [];
+    for (const b of blocks) for (let i = 0; i < b.positions.length; i += 3) { xs.push(b.positions[i]); ys.push(b.positions[i + 1]); zs.push(b.positions[i + 2]); }
+    assert.ok(Math.abs(Math.min(...xs) - (sd * PA.post.x - 0.6)) < 1e-9 && Math.abs(Math.max(...xs) - (sd * PA.post.x + 0.6)) < 1e-9);
+    assert.ok(Math.abs(Math.min(...zs) - (P.archZ - 0.6)) < 1e-9 && Math.abs(Math.max(...zs) - (P.archZ + 0.6)) < 1e-9);
+    assert.ok(Math.abs(Math.max(...ys) - PA.springY) < 1e-9 && Math.min(...ys) <= P.top);
+  }
+  // the camera's view at the spawn: nothing new between the spawn and the bridge (the opening and the pad top are clear above 0.01 m)
+  for (const geo of [...p.stones, ...p.posts, ...p.collars, ...p.collarDrips]) for (let i = 0; i < geo.positions.length; i += 3) {
+    const x = geo.positions[i], z = geo.positions[i + 2];
+    assert.ok(!(Math.abs(x) < 2.3 && z > P.archZ + 0.7), "stone over the walk from the spawn to the bridge");
+  }
+});
+
+test("T134f pad: the wafer top (wafer geo, the bridge deck's waffle colours) covers the whole pad, wafer-sheet sides with cream lines, sprinkles 6 mm over it", async () => {
+  const { g, PA } = await portalParts(), p = g.portal, P = hub.portal;
+  const upAt = (geo, x, z, y, cols) => { for (let t = 0; t < geo.indices.length; t += 3) { const v = [0, 1, 2].map((k) => geo.indices[t + k]); if (!v.every((i) => Math.abs(geo.positions[i * 3 + 1] - y) < 1e-6) || geo.normals[v[0] * 3 + 1] < 0.99) continue;
+    if (cols && !cols.some((c) => isPal(geo, v[0], c))) continue;
+    const [a, b, c] = v.map((i) => [geo.positions[i * 3], geo.positions[i * 3 + 2]]), s = (p1, q, r) => (q[0] - p1[0]) * (r[1] - p1[1]) - (q[1] - p1[1]) * (r[0] - p1[0]);
+    const d1 = s(a, b, [x, z]), d2 = s(b, c, [x, z]), d3 = s(c, a, [x, z]); if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) return true; } return false; };
+  const inR = P.r * Math.cos(Math.PI / 12);
+  let n = 0;
+  for (let r = 0; r < inR - 0.01; r += 0.5) for (let b = 0; b < 360; b += 15) {
+    const x = P.x + r * Math.cos(b * Math.PI / 180), z = P.z + r * Math.sin(b * Math.PI / 180);
+    assert.ok(upAt(g.wafer, x, z, P.top, ["waffle", "waffle2"]), `no wafer top at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+    assert.ok(!upAt(g.static, x, z, P.top), `an opaque floor under the wafer top at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+    n++;
+  }
+  assert.ok(n > 100);
+  // the sides: wafer sheets and vanilla cream lines, top to bottom (P.top .. P.bottom), on the 12-gon
+  const L = PA.pad.layers;
+  assert.ok(L.filter(([, c]) => c === "van").length >= 4 && L.every(([, c]) => PALETTE[c]));
+  assert.ok(Math.abs(L.slice(0, -1).reduce((s, [h]) => s + h, 0)) < P.top - P.bottom, "the last sheet reaches the pad's foot");
+  // the sprinkles: PA.pad.sprinkles of them, apart, off the pillars, on the pad
+  assert.equal(p.sprinkles.length, PA.pad.sprinkles);
+  for (const [i, s] of p.sprinkles.entries()) {
+    assert.ok(Math.hypot(s.x - P.x, s.z - P.z) < inR - 0.25, "a sprinkle off the pad");
+    for (const t of p.sprinkles.slice(i + 1)) assert.ok(Math.hypot(s.x - t.x, s.z - t.z) >= 0.42, "two sprinkles overlap");
+    assert.ok(upAt(g.static, s.x, s.z, P.top + 0.006), `sprinkle at (${s.x.toFixed(2)}, ${s.z.toFixed(2)}) not 6 mm over the top`);
+  }
+  for (const c of p.crumbs) assert.ok(Math.abs(c.x) > hub.bridge.w / 2 || c.z < P.archZ, "a crumb on the way to the bridge");
+});
