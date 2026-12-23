@@ -33,8 +33,8 @@ export { flowImage } from "./riverbank.js"; // the same calm flow glints (spokeD
 export const MB = {
   cell: 90,                      // metres per decor cell (built near Mikoy, dropped when far: spokeDecor.js)
   plainY: -0.3, waterY: -0.85, bedY: -2.4, creamY: -0.9,
-  mapLen: 378.5, // T137b: the pond is 107 m (was 100: wider hops), station 2 is 58 m, station 9 45.5 m
-  zones: [[0, "lawn"], [88, "court"], [132, "shore"], [148, "pond"], [255, "shore"], [269, "meadow"], [314.5, "climb"], [364.5, "top"]],
+  mapLen: 379.3, // T137b: the pond is 107 m (was 100: wider hops), station 2 is 58 m, station 9 45.5 m; T137d: the pond is 107.8 m (winding islands)
+  zones: [[0, "lawn"], [88, "court"], [132, "shore"], [148, "pond"], [255.8, "shore"], [269.8, "meadow"], [315.3, "climb"], [365.3, "top"]],
   pond: { hw: 13, shore: 5 },    // the pond: half width round its rail (the islands' line), the bank's width
   puddle: { hw: 6.5, shore: 4 }, // the melted-cream puddle round the climb
   curb: { step: 0.78, r: 0.31, h: 0.34, out: 0.24 },
@@ -132,10 +132,10 @@ export function meadowPlan(stage) {
 
   // the pond: round its rail (stations 6-7: the islands' line), from a little before the near shore to a little past the far one
   const span = (d0, d1, step = 2) => { const out = []; for (let d = d0; d <= d1 + 1e-6; d += step) { const p = M(d); out.push({ x: p.x, z: p.z }); } return out; };
-  const pondLine = span(144, 259);
+  const pondLine = span(144, 259.8);
   let pondLen = 0; for (let i = 1; i < pondLine.length; i++) pondLen += Math.hypot(pondLine[i].x - pondLine[i - 1].x, pondLine[i].z - pondLine[i - 1].z);
   // the puddle round the climb (stations 10-13) and the spire
-  const climbLine = span(312.5, 366.5, 1);
+  const climbLine = span(313.3, 367.3, 1);
   const spire = stage.spire ? { ...stage.spire } : (() => { const p = M(340); return { x: p.x + p.lx * 11, z: p.z + p.lz * 11, y: 0 }; })();
   { // the spire's base radius: clear of every climb piece and the turntable's circle by 1.6 m (at most 6.5 m)
     let near = Infinity;

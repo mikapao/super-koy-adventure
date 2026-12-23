@@ -373,6 +373,7 @@ function runBot(t0 = 0, choice = "wall") {
   };
   const world = createWorld({ player: P, pieces: stage.pieces.concat(gatePieces(stage.goal)), movers: stage.movers });
   const H = hops().map((l) => (l.some((o) => o.choice) ? l.filter((o) => o.choice === choice) : l));
+  const lastPond = H.map((l) => l[0].beat).lastIndexOf("B");
   const hopT = H.map((l) => dOf(l[0].from ? l[0].from : l[0]));
   const ctrl = createController(cfg), loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z };
@@ -414,7 +415,8 @@ function runBot(t0 = 0, choice = "wall") {
         }
       }
     }
-    if (!aim) aim = myT > RAIL_LEN - 9 ? front : railAhead(pos, 1.2);
+    // T137d: off the last winding pad (not on the rail line) she aims 4 m up the rail: straight at the far shore
+    if (!aim) aim = myT > RAIL_LEN - 9 ? front : railAhead(pos, done === lastPond ? 4 : 1.2);
     let dx = aim.x - pos.x, dz = aim.z - pos.z;
     const dist = Math.hypot(dx, dz), len = dist || 1; dx /= len; dz /= len;
     let moveX = dx, moveY = dz, jump = false;
@@ -528,6 +530,38 @@ test("S2 look: the syrup pond lies under the islands (never over a path), the me
   const S = plan.spire;
   for (const p of stage.pieces.filter((q) => q.beat === "C")) assert.ok(Math.hypot(p.x - S.x, p.z - S.z) - (p.r || 0) > S.r + 1, "the spire clear of the steps");
   for (const m of stage.movers.filter((q) => q.orbit)) assert.ok(Math.hypot(m.orbit.x - S.x, m.orbit.z - S.z) - m.orbit.r - 1.4 > S.r, "and of the turntable's sweep");
+});
+
+// T137d: the non-drifting pond islands wind across the pond in S-curves (owner sketch: swing out to one side and back, alternating from run to run)
+test("T137d S2 pond: the bobbing islands wind in S-curves (3-5 m off the rail line, alternating sides), hops turn 20-40 deg off the rail and never hairpin, the drifting run stays on the rail, 2 m of syrup round every island", () => {
+  const H = hops().filter((l) => l && l[0].beat === "B").map((l) => l[0]);
+  const ctr = (o) => (o.drifting ? { x: (o.from.x + o.to.x) / 2, z: (o.from.z + o.to.z) / 2 } : o.from ? platformAt(o, 0) : o); // a drifting island: the middle of its slide
+  const lat = (o) => { const c = ctr(o), q = closestOnRail(RAIL, c), cr = (c.x - q.point.x) * q.tangent.z - (c.z - q.point.z) * q.tangent.x; return Math.hypot(c.x - q.point.x, c.z - q.point.z) * Math.sign(cr || 1); }; // + = right of the walk
+  // runs: split the beat's surfaces at the lantern islands
+  const runs = []; let cur = [];
+  for (const o of H) { if (o.mallow === "island") { runs.push(cur); cur = []; } else cur.push(o); }
+  runs.push(cur);
+  assert.deepEqual(runs.map((r) => r.length), [5, 5, 5, 3], "5 + 5 bobbing, 5 drifting, 3 bobbing");
+  const drift = runs[2];
+  assert.ok(drift.every((m) => m.drifting && Math.abs(lat(m)) < 0.3), "the drifting run stays on the rail line");
+  const swing = (run) => { const l = run.map(lat); return { max: Math.max(...l), min: Math.min(...l) }; };
+  const s1 = swing(runs[0]), s2 = swing(runs[1]), s4 = swing(runs[3]);
+  for (const [n, sw] of [["run 1", s1], ["run 2", s2]]) assert.ok(sw.max - sw.min > 5.5 && Math.max(sw.max, -sw.min) >= 2.6 && Math.max(sw.max, -sw.min) <= 5.0, `${n}: swings ${sw.min.toFixed(1)} .. ${sw.max.toFixed(1)} m`);
+  assert.ok(s1.min < -2 && s2.max > 2, "run 1 swings left first, run 2 right first (alternating)");
+  assert.ok(s4.min < -2 && s4.max < 0.8, `run 4 swings out to the left and back (${s4.min.toFixed(1)} .. ${s4.max.toFixed(1)})`);
+  // hop directions against the rail and the turn between neighbouring hops (island to island centres are excluded from the turn: she crosses the island)
+  const wrap = (a) => ((a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  const hd = []; for (let i = 1; i < H.length; i++) hd.push(Math.atan2(ctr(H[i]).x - ctr(H[i - 1]).x, ctr(H[i]).z - ctr(H[i - 1]).z));
+  let maxDev = 0, maxTurn = 0;
+  for (let i = 1; i < H.length; i++) {
+    const q = closestOnRail(RAIL, ctr(H[i])), rh = Math.atan2(q.tangent.x, q.tangent.z);
+    if (!H[i].drifting && H[i - 1].mallow !== "island" && H[i].mallow !== "island") maxDev = Math.max(maxDev, Math.abs(wrap(hd[i - 1] - rh)) / DEG);
+    if (i > 1 && ![H[i - 1], H[i], H[i - 2]].some((o) => o.mallow === "island")) maxTurn = Math.max(maxTurn, Math.abs(wrap(hd[i - 1] - hd[i - 2])) / DEG);
+  }
+  assert.ok(maxDev >= 20 && maxDev <= 45, `hops lean ${maxDev.toFixed(0)} deg off the rail at most`);
+  assert.ok(maxTurn >= 15 && maxTurn <= 60, `the biggest turn between two pad-to-pad hops is ${maxTurn.toFixed(0)} deg (never a hairpin)`);
+  // the pond keeps >= 2 m of syrup round every island / pad (their outlines, not only the centres)
+  for (const o of H) for (const [x, z] of outline(o)) assert.ok(waterAt(plan, x, z).pond < -2, `an island edge ${(-waterAt(plan, x, z).pond).toFixed(1)} m from the pond's shore`);
 });
 
 test("S2 look: every walkable beat surface is drawn at its collision top in a shadow-receiving mesh (sugar / recv), nothing plain over it", () => {
