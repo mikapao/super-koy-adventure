@@ -4,6 +4,9 @@
 // T137: Spoke 2 Marshmallow Meadow (meadow.js) adds a fourth material for the jelly lanterns (matSpokeGlow, made only for a look with `glow`).
 // T138: Spoke 3 Cupcake Cliffs (cliffs.js) uses the same materials (its glow = the cave's sprinkle lights); its plan's groundAt is passed on.
 // T139: Spoke 4 Crumbly Biscuit Ruins (ruins.js) too (no glow; the glaze = the golden crumbs, dull; a few turning pinwheel meshes).
+// T139b: a look may also have `biscuit` (a texture image function): its cells' `biscuit` geometry (uvs) is drawn with one more material,
+// matSpokeBiscuit (the baked biscuit texture, biscuitTex.js; made here once, never cloned, the light plugin at creation, warmed; receivers +
+// blob-shadow surfaces: the walkable graham tops are in it). The ruins' crumble tiles, spans and the moving slab (actors/hazards.js) share it.
 // Render rules (T48 / T49): the three materials are made ONCE here (never cloned), each with the light plugin at creation (seeThrough), and
 // one hidden sample mesh per material is registered with warmSample() so warmShaders compiles them before play (also right after a hub <->
 // spoke swap: the stage is built, then warmed, then played). No collision, not pickable, no shadows.
@@ -22,6 +25,7 @@ import { cliffsPlan, buildCliffsCell, CB } from "./cliffs.js"; // T138: Spoke 3 
 import { creamImage } from "./creamTex.js"; // T138b: the cliffs' organic strawberry-vanilla cream (its glaze texture)
 import { ruinsPlan, buildRuinsCell, RU, pinwheelGeo } from "./ruins.js"; // T139: Spoke 4 Crumbly Biscuit Ruins
 import { crumbImage } from "./crumbTex.js"; // T139: the ruins' golden crumbs (its glaze texture)
+import { biscuitImage } from "./biscuitTex.js"; // T139b: the ruins' baked biscuit surface (matSpokeBiscuit)
 
 // T137: a look may also have `glow` (its cells return a `glow` geometry: drawn with matSpokeGlow, lit by itself: the jelly lanterns) and `track`
 // (its receiving meshes are blob-shadow surfaces too: the meadow's marshmallow blocks, islands, gumdrops and pillars stand on invisible
@@ -34,7 +38,7 @@ export const SPOKE_LOOKS = {
   cliffs: { plan: cliffsPlan, cell: buildCliffsCell, size: CB.cell, flow: creamImage, rate: CB.flow.rate, glow: true, track: true },
   // T139: the ruins' glaze texture is the golden crumbs (crumbTex.js; it does not scroll: rate 0, and a dull sheen: `dull`); `spinners` = the
   // plan's peppermint pinwheels that turn (one small mesh each, matSpokeSugar, made here with the look, so the warm-up sees them)
-  ruins: { plan: ruinsPlan, cell: buildRuinsCell, size: RU.cell, flow: crumbImage, rate: RU.flow.rate, track: true, dull: true, spinners: true },
+  ruins: { plan: ruinsPlan, cell: buildRuinsCell, size: RU.cell, flow: crumbImage, rate: RU.flow.rate, track: true, dull: true, spinners: true, biscuit: biscuitImage },
 };
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
 
@@ -87,11 +91,26 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   // T137: the jelly lanterns' glow (only for a look with `glow`): white diffuse + vertex colours, nearly all emissive (they read as lit at dusk)
   const glowMat = L.glow ? new StandardMaterial("matSpokeGlow", scene) : null;
   if (glowMat) { glowMat.diffuseColor = Color3.White(); glowMat.emissiveColor = new Color3(0.92, 0.92, 0.92); glowMat.specularColor = Color3.Black(); seeThrough(glowMat); }
+  // T139b: the baked biscuit (only for a look with `biscuit`): white diffuse x the palette vertex colours x the biscuit multiplier texture, a
+  // low baked sheen (no hard dot); the texture never moves (no offset change: one shader variant)
+  let biscuitMat = null, biscuitTex = null;
+  if (L.biscuit) {
+    const bi = L.biscuit();
+    biscuitTex = RawTexture.CreateRGBATexture(bi.data, bi.w, bi.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+    biscuitTex.name = "spokeBiscuitTex";
+    biscuitTex.wrapU = biscuitTex.wrapV = Texture.WRAP_ADDRESSMODE;
+    biscuitTex.anisotropicFilteringLevel = 4;
+    biscuitMat = new StandardMaterial("matSpokeBiscuit", scene);
+    biscuitMat.diffuseTexture = biscuitTex; biscuitMat.diffuseColor = Color3.White(); biscuitMat.emissiveColor = new Color3(0.46, 0.46, 0.46);
+    biscuitMat.specularColor = new Color3(0.08, 0.07, 0.06); biscuitMat.specularPower = 8;
+    seeThrough(biscuitMat);
+  }
 
   const warm = [meshOf(scene, "spoke-warm-opaque", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-glaze", tinyBuf(true), glazeMat, { uvs: true, frozen: false }), meshOf(scene, "spoke-warm-sky", tinyBuf(false), skyMat, { frozen: false })];
   warm.push(meshOf(scene, "spoke-warm-recv", tinyBuf(false), mat, { frozen: false }), meshOf(scene, "spoke-warm-sugar", tinyBuf(false), sugarMat, { frozen: false })); // T136c: the shadow-receiving variants
   shadowReceiver(warm[3]); shadowReceiver(warm[4]);
   if (glowMat) warm.push(meshOf(scene, "spoke-warm-glow", tinyBuf(false), glowMat, { frozen: false })); // T137
+  if (biscuitMat) { const m = meshOf(scene, "spoke-warm-biscuit", tinyBuf(true), biscuitMat, { uvs: true, frozen: false }); shadowReceiver(m); warm.push(m); } // T139b
   warm[2].applyFog = false;
   for (const m of warm) { m.setEnabled(false); warmSample(m); } // warmShaders compiles them, then disposes them
 
@@ -120,6 +139,12 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       meshes.push(m);
     }
     if (glowMat && g.glow && g.glow.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-glow`, g.glow, glowMat)); // T137
+    if (biscuitMat && g.biscuit && g.biscuit.indices.length) { // T139b: the baked biscuit surfaces (receiving, a blob-shadow surface)
+      const m = meshOf(scene, `spoke-decor-${key}-biscuit`, g.biscuit, biscuitMat, { uvs: true });
+      shadowReceiver(m);
+      if (L.track) m.metadata = { track: true };
+      meshes.push(m);
+    }
     built.set(key, { meshes, tris: g.tris });
   }
   function update(x, z) {
@@ -166,6 +191,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       for (const m of warm) if (!m.isDisposed()) m.dispose();
       skyMat.dispose(); mat.dispose(); sugarMat.dispose(); glazeMat.dispose(); glazeTex.dispose();
       if (glowMat) glowMat.dispose();
+      if (biscuitMat) { biscuitMat.dispose(); biscuitTex.dispose(); } // T139b
     },
   };
 }

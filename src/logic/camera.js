@@ -180,3 +180,60 @@ export function stepWolfCamera(state, input, dt, spec = {}) {
     lookAt: { x: p.x + fx * lead, y: p.y + s.lookHeight, z: p.z + fz * lead },
   };
 }
+
+// ---- T139b: camera zones on rail stages (Spoke 4's open seal courtyard) ----
+// In a wide open place the rail follow camera loses her (it stays behind the rail and follows only half her sideways offset). A stage file may
+// list `cameraZones`: [{ id, rect: { x, z, w, d, yaw } | poly: [[x, z], ...], y0?, y1?, view (deg, the area camera's look heading: 0 = north,
+// 90 = east), camera?: { distance, height, lookHeight, deadzone, damping } }]. While her feet are inside a zone the game hands over to the
+// area / hub-style follow camera (areaCameraTarget with ZONE_CAMERA on top of AREA_CAMERA + HUB_CAMERA, heading `view`, turnable like the
+// hub); leaving it hands back to the rail camera. The hand-over blends both cameras over ZONE_CAMERA.blend s (eased, never a snap).
+// rect: w across its local x, d along its local z, yaw like an obox (radians). Pure: no Babylon, no DOM. Stages without zones are unchanged.
+export const ZONE_CAMERA = { blend: 0.6, distance: 8.5, height: 5.2, lookHeight: 1.3, deadzone: 0.7, damping: 6 };
+
+/** Is the point { x, y, z } (her feet) inside the zone? */
+export function inCameraZone(zone, p) {
+  if (!zone || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
+  if (Number.isFinite(zone.y0) && !(p.y >= zone.y0)) return false;
+  if (Number.isFinite(zone.y1) && !(p.y <= zone.y1)) return false;
+  if (zone.rect) {
+    const r = zone.rect, c = Math.cos(r.yaw || 0), s = Math.sin(r.yaw || 0), dx = p.x - r.x, dz = p.z - r.z;
+    return Math.abs(dx * c - dz * s) <= r.w / 2 && Math.abs(dx * s + dz * c) <= r.d / 2;
+  }
+  if (Array.isArray(zone.poly) && zone.poly.length >= 3) { // even-odd rule
+    let inside = false;
+    for (let i = 0, j = zone.poly.length - 1; i < zone.poly.length; j = i++) {
+      const [xi, zi] = zone.poly[i], [xj, zj] = zone.poly[j];
+      if ((zi > p.z) !== (zj > p.z) && p.x < ((xj - xi) * (p.z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  return false;
+}
+/** The first zone that holds the point, or null. */
+export function cameraZoneAt(zones, p) {
+  for (const z of zones || []) if (inCameraZone(z, p)) return z;
+  return null;
+}
+/**
+ * One step of the zone hand-over. state = the last result (or null: a fresh stage), p = her feet, dt = s. opts.snap: jump straight to the
+ * end state (a respawn / a teleport: the camera snaps anyway). Returns { zone (the zone in use: kept while it blends out), k (0..1 linear
+ * progress), w (0..1 eased weight of the area camera), entered (true on the step she came in from outside) }.
+ */
+export function stepCameraZone(state, zones, p, dt, opts = {}) {
+  const prev = state || { zone: null, k: 0 };
+  const now = cameraZoneAt(zones, p), zone = now || (prev.k > 0 ? prev.zone : null);
+  const blend = Math.max(1e-3, (zone && zone.blend) || ZONE_CAMERA.blend);
+  let k = opts.snap ? (now ? 1 : 0) : prev.k + ((now ? 1 : -1) * Math.max(0, dt || 0)) / blend;
+  k = Math.max(0, Math.min(1, k));
+  const entered = !!now && (prev.k <= 0 || prev.zone !== now);
+  return { zone: k > 0 || now ? (now || zone) : null, k, w: k * k * (3 - 2 * k), entered };
+}
+/** The area-camera spec inside a zone (yaw = the zone's view heading in degrees, or `yawDeg` when the player has turned it). */
+export function zoneCameraSpec(zone, yawDeg) {
+  return { ...AREA_CAMERA, ...HUB_CAMERA, ...ZONE_CAMERA, ...((zone && zone.camera) || {}), yaw: Number.isFinite(yawDeg) ? yawDeg : (zone && Number.isFinite(zone.view) ? zone.view : 0) };
+}
+/** Blends two camera targets ({ position, lookAt }) by w (0 = a, 1 = b). */
+export function blendCameraTargets(a, b, w) {
+  const k = Math.max(0, Math.min(1, w || 0)), L = (p, q) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k });
+  return { position: L(a.position, b.position), lookAt: L(a.lookAt, b.lookAt) };
+}

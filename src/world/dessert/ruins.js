@@ -6,11 +6,13 @@
 //   ruinsPlan(stage)    stage = assembleStage(candy-s4.json) (+ `key`, `ruins` from the file). Returns the plan: the decor items sorted into
 //                       RU.cell m cells, the fall floors (groundAt(x, z): the crumbs in the pits, -Infinity elsewhere; main.js resets a fall
 //                       once she sinks 1.5 m into them), the spinning pinwheels (spinners: spokeDecor.js turns them), zoneAt(d).
-//   buildRuinsCell(plan, key) -> { opaque, glaze, recv, sugar, glow, tris }: the cell's plain and items. opaque = plain vertex-coloured
-//                       facets (matSpokeOpaque: the ruin walls, the plain, the landmarks); glaze = the golden crumbs in the pits with uvs
-//                       (matSpokeGlaze with the crumb texture, crumbTex.js; it does not flow); recv = flat decor over walkable floors (crumbs,
-//                       sprinkles, the key's inlay: shadow receivers); sugar = the icing, the chocolate bar, the peppermint and every walkable
-//                       beat top (matSpokeSugar, receivers: her shadow shows); glow = none.
+//   buildRuinsCell(plan, key) -> { opaque, glaze, recv, sugar, glow, biscuit, tris }: the cell's plain and items. opaque = plain vertex-coloured
+//                       facets (matSpokeOpaque: the plain, the landmarks, cracks); glaze = the golden crumbs in the pits with uvs (matSpokeGlaze
+//                       with the crumb texture, crumbTex.js; it does not flow); biscuit (T139b) = every baked graham surface with uvs (the ruin
+//                       walls, cliffs, piers, the block bridge, steps, columns and caps, the courtyard's paving and terrace, the seal pedestals:
+//                       matSpokeBiscuit with the biscuit texture, biscuitTex.js; receivers: walkable tops are in it); sugar = the icing, the
+//                       chocolate bar, the peppermint, the floor bits and the key's inlay (matSpokeSugar, receivers: her shadow shows); recv,
+//                       glow = none (T139b: the floor bits moved into the sugar mesh, so the extra biscuit mesh costs no draw call).
 //   pinwheelGeo(r, o)   a peppermint pinwheel candy (a round swirl disc, red / white, a stick hub) in its own frame (spinners, the pinwheel post).
 //
 // What is drawn (decor only, no colliders: the columns, pillars, plinths, steps and walls are the stage file's barrier pieces, drawn here over
@@ -22,8 +24,9 @@
 //     two piers with peppermint rails; the chocolate-bar bridge a segmented chocolate bar with licorice ropes on peppermint posts;
 //   - the pits (beat A, the collapse run, the courtyard's three): golden crumbs at the bottom, crumbling graham walls along both sides with
 //     icing drips on their broken tops, a ruin pier at each end (beats A and C);
-//   - the sunken courtyard: thick crumbling walls round it with icing on their broken tops, the graham block steps down and up, the three seal
-//     plinths (cracked biscuit columns with the purple seal on top), the arch gate's piers and broken arch;
+//   - T139b: the open sunken courtyard (json.ruins.court): graham paving, the crumb pits of the three seal challenges, the raised back
+//     terrace, thick crumbling walls all round with icing on their broken tops, broken columns in its free corners; the graham block steps
+//     down and up, the three seal pedestals (sealGeo.js; the medallions are actors), the arch gate's piers, broken arch and seal ring;
 //   - the broken columns and pillars of the beats (cracked, fluted, a graham cap = the top she stands on), the start arch, the ruin platform
 //     with its broken colonnade and the key's inlay; floor bits (crumbs, sprinkles) on every path.
 import { col, newGeo, tri, quad, UP, DOWN, frustum, box, ball, drips, caneStick, stick } from "./kit.js";
@@ -31,6 +34,9 @@ import { createRibbon, ribbonPointAt } from "../ribbon.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
 export { crumbImage } from "./crumbTex.js"; // the look's glaze texture (spokeDecor.js): golden crumbs
+import { biscuitUVs } from "./biscuitTex.js"; // T139b: the baked biscuit surface (the cells' biscuit geo: uvs per face)
+export { biscuitImage } from "./biscuitTex.js";
+import { drawSealPedestal, drawSealRingFrame } from "./sealGeo.js"; // T139b: the seal pedestals, the gate's seal ring
 
 export const RU = {
   cell: 90,                 // metres per decor cell (built near Mikoy, dropped when far: spokeDecor.js)
@@ -176,9 +182,9 @@ export function ruinsPlan(stage) {
   const cum = [0];
   for (let i = 1; i < rail.length; i++) cum.push(cum[i - 1] + Math.hypot(rail[i][0] - rail[i - 1][0], rail[i][2] - rail[i - 1][2]));
   const railLen = cum[cum.length - 1], scale = railLen / RU.mapLen;
-  const zoneAt = (dRail) => { const d = dRail / scale; let z = RU.zones[0][1]; for (const [d0, name] of RU.zones) if (d >= d0) z = name; return z; };
+  const zones = Array.isArray(Rf.zones) ? Rf.zones : RU.zones.map(([d0, name]) => [d0 * scale, name]); // T139b: the file's zones are rail metres
+  const zoneAt = (dRail) => { let z = zones[0][1]; for (const [d0, name] of zones) if (dRail >= d0) z = name; return z; };
   const court = Rf.court || null, pits = Rf.pits || [];
-  const courtD = (x, z) => (court ? lineDist(court.pts, x, z).d : Infinity);
   const baseAt = (x, z) => plainAt(x, z) - 0.3;
   const ribbons = [];
   for (const p of stage.pieces) {
@@ -186,7 +192,7 @@ export function ruinsPlan(stage) {
     const rb = createRibbon(p);
     if (!rb) continue;
     const m = ribbonPointAt(rb, rb.length / 2);
-    const kind = court && courtD(m.x, m.z) < 1 ? "court" : "path";
+    const kind = "path"; // (T139b: the courtyard's floor is raw paving, no ribbon)
     ribbons.push({ piece: p, rb, kind });
   }
   // which ribbon ends join another ribbon (no end wall there), which face a pit (the pit's ruin piers stand beside them)
@@ -196,7 +202,10 @@ export function ruinsPlan(stage) {
   plan.groundAt = (x, z) => fallFloorAt(plan.floors, x, z);
   plan.items = planItems(plan);
   for (const it of plan.items) {
-    const k = cellKey(it.x, it.z);
+    // T139b: the route's items go to the cell of the nearest rail point (a wall piece that spills over a cell border does not open two more
+    // meshes in a cell of its own: the build window keeps <= 32 draw calls); the landmarks on the plain stay in their own cells
+    const home = it.route ? closestOnRail(plan.rail, { x: it.x, z: it.z }).point : it;
+    const k = cellKey(home.x, home.z);
     if (!plan.cells.has(k)) plan.cells.set(k, { items: [] });
     plan.cells.get(k).items.push(it);
   }
@@ -213,7 +222,8 @@ export function ruinsPlan(stage) {
 function planItems(plan) {
   const { ribbons, ends, baseAt, court, pits, Rf, stage } = plan;
   const items = [];
-  const add = (x, z, kind, build) => items.push({ x, z, kind, build });
+  let route = true; // (false for the landmarks on the plain)
+  const add = (x, z, kind, build, uv = null) => items.push({ x, z, kind, build, uv, route }); // uv: the biscuit uv frame (biscuitTex.js biscuitUVs options)
   const rnd = rng(4139);
   const dOf = (x, z) => closestOnRail(plan.rail, { x, z }).t;
   const zoneOf = (x, z) => plan.zoneAt(dOf(x, z));
@@ -234,13 +244,13 @@ function planItems(plan) {
       });
       for (let i = 0; i < n; i++) {
         const a = E[i], b = E[i + 1], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-        add(mx, mz, isBridge ? "deck" : "body", (gO, gG, gR, gS) => {
+        add(mx, mz, isBridge ? "deck" : "body", (gO, gG, gR, gS, gW, gB) => {
           const out = [(a.lx + b.lx) / 2, 0, (a.lz + b.lz) / 2];
           const base0 = isBridge ? a.y - 1.4 : baseAt(a.x, a.z), base1 = isBridge ? b.y - 1.4 : baseAt(b.x, b.z), base = Math.min(base0, base1);
           if (isBridge) { // the block deck: graham blocks (one tone per 2 m block), a flat underside (drawn once, from the left side)
-            quad(gO, [a.x, base, a.z], [b.x, base, b.z], [b.x, a.y - RU.cap, b.z], [a.x, a.y - RU.cap, a.z], col(i % 4 < 2 ? "graham" : "biscuit"), out);
-            if (side === 1) quad(gO, [a.x, base, a.z], [b.x, base, b.z], [b.x - b.lx * 2 * (rb.hw + RU.rim), base, b.z - b.lz * 2 * (rb.hw + RU.rim)], [a.x - a.lx * 2 * (rb.hw + RU.rim), base, a.z - a.lz * 2 * (rb.hw + RU.rim)], col("grahamD"), DOWN);
-          } else if (Math.max(a.y, b.y) - RU.cap > base + 0.05) slopedWall(gO, [a.x, a.z], [b.x, b.z], base0, base1, Math.max(base0, a.y - RU.cap), Math.max(base1, b.y - RU.cap), out, salt);
+            quad(gB, [a.x, base, a.z], [b.x, base, b.z], [b.x, a.y - RU.cap, b.z], [a.x, a.y - RU.cap, a.z], col(i % 4 < 2 ? "graham" : "biscuit"), out);
+            if (side === 1) quad(gB, [a.x, base, a.z], [b.x, base, b.z], [b.x - b.lx * 2 * (rb.hw + RU.rim), base, b.z - b.lz * 2 * (rb.hw + RU.rim)], [a.x - a.lx * 2 * (rb.hw + RU.rim), base, a.z - a.lz * 2 * (rb.hw + RU.rim)], col("grahamD"), DOWN);
+          } else if (Math.max(a.y, b.y) - RU.cap > base + 0.05) slopedWall(gB, [a.x, a.z], [b.x, b.z], base0, base1, Math.max(base0, a.y - RU.cap), Math.max(base1, b.y - RU.cap), out, salt);
           quad(gS, [a.x, a.y - RU.cap, a.z], [b.x, b.y - RU.cap, b.z], [b.x, b.y, b.z], [a.x, a.y, a.z], col("frost"), out); // the icing cap
           quad(gS, [a.ix, a.y, a.iz], [b.ix, b.y, b.iz], [b.x, b.y, b.z], [a.x, a.y, a.z], col("frost"), UP); // the icing rim
           if (i % 2 === 0) drips(gS, [a.x, a.z], [b.x, b.z], Math.min(a.y, b.y) - RU.cap + 0.02, 2, 0.3 + 0.2 * ((i * 7) % 3) / 2, col("frost"), out);
@@ -257,19 +267,19 @@ function planItems(plan) {
     }
     if (isBridge) for (const f of [0.22, 0.78]) { // the bridge's two piers (graham blocks down to the plain, an icing band under the deck)
       const q = ribbonPointAt(rb, rb.length * f);
-      add(q.x, q.z, "pier", (gO, gG, gR, gS) => {
+      add(q.x, q.z, "pier", (gO, gG, gR, gS, gW, gB) => {
         const yaw = Math.atan2(q.tx, q.tz), w = 2 * rb.hw + 0.6, top = q.y - 1.48, b = baseAt(q.x, q.z);
         const c = Math.cos(yaw), s = Math.sin(yaw), W = (lx, lz) => [q.x + lx * c + lz * s, q.z - lx * s + lz * c], corners = [W(w / 2, 1.1), W(-w / 2, 1.1), W(-w / 2, -1.1), W(w / 2, -1.1)];
-        for (let k = 0; k < 4; k++) { const A = corners[k], B = corners[(k + 1) % 4], m = [(A[0] + B[0]) / 2 - q.x, 0, (A[1] + B[1]) / 2 - q.z]; wall(gO, A, B, b, top - 0.3, m, 2); quad(gS, [A[0], top - 0.3, A[1]], [B[0], top - 0.3, B[1]], [B[0], top, B[1]], [A[0], top, A[1]], col("frost"), m); }
+        for (let k = 0; k < 4; k++) { const A = corners[k], B = corners[(k + 1) % 4], m = [(A[0] + B[0]) / 2 - q.x, 0, (A[1] + B[1]) / 2 - q.z]; wall(gB, A, B, b, top - 0.3, m, 2); quad(gS, [A[0], top - 0.3, A[1]], [B[0], top - 0.3, B[1]], [B[0], top, B[1]], [A[0], top, A[1]], col("frost"), m); }
       });
     }
     // the end walls (not where it joins another ribbon): across the path and its rims, down to the plain (a pit's end face)
     for (const e of ends.filter((q) => q.r === R && !q.joined)) {
       const q = e.q, dir = e.s === 0 ? -1 : 1, lx = -q.tz, lz = q.tx, w = rb.hw + RU.rim, out = [q.tx * dir, 0, q.tz * dir];
       const A = [q.x + lx * w, q.z + lz * w], B = [q.x - lx * w, q.z - lz * w], yt = q.y - 0.08;
-      add(q.x, q.z, "endwall", (gO, gG, gR, gS) => {
+      add(q.x, q.z, "endwall", (gO, gG, gR, gS, gW, gB) => {
         const base = isBridge ? yt - 1.4 : Math.min(baseAt(A[0], A[1]), baseAt(B[0], B[1]));
-        if (yt - RU.cap > base) wall(gO, A, B, base, yt - RU.cap, out, salt);
+        if (yt - RU.cap > base) wall(gB, A, B, base, yt - RU.cap, out, salt);
         quad(gS, [A[0], yt - RU.cap, A[1]], [B[0], yt - RU.cap, B[1]], [B[0], yt, B[1]], [A[0], yt, A[1]], col("frost"), out);
         drips(gS, A, B, yt - RU.cap + 0.02, 5, 0.45, col("frost"), out);
       });
@@ -300,16 +310,16 @@ function planItems(plan) {
       const a = W.at((L * k) / ns), b = W.at((L * (k + 1)) / ns), ya = p.wallTop - jag(k), yb = p.wallTop - jag(k + 1);
       const Ai = [a.x + a.lx * sd * hw, a.z + a.lz * sd * hw], Bi = [b.x + b.lx * sd * hw, b.z + b.lz * sd * hw], Ao = [a.x + a.lx * sd * (hw + t), a.z + a.lz * sd * (hw + t)], Bo = [b.x + b.lx * sd * (hw + t), b.z + b.lz * sd * (hw + t)];
       const inw = [-(a.lx + b.lx) * sd / 2, 0, -(a.lz + b.lz) * sd / 2], out = inw.map((v) => -v);
-      add((a.x + b.x) / 2 + a.lx * sd * hw, (a.z + b.z) / 2 + a.lz * sd * hw, "pitwall", (gO, gG, gR, gS) => {
-        slopedWall(gO, Ai, Bi, p.crumbs - 0.4, p.crumbs - 0.4, ya - 0.3, yb - 0.3, inw, salt);
-        slopedWall(gO, Bo, Ao, baseAt(Bo[0], Bo[1]), baseAt(Ao[0], Ao[1]), yb - 0.3, ya - 0.3, out, salt);
+      add((a.x + b.x) / 2 + a.lx * sd * hw, (a.z + b.z) / 2 + a.lz * sd * hw, "pitwall", (gO, gG, gR, gS, gW, gB) => {
+        slopedWall(gB, Ai, Bi, p.crumbs - 0.4, p.crumbs - 0.4, ya - 0.3, yb - 0.3, inw, salt);
+        slopedWall(gB, Bo, Ao, baseAt(Bo[0], Bo[1]), baseAt(Ao[0], Ao[1]), yb - 0.3, ya - 0.3, out, salt);
         for (const [P0, P1, o] of [[Ai, Bi, inw], [Ao, Bo, out]]) quad(gS, [P0[0], ya - 0.3, P0[1]], [P1[0], yb - 0.3, P1[1]], [P1[0], yb, P1[1]], [P0[0], ya, P0[1]], col("frost"), o); // the icing band
         quad(gS, [Ai[0], ya, Ai[1]], [Bi[0], yb, Bi[1]], [Bo[0], yb, Bo[1]], [Ao[0], ya, Ao[1]], toward(col("frost"), 0.3), UP); // the broken top
         if (k % 2 === 0) drips(gS, Ai, Bi, Math.min(ya, yb) - 0.28, 2, 0.5, col("frost"), inw);
         for (const [end, P0, P1, y, q, o] of [[k === 0, Ai, Ao, ya, a, -1], [k === ns - 1, Bi, Bo, yb, b, 1]]) { // the run's two ends: closed faces
           if (!end) continue;
           const f = [q.tx * o, 0, q.tz * o];
-          slopedWall(gO, P0, P1, p.crumbs - 0.4, baseAt(P1[0], P1[1]), y - 0.3, y - 0.3, f, salt);
+          slopedWall(gB, P0, P1, p.crumbs - 0.4, baseAt(P1[0], P1[1]), y - 0.3, y - 0.3, f, salt);
           quad(gS, [P0[0], y - 0.3, P0[1]], [P1[0], y - 0.3, P1[1]], [P1[0], y, P1[1]], [P0[0], y, P0[1]], col("frost"), f);
         }
       });
@@ -319,73 +329,142 @@ function planItems(plan) {
   //    the walls, an icing cap with drips, a peppermint on top --
   for (const pr of Rf.piers || []) {
     const c = Math.cos(pr.yaw), s = Math.sin(pr.yaw), W = (lx, lz) => [pr.x + lx * c + lz * s, pr.z - lx * s + lz * c], a = pr.w / 2, b = pr.d / 2, top = pr.top;
-    add(pr.x, pr.z, "pier", (gO, gG, gR, gS) => {
+    add(pr.x, pr.z, "pier", (gO, gG, gR, gS, gW, gB) => {
       const C = [W(a, b), W(-a, b), W(-a, -b), W(a, -b)];
-      for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - pr.x, 0, (A[1] + B[1]) / 2 - pr.z]; slopedWall(gO, A, B, baseAt(A[0], A[1]), baseAt(B[0], B[1]), top - 0.35, top - 0.35, mo, 1); quad(gS, [A[0], top - 0.35, A[1]], [B[0], top - 0.35, B[1]], [B[0], top, B[1]], [A[0], top, A[1]], col("frost"), mo); drips(gS, A, B, top - 0.33, 2, 0.5, col("frost"), mo); }
+      for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - pr.x, 0, (A[1] + B[1]) / 2 - pr.z]; slopedWall(gB, A, B, baseAt(A[0], A[1]), baseAt(B[0], B[1]), top - 0.35, top - 0.35, mo, 1); quad(gS, [A[0], top - 0.35, A[1]], [B[0], top - 0.35, B[1]], [B[0], top, B[1]], [A[0], top, A[1]], col("frost"), mo); drips(gS, A, B, top - 0.33, 2, 0.5, col("frost"), mo); }
       quad(gS, [C[0][0], top, C[0][1]], [C[1][0], top, C[1][1]], [C[2][0], top, C[2][1]], [C[3][0], top, C[3][1]], toward(col("frost"), 0.3), UP);
       ball(gS, pr.x, top + 0.05, pr.z, Math.min(a, b) * 0.6, 8, col("pepR"), { sy: 0.4, half: true });
     });
   }
 
-  // -- the sunken courtyard: thick crumbling walls on both sides (inner face from the crumbs up, broken icing top, outer face to the plain) --
+  // -- T139b: the open sunken courtyard (json.ruins.court; the courtyard frame: u along it from the bottom of the steps, v to its left): the
+  //    graham paving (biscuit, a calm two-tone grid of 4 m slabs), the crumb pits cut into it (their broken edges down to the crumbs, an icing
+  //    band, drips), the raised back terrace, the thick crumbling walls all round (one run each side from the bridge down the steps, round the
+  //    courtyard and up the steps to the gate: mitred corners, broken icing tops), the broken columns in its free corners --
   if (court) {
-    const W = polyWalker(court.pts), L = W.len, hw = court.hw, t = court.t, n = Math.max(1, Math.ceil(L / 3)), salt = 2;
-    const jag = (k) => 0.5 * hash2(k, 11, 5) * (k % 3 === 0 ? 1.6 : 1);
-    const crumbsAt = (x, z) => { let y = court.floor; for (const p of pits) if (p.court && lineDist(p.pts, x, z).d < hw + 1.5) y = Math.min(y, p.crumbs); return y; };
-    for (const sd of [1, -1]) for (let k = 0; k < n; k++) {
-      const a = W.at((L * k) / n), b = W.at((L * (k + 1)) / n), ya = court.top - jag(k), yb = court.top - jag(k + 1);
-      const Ai = [a.x + a.lx * sd * hw, a.z + a.lz * sd * hw], Bi = [b.x + b.lx * sd * hw, b.z + b.lz * sd * hw], Ao = [a.x + a.lx * sd * (hw + t), a.z + a.lz * sd * (hw + t)], Bo = [b.x + b.lx * sd * (hw + t), b.z + b.lz * sd * (hw + t)];
-      const inw = [-(a.lx + b.lx) * sd / 2, 0, -(a.lz + b.lz) * sd / 2], out = inw.map((v) => -v), first = k === 0, last = k === n - 1;
-      add((a.x + b.x) / 2 + a.lx * sd * hw, (a.z + b.z) / 2 + a.lz * sd * hw, "courtwall", (gO, gG, gR, gS) => {
-        const fl = Math.min(crumbsAt(a.x, a.z), crumbsAt(b.x, b.z)) - 0.4;
-        slopedWall(gO, Ai, Bi, fl, fl, ya - 0.3, yb - 0.3, inw, salt);
-        slopedWall(gO, Bo, Ao, baseAt(Bo[0], Bo[1]), baseAt(Ao[0], Ao[1]), yb - 0.3, ya - 0.3, out, salt);
-        for (const [P0, P1, o] of [[Ai, Bi, inw], [Ao, Bo, out]]) quad(gS, [P0[0], ya - 0.3, P0[1]], [P1[0], yb - 0.3, P1[1]], [P1[0], yb, P1[1]], [P0[0], ya, P0[1]], col("frost"), o);
-        quad(gS, [Ai[0], ya, Ai[1]], [Bi[0], yb, Bi[1]], [Bo[0], yb, Bo[1]], [Ao[0], ya, Ao[1]], toward(col("frost"), 0.3), UP);
-        if (k % 2 === 0) drips(gS, Ai, Bi, Math.min(ya, yb) - 0.28, 3, 0.55, col("frost"), inw);
-        for (const [end, P0, P1, y, q] of [[first, Ai, Ao, ya, a], [last, Bi, Bo, yb, b]]) { // the run's two ends: closed faces
-          if (!end) continue;
-          const o = end === first && P0 === Ai ? [-q.tx, 0, -q.tz] : [q.tx, 0, q.tz];
-          slopedWall(gO, P0, P1, Math.min(fl, baseAt(P1[0], P1[1])), baseAt(P1[0], P1[1]), y - 0.3, y - 0.3, o, salt);
-          quad(gS, [P0[0], y - 0.3, P0[1]], [P1[0], y - 0.3, P1[1]], [P1[0], y, P1[1]], [P0[0], y, P0[1]], col("frost"), o);
+    const F = court.frame, fx = Math.sin(F.yaw), fz = Math.cos(F.yaw), CW = (u, v) => [F.ox + u * fx - v * fz, F.oz + u * fz + v * fx];
+    const uvTop = { top: { ox: F.ox, oz: F.oz, yaw: F.yaw } }, Y = court.floorY;
+    const inPoly = (u, v) => { let ins = false; const P = court.poly; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ui, vi] = P[i], [uj, vj] = P[j]; if ((vi > v) !== (vj > v) && u < ((uj - ui) * (v - vi)) / (vj - vi) + ui) ins = !ins; } return ins; };
+    const isFloor = (u, v) => inPoly(u, v) && court.floor.some(([u0, u1, v0, v1]) => u > u0 && u < u1 && v > v0 && v < v1);
+    // Sutherland-Hodgman against the courtyard polygon (convex; its winding either way)
+    const clip = (poly) => { const C = court.poly, sg = Math.sign(C.reduce((s2, p, i) => { const q = C[(i + 1) % C.length]; return s2 + (p[0] * q[1] - q[0] * p[1]); }, 0)); let out = poly; for (let i = 0; i < C.length && out.length; i++) { const a = C[i], b = C[(i + 1) % C.length], side = (p) => sg * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])), inp = out; out = []; for (let k = 0; k < inp.length; k++) { const p = inp[k], q = inp[(k + 1) % inp.length], sp = side(p), sq = side(q); if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } } return out; };
+    // the paving: 4 m slabs (two tones), cut to each floor rect and the courtyard outline; one item per slab row (so the cells stream it)
+    const SL = 4;
+    for (const [u0, u1, v0, v1] of court.floor) {
+      for (let i = Math.floor(u0 / SL); i * SL < u1 - 1e-6; i++) {
+        const a0 = Math.max(u0, i * SL), a1 = Math.min(u1, (i + 1) * SL), m = CW((a0 + a1) / 2, (v0 + v1) / 2);
+        add(m[0], m[1], "floor", (gO, gG, gR, gS, gW, gB) => {
+          for (let j = Math.floor((v0 + 17) / SL); j * SL - 17 < v1 - 1e-6; j++) {
+            const b0 = Math.max(v0, j * SL - 17), b1 = Math.min(v1, (j + 1) * SL - 17), pl = clip([[a0, b0], [a1, b0], [a1, b1], [a0, b1]]);
+            if (pl.length < 3) continue;
+            const W3 = pl.map(([u, v]) => { const w = CW(u, v); return [w[0], Y, w[1]]; });
+            for (let k = 1; k < W3.length - 1; k++) tri(gB, W3[0], W3[k], W3[k + 1], col((i + j) % 2 ? "biscuit" : "waffle2"), UP);
+          }
+        }, uvTop);
+      }
+    }
+    // the pit edges: where a pit borders the paving, the floor's broken face down into the crumbs (biscuit), an icing band and drips (sugar)
+    for (const pit of court.pits) {
+      const [u0, u1, v0, v1] = pit.rect, edges = [[[u0, v0], [u1, v0], [0, -1]], [[u1, v0], [u1, v1], [1, 0]], [[u1, v1], [u0, v1], [0, 1]], [[u0, v1], [u0, v0], [-1, 0]]];
+      for (const [A, B, o] of edges) {
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / 0.5)), on = [];
+        for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, u = A[0] + (B[0] - A[0]) * f + o[0] * 0.05, v = A[1] + (B[1] - A[1]) * f + o[1] * 0.05; on.push(isFloor(u, v)); }
+        for (let k = 0; k < n;) {
+          if (!on[k]) { k++; continue; }
+          let e = k; while (e < n && on[e]) e++;
+          for (let s0 = k; s0 < e; s0 += 6) { // (pieces of <= 3 m)
+            const s1 = Math.min(e, s0 + 6), P0 = [A[0] + ((B[0] - A[0]) * s0) / n, A[1] + ((B[1] - A[1]) * s0) / n], P1 = [A[0] + ((B[0] - A[0]) * s1) / n, A[1] + ((B[1] - A[1]) * s1) / n];
+            const a = CW(...P0), b = CW(...P1), inw = [-(o[0] * fx - o[1] * fz), 0, -(o[0] * fz + o[1] * fx)], mid = CW((P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2);
+            add(mid[0], mid[1], "pitedge", (gO, gG, gR, gS, gW, gB) => {
+              wall(gB, a, b, pit.crumbs - 0.4, Y - 0.22, inw, 1);
+              quad(gS, [a[0], Y - 0.22, a[1]], [b[0], Y - 0.22, b[1]], [b[0], Y - 0.012, b[1]], [a[0], Y - 0.012, a[1]], col("frost"), inw);
+              drips(gS, a, b, Y - 0.21, Math.max(1, Math.round((s1 - s0) / 2)), 0.45, col("frost"), inw);
+            });
+          }
+          k = e;
         }
-        if (k % 5 === 2) { const q = W.at((L * (k + 0.5)) / n, sd * (hw + t / 2)); ball(gS, q.x, (ya + yb) / 2 + 0.05, q.z, 0.4, 8, col(k % 2 ? "pepR" : "mint"), { sy: 0.45, half: true }); } // a candy on the wall top
-      });
+      }
+      // the crumbs (planar world uvs like the ravines) and crumb lumps / chocolate chips on them
+      const c0 = CW(pit.rect[0], pit.rect[2]), c1 = CW(pit.rect[1], pit.rect[2]), c2 = CW(pit.rect[1], pit.rect[3]), c3 = CW(pit.rect[0], pit.rect[3]), mid = CW((u0 + u1) / 2, (v0 + v1) / 2);
+      add(mid[0], mid[1], "crumbs", (gO, gG) => { gG.uvAt = (q) => [q[0] * RU.flow.k, q[2] * RU.flow.k]; quad(gG, [c0[0], pit.crumbs, c0[1]], [c1[0], pit.crumbs, c1[1]], [c2[0], pit.crumbs, c2[1]], [c3[0], pit.crumbs, c3[1]], col("marsh"), UP); gG.uvAt = null; });
+      const nl = Math.round((u1 - u0) * (v1 - v0) * 0.06);
+      for (let k = 0; k < nl; k++) { const q = CW(u0 + 0.5 + rnd() * (u1 - u0 - 1), v0 + 0.5 + rnd() * (v1 - v0 - 1)), r = 0.18 + rnd() * 0.32, chip = rnd() < 0.25; add(q[0], q[1], "lumps", (gO) => { if (chip) frustum(gO, q[0], q[1], r * 0.9, 0.04, pit.crumbs - 0.05, pit.crumbs + r * 1.1, 6, col("cocoaD"), { rot: k * 13 }); else ball(gO, q[0], pit.crumbs - r * 0.25, q[1], r, 6, col(k % 3 ? "graham" : "biscuit"), { sy: 0.6, half: true }); }); }
     }
-  }
-  // the pit ends in the courtyard: from each courtyard floor ribbon's end down to the crumbs (graham slabs, an icing band)
-  for (const R of ribbons.filter((r) => r.kind === "court")) {
-    for (const e of ends.filter((q) => q.r === R && !q.joined)) {
-      const q = e.q, dir = e.s === 0 ? -1 : 1, lx = -q.tz, lz = q.tx, w = R.rb.hw, out = [q.tx * dir, 0, q.tz * dir];
-      const A = [q.x + lx * w, q.z + lz * w], B = [q.x - lx * w, q.z - lz * w], yt = q.y - 0.08;
-      let crumbs = null; for (const p of pits) if (p.court && lineDist(p.pts, q.x, q.z).d < 1.5) crumbs = p.crumbs;
-      if (crumbs === null) continue; // (the ends at the steps: the blocks are there)
-      add(q.x, q.z, "endwall", (gO, gG, gR, gS) => {
-        wall(gO, A, B, crumbs - 0.4, yt - RU.cap, out, 1);
-        quad(gS, [A[0], yt - RU.cap, A[1]], [B[0], yt - RU.cap, B[1]], [B[0], yt, B[1]], [A[0], yt, A[1]], col("frost"), out);
-        drips(gS, A, B, yt - RU.cap + 0.02, 6, 0.45, col("frost"), out);
-      });
+    // the raised back terrace: its top (a toasted bevel round its open edges), its faces down into the crumbs where the moat is
+    if (court.terrace) {
+      const [u0, u1, v0, v1] = court.terrace.rect, T = court.terrace.top, m = CW((u0 + u1) / 2, (v0 + v1) / 2), crumbs = court.crumbs, bv = 0.12, dr = 0.022;
+      add(m[0], m[1], "terrace", (gO, gG, gR, gS, gW, gB) => {
+        const P = (u, v, y) => { const w = CW(u, v); return [w[0], y, w[1]]; };
+        quad(gB, P(u0 + bv, v0 + bv, T), P(u1, v0 + bv, T), P(u1, v1, T), P(u0 + bv, v1, T), col("graham"), UP);
+        quad(gB, P(u0, v0, T - dr), P(u1, v0, T - dr), P(u1, v0 + bv, T), P(u0 + bv, v0 + bv, T), col("grahamD"), UP); // the toasted bevel (the moat sides)
+        quad(gB, P(u0, v0, T - dr), P(u0 + bv, v0 + bv, T), P(u0 + bv, v1, T), P(u0, v1, T - dr), col("grahamD"), UP);
+        for (const [A, B, o] of [[[u0, v0], [u1, v0], [0, -1]], [[u0, v1], [u0, v0], [-1, 0]]]) {
+          const a = CW(...A), b = CW(...B), out = [o[0] * fx - o[1] * fz, 0, o[0] * fz + o[1] * fx];
+          wall(gB, a, b, crumbs - 0.4, T - dr, out, 2);
+          drips(gS, a, b, T - 0.06, 4, 0.5, col("frost"), out);
+        }
+      }, uvTop);
     }
+    // the walls: two runs of mitred straight faces (inside on the right of the walk), in pieces of <= 3 m
+    const t = court.t, jag = (k) => 0.5 * hash2(k, 11, 5) * (k % 3 === 0 ? 1.6 : 1), salt = 2, fl = court.crumbs - 0.4;
+    for (const run of court.runs) {
+      const pts = run.pts, nP = pts.length, dirs = [], outs = [];
+      for (let i = 0; i < nP - 1; i++) { const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1], L = Math.hypot(dx, dz); dirs.push([dx / L, dz / L]); }
+      for (let i = 0; i < nP; i++) { // the outer line's points (mitred): outside = left of the walk
+        const n0 = i > 0 ? [-dirs[i - 1][1], dirs[i - 1][0]] : null, n1 = i < nP - 1 ? [-dirs[i][1], dirs[i][0]] : null;
+        let m = n0 && n1 ? [n0[0] + n1[0], n0[1] + n1[1]] : n0 || n1; const ml = Math.hypot(m[0], m[1]) || 1; m = [m[0] / ml, m[1] / ml];
+        const k = t / Math.max(0.35, m[0] * (n0 || n1)[0] + m[1] * (n0 || n1)[1]);
+        outs.push([pts[i][0] + m[0] * k, pts[i][1] + m[1] * k]);
+      }
+      let gk = 0;
+      for (let i = 0; i < nP - 1; i++) {
+        const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), n = Math.max(1, Math.ceil(L / 3));
+        for (let k = 0; k < n; k++, gk++) {
+          const f0 = k / n, f1 = (k + 1) / n, Lp = (A, B, f) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+          const Ai = Lp(pts[i], pts[i + 1], f0), Bi = Lp(pts[i], pts[i + 1], f1), Ao = Lp(outs[i], outs[i + 1], f0), Bo = Lp(outs[i], outs[i + 1], f1);
+          const ya = court.top - jag(gk), yb = court.top - jag(gk + 1), inw = [dirs[i][1], 0, -dirs[i][0]], out = inw.map((v) => -v);
+          const first = i === 0 && k === 0, last = i === nP - 2 && k === n - 1, kk = gk;
+          add((Ai[0] + Bi[0]) / 2, (Ai[1] + Bi[1]) / 2, "courtwall", (gO, gG, gR, gS, gW, gB) => {
+            slopedWall(gB, Ai, Bi, fl, fl, ya - 0.3, yb - 0.3, inw, salt);
+            slopedWall(gB, Bo, Ao, baseAt(Bo[0], Bo[1]), baseAt(Ao[0], Ao[1]), yb - 0.3, ya - 0.3, out, salt);
+            for (const [P0, P1, o] of [[Ai, Bi, inw], [Ao, Bo, out]]) quad(gS, [P0[0], ya - 0.3, P0[1]], [P1[0], yb - 0.3, P1[1]], [P1[0], yb, P1[1]], [P0[0], ya, P0[1]], col("frost"), o);
+            quad(gS, [Ai[0], ya, Ai[1]], [Bi[0], yb, Bi[1]], [Bo[0], yb, Bo[1]], [Ao[0], ya, Ao[1]], toward(col("frost"), 0.3), UP);
+            if (kk % 2 === 0) drips(gS, Ai, Bi, Math.min(ya, yb) - 0.28, 3, 0.55, col("frost"), inw);
+            for (const [end, P0, P1, y, o] of [[first, Ai, Ao, ya, [-dirs[i][0], 0, -dirs[i][1]]], [last, Bi, Bo, yb, [dirs[i][0], 0, dirs[i][1]]]]) { // the run's two ends: closed faces
+              if (!end) continue;
+              slopedWall(gB, P0, P1, Math.min(fl, baseAt(P1[0], P1[1])), baseAt(P1[0], P1[1]), y - 0.3, y - 0.3, o, salt);
+              quad(gS, [P0[0], y - 0.3, P0[1]], [P1[0], y - 0.3, P1[1]], [P1[0], y, P1[1]], [P0[0], y, P0[1]], col("frost"), o);
+            }
+            if (kk % 5 === 2) { const q = [(Ai[0] + Bi[0] + Ao[0] + Bo[0]) / 4, (Ai[1] + Bi[1] + Ao[1] + Bo[1]) / 4]; ball(gS, q[0], (ya + yb) / 2 + 0.05, q[1], 0.4, 8, col(kk % 2 ? "pepR" : "mint"), { sy: 0.45, half: true }); } // a candy on the wall top
+          });
+        }
+      }
+    }
+    // the broken columns in the free corners (solid colliders in the stage file): a fluted graham shaft, an icing cap, a crack
+    for (const c of court.cols || []) add(c.x, c.z, "courtcol", (gO, gG, gR, gS, gW, gB) => {
+      columnSides(gB, c.x, c.z, c.r, Y - 0.3, c.top, 10, 1);
+      frustum(gS, c.x, c.z, c.r * 1.12, c.r * 1.02, c.top, c.top + 0.22, 10, col("frost"), { top: toward(col("frost"), 0.3) });
+      beam(gO, [c.x + c.r * 1.003, c.top - 0.5, c.z], [c.x + c.r * 1.003 - 0.1, c.top - 1.2, c.z + 0.05], 0.05, "cocoaD");
+    }, { cyl: { cx: c.x, cz: c.z, r: c.r } });
   }
-  // the graham block steps (down and up): a block each, its top = the collision top (receiving), slab layers on its faces, an icing nose
+  // the graham block steps (down and up): a block each, its top = the collision top (a toasted bevel round it), slab layers on its faces
   for (const st of Rf.steps || []) {
-    add(st.x, st.z, "step", (gO, gG, gR, gS) => {
-      const c = Math.cos(st.yaw), s = Math.sin(st.yaw), W = (lx, lz) => [st.x + lx * c + lz * s, st.z - lx * s + lz * c], a = st.w / 2, b = st.d / 2;
-      const C = [W(a, b), W(-a, b), W(-a, -b), W(a, -b)];
-      for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - st.x, 0, (A[1] + B[1]) / 2 - st.z]; wall(gO, A, B, st.base, st.top - 0.25, mo, 3); quad(gS, [A[0], st.top - 0.25, A[1]], [B[0], st.top - 0.25, B[1]], [B[0], st.top, B[1]], [A[0], st.top, A[1]], col("graham"), mo); }
-      quad(gS, [C[0][0], st.top, C[0][1]], [C[1][0], st.top, C[1][1]], [C[2][0], st.top, C[2][1]], [C[3][0], st.top, C[3][1]], col("graham"), UP); // the top she stands on
-      for (let k = 1; k < 4; k++) { const A = W(-a + 0.3, -b + (st.d * k) / 4), B = W(a - 0.3, -b + (st.d * k) / 4); flatBit(gR, (A[0] + B[0]) / 2, st.top + 0.008, (A[1] + B[1]) / 2, st.yaw + Math.PI / 2, 0.02, a - 0.4, "grahamD"); } // dock-hole lines
-      for (let k = 0; k < 7; k++) { const p = W((k - 3) * a / 3.6, b * 0.55); flatBit(gR, p[0], st.top + 0.009, p[1], st.yaw, 0.045, 0.045, "grahamD"); } // dock holes
-    });
+    add(st.x, st.z, "step", (gO, gG, gR, gS, gW, gB) => {
+      const c = Math.cos(st.yaw), s = Math.sin(st.yaw), W = (lx, lz) => [st.x + lx * c + lz * s, st.z - lx * s + lz * c], a = st.w / 2, b = st.d / 2, bv = 0.12, dr = 0.022;
+      const C = [W(a, b), W(-a, b), W(-a, -b), W(a, -b)], I = [W(a - bv, b - bv), W(-a + bv, b - bv), W(-a + bv, -b + bv), W(a - bv, -b + bv)];
+      for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - st.x, 0, (A[1] + B[1]) / 2 - st.z]; wall(gB, A, B, st.base, st.top - 0.25, mo, 3); quad(gB, [A[0], st.top - 0.25, A[1]], [B[0], st.top - 0.25, B[1]], [B[0], st.top - dr, B[1]], [A[0], st.top - dr, A[1]], col("biscuit"), mo); }
+      quad(gB, ...I.map((p) => [p[0], st.top, p[1]]), col("graham"), UP); // the top she stands on
+      for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], Ai = I[k], Bi = I[(k + 1) % 4]; quad(gB, [A[0], st.top - dr, A[1]], [B[0], st.top - dr, B[1]], [Bi[0], st.top, Bi[1]], [Ai[0], st.top, Ai[1]], col("grahamD"), UP); } // the toasted bevel
+    }, { top: { ox: st.x, oz: st.z, yaw: st.yaw } });
   }
-  // the arch gate: two piers from the landing up past the doors (they slide into them), a broken arch over the opening with a seal emblem
+  // the arch gate: two piers from the landing up past the doors (they slide into them), a broken arch over the opening, the seal ring on it
   if (Rf.gate) {
     const G = Rf.gate, c = Math.cos(G.yaw), s = Math.sin(G.yaw), W = (lx, lz) => [G.x + lx * c + lz * s, G.z - lx * s + lz * c];
-    const top = G.y + G.h + 0.6, outer = court ? court.hw + court.t : G.open + 3;
-    add(G.x, G.z, "arch", (gO, gG, gR, gS) => {
+    const top = G.y + G.h + 0.6, outer = (G.hw || 4.5) + (court ? court.t : 1.6);
+    add(G.x, G.z, "arch", (gO, gG, gR, gS, gW, gB) => {
       for (const sd of [1, -1]) {
         const l0 = sd * G.open, l1 = sd * outer, C = [W(l0, G.pier / 2), W(l1, G.pier / 2), W(l1, -G.pier / 2), W(l0, -G.pier / 2)];
-        for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - (C[0][0] + C[2][0]) / 2, 0, (A[1] + B[1]) / 2 - (C[0][1] + C[2][1]) / 2]; wall(gO, A, B, G.y - 0.1, top, mo, 1); }
+        for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - (C[0][0] + C[2][0]) / 2, 0, (A[1] + B[1]) / 2 - (C[0][1] + C[2][1]) / 2]; wall(gB, A, B, G.y - 0.1, top, mo, 1); }
         quad(gS, [C[0][0], top, C[0][1]], [C[1][0], top, C[1][1]], [C[2][0], top, C[2][1]], [C[3][0], top, C[3][1]], col("frost"), UP);
       }
       // the arch over the opening: a band of graham voussoirs (closed boxes) from pier to pier, the middle one broken off a little lower
@@ -393,38 +472,38 @@ function planItems(plan) {
       for (let k = 0; k < nA; k++) {
         const f0 = k / nA, f1 = (k + 1) / nA, l0 = -G.open + 2 * G.open * f0, l1 = -G.open + 2 * G.open * f1, h0 = Math.sin(Math.PI * f0) * 1.6, h1 = Math.sin(Math.PI * f1) * 1.6;
         const lm = (l0 + l1) / 2, hm = (h0 + h1) / 2, p = W(lm, 0), broken = k === 4 ? 0.35 : 0;
-        box(gO, p[0], top + hm + 0.45 - broken / 2, p[1], (l1 - l0) * 1.02, 0.9 - broken, G.pier * 0.9, G.yaw, col(k % 2 ? "graham" : "biscuit"), { top: col("frost") });
+        box(gB, p[0], top + hm + 0.45 - broken / 2, p[1], (l1 - l0) * 1.02, 0.9 - broken, G.pier * 0.9, G.yaw, col(k % 2 ? "graham" : "biscuit"), { top: col("frost") });
       }
-      // the seal emblem over the arch's keystone (both faces): a purple ring
-      for (const f of [1, -1]) { const p = W(0, f * (G.pier * 0.45 + 0.02)); for (let k = 0; k < 12; k++) { const a0 = (k / 12) * 2 * Math.PI, a1 = ((k + 1) / 12) * 2 * Math.PI, R0 = 0.35, R1 = 0.6, y = top + 2.25, P = (r, a) => [p[0] + Math.cos(a) * r * c, y + Math.sin(a) * r, p[1] - Math.cos(a) * r * s]; quad(gS, P(R0, a0), P(R1, a0), P(R1, a1), P(R0, a1), k % 2 ? SEAL.base : SEAL.light, [s * f, 0, c * f]); } }
+      drawSealRingFrame(gB, gS, G); // T139b: the round plaque with the 3 sockets (the small seal medallions in them are actors: they light one by one)
     });
   }
 
-  // -- the beat pieces drawn over their colliders: broken columns (rest tops), pillars, seal plinths; the pinwheel post --
+  // -- the beat pieces drawn over their colliders: broken columns (rest tops), pillars (baked biscuit: a fluted shaft, a cap with a toasted
+  //    bevel, its top = the collision top), the seal pedestals (sealGeo.js: their medallions are actors); the pinwheel post --
   for (const p of stage.pieces) {
     if (p.type !== "disc" || !(p.ruin === "rest" || p.ruin === "pillar" || p.ruin === "plinth")) continue;
-    const top = p.y + p.h / 2, bottom = p.y - p.h / 2, n = p.ruin === "plinth" ? 16 : 12, rr = p.r / Math.cos(Math.PI / n), salt = Math.floor(rnd() * 4);
-    add(p.x, p.z, p.ruin === "plinth" ? "plinth" : "column", (gO, gG, gR, gS) => {
+    if (p.ruin === "plinth") { // T139b: a seal pedestal (json.ruins.seals: the rim, the knobs; the medallion disc over it is drawn by its actor)
+      const sd = (Rf.seals || []).find((q) => q.i === p.sealBase);
+      if (sd) add(p.x, p.z, "plinth", (gO, gG, gR, gS, gW, gB) => drawSealPedestal(gB, gS, sd), { cyl: { cx: p.x, cz: p.z, r: 1.7 } });
+      continue;
+    }
+    const top = p.y + p.h / 2, bottom = p.y - p.h / 2, n = 12, rr = p.r / Math.cos(Math.PI / n), salt = Math.floor(rnd() * 4);
+    add(p.x, p.z, "column", (gO, gG, gR, gS, gW, gB) => {
       // the shaft (fluted slab bands), slightly narrower than the cap; cracks down its side; an icing collar under the cap
-      const shaft = p.r * (p.ruin === "plinth" ? 0.86 : 0.8);
-      columnSides(gO, p.x, p.z, shaft, bottom, top - 0.45, 10, salt);
+      const shaft = p.r * 0.8;
+      columnSides(gB, p.x, p.z, shaft, bottom, top - 0.45, 10, salt);
       for (let k = 0; k < 2; k++) { const a = salt * 1.3 + k * 2.6, x = p.x + Math.sin(a) * shaft * 1.003, z = p.z + Math.cos(a) * shaft * 1.003; for (let j = 0; j < 3; j++) { const y0 = top - 0.6 - j * 0.7 - k * 0.4; beam(gO, [x, y0, z], [x + Math.cos(a) * 0.12 * (j % 2 ? 1 : -1), y0 - 0.7, z - Math.sin(a) * 0.12 * (j % 2 ? 1 : -1)], 0.05, "cocoaD"); } }
       frustum(gS, p.x, p.z, shaft * 1.04, rr, top - 0.45, top - 0.2, n, col("frost"), {}); // the icing collar
       for (let k = 0; k < n; k += 2) { const a0 = (k / n) * 360 * DEG, a1 = ((k + 1) / n) * 360 * DEG; drips(gS, [p.x + Math.cos(a0) * rr * 0.995, p.z + Math.sin(a0) * rr * 0.995], [p.x + Math.cos(a1) * rr * 0.995, p.z + Math.sin(a1) * rr * 0.995], top - 0.43, 1, 0.45 + 0.2 * (k % 3), col("frost"), [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]); }
-      if (p.ruin === "plinth") { // the seal: purple rings and a rune star, flat at the top (the whole top is the seal)
-        frustum(gS, p.x, p.z, rr, rr, top - 0.2, top, n, col("graham"), {});
-        for (let k = 0; k < n; k++) {
-          const a0 = (k / n) * 2 * Math.PI, a1 = ((k + 1) / n) * 2 * Math.PI, Pq = (r, a) => [p.x + Math.cos(a) * r, top, p.z + Math.sin(a) * r];
-          tri(gS, Pq(0, 0), Pq(rr * 0.3, a0), Pq(rr * 0.3, a1), SEAL.light, UP);
-          quad(gS, Pq(rr * 0.3, a0), Pq(rr * 0.62, a0), Pq(rr * 0.62, a1), Pq(rr * 0.3, a1), k % 2 ? SEAL.base : SEAL.dark, UP);
-          quad(gS, Pq(rr * 0.62, a0), Pq(rr * 0.72, a0), Pq(rr * 0.72, a1), Pq(rr * 0.62, a1), SEAL.light, UP);
-          quad(gS, Pq(rr * 0.72, a0), Pq(rr, a0), Pq(rr, a1), Pq(rr * 0.72, a1), SEAL.base, UP);
-        }
-      } else { // a graham cap: its top = the collision top, dock holes on it
-        frustum(gS, p.x, p.z, rr, rr, top - 0.2, top, n, col("graham"), { top: col("graham") });
-        for (let k = 0; k < 5; k++) { const a = k * 1.26 + salt, r = p.r * 0.5; flatBit(gR, p.x + Math.cos(a) * r, top + 0.008, p.z + Math.sin(a) * r, a, 0.045, 0.045, "grahamD"); }
+      // the biscuit cap: its side, a toasted bevel ring (0.022 m down at its edge), the flat top = the collision top
+      const ri = rr - 0.12, dr = 0.022;
+      frustum(gB, p.x, p.z, rr, rr, top - 0.2, top - dr, n, col("graham"), {});
+      for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * 2 * Math.PI, a1 = ((k + 1) / n) * 2 * Math.PI, Pq = (r, a, y) => [p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r];
+        quad(gB, Pq(rr, a0, top - dr), Pq(rr, a1, top - dr), Pq(ri, a1, top), Pq(ri, a0, top), col("grahamD"), UP);
+        tri(gB, Pq(0, 0, top), Pq(ri, a0, top), Pq(ri, a1, top), col("graham"), UP);
       }
-    });
+    }, { cyl: { cx: p.x, cz: p.z, r: p.r * 0.8 }, top: { ox: p.x, oz: p.z, yaw: 0 } });
   }
   if (Rf.pinwheel) { // the pinwheel post: a peppermint candy-cane pole from the crumbs up (its spinning wheel is a spinner)
     const q = Rf.pinwheel;
@@ -432,14 +511,16 @@ function planItems(plan) {
   }
 
   // the spinning pinwheels' stands (the wheels are spokeDecor.js meshes): a broken column from the plain up to just under the wheel, a stick hub
+  // (T139b: a courtyard pinwheel stands on one of its broken columns: only the stick)
   for (const sp of plan.spinners) {
     if (sp.flat) continue; // (the pinwheel post's own wheel: its post is the "post" item)
-    const cx = sp.x, cz = sp.z, top = sp.y - sp.r - 0.25;
-    add(cx, cz, "spinnerPost", (gO, gG, gR, gS) => {
-      columnSides(gO, cx, cz, 0.8, baseAt(cx, cz), top, 10, 1);
+    const cx = sp.x, cz = sp.z, top = sp.y - sp.r - 0.25, onCol = court && (court.cols || []).find((c) => Math.hypot(c.x - cx, c.z - cz) < 0.01);
+    add(cx, cz, "spinnerPost", (gO, gG, gR, gS, gW, gB) => {
+      if (onCol) { stick(gS, [cx, onCol.top + 0.2, cz], [cx, sp.y, cz], 0.2, col("stick")); return; }
+      columnSides(gB, cx, cz, 0.8, baseAt(cx, cz), top, 10, 1);
       frustum(gS, cx, cz, 0.92, 0.85, top, top + 0.2, 10, col("frost"), { top: toward(col("frost"), 0.3) });
       stick(gS, [cx, top + 0.2, cz], [cx, sp.y, cz], 0.22, col("stick"));
-    });
+    }, { cyl: { cx, cz, r: 0.8 } });
   }
 
   // -- the chocolate-bar bridge: segmented chocolate (flat tops at the walking height, shallow grooves), licorice ropes on peppermint posts --
@@ -477,7 +558,7 @@ function planItems(plan) {
     for (let s = 0.5; s < rb.length - 0.3; s += 1) {
       const q = ribbonPointAt(rb, s), bits = [];
       for (let k = 0; k < 3; k++) { const lat = (rnd() * 2 - 1) * (rb.hw - 0.4), fwd = rnd() - 0.5; bits.push({ x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.45, c: rnd() }); }
-      add(q.x, q.z, "bits", (gO, gG, g) => {
+      add(q.x, q.z, "bits", (gO, gG, gR, g) => { // (T139b: in the sugar mesh: receiving)
         for (const b of bits) {
           if (b.crumb) { const w = 0.05 + 0.05 * b.c; flatBit(g, b.x, q.y + 0.012, b.z, b.a, w, w * 0.8, b.c < 0.5 ? "grahamD" : "waffle2"); }
           else flatBit(g, b.x, q.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
@@ -502,7 +583,7 @@ function planItems(plan) {
   }
   if (stage.goal && stage.key) {
     const sp = keySpot(stage.goal, stage.key);
-    add(sp.x, sp.z, "pedestal", (gO, gG, g) => { // an inlay flush with the path (<= 0.03 m proud: she walks over it to the key)
+    add(sp.x, sp.z, "pedestal", (gO, gG, gR, g) => { // an inlay flush with the path (<= 0.03 m proud: she walks over it to the key; T139b: sugar mesh)
       frustum(g, sp.x, sp.z, 0.95, 0.9, sp.floor - 0.02, sp.floor + 0.015, 12, col("grahamD"), { top: col("graham") });
       frustum(g, sp.x, sp.z, 0.6, 0.58, sp.floor + 0.015, sp.floor + 0.028, 12, col("frost"), { top: SEAL.light });
     });
@@ -512,12 +593,15 @@ function planItems(plan) {
   const busy = [];
   for (const R of ribbons) for (let s = 0; s <= R.rb.length; s += 2) { const q = ribbonPointAt(R.rb, s); busy.push([q.x, q.z, R.rb.hw + RU.rim + 3]); }
   for (const p of pits) for (const q of p.pts) busy.push([q[0], q[2], p.hw + 3]);
-  if (court) for (const q of court.pts) busy.push([q[0], q[2], court.hw + court.t + 3]);
-  const free = (x, z, r) => busy.every(([bx, bz, br]) => Math.hypot(x - bx, z - bz) > br + r);
+  if (court) for (let i = 0; i < court.polyW.length; i++) { const a = court.polyW[i], b = court.polyW[(i + 1) % court.polyW.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3); for (let k = 0; k <= n; k++) busy.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, court.t + 3]); }
+  for (const run of court ? court.runs : []) for (const q of run.pts) busy.push([q[0], q[1], court.t + 3]);
+  const inCourt = (x, z) => { if (!court) return false; let ins = false; const P = court.polyW; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins; };
+  const free = (x, z, r) => !inCourt(x, z) && busy.every(([bx, bz, br]) => Math.hypot(x - bx, z - bz) > br + r);
   const xs = plan.rail.map((p) => p[0]), zs = plan.rail.map((p) => p[2]);
   const X0 = Math.min(...xs) - 70, X1 = Math.max(...xs) + 70, Z0 = Math.min(...zs) - 70, Z1 = Math.max(...zs) + 70;
   const nearRail = (x, z) => lineDist(plan.rail2, x, z).d;
   const marks = [];
+  route = false;
   for (let k = 0; k < 1200 && marks.length < 30; k++) {
     const x = X0 + rnd() * (X1 - X0), z = Z0 + rnd() * (Z1 - Z0), kind = ["tower", "column", "chip", "arch", "pinwheel", "mound", "column", "tower", "chip", "pinwheel"][marks.length % 10];
     const r = { tower: 4.5, column: 1.4, chip: 3, arch: 6, pinwheel: 2, mound: 4 }[kind], d = nearRail(x, z);
@@ -557,8 +641,8 @@ function planItems(plan) {
 export function buildRuinsCell(plan, key) {
   const cell = plan.cells.get(key);
   const counts = {};
-  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts);
-  if (!cell) return { opaque, glaze, recv, sugar, glow, tris: 0 };
+  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts), biscuit = newGeo(counts, { uv: true });
+  if (!cell) return { opaque, glaze, recv, sugar, glow, biscuit, tris: 0 };
   const [ci, cj] = key.split(",").map(Number), x0 = ci * RU.cell, z0 = cj * RU.cell;
   opaque.part = "ground";
   let near = Infinity;
@@ -582,9 +666,11 @@ export function buildRuinsCell(plan, key) {
     }
   }
   for (const it of cell.items) {
-    for (const g of [opaque, glaze, recv, sugar, glow]) g.part = it.kind;
-    it.build(opaque, glaze, recv, sugar, glow);
+    for (const g of [opaque, glaze, recv, sugar, glow, biscuit]) g.part = it.kind;
+    const t0 = biscuit.indices.length / 3;
+    it.build(opaque, glaze, recv, sugar, glow, biscuit);
+    biscuitUVs(biscuit, t0, biscuit.indices.length / 3, it.uv || {}); // T139b: the baked surface's uvs, face by face (holes stay square)
   }
-  const tris = (opaque.indices.length + glaze.indices.length + recv.indices.length + sugar.indices.length + glow.indices.length) / 3;
-  return { opaque, glaze, recv, sugar, glow, tris, counts };
+  const tris = (opaque.indices.length + glaze.indices.length + recv.indices.length + sugar.indices.length + glow.indices.length + biscuit.indices.length) / 3;
+  return { opaque, glaze, recv, sugar, glow, biscuit, tris, counts };
 }

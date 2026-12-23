@@ -1,6 +1,6 @@
-# T139 Dessert Town sign post: Spoke 4, before the moving biscuit slab to seal 3. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# T139 / T139b Dessert Town sign post: Spoke 4, beside the moving biscuit slab to seal 3 (the raised back terrace). Talk: stand beside the post and press the interact button / E / Enter / pad Y.
 # Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
 # (npm test) happy because every script needs one. Keep each line under 140 characters.
 [scene forest_scene01]
-narrator: Biskuit besar ini bergerak bolak-balik. Naiki saat dekat, lalu lompat ke segel ketiga di seberang!
-narrator: Kalau biskuitnya masih jauh, tunggu saja. Biskuitnya selalu kembali.
+narrator: Biskuit besar ini bergerak bolak-balik ke teras belakang. Naiki saat dekat, lalu lompat ke teras dan ke segel ketiga!
+narrator: Kalau biskuitnya masih jauh, tunggu saja. Biskuitnya selalu kembali untuk mengantarmu pulang.

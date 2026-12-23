@@ -1,6 +1,6 @@
-# T139 Dessert Town sign post: Spoke 4, before the crumble tiles to seal 2. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# T139 / T139b Dessert Town sign post: Spoke 4, beside the crumble tiles to seal 2 (the right side of the courtyard). Talk: stand beside the post and press the interact button / E / Enter / pad Y.
 # Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
 # (npm test) happy because every script needs one. Keep each line under 140 characters.
 [scene forest_scene01]
-narrator: Ubin biskuit lagi! Lompat cepat dari ubin ke ubin sampai ke segel kedua.
-narrator: Ubin yang bergoyang sebentar lagi runtuh. Kalau ubinnya hilang, tunggu, nanti muncul lagi.
+narrator: Ubin biskuit ini menuju segel kedua. Lompat cepat dari ubin ke ubin, karena ubinnya bergoyang lalu runtuh!
+narrator: Kalau ubinnya hilang, tunggu di tempat yang aman. Ubinnya selalu muncul lagi, juga waktu kamu pulang.

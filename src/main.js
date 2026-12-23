@@ -17,7 +17,7 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow, stepCameraZone, zoneCameraSpec, blendCameraTargets } from "./logic/camera.js";
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook, onWindDeck } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
@@ -43,7 +43,8 @@ import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
 import { createMovingPlatforms, createRollers, createDrums, createSealGlow } from "./actors/hazards.js"; // (T139: createSealGlow)
 import { attachSoggies, stepSoggy, resetSoggy } from "./logic/soggy.js"; // T136b: the soggy biscuit raft (Spoke 1)
-import { sealDefs, createSeals, stepSeals, gateOpenK } from "./logic/seals.js"; // T139: the 3 seals of Spoke 4's courtyard and the arch gate they open
+import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./logic/seals.js"; // T139: the 3 seals of Spoke 4's courtyard and the arch gate they open
+import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen } from "./logic/progress.js";
@@ -140,6 +141,7 @@ shadows low (blob)`) : "");
 async function boot() {
   if (new URLSearchParams(location.search).get("model") === "bear") return bearViewer(); // T62 dev viewer: no game, no stage
   if (new URLSearchParams(location.search).get("model") === "gate") return gateViewer(); // T76 dev viewer
+  if (new URLSearchParams(location.search).get("model") === "seal") return sealViewer(); // T139b dev viewer (Spoke 4's seal object)
   if (new URLSearchParams(location.search).get("model") === "house") return houseViewer(); // T83 dev viewer
   if (new URLSearchParams(location.search).get("model") === "hall") return houseViewer(true); // T85 dev viewer (the clock-tower hall)
   if (new URLSearchParams(location.search).get("model") === "npc") return npcViewer(); // T95 dev viewer (the village NPCs)
@@ -232,6 +234,9 @@ async function boot() {
   let soggies = []; // T136b: the stage's soggy raft defs (each with its live state def.sog; logic/soggy.js)
   let drumDefs = [], drums = null; // T137: the spoke bounce drums (`drum: true` disc pieces) and their look (actors/hazards.js createDrums)
   let sealRun = null, sealView = null, archDoors = []; // T139: the seal state (logic/seals.js), their glow, the arch gate's door movers (`gate: true`)
+  // T139b: the stage file's camera zones (rail stages: inside one the area-style follow camera takes over, logic/camera.js stepCameraZone),
+  // the hand-over state, the zone camera's focus and its turn (degrees; turnable like the hub)
+  let camZones = null, zoneCam = null, zoneFocus = null, zoneYaw = { yaw: 0, target: 0 };
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
   // T128: the Ice Wolf trial on the Snow Mountain summit lake (null elsewhere and with ?wolfdemo): { WB (logic/wolfBoss.js), layout, lake, fight,
@@ -534,10 +539,12 @@ async function boot() {
     { // T139: the seals (every load starts with them dark and the gate shut) and their glow (before the shader warm-up: its material)
       const sd = sealDefs(stage.pieces);
       sealRun = sd.length ? createSeals(sd) : null;
-      sealView = sealRun ? createSealGlow(scene, sd) : null;
+      sealView = sealRun ? createSealGlow(scene, sd, { ring: data.ruins && data.ruins.gate ? sealRingSpots(data.ruins.gate) : null }) : null; // T139b: + the gate's ring
       archDoors = stage.moverDefs.filter((d) => d.gate);
       for (const d of archDoors) d.open = 0;
     }
+    camZones = stage.kind !== "area" && stage.kind !== "hub" && Array.isArray(data.cameraZones) && data.cameraZones.length ? data.cameraZones : null; // T139b
+    zoneCam = null; zoneFocus = null;
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
@@ -815,7 +822,9 @@ async function boot() {
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
       seals: () => (sealRun ? { lit: sealRun.list.map((q) => q.lit), phase: sealRun.phase, open: +sealRun.open.toFixed(3), doors: archDoors.map((d) => ({ open: d.open })) } : null), // T139
-      lightSeals: () => { if (sealRun) for (const q of sealRun.list) q.lit = true; }, // T139 shots: every seal lit (the gate then opens as in play)
+      lightSeals: (which = null) => { if (sealRun) { for (const q of sealRun.list) if (!which || which.includes(q.i)) q.lit = true; applySealWorld(); } }, // T139 shots: every seal lit (the gate then opens as in play); T139b: or just these ([i, ...])
+      zoneCam: () => (zoneCam ? { zone: zoneCam.zone && zoneCam.zone.id, k: +zoneCam.k.toFixed(3), w: +zoneCam.w.toFixed(3), yaw: +zoneYaw.yaw.toFixed(1) } : null), // T139b
+      zoneCamYaw: (deg) => { zoneYaw = { yaw: deg, target: deg }; }, // T139b shots: turn the zone camera (as a hand turn would)
       sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, air: !!sledRide.air, onRamp: !!sledRide.onRamp, fall: !!sledRide.fall, camF: +sledRide.camF.toFixed(2), pitfalls: sledRide.pitfalls, jumps: sledRide.jumps, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
       wind: () => (windZones ? { ...windInfo, zones: windZones, t: gameTime, streaks: windStreaks ? windStreaks.mesh.isEnabled() : false } : null), // T112
       crystals: () => (crystalRun ? crystalRun.puzzles.map((p) => ({ id: p.id, kind: p.kind, solved: p.solved, progress: p.progress, n: p.n, order: p.order, showT: +p.showT.toFixed(2), wrongT: +p.wrongT.toFixed(2), near: p.near, solvedT: p.solvedT, lit: p.crystals.map((c) => c.lit), pos: p.crystals.map((c) => ({ x: c.x, y: c.y, z: c.z })), def: p.def, meshOn: crystalView ? crystalView.meshes.map((m) => m.isEnabled()) : [] })) : null), // T113
@@ -888,7 +897,7 @@ async function boot() {
     const riding = !!sledRide && sledRide.phase === "riding"; // T117: while it sinks into a pit the camera follows it down a little. T111: the sled camera: behind and above the sled, the next curve visible
     const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? (sledRide.fall ? ridePose(sledRide).gy + ridePose(sledRide).h * 0.45 : ridePose(sledRide).gy) : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera, sledRide.camF) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, lakeCameraSpec(pp))) : lakeCameraSpec(pp)); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
-    const look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
+    let look = new Vector3(t.lookAt.x, t.lookAt.y, t.lookAt.z);
 
     // Wall collision: ray from the player's head to the wanted camera spot.
     const head = new Vector3(pp.x, pp.y + 0.4, pp.z);
@@ -901,6 +910,22 @@ async function boot() {
         const d = Math.max(config.camera.minDistance, rayHit.distance - config.camera.wallMargin);
         desired = head.add(dir.scale(Math.min(d, dist)));
       }
+    }
+    // T139b: a camera zone (Spoke 4's open courtyard): the area-style follow camera (turnable) takes over inside it, blended over
+    // ZONE_CAMERA.blend s both ways (logic/camera.js); it looks over the walls (the see-through shader clears them), no wall ray
+    if (camZones) {
+      const feet = { x: pp.x, y: pp.y - half, z: pp.z }, was = zoneCam;
+      zoneCam = stepCameraZone(zoneCam, camZones, feet, dt, { snap: snapCamera });
+      if (zoneCam.entered || (zoneCam.zone && !(was && was.zone))) { const v = zoneCam.zone.view || 0; zoneYaw = { yaw: v, target: v }; zoneFocus = null; } // (a fresh zone: its own heading, the focus on her)
+      if (zoneCam.zone && zoneCam.w > 0) {
+        zoneYaw = stepAreaYaw(zoneYaw, camTurnIn, dt, AREA_CAMERA.turnDamping);
+        const a = areaCameraTarget(feet, zoneFocus, zoneCameraSpec(zoneCam.zone, zoneYaw.yaw), dt);
+        zoneFocus = a.focus;
+        const b = blendCameraTargets({ position: desired, lookAt: look }, a, zoneCam.w);
+        desired = new Vector3(b.position.x, b.position.y, b.position.z);
+        look = new Vector3(b.lookAt.x, b.lookAt.y, b.lookAt.z);
+      } else zoneFocus = null;
+      camTurnIn = 0;
     }
 
     if (snapCamera) {
@@ -1234,7 +1259,7 @@ async function boot() {
       if (d) { if (drums) drums.boing(d, gameTime); sfx.jump(); sparkles.burst(d.x, d.y + d.h / 2 + 0.25, d.z, 6); wasAir = 0; }
     }
     if (sealRun) for (const e of stepSeals(sealRun, pos, stage.world.groundedAt(pos), dt)) { // T139: standing on a seal lights it; all 3 open the gate
-      if (e.type === "lit") { const s = sealRun.list.find((q) => q.i === e.i); sfx.crystal(e.i); if (s) sparkles.burst(s.x, s.top + 0.8, s.z, 18); }
+      if (e.type === "lit") { const s = sealRun.list.find((q) => q.i === e.i); sfx.crystal(e.i); if (s) { sparkles.burst(s.x, s.top + 0.8, s.z, 18); sparkles.burst(s.x, s.top + 3.5, s.z, 14); } applySealWorld(); } // T139b: the column bursts into sparkles; the medallion sinks (its collision too)
       else if (e.type === "allLit") { sfx.crystalDone(); sfx.rockCrush(); }
       else if (e.type === "opened") { const d = archDoors[0]; sfx.rockCrush(); if (d) sparkles.burst(d.from.x, d.from.y - 1.5, d.from.z, 14); }
     }
@@ -2127,6 +2152,11 @@ async function boot() {
 
   // The walkable world = the stage pieces + the gate + the grown ice bridge segments + the doors still shut. Rebuilt only when that changes.
   // T128: + the Ice Wolf trial: the two lake seals while it runs, the standing pillars / the round's lamps (T130), the friendly wolf afterwards.
+  // T139b: a lit seal's medallion sinks: the collision world with the lit medallions lower (rail stages; logic/seals.js sealWorldPieces)
+  function applySealWorld() {
+    if (!sealRun || !stage || stage.kind === "area" || stage.kind === "hub") return;
+    stage.world = createWorld({ player: config.player, pieces: sealWorldPieces(stage.pieces, sealRun).concat(gatePieces(stage.goal)), movers: stage.moverDefs });
+  }
   function applyCrystalWorld() {
     const sg = (crystalRun ? worldSignature(crystalRun) : "") + "|" + wolfWorldKey();
     if (sg === crystalSig) return;
@@ -2156,7 +2186,7 @@ async function boot() {
     if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     loop.frame(dt, readInput(), physicsStep);
-    { const turned = takeCamTurn(); if (stage.kind === "area" || stage.kind === "hub" || (wolfRun && wolfCamOn())) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera)
+    { const turned = takeCamTurn(); if (stage.kind === "area" || stage.kind === "hub" || (wolfRun && wolfCamOn()) || (zoneCam && zoneCam.w > 0)) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera; T139b: in a camera zone she may turn it)
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);
@@ -2338,6 +2368,58 @@ async function gateViewer() {
   fit();
   window.addEventListener("resize", fit);
   window.skaGate = { tris: gate.tris, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T139b dev option ?model=seal[&lit=1][&view=front|q45|side|top|sheet]: Spoke 4's seal object alone (the biscuit pedestal of
+// world/dessert/sealGeo.js and its candy medallion; dark: the sparkle column over it, lit: the crystals round it), orthographic, on a plain light
+// background. view=sheet: dark (top row) and lit (bottom row) in the four views (team/art/seal-sheet.jpg). The column is drawn shorter here.
+// window.skaSeal = { tris: { pedestal, medallion, beam, crystals }, ready }.
+async function sealViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front", litQ = q.get("lit") === "1";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { VertexData } = await import("@babylonjs/core/Meshes/mesh.vertexData");
+  const { RawTexture } = await import("@babylonjs/core/Materials/Textures/rawTexture");
+  const { Texture } = await import("@babylonjs/core/Materials/Textures/texture");
+  await import("@babylonjs/core/Engines/Extensions/engine.rawTexture");
+  const { drawSealPedestal, sealMedallionGeo, sealBeamGeo, sealCrystalsGeo, SEAL_GEO } = await import("./world/dessert/sealGeo.js");
+  const { biscuitImage, biscuitUVs } = await import("./world/dessert/biscuitTex.js");
+  const { newGeo } = await import("./world/dessert/kit.js");
+  scene.clearColor = new Color4(0.93, 0.91, 0.94, 1);
+  buildLight(scene, config.world);
+  applyTheme(resolveTheme("dessert"), scene);
+  const mat = (name, o) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.White(); m.emissiveColor = new Color3(o.e, o.e, o.e); m.specularColor = new Color3(...o.s); m.specularPower = o.p || 8; if (o.tex) m.diffuseTexture = o.tex; return m; };
+  const bi = biscuitImage(), tex = RawTexture.CreateRGBATexture(bi.data, bi.w, bi.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  const M = { biscuit: mat("v-biscuit", { e: 0.46, s: [0.08, 0.07, 0.06], tex }), sugar: mat("v-sugar", { e: 0.5, s: [0.26, 0.22, 0.24], p: 9 }), candy: mat("v-candy", { e: 0.42, s: [0.42, 0.38, 0.48], p: 16 }), glow: mat("v-glow", { e: 0.95, s: [0, 0, 0] }) };
+  const mesh = (name, g, m, parent) => { const me = new Mesh(name, scene), vd = new VertexData(); vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices; if (g.uvs) vd.uvs = g.uvs; vd.applyToMesh(me); me.material = m; me.parent = parent; return me; };
+  const sd = { x: 0, z: 0, rim: 0, bottom: -2.6, r: 2.0, knobs: [0, 1, 2, 3].map((k) => [Math.sin(Math.PI / 4 + (k * Math.PI) / 2) * 1.72, Math.cos(Math.PI / 4 + (k * Math.PI) / 2) * 1.72]), knobR: 0.22, knobH: 0.1 };
+  const gB = newGeo({}, { uv: true }), gS = newGeo();
+  drawSealPedestal(gB, gS, sd);
+  biscuitUVs(gB, 0, gB.indices.length / 3, { cyl: { cx: 0, cz: 0, r: 1.7 } });
+  const med = [sealMedallionGeo({ lit: false }), sealMedallionGeo({ lit: true })], beam = sealBeamGeo(3.4), crys = sealCrystalsGeo(1.7);
+  const PI = Math.PI;
+  const V = { front: [0, 0.05], q45: [PI / 4, 0.5], side: [PI / 2 + 0.25, 0.22], top: [0, PI / 2] }; // [turn about y, camera tilt]
+  const cells = view === "sheet" ? [0, 1].flatMap((l) => ["front", "q45", "side", "top"].map((v, i) => ({ v, lit: !!l, x: (1.5 - i) * 6.2, y: l ? -3.6 : 3.6 }))) : [{ v: V[view] ? view : "front", lit: litQ, x: 0, y: 0 }];
+  for (const c of cells) {
+    const tilt = new TransformNode(`seal-tilt-${c.v}-${c.lit}`, scene); tilt.position.set(c.x, c.y + 0.3, 0); tilt.rotation.x = V[c.v][1];
+    const spin = new TransformNode(`seal-spin-${c.v}-${c.lit}`, scene); spin.parent = tilt; spin.position.set(0, -0.3, 0); spin.rotation.y = V[c.v][0];
+    mesh("v-ped-b", gB, M.biscuit, spin); mesh("v-ped-s", gS, M.sugar, spin);
+    const mn = new TransformNode("v-med", scene); mn.parent = spin; mn.position.y = 0.14 - (c.lit ? 0.05 : 0); void SEAL_GEO;
+    mesh("v-med", med[c.lit ? 1 : 0], c.lit ? M.glow : M.candy, mn);
+    mesh(c.lit ? "v-crys" : "v-beam", c.lit ? crys : beam, M.glow, mn);
+  }
+  const cam = new UniversalCamera("cam", new Vector3(0, 0, 40), scene);
+  cam.setTarget(new Vector3(0, 0, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.minZ = 0.1; cam.maxZ = 100;
+  const halfH = view === "sheet" ? 7.4 : 3.6;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  const t = (g) => g.indices.length / 3;
+  window.skaSeal = { tris: { pedestal: t(gB) + t(gS), medallion: t(med[0]), beam: t(sealBeamGeo()), crystals: t(crys) }, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }

@@ -10,6 +10,9 @@
 //     floors) from several start times;
 //   - the look: budgets, palette, closed meshes, walkable surfaces drawn at their collision tops in receiving meshes, walls stand on what is
 //     under them, the material rules.
+// T139b: the open courtyard (stations 6-7): a wide sunken square with the 3 seals off the main line (any order, each behind its own challenge:
+// pillar hops, crumble tiles, the moving slab to the raised back terrace), a camera zone (tests/camera-zone.test.mjs), the seal object
+// (world/dessert/sealGeo.js) and the baked biscuit texture (world/dessert/biscuitTex.js, matSpokeBiscuit).
 // Run: node --test tests/dessert-s4.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -25,8 +28,9 @@ import { gatePieces, nearGate } from "../src/logic/gate.js";
 import { keySpot, touchesKey } from "../src/logic/dessertKeys.js";
 import { createRibbon, ribbonPointAt } from "../src/world/ribbon.js";
 import { attachSoggies, stepSoggy, resetSoggy, CRUMBLE, soggyTimes } from "../src/logic/soggy.js";
-import { sealDefs, createSeals, stepSeals, gateOpenK, SEALS } from "../src/logic/seals.js";
+import { sealDefs, createSeals, stepSeals, gateOpenK, SEALS, sealWorldPieces } from "../src/logic/seals.js";
 import { fallFloorAt } from "../src/world/dessert/ruins.js";
+import { cameraZoneAt } from "../src/logic/camera.js";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -101,25 +105,34 @@ const bestGap = (a, b) => { // over the movers' cycles
 const CATCH_TIGHT = 0.12;
 const catchOf = (o) => (o.pathEnd ? 0 : o.tight ? CATCH_TIGHT : o.from ? P.radius + 0.25 : P.radius);
 // every designed hop pair in walking order: [a, b, label] (a path end before the first / after the last of each group)
+const lipOf = (group) => { const l = (R.court.lips || []).find((q) => q.group === group); return l ? { type: "obox", x: l.x, z: l.z, y: l.y - 0.5, h: 1, w: l.w, d: l.d, yaw: l.yaw, pathEnd: true, lip: true } : null; };
 function hopPairs() {
   const H = hopsOf(), pairs = [];
   const name = (o) => o.ruin || o.look;
   for (let h = 0; h < H.length; h++) {
     const b = H[h][0], prev = h > 0 ? H[h - 1][0] : null, next = h + 1 < H.length ? H[h + 1][0] : null;
-    if (!prev || prev.group !== b.group) pairs.push([nearestEnd(b, 0, false), b, `path end -> hop ${h} (${name(b)})`]);
+    if (!prev || prev.group !== b.group) pairs.push([lipOf(b.group) || nearestEnd(b, 0, false), b, `${lipOf(b.group) ? "the courtyard floor" : "path end"} -> hop ${h} (${name(b)})`]); // (T139b: a courtyard challenge starts at its lip)
     else pairs.push([prev, b, `hop ${h - 1} (${name(prev)}) -> hop ${h} (${name(b)})`]);
-    if ((!next || next.group !== b.group) && !b.walkOff) pairs.push([b, nearestEnd(b, isRide(b) ? b.period / 2 : 0, true), `hop ${h} (${name(b)}) -> path start`]); // (a seal plinth: she walks off onto the floor)
+    if ((!next || next.group !== b.group) && !b.deadEnd) pairs.push([b, nearestEnd(b, isRide(b) ? b.period / 2 : 0, true), `hop ${h} (${name(b)}) -> path start`]); // (T139b: a seal's rim is the end: she comes back the same way)
   }
   return pairs;
 }
 
 // ---- the bot ----
-// It plays the spoke like a careful child: on the paths it walks the rail (jumping where the ground ends or steps up); in a beat it walks to the
-// next stepping surface in walking order (a ride: its current centre), waits at the edge until a ride is in reach and level, jumps, steers
-// to the middle in the air; on a ride it stands still in its middle until the next surface is in reach; crumble tiles it just crosses (it
-// waits only if the next one is down). The world runs as in main.js: the crumble states step first (her feet), the seals after the move, the
-// doors follow the seals. A fall: under killY or 1.5 m (her centre) into the crumbs.
+// It plays the spoke like a careful child: on the paths it walks the rail (jumping where the ground ends or steps up); in beats A and C it
+// goes through the stepping surfaces in walking order (a ride: its current centre), waits at the edge until a ride is in reach and level enough,
+// jumps, steers to the middle in the air; on a ride it stands still in its middle until the next surface is in reach; crumble tiles it just
+// crosses (it waits on solid ground until every tile ahead is back). T139b: in the open courtyard it walks across the floor to each seal's
+// challenge in `order`, goes through it, steps onto the medallion until it lights, comes back the same way, then walks to the exit and on
+// along the rail. The world runs as in main.js: the crumble states step first (her feet), the seals after the move (a lit medallion sinks:
+// the world is rebuilt with sealWorldPieces), the doors follow the seals. A fall: under killY or 1.5 m (her centre) into the crumbs.
+const C = R.court, CF = C.frame, YC = C.floorY;
+const CW = (u, v) => ({ x: CF.ox + u * Math.sin(CF.yaw) - v * Math.cos(CF.yaw), z: CF.oz + u * Math.cos(CF.yaw) + v * Math.sin(CF.yaw) });
+const lipBox = (group) => { const l = C.lips.find((q) => q.group === group); return l && { type: "obox", x: l.x, z: l.z, y: l.y - 0.5, h: 1, w: l.w, d: l.d, yaw: l.yaw, pathEnd: true, group, lip: true }; };
+const GROUP_OF_SEAL = ["pillars", "tilesC", "slab"];
+const ROUTE = { slab: [[28.3, 5.6], [28.0, 11.0]] }; // the bot's way (courtyard frame) from the middle to a lip that is not in plain view of it
 function runBot(t0 = 0, opts = {}) {
+  const order = opts.order || [0, 1, 2];
   const cum = [0];
   for (let i = 1; i < RAIL.length; i++) cum.push(cum[i - 1] + Math.hypot(RAIL[i][0] - RAIL[i - 1][0], RAIL[i][2] - RAIL[i - 1][2]));
   const RAIL_LEN = cum[cum.length - 1];
@@ -131,10 +144,29 @@ function runBot(t0 = 0, opts = {}) {
   };
   const movers = stage.movers.map((m) => ({ ...m })); // (own copies: the bot's crumble states and door positions)
   const soggies = attachSoggies(movers), doors = movers.filter((m) => m.gate);
-  const world = createWorld({ player: P, pieces: stage.pieces.concat(gatePieces(stage.goal)), movers });
+  const base = stage.pieces.concat(gatePieces(stage.goal));
+  let world = createWorld({ player: P, pieces: base, movers });
   const seals = createSeals(sealDefs(stage.pieces));
-  const H = hopsOf().map((l) => l.map((o) => (o.from ? movers[stage.movers.indexOf(o)] : o))); // (every ride is followed by a column or a plinth)
+  const own = (o) => (o.from ? movers[stage.movers.indexOf(o)] : o);
+  const H = hopsOf().map((l) => l.map(own));
   const hopT = H.map((l) => dOf(l[0].from ? { ...l[0].from } : { x: l[0].x, y: topOf(l[0]), z: l[0].z }));
+  // the plan: beat A's surfaces, the courtyard's detours in `order`, the exit, beat C's surfaces (the rail in between)
+  const seq = [];
+  H.forEach((l, h) => { if (l[0].beat === "A") seq.push({ type: "hop", o: l[0], rail: true, t: hopT[h] }); });
+  const hub = CW(16, 0), entry = CW(1.0, 0), exitP = CW(C.exit.u - 1.2, C.exit.v + 0.4);
+  seq.push({ type: "walk", ...entry, after: dOf({ ...entry, y: YC }) - 1.5 });
+  for (const i of order) {
+    const g = GROUP_OF_SEAL[i], items = H.map((l) => l[0]).filter((o) => o.group === g), lip = lipBox(g), fx = Math.sin(lip.yaw), fz = Math.cos(lip.yaw), s = R.seals.find((q) => q.i === i);
+    const app = { x: lip.x - fx * 1.8, z: lip.z - fz * 1.8 }, via = (ROUTE[g] || []).map(([u, v]) => CW(u, v)); // (round the pits and the signs)
+    seq.push({ type: "walk", ...hub }, ...via.map((q) => ({ type: "walk", ...q })), { type: "walk", ...(via.length ? via[via.length - 1] : app) }, { type: "walk", x: lip.x, z: lip.z, tol: 0.25, onto: lip });
+    for (const o of items) seq.push({ type: "hop", o });
+    seq.push({ type: "seal", i, x: s.x, z: s.z });
+    const back = items.slice(0, -1).reverse();
+    for (const o of back) seq.push({ type: "hop", o, ...(o.ruin === "terrace" ? { aim: CW(36.9, 12.4) } : {}) });
+    seq.push({ type: "hop", o: lip }, ...[...via].reverse().map((q) => ({ type: "walk", ...q })), { type: "walk", ...(via.length ? via[0] : app) });
+  }
+  seq.push({ type: "walk", ...hub }, { type: "walk", ...exitP });
+  H.forEach((l, h) => { if (l[0].beat === "C") seq.push({ type: "hop", o: l[0], rail: true, t: hopT[h] }); });
   const ctrl = createController(cfg), loop = createLoop();
   const pos = { x: stage.spawn.x, y: stage.spawn.y + 0.05, z: stage.spawn.z };
   const input = { moveX: 0, moveY: 0, jumpPressed: false, jumpHeld: true, sprint: false };
@@ -142,39 +174,44 @@ function runBot(t0 = 0, opts = {}) {
   const front = { x: stage.goal.x - Math.sin(stage.goal.yaw) * 0.55, z: stage.goal.z - Math.cos(stage.goal.yaw) * 0.55 };
   const centre = (o, t) => (o.from ? platformAt(o, t) : { x: o.x, y: o.y + o.h / 2, z: o.z });
   const halfOf = (o) => (o.type === "disc" ? o.r : Math.min(o.w, o.d) / 2);
-  const onObj = (o, t) => Math.abs(pos.y - topOf(o, t)) < 0.08 && inside(o, pos.x, pos.z, t);
-  let simT = t0, outcome = "timeout", note = "", cp = null, key = null, done = -1, rides = { pinwheel: 0, slab: 0 }, jumps = 0, bestT = -Infinity, bestAt = t0, riding = null, falls = 0;
-  const lit = [], events = { dropped: 0, opened: null }, minAhead = { v: Infinity };
+  const onObj = (o, t) => (o.sealBase !== undefined ? pos.y - topOf(o, t) > -0.08 && pos.y - topOf(o, t) < 0.25 : Math.abs(pos.y - topOf(o, t)) < 0.08) && inside(o, pos.x, pos.z, t); // (a seal's rim: its medallion counts too)
+  const idleAhead = (k) => { for (let j = k; j < seq.length && seq[j].type === "hop" && seq[j].o.sog; j++) if (seq[j].o.sog.phase !== "idle") return false; return true; };
+  let simT = t0, outcome = "timeout", note = "", cp = null, key = null, idx = 0, prevObj = null, rides = { pinwheel: 0, slab: 0 }, jumps = 0, riding = null, falls = 0, lastProg = t0, bestT = -Infinity, hops = 0;
+  const lit = [], events = { dropped: 0, opened: null };
   while (simT - t0 < 900) {
     for (const d of soggies) { const ev = stepSoggy(d.sog, d, 1 / 60, pos, platformAt(d, simT)); if (ev === "sink") events.dropped++; }
     for (const d of doors) d.open = seals.open;
     world.update(simT, pos);
-    const grounded = world.groundedAt(pos);
-    if (grounded) for (let h = H.length - 1; h > done; h--) if (H[h].some((o) => onObj(o, simT))) { done = h; break; }
-    const next = done + 1 < H.length ? H[done + 1] : null;
-    const myT = dOf(pos);
+    const grounded = world.groundedAt(pos), myT = dOf(pos);
+    let e = idx < seq.length ? seq[idx] : null;
+    // done with the current item?
+    if (e && e.type === "hop" && grounded && onObj(e.o, simT)) { prevObj = e.o; idx++; hops++; lastProg = simT; e = seq[idx] || null; }
+    else if (e && e.type === "walk" && (e.after === undefined || myT >= e.after) && Math.hypot(e.x - pos.x, e.z - pos.z) < (e.tol || 0.4)) { if (e.onto) prevObj = e.onto; idx++; lastProg = simT; e = seq[idx] || null; }
+    else if (e && e.type === "seal" && seals.list.find((q) => q.i === e.i).lit) { idx++; lastProg = simT; e = seq[idx] || null; }
     let aim = null, mode = "rail", ready = true;
-    const cur = done >= 0 ? H[done].find((o) => onObj(o, simT)) : null;
-    if (next && hopT[done + 1] - myT < 9 && hopT[done + 1] - myT > -3 && (done >= 0 || hopT[0] - myT < 9)) {
-      const tgt = next[0], c = centre(tgt, simT);
+    const cur = prevObj && onObj(prevObj, simT) ? prevObj : null;
+    const active = e && !(e.rail && e.t - myT >= 9) && !(e.type === "walk" && e.after !== undefined && myT < e.after);
+    if (active && e.type === "hop") {
+      const tgt = e.o, c = e.aim || centre(tgt, simT);
       aim = { x: c.x, z: c.z };
       mode = "hop";
       const gapNow = (dt) => (cur ? edgeGap(cur, tgt, simT + dt) : Math.hypot(centre(tgt, simT + dt).x - pos.x, centre(tgt, simT + dt).z - pos.z) - halfOf(tgt) - 0.35);
       const dyAt = (dt) => topOf(tgt, simT + dt) - (cur ? topOf(cur, simT + dt) : pos.y);
       if (tgt.sog && tgt.sog.phase !== "idle") ready = false; // a crumble tile ahead is down (or still shaking): wait for it to come back
-      if (isRide(cur)) { // riding: stand still in the middle until the next surface is in reach and level
+      if (tgt.sog && !(cur && cur.sog) && !idleAhead(idx)) ready = false; // (on solid ground: wait until every tile ahead is back)
+      if (isRide(cur)) { // riding: stand still in the middle until the next surface is in reach and level enough
         riding = cur;
         const cc = centre(cur, simT);
-        ready = ready && gapNow(0) < 1.42 && gapNow(0.4) < 1.6 && Math.abs(dyAt(0.4)) < 0.4;
+        ready = ready && gapNow(0) < 1.42 && gapNow(0.4) < 1.6 && Math.abs(dyAt(0.4)) < 0.7;
         if (!ready) aim = { x: cc.x, z: cc.z };
-      } else if (isRide(tgt) && grounded) { // a ride: wait at the edge until it is close and level
-        ready = ready && gapNow(0) < 1.45 && gapNow(0.45) < 1.7 && Math.abs(dyAt(0.4)) < 0.2;
+      } else if (isRide(tgt) && grounded) { // a ride: wait at the edge until it is close and level enough
+        ready = ready && gapNow(0) < 1.45 && gapNow(0.45) < 1.7 && Math.abs(dyAt(0.4)) < 0.7;
         if (!ready) {
           if (cur) { const cc = centre(cur, simT), dx = c.x - cc.x, dz = c.z - cc.z, L = Math.hypot(dx, dz) || 1, k = Math.max(0, halfOf(cur) - 0.55); aim = { x: cc.x + (dx / L) * k, z: cc.z + (dz / L) * k }; }
           else { const eb = nearestEnd(tgt, simT, false), fx = Math.sin(eb.yaw), fz = Math.cos(eb.yaw); aim = { x: eb.x + fx * (eb.d / 2 - 0.25), z: eb.z + fz * (eb.d / 2 - 0.25) }; }
         }
-      } else if (!ready && cur) { const cc = centre(cur, simT); aim = { x: cc.x, z: cc.z }; }
-    }
+      } else if (!ready && cur) { const cc = centre(cur, simT); aim = cur.lip ? { x: cur.x, z: cur.z } : { x: cc.x, z: cc.z }; }
+    } else if (active && (e.type === "walk" || e.type === "seal")) { aim = { x: e.x, z: e.z }; mode = "walk"; }
     if (!aim) aim = myT > RAIL_LEN - 9 ? front : railAhead(myT, 1.2);
     let dx = aim.x - pos.x, dz = aim.z - pos.z;
     const dist = Math.hypot(dx, dz), len = dist || 1; dx /= len; dz /= len;
@@ -186,6 +223,9 @@ function runBot(t0 = 0, opts = {}) {
       if (dist < 0.12) { moveX = 0; moveY = 0; } else if (dist < brake) { moveX *= dist / brake; moveY *= dist / brake; }
       if (!grounded) { moveX = dx * Math.min(1, dist / 0.8); moveY = dz * Math.min(1, dist / 0.8); }
       jump = grounded && ready && hazard && dist > 0.6;
+    } else if (mode === "walk") {
+      if (dist < 0.12) { moveX = 0; moveY = 0; } else if (dist < 0.5) { moveX *= dist / 0.5; moveY *= dist / 0.5; }
+      jump = grounded && hazard && ahead > pos.y + 0.12; // (a step up: the medallion, the courtyard's steps; never off an edge)
     } else {
       const arrived = myT > RAIL_LEN - 9 && Math.hypot(front.x - pos.x, front.z - pos.z) < 0.4;
       if (arrived) { moveX = 0; moveY = 0; }
@@ -198,29 +238,32 @@ function runBot(t0 = 0, opts = {}) {
       world.move(pos, out.vx, out.vy, out.vz, dt);
     });
     simT += 1 / 60;
-    for (const e of stepSeals(seals, pos, world.groundedAt(pos), 1 / 60)) { if (e.type === "lit") lit.push(e.i); if (e.type === "opened") events.opened = simT - t0; }
+    for (const ev of stepSeals(seals, pos, world.groundedAt(pos), 1 / 60)) {
+      if (ev.type === "lit") { lit.push(ev.i); world = createWorld({ player: P, pieces: sealWorldPieces(base, seals), movers }); } // (the medallion sinks: as main.js applySealWorld)
+      if (ev.type === "opened") events.opened = simT - t0;
+    }
     if (riding && !onObj(riding, simT) && world.groundedAt(pos)) { rides[riding.ferry ? "slab" : "pinwheel"]++; riding = null; }
-    if (pos.y < stage.killY || pos.y + P.height / 2 < groundAt(pos.x, pos.z) - 1.5) { falls++; outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}) after hop ${done} t ${(simT - t0).toFixed(1)}`; break; }
+    if (pos.y < stage.killY || pos.y + P.height / 2 < groundAt(pos.x, pos.z) - 1.5) { falls++; outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}) at plan item ${idx} (${e ? e.type + " " + (e.o ? e.o.ruin || e.o.look : "") : "-"}) t ${(simT - t0).toFixed(1)}`; break; }
     const c = stage.checkpoints[0];
     if (cp === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 2.5 && Math.abs(pos.y - c.y) < 1) cp = simT - t0;
     if (key === null && touchesKey(spot, pos, P.radius)) key = simT - t0;
-    if (myT > bestT + 0.5) { bestT = myT; bestAt = simT; }
-    if (simT - bestAt > 40) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), rail ${bestT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, hop ${done}, seals ${lit}`; break; }
+    if (myT > bestT + 0.5 && idx >= seq.length - 20) { bestT = myT; lastProg = simT; }
+    if (simT - lastProg > 40) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), plan item ${idx} of ${seq.length} (${e ? e.type + " " + (e.o ? e.o.ruin || e.o.look : "") : "-"}), rail ${myT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, seals ${lit}`; break; }
     if (nearGate(pos, stage.goal) && world.groundedAt(pos)) { outcome = "gate"; break; }
     if (opts.until && opts.until(pos, seals)) { outcome = "until"; break; }
   }
-  void minAhead; void travelTime; void platformProgress;
-  return { outcome, note, simT: simT - t0, cp, key, done, hopsTotal: H.length, rides, jumps, lit, events, falls };
+  void travelTime; void platformProgress;
+  return { outcome, note, simT: simT - t0, cp, key, idx, planned: seq.length, hops, rides, jumps, lit, events, falls };
 }
 
-test("S4 bot: spawn -> crumble tiles, the pinwheel, CP4 -> the courtyard's 3 seals (pillars, crumble tiles, the moving slab) -> the gate opens -> the collapse run -> key -> end gate; no fall", () => {
-  for (const t0 of [0, 2.9, 5.3, 9.7, 13.1]) {
-    const r = runBot(t0);
-    console.log(`# S4 bot (start t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, hops ${r.done + 1}/${r.hopsTotal}, rides ${JSON.stringify(r.rides)}, jumps ${r.jumps}, seals lit ${r.lit.join(",")}, gate open at ${r.events.opened && r.events.opened.toFixed(1)} s, tiles dropped ${r.events.dropped}, CP4 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
+test("S4 bot (T139b): spawn -> crumble tiles, the pinwheel, CP4 -> the courtyard: a detour to each seal in any order (pillars, crumble tiles, the moving slab and the terrace) and back -> the gate opens -> the collapse run -> key -> end gate; no fall", () => {
+  for (const [t0, order] of [[0, [0, 1, 2]], [2.9, [2, 1, 0]], [5.3, [1, 0, 2]], [9.7, [0, 2, 1]], [13.1, [2, 0, 1]]]) {
+    const r = runBot(t0, { order });
+    console.log(`# S4 bot (start t ${t0} s, seals ${order}): ${r.outcome} in ${r.simT.toFixed(1)} s, plan ${r.idx}/${r.planned}, hops ${r.hops}, rides ${JSON.stringify(r.rides)}, jumps ${r.jumps}, seals lit ${r.lit.join(",")}, gate open at ${r.events.opened && r.events.opened.toFixed(1)} s, tiles dropped ${r.events.dropped}, CP4 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
     assert.equal(r.outcome, "gate", r.note);
-    assert.equal(r.done + 1, r.hopsTotal, "every stepping surface in order");
-    assert.ok(r.rides.pinwheel >= 1 && r.rides.slab >= 1, "rode a pinwheel pad and the biscuit slab");
-    assert.deepEqual(r.lit, [0, 1, 2], "lit the 3 seals in order");
+    assert.equal(r.idx, r.planned, "every planned step in order");
+    assert.ok(r.rides.pinwheel >= 1 && r.rides.slab >= 2, "rode a pinwheel pad, and the biscuit slab there and back");
+    assert.deepEqual(r.lit, order, "lit the 3 seals in the order it chose");
     assert.ok(r.events.opened !== null, "the arch gate opened");
     assert.ok(r.cp !== null && r.key !== null && r.cp < r.key, "CP4, then the key");
   }
@@ -243,14 +286,26 @@ test("S4 file: spoke 4 of Dessert Town, the ruins look, no enemies, falls cost a
   assert.deepEqual(json.fog, hub.fog); assert.deepEqual(json.sky, hub.sky); assert.deepEqual(json.light, hub.light);
 });
 
-test("S4 path: the 12 map stations in order, lengths within 10 %, the turns, the heights (Y 12 -> 8 -> 12), total about 412 m", () => {
+// T139b: the courtyard's walk = its main line (the rail) + the way out to each seal (from the main line to the challenge's lip, then hop to hop
+// to the seal; one way): the map's 80 m of station 6 (the courtyard, its seals) are that walk now, its 30 m of station 7 the rail to the exit
+function detours() {
+  return ["pillars", "tilesC", "slab"].map((g) => {
+    const l = lipOf(g), list = hopsOf().map((q) => q[0]).filter((o) => o.group === g), pts = [{ x: l.x, z: l.z }, ...list.map((o) => (o.from ? o.from : o))];
+    let chainLen = 0; for (let k = 1; k < pts.length; k++) chainLen += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+    const q = closestOnRail(RAIL, l).point;
+    return { g, toLip: Math.hypot(q.x - l.x, q.z - l.z), chainLen };
+  });
+}
+test("S4 path: the 12 map stations in order, lengths within 10 % (T139b: the courtyard's walk with its detours), the turns, the heights (Y 12 -> 8 -> 12), total about 412 m", () => {
   const st = stations();
   assert.deepEqual(Object.keys(st).map(Number), MAP.map((_, i) => i + 1));
   let total = 0;
+  const det = detours(), extra = det.reduce((s2, d) => s2 + d.toLip + d.chainLen, 0);
+  console.log(`# S4 courtyard: main line ${(st[6].len + st[7].len).toFixed(1)} m, detours ${det.map((d) => `${d.g} ${d.toLip.toFixed(1)} + ${d.chainLen.toFixed(1)}`).join(", ")}`);
   MAP.forEach(([len, turn, rise], i) => {
-    const o = st[i + 1];
-    total += o.len;
-    assert.ok(Math.abs(o.len / len - 1) <= 0.1, `station ${i + 1}: ${o.len.toFixed(1)} m vs map ${len} m`);
+    const o = st[i + 1], walk = o.len + (i + 1 === 6 ? extra : 0);
+    total += walk;
+    assert.ok(Math.abs(walk / len - 1) <= 0.1, `station ${i + 1}: ${walk.toFixed(1)} m vs map ${len} m`);
     const dTurn = -(o.yaw1 - o.yaw0) / DEG;
     assert.ok(Math.abs(dTurn - turn) < 0.5, `station ${i + 1}: turn ${dTurn.toFixed(1)} vs map ${turn}`);
     assert.ok(Math.abs(o.y1 - o.y0 - rise) < 0.01, `station ${i + 1}: rise ${(o.y1 - o.y0).toFixed(2)} vs map ${rise}`);
@@ -273,9 +328,9 @@ test("S4 path: the 12 map stations in order, lengths within 10 %, the turns, the
   assert.ok(stage.pieces.some((p) => p.type === "ribbon" && p.choc), "the chocolate-bar bridge");
 });
 
-test("S4 path: S-bends on the runs of 20 m or more (stations 1, 2, 3, 6, 10)", () => {
+test("S4 path: S-bends on the runs of 20 m or more (stations 1, 2, 3, 10; T139b: the courtyard is an open square, its challenges lie on curves)", () => {
   const st = stations();
-  for (const n of [1, 2, 3, 6, 10]) {
+  for (const n of [1, 2, 3, 10]) {
     const o = st[n];
     let sway = 0;
     for (const out of o.out) {
@@ -304,13 +359,14 @@ test("S4 path: CP4 on the block bridge, the key 8 m before the end, the gate 3 m
   }
 });
 
-test("S4 camera: the rail follow camera keeps her near the middle of the view along the whole run, the 90 degree turn included (<= 30 degrees)", async () => {
+test("S4 camera: the rail follow camera keeps her near the middle of the view along the whole run outside the courtyard's zone, the 90 degree turn included (<= 30 degrees)", async () => {
   const { cameraTarget } = await import("../src/logic/rail.js");
   const cum = [0]; for (let i = 1; i < RAIL.length; i++) cum.push(cum[i - 1] + Math.hypot(RAIL[i][0] - RAIL[i - 1][0], RAIL[i][2] - RAIL[i - 1][2]));
   let worst = 0, at = 0;
   for (let d = 5; d < cum[cum.length - 1] - 5; d += 0.5) {
     let i = 1; while (i < RAIL.length - 1 && cum[i] < d) i++;
     const a = RAIL[i - 1], b = RAIL[i], f = (d - cum[i - 1]) / (cum[i] - cum[i - 1]), p = { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, z: a[2] + (b[2] - a[2]) * f };
+    if (cameraZoneAt(json.cameraZones, p)) continue; // (T139b: the courtyard's zone camera: tests/camera-zone.test.mjs)
     const t = cameraTarget(RAIL, p, cfg.camera), vx = t.lookAt.x - t.position.x, vz = t.lookAt.z - t.position.z, hx = p.x - t.position.x, hz = p.z - t.position.z;
     const ang = Math.abs(Math.atan2(vx * hz - vz * hx, vx * hx + vz * hz)) / DEG;
     if (ang > worst) { worst = ang; at = d; }
@@ -338,9 +394,11 @@ function walkKit(world) {
   const cen = (o, t) => (o.from ? platformAt(o, t) : { x: o.x, z: o.z });
   function run(A, B, t0, mode, jumpAt = 0.3) {
     world.update(t0, null);
-    const ca = cen(A, t0), cb = cen(B, t0);
+    let ca = cen(A, t0), cb = cen(B, t0);
     let dx = cb.x - ca.x, dz = cb.z - ca.z; const L = Math.hypot(dx, dz); dx /= L; dz /= L;
     let edge = 0; while (inside(A, ca.x + dx * (edge + 0.02), ca.z + dz * (edge + 0.02), t0) && edge < 20) edge += 0.02;
+    const stepUp = B.type === "disc" && inside(A, cb.x, cb.z, t0); // (T139b: a step up onto a piece standing on this one: from 1.4 m out from its edge, jumping 0.5 m sooner: its side stops her)
+    if (stepUp) { ca = { x: cb.x - dx * (B.r + 1.4), z: cb.z - dz * (B.r + 1.4) }; edge = 1.4; jumpAt += 0.5; }
     const s0 = Math.max(0, edge - 0.5);
     const pos = { x: ca.x + dx * s0, y: topOf(A, t0) + 0.001, z: ca.z + dz * s0 };
     const ctrl = createController(cfg), low = Math.min(topOf(A, t0), topOf(B, t0)) - 2.5;
@@ -349,7 +407,7 @@ function walkKit(world) {
       world.update(t, pos);
       const gr = world.groundedAt(pos);
       let jp = false;
-      if (mode === "jump" && !jumped && gr) { const c = cen(A, t); if ((pos.x - c.x) * dx + (pos.z - c.z) * dz >= edge - jumpAt) { jp = true; jumped = true; } }
+      if (mode === "jump" && !jumped && gr) { const c = stepUp ? ca : cen(A, t); if ((pos.x - c.x) * dx + (pos.z - c.z) * dz >= edge - jumpAt) { jp = true; jumped = true; } }
       const out = step(ctrl, { moveX: dx, moveY: dz, jumpPressed: jp, jumpHeld: true, sprint: mode === "sprint" }, 1 / 60, gr);
       world.move(pos, out.vx, out.vy, out.vz, 1 / 60);
       t += 1 / 60;
@@ -428,18 +486,45 @@ test("S4 crumble option: S1's soggy raft keeps SOGGY exactly; `crumble` uses CRU
 });
 
 // ---- the seals and the arch gate in the world ----
-test("S4 seals: 3 plinths, each behind its own challenge (pillar hops, crumble tiles, the moving slab); the doors block the steps' top until all 3 are lit", () => {
-  const plinths = stage.pieces.filter((p) => Number.isInteger(p.seal)).sort((a, b) => a.seal - b.seal);
-  const before = plinths.map((p) => { const H = hopsOf(); return H[p.hop - 1][0]; });
-  assert.deepEqual(before.map((o) => o.ruin || o.look), ["pillar", "graham", "biscuitSlab"], "three different challenges");
-  for (const p of plinths) {
-    assert.ok(p.tight && p.r >= 2, "a wide plinth (its whole top is the seal)"); assert.ok(groundAt(p.x, p.z) < p.y + p.h / 2 - 2.5, "over a crumb pit");
-    // its top level with the floor that goes on, which starts at its far edge: she walks off it (no hop down a walk / sprint could cross)
-    const nx = nearestEnd(p, 0, true), c = Math.cos(nx.yaw), sn = Math.sin(nx.yaw), dx = p.x - nx.x, dz = p.z - nx.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
-    const gap = Math.hypot(Math.max(0, Math.abs(lx) - nx.w / 2), Math.max(0, Math.abs(lz) - nx.d / 2)) - p.r; // (exact: the disc to the box)
-    assert.ok(p.walkOff && Math.abs(nx.y + 0.5 - (p.y + p.h / 2)) < 1e-6 && gap < 0.01 && gap > -0.08, `seal ${p.seal}: she walks off onto the floor (${gap.toFixed(3)} m)`);
-  }
+// exact clearances (the hop harness samples big boxes coarsely): a point to an obox / disc, a piece to a piece (its outline every 0.2 m)
+const ptGap = (o, x, z) => { if (o.type === "disc") return Math.max(0, Math.hypot(x - o.x, z - o.z) - o.r); const c = Math.cos(o.yaw || 0), sn = Math.sin(o.yaw || 0), dx = x - o.x, dz = z - o.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.hypot(Math.max(0, Math.abs(lx) - o.w / 2), Math.max(0, Math.abs(lz) - o.d / 2)); };
+const fineOutline = (o) => { if (o.type === "disc") return Array.from({ length: 96 }, (_, k) => [o.x + Math.sin((k / 96) * 2 * Math.PI) * o.r, o.z + Math.cos((k / 96) * 2 * Math.PI) * o.r]); const c = Math.cos(o.yaw || 0), sn = Math.sin(o.yaw || 0), out = []; for (const [w, d, ax] of [[o.w, o.d, 0], [o.d, o.w, 1]]) for (let k = 0; k <= Math.ceil(w / 0.2); k++) for (const sg of [-1, 1]) { const a = -w / 2 + (w * k) / Math.ceil(w / 0.2), b = (sg * d) / 2, lx = ax ? b : a, lz = ax ? a : b; out.push([o.x + lx * c + lz * sn, o.z - lx * sn + lz * c]); } return out; };
+const clearance = (a, b) => Math.min(...fineOutline(a).map(([x, z]) => ptGap(b, x, z)), ...fineOutline(b).map(([x, z]) => ptGap(a, x, z)));
+test("S4 seals (T139b): 3 medallions off the main line in three parts of the courtyard, each behind its own challenge (pillar hops, crumble tiles, the moving slab + the raised terrace); walking the main line lights none; the doors block until all 3 are lit", () => {
+  const meds = stage.pieces.filter((p) => Number.isInteger(p.seal)).sort((a, b) => a.seal - b.seal);
+  assert.deepEqual(meds.map((p) => p.seal), [0, 1, 2]);
   assert.deepEqual(sealDefs(stage.pieces).map((d) => d.i), [0, 1, 2]);
+  const H = hopsOf().map((l) => l[0]), kinds = [];
+  for (const m of meds) {
+    const rim = stage.pieces.find((p) => p.sealBase === m.seal), group = H.filter((o) => o.group === rim.group);
+    kinds.push(group.slice(0, -1).map((o) => o.ruin || o.look).join("+"));
+    assert.ok(rim.deadEnd && rim.tight && rim.r >= 1.8 && Math.hypot(rim.x - m.x, rim.z - m.z) < 1e-6, `seal ${m.seal}: a wide rim round its medallion (the end of its challenge)`);
+    const medTop = m.y + m.h / 2, rimTop = rim.y + rim.h / 2;
+    assert.ok(medTop - rimTop > 0.08 && medTop - rimTop <= 0.15, `seal ${m.seal}: the medallion stands a step over the rim (walked up)`);
+    // off the main line: far from the rail, and no floor or other surface near its rim but its own challenge (it cannot be reached another way)
+    const q = closestOnRail(RAIL, m).point;
+    assert.ok(Math.hypot(q.x - m.x, q.z - m.z) > 9, `seal ${m.seal} is ${Math.hypot(q.x - m.x, q.z - m.z).toFixed(1)} m off the main line`);
+    for (const p of stage.pieces.filter((o) => (o.courtFloor || o.ruin === "terrace" || o.ruin === "pillar") && o.group !== rim.group)) {
+      assert.ok(clearance(rim, p) > 3.0, `seal ${m.seal}: ${p.ruin || "the floor"} is only ${clearance(rim, p).toFixed(2)} m from its rim`);
+    }
+  }
+  assert.deepEqual(kinds, ["pillar+pillar+pillar", "graham+graham+graham", "biscuitSlab+terrace"], "three different challenges");
+  const ter = stage.pieces.find((p) => p.ruin === "terrace");
+  for (const p of stage.pieces.filter((o) => o.courtFloor)) assert.ok(clearance(ter, p) > 3.0, `the terrace stands ${clearance(ter, p).toFixed(2)} m clear of the floor (only the slab reaches it)`);
+  // the three parts: left side, right side, the back terrace (courtyard frame)
+  const L = (o) => { const dx = o.x - R.court.frame.ox, dz = o.z - R.court.frame.oz, f = R.court.frame.yaw; return { u: dx * Math.sin(f) + dz * Math.cos(f), v: -dx * Math.cos(f) + dz * Math.sin(f) }; };
+  const [s0, s1, s2] = meds.map(L);
+  assert.ok(s0.v > 8 && s1.v < -8 && s2.u > R.court.L * 0.8 && s2.v > 8, "left side, right side, the back terrace");
+  // a walk straight along the main line from the bottom of the steps to the exit lights nothing
+  { const world = createWorld({ player: P, pieces: stage.pieces, movers: [] }), seals = createSeals(sealDefs(stage.pieces)), ctrl = createController(cfg);
+    const cum = [0]; for (let i = 1; i < RAIL.length; i++) cum.push(cum[i - 1] + Math.hypot(RAIL[i][0] - RAIL[i - 1][0], RAIL[i][2] - RAIL[i - 1][2]));
+    const ex = R.court.exit, E = { x: R.court.frame.ox + ex.u * Math.sin(R.court.frame.yaw) - ex.v * Math.cos(R.court.frame.yaw), z: R.court.frame.oz + ex.u * Math.cos(R.court.frame.yaw) + ex.v * Math.sin(R.court.frame.yaw) };
+    const d0 = dOf({ x: R.court.frame.ox, y: 8, z: R.court.frame.oz }) + 0.5, d1 = dOf({ ...E, y: 8 }) - 0.5, at = (d) => { let i = 1; while (i < RAIL.length - 1 && cum[i] < d) i++; const a = RAIL[i - 1], b = RAIL[i], f = (d - cum[i - 1]) / (cum[i] - cum[i - 1]); return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f }; };
+    const pos = { ...at(d0), y: 8.001 }; let lit = 0, t = 0;
+    while (dOf(pos) < d1 && t < 60) { const a = at(dOf(pos) + 1.2); let dx = a.x - pos.x, dz = a.z - pos.z; const l = Math.hypot(dx, dz) || 1; const out = step(ctrl, { moveX: dx / l, moveY: dz / l, jumpPressed: false, jumpHeld: false, sprint: false }, 1 / 60, world.groundedAt(pos)); world.move(pos, out.vx, out.vy, out.vz, 1 / 60); lit += stepSeals(seals, pos, world.groundedAt(pos), 1 / 60).filter((e) => e.type === "lit").length; t += 1 / 60; }
+    assert.ok(dOf(pos) >= d1 && Math.abs(pos.y - 8) < 0.01, "she walked the main line across the courtyard floor");
+    assert.equal(lit, 0, "and lit no seal");
+  }
   // the closed doors: from the top step she cannot reach the turn; with the gate open she walks through
   const doors = stage.movers.filter((m) => m.gate).map((m) => ({ ...m }));
   const landing = stage.pieces.find((p) => p.gateLanding), g = R.gate;
@@ -452,16 +537,37 @@ test("S4 seals: 3 plinths, each behind its own challenge (pillar hops, crumble t
   };
   assert.ok(walk(0) < -0.3, `the closed gate stops her (${walk(0).toFixed(2)} m past it)`);
   assert.ok(walk(1) > 2, "the open gate lets her through");
-  // the gate's opening is narrower than the courtyard: the piers close the sides (no way round the doors)
   const piers = stage.pieces.filter((p) => p.gatePier);
   assert.equal(piers.length, 2);
   for (const p of piers) assert.ok(p.y + p.h / 2 > g.y + 2.5, "the piers are taller than any jump");
   const s = createSeals(sealDefs(stage.pieces)); assert.equal(gateOpenK(s), 0, "a fresh load: the gate shut");
-  void SEALS;
+  // a lit medallion sinks SEALS.sink m and she stands on it there (the collision follows the drawing)
+  s.list[1].lit = true;
+  const lw = createWorld({ player: P, pieces: sealWorldPieces(stage.pieces, s), movers: [] }), m1 = meds[1];
+  assert.ok(Math.abs(lw.groundHeight(m1.x, m1.z, m1.y + 2) - (m1.y + m1.h / 2 - SEALS.sink)) < 1e-9, "the lit medallion's face is lower");
+  assert.ok(Math.abs(lw.groundHeight(meds[0].x, meds[0].z, meds[0].y + 2) - (meds[0].y + meds[0].h / 2)) < 1e-9, "the dark one is not");
+});
+
+test("S4 gate ring (T139b): 3 small seal medallions in a round plaque over the arch, on its courtyard side, above the doors; one lights per lit seal", async () => {
+  const { sealRingSpots, SEAL_GEO } = await import("../src/world/dessert/sealGeo.js");
+  const g = R.gate, spots = sealRingSpots(g), fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
+  assert.equal(spots.length, 3);
+  for (const sp of spots) {
+    assert.ok((sp.x - g.x) * fx + (sp.z - g.z) * fz < -g.pier * 0.45, "on the courtyard side of the arch");
+    assert.ok(sp.y - SEAL_GEO.rMed * SEAL_GEO.ring.scale > g.y + g.h + 0.6, "above the doors and the arch's springing");
+    assert.ok(Math.abs((sp.x - g.x) * fz - (sp.z - g.z) * fx) < g.open, "over the opening");
+  }
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), hz = readFileSync(new URL("../src/actors/hazards.js", import.meta.url), "utf8");
+  assert.ok(/createSealGlow\(scene, sd, \{ ring: data\.ruins && data\.ruins\.gate \? sealRingSpots\(data\.ruins\.gate\) : null \}\)/.test(main), "main.js builds the ring with the seals");
+  assert.ok(/const n = state \? litCount\(state\) : 0;\s*ring\.forEach\(\(r, k\) => \{ const on = k < n;/.test(hz), "segment k lights when k + 1 seals are lit (any order)");
 });
 
 test("S4 fall floors: the crumbs (stage.groundAt) lie >= 2.5 m under every surface she stands on over a pit, -Infinity elsewhere", () => {
-  assert.equal(R.floors.length, 6, "beat A, the courtyard's three pits, the collapse ravine and under the chocolate bridge");
+  assert.deepEqual(R.floors.map((f) => f.kind).sort(), ["courtP1", "courtP2", "courtP3a", "courtP3b", "pitA", "pitC", "pitD"], "beat A, the courtyard's pits (the terrace's moat is two), the collapse ravine and under the chocolate bridge");
+  for (const p of R.court.pits) for (const [fu, fv] of [[0.02, 0.02], [0.98, 0.98], [0.02, 0.98], [0.98, 0.02], [0.5, 0.5]]) { // every corner of a courtyard pit has its crumbs
+    const u = p.rect[0] + (p.rect[1] - p.rect[0]) * fu, v = p.rect[2] + (p.rect[3] - p.rect[2]) * fv, f = R.court.frame, x = f.ox + u * Math.sin(f.yaw) - v * Math.cos(f.yaw), z = f.oz + u * Math.cos(f.yaw) + v * Math.sin(f.yaw);
+    assert.ok(Math.abs(groundAt(x, z) - p.crumbs) < 1e-9, `${p.kind} (${u.toFixed(1)}, ${v.toFixed(1)}): the crumbs`);
+  }
   for (const f of R.floors) { const p = f.pts[Math.floor(f.pts.length / 2)]; assert.ok(Math.abs(groundAt(p[0], p[1]) - f.y) < 1e-9, `${f.kind}: its crumbs`); }
   assert.equal(groundAt(stage.spawn.x, stage.spawn.z), -Infinity, "nothing under the start");
   const world = createWorld({ player: P, pieces: stage.pieces, movers: [] });
@@ -469,6 +575,7 @@ test("S4 fall floors: the crumbs (stage.groundAt) lie >= 2.5 m under every surfa
     const pts = [];
     if (p.type === "ribbon") { const g = createRibbon(p); for (let s = 0.2; s <= g.length - 0.2; s += 0.5) { const q = ribbonPointAt(g, s); for (const l of [-1, 0, 1]) pts.push([q.x - q.tz * l * (g.hw - 0.3), q.z + q.tx * l * (g.hw - 0.3), q.y]); } }
     else if (p.type === "disc" && !p.wall) for (let k = 0; k < 8; k++) pts.push([p.x + Math.sin(k) * p.r * 0.8, p.z + Math.cos(k) * p.r * 0.8, p.y + p.h / 2]);
+    else if (p.courtFloor || p.ruin === "terrace") { const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); for (const [a, b] of [[0.48, 0.48], [-0.48, 0.48], [0.48, -0.48], [-0.48, -0.48], [0, 0]]) pts.push([p.x + a * p.w * c + b * p.d * sn, p.z - a * p.w * sn + b * p.d * c, p.y + p.h / 2]); } // (T139b: the paving and the terrace by the pits)
     for (const [x, z, y] of pts) {
       const f = groundAt(x, z); if (f === -Infinity) continue;
       const g = world.groundHeight(x, z, y + 0.1);
@@ -480,18 +587,27 @@ test("S4 fall floors: the crumbs (stage.groundAt) lie >= 2.5 m under every surfa
 
 // ---- the sign posts (T137e pattern) ----
 import { parseScript, parseCast } from "../src/logic/story.js";
-test("S4 signs: a dessert sign 2.5-10 m (along the path) before each of the 8 challenges, on ground, beside the path, off the drops and the checkpoint; solid", () => {
+test("S4 signs: a dessert sign 2.5-10 m (along the path) before each of the 8 challenges (T139b: in the courtyard 2.5-8 m from it, on its floor), on ground, beside the path, off the drops and the checkpoint; solid", () => {
   const want = ["s4-tiles", "s4-pinwheel", "s4-seals", "s4-pillars", "s4-crumble", "s4-slab", "s4-gate", "s4-collapse"];
   assert.deepEqual(json.signs.map((s) => s.id), want);
   assert.equal(new Set(json.signs.map((s) => s.script)).size, want.length, "one script each");
   const world = createWorld({ player: P, pieces: stage.pieces, movers: [] });
   for (const sg of json.signs) {
-    const before = dOf({ ...sg.at, y: sg.y }) - dOf(sg);
-    assert.ok(before >= 2.5 && before <= 10, `${sg.id} is ${before.toFixed(1)} m before ${sg.challenge}`);
     const g = world.groundHeight(sg.x, sg.z, sg.y + 1);
     assert.ok(Math.abs(g - sg.y) < 0.05, `${sg.id} stands on solid ground (${g} vs ${sg.y})`);
-    const q = closestOnRail(RAIL, sg), off = Math.hypot(q.point.x - sg.x, q.point.z - sg.z);
-    assert.ok(off >= 0.9 && off <= 3.2, `${sg.id} is ${off.toFixed(2)} m off the centre line`);
+    if (sg.court) { // T139b: the courtyard's signs stand on its floor beside the way to their challenge (the seals are off the main line)
+      const d = Math.hypot(sg.x - sg.at.x, sg.z - sg.at.z);
+      assert.ok(d >= 2.5 && d <= 8, `${sg.id} is ${d.toFixed(1)} m from ${sg.challenge}`);
+      assert.ok(Math.abs(sg.y - R.court.floorY) < 1e-9 && cameraZoneAt(json.cameraZones, sg), `${sg.id}: on the courtyard floor`);
+      for (const p of [...stage.pieces, ...stage.movers].filter((o) => o.group && o.beat === "B")) assert.ok(Math.hypot((p.from || p).x - sg.x, (p.from || p).z - sg.z) > (p.r || Math.max(p.w, p.d) / 2) + 1.2, `${sg.id}: off its challenge`);
+      for (const l of R.court.lips) assert.ok(ptGap({ type: "obox", ...l }, sg.x, sg.z) > 0.9, `${sg.id}: off a lip (the jump line)`);
+      const yaw = sg.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw); void fx; void fz;
+    } else {
+      const before = dOf({ ...sg.at, y: sg.y }) - dOf(sg);
+      assert.ok(before >= 2.5 && before <= 10, `${sg.id} is ${before.toFixed(1)} m before ${sg.challenge}`);
+      const q = closestOnRail(RAIL, sg), off = Math.hypot(q.point.x - sg.x, q.point.z - sg.z);
+      assert.ok(off >= 0.9 && off <= 3.2, `${sg.id} is ${off.toFixed(2)} m off the centre line`);
+    }
     for (const gm of json.gems) assert.ok(Math.hypot(gm.x - sg.x, gm.z - sg.z) >= 1.5, `${sg.id} not on a drop`);
     for (const c of stage.checkpoints) assert.ok(Math.hypot(c.x - sg.x, c.z - sg.z) >= 2, `${sg.id} not on the checkpoint`);
     for (const m of stage.movers.filter((q2) => isRide(q2))) for (let t = 0; t < m.period; t += 0.25) { const p = platformAt(m, t); assert.ok(Math.hypot(p.x - sg.x, p.z - sg.z) > Math.max(m.w, m.d) / 2 + 0.5 || Math.abs(p.y - sg.y) > 2.5, `${sg.id} clear of a ride`); }
@@ -525,12 +641,14 @@ test("S4 signs: every script exists with 1-2 narrator lines under 140 characters
 import { ruinsPlan, buildRuinsCell, RU, SEAL, plainAt, pinwheelGeo } from "../src/world/dessert/ruins.js";
 import { PALETTE_HEX, newGeo } from "../src/world/dessert/kit.js";
 import { crumbImage, CRUMB } from "../src/world/dessert/crumbTex.js";
+import { biscuitImage, BISCUIT } from "../src/world/dessert/biscuitTex.js";
+import { sealMedallionGeo } from "../src/world/dessert/sealGeo.js";
 import { loadMikoyEnv } from "./babylon-node.mjs";
 import { ribbonElevation, ribbonLocal, ribbonEdgeOpen } from "../src/world/ribbon.js";
 const plan = ruinsPlan({ ...stage, key: json.key, ruins: json.ruins });
 const cells = new Map([...plan.cells.keys()].map((k) => [k, buildRuinsCell(plan, k)]));
-const GEOS = (c) => [c.opaque, c.glaze, c.recv, c.sugar, c.glow];
-const itemGeos = (it) => { const gs = [0, 1, 2, 3, 4].map((i) => newGeo({}, { uv: i === 1 })); it.build(...gs); return gs; };
+const GEOS = (c) => [c.opaque, c.glaze, c.recv, c.sugar, c.glow, c.biscuit];
+const itemGeos = (it) => { const gs = [0, 1, 2, 3, 4, 5].map((i) => newGeo({}, { uv: i === 1 || i === 5 })); it.build(...gs); return gs; }; // (T139b: [5] = the biscuit geo)
 const trisOf = (g) => { const out = []; for (let t = 0; t < g.indices.length; t += 3) out.push([0, 1, 2].map((e) => [g.positions[g.indices[t + e] * 3], g.positions[g.indices[t + e] * 3 + 1], g.positions[g.indices[t + e] * 3 + 2]])); return out; };
 
 test("S4 look: every cell within budget (<= 15,000 tris), the worst build window <= 45,000 tris and <= 32 meshes, no NaN", () => {
@@ -562,26 +680,30 @@ test("S4 look: palette colours only (+ the seal purples; the sugar mesh may be g
   const allowed = new Set([...Object.values(PALETTE_HEX).map((h) => h.toLowerCase()), ...Object.values(SEAL).map((c) => "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join(""))]);
   const hexOf = (g, v) => "#" + [0, 1, 2].map((c) => Math.round(g.colors[v * 4 + c] * 255).toString(16).padStart(2, "0")).join("");
   const seen = new Set();
-  for (const c of cells.values()) for (const g of [c.opaque, c.glaze, c.recv, c.glow]) for (let v = 0; v < g.positions.length / 3; v++) {
+  for (const c of cells.values()) for (const g of [c.opaque, c.glaze, c.recv, c.glow, c.biscuit]) for (let v = 0; v < g.positions.length / 3; v++) {
     const h = hexOf(g, v); if (!allowed.has(h)) assert.fail(`colour ${h} is not in the biome palette`); seen.add(h);
   }
   for (const c of cells.values()) for (let v = 0; v < c.sugar.positions.length / 3; v++) seen.add(hexOf(c.sugar, v));
   for (const n of ["graham", "grahamD", "pepR", "pepW"]) assert.ok(seen.has(PALETTE_HEX[n].toLowerCase()), `row 5 colour ${n} is used`);
   const kinds = new Set(plan.items.map((it) => it.kind));
-  for (const k of ["body", "endwall", "deck", "pier", "crumbs", "lumps", "pitwall", "courtwall", "step", "arch", "column", "plinth", "post", "choc", "spinnerPost", "bits", "startArch", "colonnade", "pedestal", "tower", "chip", "pinwheelStick", "ruinArch", "mound"]) assert.ok(kinds.has(k), `has ${k}`);
-  assert.equal(plan.spinners.length, 4, "4 turning pinwheels (3 by the collapse run, 1 on the pinwheel post)");
+  for (const k of ["body", "endwall", "deck", "pier", "crumbs", "lumps", "pitwall", "courtwall", "step", "arch", "column", "plinth", "post", "choc", "spinnerPost", "bits", "startArch", "colonnade", "pedestal", "tower", "chip", "pinwheelStick", "ruinArch", "mound", "floor", "pitedge", "terrace", "courtcol"]) assert.ok(kinds.has(k), `has ${k}`);
+  assert.equal(plan.spinners.length, 6, "6 turning pinwheels (3 by the collapse run, 1 on the pinwheel post, 2 on the courtyard's broken columns)");
 });
 
-test("S4 look: every walkable beat top (columns, pillars, plinths, steps, the chocolate bar) is drawn at its collision top in a receiving mesh; nothing plain over it; floor bits only in the receiving mesh", () => {
+const inPolyW = (P, x, z) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins; };
+test("S4 look: every walkable beat top (columns, pillars, seal rims and knobs, steps, the terrace, the courtyard's paving, the chocolate bar) is drawn at its collision top in a receiving mesh; nothing plain over it; floor bits only in the sugar mesh", () => {
   const recvTris = [], plainTris = [];
-  for (const c of cells.values()) { recvTris.push(...trisOf(c.sugar), ...trisOf(c.recv)); plainTris.push(...trisOf(c.opaque)); }
+  for (const c of cells.values()) { recvTris.push(...trisOf(c.sugar), ...trisOf(c.recv), ...trisOf(c.biscuit)); plainTris.push(...trisOf(c.opaque)); }
   const inTri = (Pq, x, z) => { const s = (a, b) => (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]); const d1 = s(Pq[0], Pq[1]), d2 = s(Pq[1], Pq[2]), d3 = s(Pq[2], Pq[0]); return (d1 >= -1e-9 && d2 >= -1e-9 && d3 >= -1e-9) || (d1 <= 1e-9 && d2 <= 1e-9 && d3 <= 1e-9); };
-  const walk = stage.pieces.filter((p) => p.ruin);
+  const walk = stage.pieces.filter((p) => p.ruin && p.ruin !== "medallion").concat(stage.pieces.filter((p) => p.courtFloor)); // (T139b: + the paving; the medallions are actors: their own test)
   assert.ok(walk.length >= 20, `${walk.length} walkable beat surfaces`);
-  const probesOf = (p) => { const out = []; if (p.type === "disc") { for (let i = 0; i < 6; i++) out.push([p.x + Math.sin(i + 0.3) * p.r * 0.7, p.z + Math.cos(i + 0.3) * p.r * 0.7]); out.push([p.x, p.z]); } else { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const [lx, lz] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3], [0.05, 0.1]]) out.push([p.x + lx * p.w * c + lz * p.d * s, p.z - lx * p.w * s + lz * p.d * c]); } return out; };
+  // (a seal's rim: its medallion covers the middle, so only the ring is probed)
+  const probesOf = (p) => { const out = []; if (p.type === "disc") { for (let i = 0; i < 6; i++) out.push([p.x + Math.sin(i + 0.3) * p.r * (p.ruin === "plinth" ? 0.85 : 0.7), p.z + Math.cos(i + 0.3) * p.r * (p.ruin === "plinth" ? 0.85 : 0.7)]); if (p.ruin !== "plinth") out.push([p.x, p.z]); } else { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const [lx, lz] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3], [0.05, 0.1]]) out.push([p.x + lx * p.w * c + lz * p.d * s, p.z - lx * p.w * s + lz * p.d * c]); } return out; };
   for (const p of walk) {
     const top = p.y + p.h / 2;
     for (const [x, z] of probesOf(p)) {
+      if (p.ruin === "plinth" && stage.pieces.some((k) => k.ruin === "knob" && Math.hypot(k.x - x, k.z - z) < k.r + 0.02)) continue; // (under a knob: the knob's top)
+      if (p.courtFloor && !inPolyW(R.court.polyW, x, z)) continue; // (a band's corner past the cut wall: inside the wall's collider)
       assert.ok(recvTris.some((Pq) => Pq.every((v) => Math.abs(v[1] - top) < 0.02) && inTri(Pq, x, z)), `${p.ruin}: its top at ${top.toFixed(2)} is drawn in a receiving mesh at (${x.toFixed(1)}, ${z.toFixed(1)})`);
       assert.ok(!plainTris.some((Pq) => Pq.every((v) => v[1] > top + 0.01 && v[1] < top + 1.2) && inTri(Pq, x, z)), `${p.ruin}: no plain decor lies over its top`);
     }
@@ -591,15 +713,15 @@ test("S4 look: every walkable beat top (columns, pillars, plinths, steps, the ch
   let bits = 0;
   for (const it of plan.items.filter((q) => q.kind === "bits" || q.kind === "pedestal")) {
     const gs = itemGeos(it);
-    assert.equal(gs[0].indices.length + gs[1].indices.length + gs[3].indices.length + gs[4].indices.length, 0, `${it.kind}: only in the receiving mesh`);
-    bits += gs[2].indices.length / 3;
+    assert.equal(gs[0].indices.length + gs[1].indices.length + gs[2].indices.length + gs[4].indices.length + gs[5].indices.length, 0, `${it.kind}: only in the sugar mesh (receiving)`);
+    bits += gs[3].indices.length / 3;
   }
-  assert.ok(bits > 1000, `floor bits on the paths (${bits} tris, receiving)`);
+  assert.ok(bits > 700, `floor bits on the paths (${bits} tris, receiving; T139b: the courtyard is paving now, no path ribbon)`);
 });
 
 test("S4 look: spokeDecor registers the ruins look (crumb texture, dull, track, spinners) and passes its fall floor on, no clone; the crumb texture is seamless", () => {
   const src = readFileSync(new URL("../src/world/dessert/spokeDecor.js", import.meta.url), "utf8");
-  assert.ok(/ruins: \{ plan: ruinsPlan, cell: buildRuinsCell, size: RU\.cell, flow: crumbImage, rate: RU\.flow\.rate, track: true, dull: true, spinners: true \}/.test(src), "the ruins look is registered");
+  assert.ok(/ruins: \{ plan: ruinsPlan, cell: buildRuinsCell, size: RU\.cell, flow: crumbImage, rate: RU\.flow\.rate, track: true, dull: true, spinners: true, biscuit: biscuitImage \}/.test(src), "the ruins look is registered (T139b: with the biscuit texture)");
   assert.ok(/groundAt: typeof plan\.groundAt === "function" \? plan\.groundAt : null/.test(src), "the plan's fall floor is passed on");
   assert.ok(/riverbank: \{ plan: riverbankPlan, cell: buildRiverbankCell, size: RB\.cell, flow: flowImage/.test(src) && /cliffs: \{ plan: cliffsPlan, cell: buildCliffsCell, size: CB\.cell, flow: creamImage/.test(src), "S1-S3 keep their textures");
   for (const f of ["../src/world/dessert/spokeDecor.js", "../src/world/dessert/ruins.js", "../src/world/dessert/crumbTex.js", "../src/actors/hazards.js", "../src/logic/seals.js"]) assert.ok(!/\.clone\(/.test(readFileSync(new URL(f, import.meta.url), "utf8")), `${f}: no clone`);
@@ -613,6 +735,41 @@ test("S4 look: spokeDecor registers the ruins look (crumb texture, dull, track, 
   assert.equal(CRUMB.px, S);
   assert.ok(img.mean[0] > img.mean[1] && img.mean[1] > img.mean[2] && img.mean[0] > 0.6, "golden crumbs");
   for (const it of plan.items.filter((q) => q.kind === "crumbs")) { const g = itemGeos(it)[1]; for (let v = 0; v < g.positions.length / 3; v++) assert.ok(Math.abs(g.uvs[v * 2] - g.positions[v * 3] * RU.flow.k) < 1e-9 && Math.abs(g.uvs[v * 2 + 1] - g.positions[v * 3 + 2] * RU.flow.k) < 1e-9, "planar world uvs (no seam along a bend)"); }
+});
+
+test("S4 look (T139b): the baked biscuit texture is seamless with docker holes in neat rows; one shared biscuit material (never cloned, the light plugin at creation, warmed, receiving) that the crumble tiles, spans and the slab share; every biscuit face keeps its holes square (uvs not stretched)", () => {
+  const img = biscuitImage(), S = img.w, at = (im, x, y, c) => im.data[(((y + S) % S) * S + ((x + S) % S)) * 4 + c];
+  const sh = biscuitImage(S, { shift: [29, 71] });
+  let diff = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 3; c++) diff = Math.max(diff, Math.abs(at(sh, x, y, c) - at(img, x + 29, y + 71, c)));
+  assert.ok(diff <= 1, `the tile wraps (max difference ${diff})`);
+  assert.equal(img.w, BISCUIT.px);
+  assert.ok(img.mean.every((m) => m > 0.8 && m <= 1) && img.mean[0] >= img.mean[1] && img.mean[1] >= img.mean[2], "a warm light multiplier (the palette colours carry the golden-brown)");
+  assert.equal(img.holes.length, BISCUIT.grid * BISCUIT.grid);
+  const rows = new Set(img.holes.map((h) => h[1])), cols = new Set(img.holes.map((h) => h[0]));
+  assert.ok(rows.size === BISCUIT.grid && cols.size === BISCUIT.grid, "the holes in neat rows and columns");
+  for (const [x, y] of img.holes) { const lum = (xx, yy) => at(img, xx, yy, 0) + at(img, xx, yy, 1) + at(img, xx, yy, 2); assert.ok(lum(Math.floor(x), Math.floor(y)) < lum(Math.floor(x + S / BISCUIT.grid / 2), Math.floor(y + S / BISCUIT.grid / 2)) - 60, "a docker hole is a dark dent"); }
+  const src = readFileSync(new URL("../src/world/dessert/spokeDecor.js", import.meta.url), "utf8");
+  assert.ok(/biscuitMat = new StandardMaterial\("matSpokeBiscuit", scene\)/.test(src) && /if \(L\.biscuit\) \{/.test(src) && /biscuitMat\.specularPower = 8;\s*seeThrough\(biscuitMat\);/.test(src), "one material, only for a look with a biscuit texture, the light plugin at creation");
+  assert.ok(/meshOf\(scene, "spoke-warm-biscuit", tinyBuf\(true\), biscuitMat, \{ uvs: true, frozen: false \}\); shadowReceiver\(m\); warm\.push\(m\);/.test(src), "warmed (the receiving variant)");
+  assert.ok(/meshOf\(scene, `spoke-decor-\$\{key\}-biscuit`, g\.biscuit, biscuitMat, \{ uvs: true \}\);\s*shadowReceiver\(m\);/.test(src), "the cells' biscuit meshes receive her shadow");
+  assert.ok(!/\.clone\(/.test(src) && !/\.clone\(/.test(readFileSync(new URL("../src/world/dessert/biscuitTex.js", import.meta.url), "utf8")) && !/\.clone\(/.test(readFileSync(new URL("../src/world/dessert/sealGeo.js", import.meta.url), "utf8")), "never cloned");
+  for (const look of ["riverbank", "meadow", "cliffs"]) assert.ok(new RegExp(`${look}: \\{[^\\n]*\\}`).exec(src)[0].indexOf("biscuit") < 0, `${look}: unchanged (no biscuit)`);
+  const hz = readFileSync(new URL("../src/actors/hazards.js", import.meta.url), "utf8");
+  assert.ok(/const biscuitMat = BISCUIT_PADS\[def\.look\] \? scene\.getMaterialByName\("matSpokeBiscuit"\) : null;/.test(hz) && !/biscuitMat\.dispose/.test(hz), "the pads share the look's material (never made or disposed there)");
+  // every biscuit triangle in the cells: its uvs are the face turned flat at 1 / BISCUIT.tile (holes square; a column's arc: within 3 %)
+  let n = 0, worst = 0;
+  for (const c of cells.values()) {
+    const g = c.biscuit;
+    for (let t = 0; t < g.indices.length; t += 3) {
+      const I = [0, 1, 2].map((e) => g.indices[t + e]), P = I.map((i) => [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]]), U = I.map((i) => [g.uvs[i * 2], g.uvs[i * 2 + 1]]);
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const L3 = Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1], P[b][2] - P[a][2]), L2 = Math.hypot(U[b][0] - U[a][0], U[b][1] - U[a][1]) * BISCUIT.tile;
+        if (L3 < 0.05) continue;
+        worst = Math.max(worst, Math.abs(L2 / L3 - 1)); n++;
+      }
+    }
+  }
+  assert.ok(n > 10000 && worst < 0.03, `${n} biscuit edges: their uv length matches the world within ${(worst * 100).toFixed(2)} %`);
 });
 
 // a closed solid drawn from outside: every edge used once each way, (b - a) x (c - a) into the solid (kit.js faces: Babylon draws them from outside)
@@ -629,7 +786,7 @@ function closedFromOutside(g, label) {
   assert.ok(vol < -1e-4, `${label}: drawn from outside (signed volume ${vol.toFixed(4)})`);
 }
 
-test("T139 actors: crumble tiles, spans, pinwheel pads, the biscuit slab, the gate doors, the seal glow and the pinwheels are closed solids drawn from outside, inside their footprints, tops flat at the walking height", async () => {
+test("T139 actors: crumble tiles, spans, pinwheel pads, the biscuit slab, the gate doors and the pinwheels are closed solids drawn from outside, inside their footprints, tops flat at the walking height (T139b: the biscuit pads with uvs)", async () => {
   await loadMikoyEnv();
   const H = await import("../src/actors/hazards.js");
   const fns = { graham: (m) => H.grahamTileData(m.w, m.d, m.h), span: (m) => H.spanData(m.w, m.d, m.h), pinwheel: (m) => H.pinwheelPadData(m.w, m.d), biscuitSlab: (m) => H.biscuitSlabData(m.w, m.d), archDoor: (m) => H.archDoorData(m.w, m.h, m.d, -m.door) };
@@ -648,16 +805,49 @@ test("T139 actors: crumble tiles, spans, pinwheel pads, the biscuit slab, the ga
     }
     assert.ok(topArea, `${m.look}: a top face at the walking height`);
   }
-  const sg = H.sealGlowData(2.2); closedFromOutside(sg.ring, "seal ring"); closedFromOutside(sg.gems, "seal crystals");
-  for (let i = 1; i < sg.ring.positions.length; i += 3) assert.ok(sg.ring.positions[i] <= 0.0121, "the rune ring lies 0.012 m over the top at most");
+  for (const look of ["graham", "span"]) { const m = stage.movers.find((q) => q.look === look), g = fns[look](m); assert.ok(g.uvs && g.uvs.length === (g.positions.length / 3) * 2 && g.uvs.every(Number.isFinite), `${look}: baked biscuit uvs`); }
+  { const sp = H.biscuitSlabParts(3.2, 2.6); closedFromOutside(sp.biscuit, "slab biscuit"); closedFromOutside(sp.cream, "slab cream"); assert.ok(sp.biscuit.uvs && !sp.cream.uvs, "the slab: biscuit layers on the biscuit material, the cream on the pad material"); }
   closedFromOutside(pinwheelGeo(1.6), "pinwheel (edge-on)"); closedFromOutside(pinwheelGeo(1.25, { flat: true }), "pinwheel (flat)");
   const src = readFileSync(new URL("../src/actors/hazards.js", import.meta.url), "utf8");
   assert.ok(/T139_PADS\[def\.look\]/.test(src) && /padMat = new StandardMaterial\("mallow-pad-mat", scene\)/.test(src), "the T139 pieces use the one shared pad material");
-  assert.ok(/new StandardMaterial\("seal-glow-mat", scene\)/.test(src) && /seeThrough\(mat\)/.test(src), "the seal glow: its own one material, the light plugin at creation");
+  assert.ok(/new StandardMaterial\("seal-glow-mat", scene\)/.test(src) && /seeThrough\(glow\)/.test(src) && /new StandardMaterial\("seal-candy-mat", scene\)/.test(src) && /seeThrough\(candy\)/.test(src), "the seal look: two shared materials, the light plugin at creation");
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.ok(/sealView = sealRun \? createSealGlow\(scene, sd\) : null/.test(main) && main.indexOf("createSealGlow(scene, sd)") < main.indexOf("await warmShaders(scene, { shadows: nearShadows, samples })"), "built at load, before the shader warm-up");
+  assert.ok(/sealView = sealRun \? createSealGlow\(scene, sd, /.test(main) && main.indexOf("createSealGlow(scene, sd,") < main.indexOf("await warmShaders(scene, { shadows: nearShadows, samples })"), "built at load, before the shader warm-up");
   assert.ok(/stepSeals\(sealRun, pos, stage\.world\.groundedAt\(pos\), dt\)/.test(main) && /d\.open = sealRun \? gateOpenK\(sealRun\) : 0/.test(main), "main.js steps the seals and moves the doors");
+  assert.ok(/applySealWorld\(\); \} \/\/ T139b/.test(main) && /pieces: sealWorldPieces\(stage\.pieces, sealRun\)\.concat\(gatePieces\(stage\.goal\)\)/.test(main), "a lit seal's medallion sinks in the collision world too");
   assert.ok(/if \(d\.crumble\) sfx\.crumble\(\); else sfx\.squelch\(\);/.test(main), "a crumble tile crumbles (S1's raft still squelches)");
+});
+
+// ---- T139b: the seal object (world/dessert/sealGeo.js; the pedestal is decor, the medallion an actor) ----
+test("T139b seal object: the medallion is a closed solid with its face flat at its collision top (rune and pearls <= 0.03 over it, inside its collider), the column and crystals closed; <= 900 triangles a seal; the pedestal's rim and knobs are drawn at their collision tops; a dev viewer", async () => {
+  const G = await import("../src/world/dessert/sealGeo.js");
+  for (const lit of [false, true]) {
+    const m = G.sealMedallionGeo({ lit });
+    closedFromOutside(m, `medallion (${lit ? "lit" : "dark"})`);
+    let face = false;
+    for (let i = 0; i < m.positions.length; i += 3) {
+      assert.ok(m.positions[i + 1] <= 0.021, "nothing more than 0.021 m over the face");
+      assert.ok(Math.hypot(m.positions[i], m.positions[i + 2]) <= R.seals[0].rCol + 0.07, "inside the medallion's collider (the pearls set in its edge stand 0.065 m out, under its face)");
+      if (Math.abs(m.positions[i + 1]) < 1e-9 && Math.hypot(m.positions[i], m.positions[i + 2]) < 0.3) face = true;
+    }
+    assert.ok(face, "its face at y = 0 (the collider's top)");
+  }
+  closedFromOutside(G.sealBeamGeo(), "sparkle column"); closedFromOutside(G.sealCrystalsGeo(), "sugar crystals");
+  closedFromOutside(G.sealMedallionGeo({ scale: G.SEAL_GEO.ring.scale }), "the ring's small medallion");
+  const t = (g) => g.indices.length / 3;
+  for (const sd of R.seals) {
+    const gB = newGeo(), gS = newGeo();
+    G.drawSealPedestal(gB, gS, sd);
+    const dark = t(gB) + t(gS) + t(G.sealMedallionGeo()) + t(G.sealBeamGeo()), lit = t(gB) + t(gS) + t(G.sealMedallionGeo({ lit: true })) + t(G.sealCrystalsGeo());
+    assert.ok(dark <= 900 && lit <= 900, `seal ${sd.i}: ${dark} triangles dark (with its column), ${lit} lit`);
+    const rim = stage.pieces.find((p) => p.sealBase === sd.i), med = stage.pieces.find((p) => p.seal === sd.i);
+    assert.ok(Math.abs(rim.y + rim.h / 2 - sd.rim) < 1e-9 && Math.abs(med.y + med.h / 2 - sd.top) < 1e-9 && Math.abs(med.r - sd.rCol) < 1e-9, `seal ${sd.i}: the file's look numbers match its colliders`);
+    const tops = trisOf(gB).filter((V) => V.every((v) => Math.abs(v[1] - sd.rim) < 1e-9)).length, knobTops = trisOf(gS).filter((V) => V.every((v) => Math.abs(v[1] - sd.rim - sd.knobH) < 1e-9)).length;
+    assert.ok(tops >= 16 && knobTops >= 32, `seal ${sd.i}: the rim ring and the 4 knob tops are drawn at their tops`);
+    for (const [x, z] of sd.knobs) { const k = stage.pieces.find((p) => p.ruin === "knob" && Math.hypot(p.x - x, p.z - z) < 1e-6); assert.ok(k && Math.abs(k.y + k.h / 2 - sd.rim - sd.knobH) < 1e-9, "a knob's collider at its drawn top"); }
+  }
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.ok(/get\("model"\) === "seal"\) return sealViewer\(\)/.test(main) && /async function sealViewer\(\)/.test(main), "?model=seal");
 });
 
 // ---- T138b-style checks: her feet on the drawn top everywhere, walls closed and standing on what is under them ----
@@ -670,6 +860,14 @@ test("S4 standing: on every surface she can reach and stand on (paths, columns, 
       const id = TR.length; TR.push({ V, kind: it.kind });
       const xs = V.map((v) => Math.floor(v[0])), zs = V.map((v) => Math.floor(v[2]));
       if ((Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...zs) - Math.min(...zs) + 1) > 4000) continue;
+      for (let i = Math.min(...xs); i <= Math.max(...xs); i++) for (let j = Math.min(...zs); j <= Math.max(...zs); j++) { const k = i + "," + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id); }
+    }
+  }
+  { // T139b: the seal medallions are actors (dark, at their collision tops): their faces count as drawn
+    const med = sealMedallionGeo({ lit: false });
+    for (const sd of R.seals) for (const V of trisOf(med)) {
+      const W3 = V.map((v) => [v[0] + sd.x, v[1] + sd.top, v[2] + sd.z]), id = TR.length; TR.push({ V: W3, kind: "medallion" });
+      const xs = W3.map((v) => Math.floor(v[0])), zs = W3.map((v) => Math.floor(v[2]));
       for (let i = Math.min(...xs); i <= Math.max(...xs); i++) for (let j = Math.min(...zs); j <= Math.max(...zs); j++) { const k = i + "," + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id); }
     }
   }
@@ -749,7 +947,7 @@ test("S4 standing: on every surface she can reach and stand on (paths, columns, 
   });
   console.log(`# S4 standing: ${n} reachable spots: ${Object.entries(on).map(([k, v]) => `${k} ${v}`).join(", ")}`);
   assert.ok(n > 5000, `${n} spots`);
-  for (const k of ["path", "rest", "pillar", "plinth", "step", "choc"]) assert.ok(on[k] > 20, `spots on ${k}: ${on[k]}`);
+  for (const k of ["path", "rest", "pillar", "plinth", "step", "choc", "medallion", "terrace", "piece"]) assert.ok(on[k] > 20, `spots on ${k}: ${on[k]}`); // (T139b: "piece" = the courtyard's paving)
   assert.deepEqual(bad.slice(0, 12), [], `${bad.length} spots where her feet and the drawn top differ`);
 });
 
@@ -786,8 +984,8 @@ function wallEnds(gs) {
 
 test("S4 walls: every cliff wall, end wall, pit wall, courtyard wall, pier, step, column and plinth is closed up its whole height at both ends (no step, no wedge gap) and stands on what is under it", () => {
   const counts = {};
-  for (const it of plan.items.filter((q) => ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth", "deck"].includes(q.kind))) {
-    const gs = itemGeos(it), ends = wallEnds([gs[0], gs[3]]);
+  for (const it of plan.items.filter((q) => ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth", "deck", "pitedge", "terrace", "courtcol"].includes(q.kind))) {
+    const gs = itemGeos(it), ends = wallEnds([gs[0], gs[3], gs[5]]); // (T139b: + the biscuit geo)
     counts[it.kind] = (counts[it.kind] || 0) + 1;
     for (const e of ends) assert.ok(e.gap <= 0.002, `${it.kind} at (${e.x.toFixed(1)}, ${e.z.toFixed(1)}): a ${e.gap.toFixed(3)} m gap in its wall`);
     if ((it.kind === "body" || it.kind === "pier" || it.kind === "courtwall" || it.kind === "pitwall") && ends.length) { // down into the plain (or the crumbs)
@@ -795,7 +993,10 @@ test("S4 walls: every cliff wall, end wall, pit wall, courtyard wall, pier, step
       for (const e of ends) assert.ok(low <= plainAt(e.x, e.z) - 0.05 || low < 6, `${it.kind} at (${e.x.toFixed(1)}, ${e.z.toFixed(1)}): its bottom ${low.toFixed(2)} reaches the ground (plain ${plainAt(e.x, e.z).toFixed(2)})`);
     }
   }
-  for (const k of ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth", "deck"]) assert.ok(counts[k] > 0, `${k} walls checked`);
+  for (const k of ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth", "deck", "pitedge", "terrace", "courtcol"]) assert.ok(counts[k] > 0, `${k} walls checked`);
   // the columns / plinths reach into the crumbs; the steps' blocks stand on the courtyard's base under the floor
-  for (const p of stage.pieces.filter((q) => q.ruin === "rest" || q.ruin === "pillar" || q.ruin === "plinth")) assert.ok(p.y - p.h / 2 < groundAt(p.x, p.z) - 0.5, `${p.ruin}: from under the crumbs`);
+  const ter = stage.pieces.find((q) => q.ruin === "terrace"), onTer = (p) => inside(ter, p.x, p.z) && p.y - p.h / 2 > ter.y; // (T139b: the third seal stands on the terrace)
+  for (const p of stage.pieces.filter((q) => q.ruin === "rest" || q.ruin === "pillar" || (q.ruin === "plinth" && !onTer(q)))) assert.ok(p.y - p.h / 2 < groundAt(p.x, p.z) - 0.5, `${p.ruin}: from under the crumbs`);
+  for (const p of stage.pieces.filter((q) => q.ruin === "plinth" && onTer(q))) assert.ok(p.y - p.h / 2 < ter.y + ter.h / 2 - 0.05, "the terrace's seal stands in it (no gap under it)");
+  for (const p of stage.pieces.filter((q) => q.ruin === "terrace" || q.courtFloor)) assert.ok(p.y - p.h / 2 < R.court.crumbs, "the paving and the terrace reach under the crumbs' level");
 });

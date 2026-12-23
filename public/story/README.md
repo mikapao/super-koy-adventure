@@ -60,6 +60,7 @@ cream lift `candy-s3-sign-lift`.
 Spoke 4 (T139): the crumble tiles `candy-s4-sign-tiles`, the peppermint pinwheel `candy-s4-sign-pinwheel` (on the column top before it), the
 courtyard's three seals `candy-s4-sign-seals` (at its entrance), the pillar hops to seal 1 `candy-s4-sign-pillars`, the crumble tiles to seal 2
 `candy-s4-sign-crumble`, the moving biscuit slab to seal 3 `candy-s4-sign-slab`, the closed arch gate `candy-s4-sign-gate`, the collapse run
-`candy-s4-sign-collapse`.
+`candy-s4-sign-collapse`. T139b: the courtyard is an open square; its signs stand on its floor beside the way to each seal (left side, right
+side, the raised back terrace; any order) and the gate's sign points at the seal ring over the gate (one gem lights per seal).
 Hub name signs (T137f), one in front of each spoke gate: `candy-hub-sign-1` ... `candy-hub-sign-5` (line 1 = the spoke's name, line 2 = what waits inside; the name
 painted on the board itself is in `src/world/dessert/hubPlan.js` / `dessertKeys.js` SPOKES).

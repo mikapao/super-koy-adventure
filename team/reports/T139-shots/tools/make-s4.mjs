@@ -39,15 +39,13 @@ export const GAP = 1.35;                                  // every designed hop:
 export const TILE = { along: 2.4, across: 3.0, h: 0.6 };  // a graham crumble tile (beat A, courtyard challenge 2)
 export const REST = { r: 1.8, land: 1.5 };                // the static broken-column tops of beat A (before the pinwheel: room to wait and a sign; after it)
 export const WHEEL = { pad: 2.4, r: 2.6, dock: 1.3, period: 14 }; // the pinwheel carousel: 2 pads, 1.17 m/s, docks 1.3 m (real 1.06)
-export const PILLAR = { r: 1.1, tops: [0.25, 0.5, 0.5, 0.25] }; // courtyard challenge 1: 4 pillar tops up and down a low arc (m over the floor), then the seal 1 plinth
-// A seal plinth's top is level with the courtyard floor and its far edge touches the floor that goes on (she walks off it: no hop down, so a
-// walk or a sprint off a pillar or a tile never reaches the floor without a jump, T137b).
-export const PLINTH = { r: 2.2 };                         // a seal plinth (its whole top is the seal)
+export const PILLAR = { r: 1.1, tops: [0.3, 0.6, 0.9] }; // courtyard challenge 1 (T139b): 3 pillar tops rising 0.3 m a hop (m over the floor), then the seal 1 rim (+1.2)
+export const TERRACE = { top: 8.5 };                     // T139b: the raised back terrace (seal 3) in the courtyard's far-left corner
 export const SLAB = { along: 2.6, across: 3.2, dock: 1.3, pit: 7.0, period: 6, pause: 1.0 }; // courtyard challenge 3: the moving biscuit slab
 export const SPAN = { along: 3.6, across: 3.4, h: 0.7, n: 14, rests: [5, 10], restR: 1.7 }; // the collapse run: 14 crumbling spans, 2 column tops
 export const CRUMBS = 2.6;                                // the crumbs lie this far under the surfaces over a pit
 export const PIT = { hwA: 6.0, hwC: 5.5, wall: 2.0, t: 0.6 }; // pit half widths (beat A, collapse run), ruin walls 2 m over the path, 0.6 m thick
-export const COURT = { top: Y0 + 0.4, t: 1.6, block: Y0 + 4 }; // the courtyard's walls rise to 12.4, 1.6 m thick; their invisible colliders to 16 (no top she can land on)
+export const COURT = { top: Y0 + 0.4, t: 1.6, block: Y0 + 4, L: 44, W: 34 }; // the courtyard (T139b: 44 x 34 m) and its walls (to 12.4, 1.6 m thick; their invisible colliders to 16: no top she can land on)
 export const STEP = { n: 4, rise: 0.8 };                  // 4 graham blocks of 0.8 m down (and up) + the floor / the gate landing
 export const GATE = { w: 3.2, open: 3.1, h: 4.2, t: 0.7, slide: 3.1 }; // the arch gate: an opening 6.2 m wide (piers from 3.1 m out), two door slabs 3.2 m wide meeting in the middle
 const walkT = (len) => len / PLAYER.walkSpeed;
@@ -71,17 +69,14 @@ const A3 = S({ station: 3, type: "bend", air: true, dir: "right", angle: 22, rad
 S({ station: 4, type: "checkpointPad", length: 16, width: WB, beat: "bridge4" });
 // 5 graham block steps down 4 m into the courtyard (14 m; rail only, the blocks are raw)
 const DOWN = S({ station: 5, type: "straight", air: true, length: 14, rise: -4, width: WCY, beat: "down" });
-// 6 the courtyard (80 m, 30 deg left): the floor, seal 1 behind the pillar hops (air bend left 30), the floor, seal 2 behind crumble tiles, the floor
-S({ station: 6, type: "curve", length: 14, dir: "right", amplitude: 30, waves: 1, width: WCY, beat: "court1" });
-const B1 = S({ station: 6, type: "bend", air: true, dir: "left", angle: 30, radius: 40, width: WCY, beat: "pillars" });
-S({ station: 6, type: "curve", length: 15, dir: "left", amplitude: 30, waves: 1, width: WCY, beat: "court2" });
-const B2 = S({ station: 6, type: "straight", air: true, length: 18, width: WCY, beat: "tilesC" });
-S({ station: 6, type: "straight", length: 12, width: WCY, beat: "court3" });
-// 7 (30 m, 60 deg right): the floor bend, the moving biscuit slab's pit, seal 3, the floor
-S({ station: 7, type: "bend", dir: "right", angle: 60, radius: arcR(10, 60), width: WCY, beat: "court4" });
-const B3 = S({ station: 7, type: "straight", air: true, length: SLAB.pit, width: WCY, beat: "slab" });
-const B4 = S({ station: 7, type: "straight", air: true, length: 2 * PLINTH.r, width: WCY, beat: "seal3" });
-S({ station: 7, type: "straight", length: 7, width: WCY, beat: "court5" });
+// 6 + 7 (T139b): the open sunken cookie courtyard (COURT.L x COURT.W at Y 8). The main line (rail only, `air`) runs from the bottom of the
+// steps across the courtyard to the steps up: a short run, the map's 30 deg left (station 6), its 60 deg right (station 7) to the exit in the
+// courtyard's cut far-right corner. The three seals stand off it (left side, right side, the raised back terrace): the detours to them are
+// the rest of the map's 80 + 30 m (json.ruins.court.detours).
+S({ station: 6, type: "straight", air: true, length: 3, width: WCY, beat: "court1" });
+S({ station: 6, type: "bend", air: true, dir: "left", angle: 30, radius: 16, width: WCY, beat: "court2" });
+S({ station: 7, type: "bend", air: true, dir: "right", angle: 60, radius: 16, width: WCY, beat: "court3" });
+const CEND = S({ station: 7, type: "straight", air: true, length: 15, width: WCY, beat: "court4" });
 // 8 graham block steps up 4 m through the arch gate (12 m)
 const UP = S({ station: 8, type: "straight", air: true, length: 12, rise: 4, width: WCY, beat: "up" });
 // 9 the 90 degree right turn (8 m: a hairpin-radius bend)
@@ -266,30 +261,6 @@ const LA3 = fit(A3, () => { const C = chainOf(A3); return lay(C, [{ kind: "landi
     R.steps.push({ x: r3(m.x), z: r3(m.z), top: r3(top), yaw: r3(m.yaw), w: WCY, d: r3(Math.hypot(b.x - a.x, b.z - a.z) + 0.02), base: YC - 3 });
   }
 }
-const B1L = fit(B1, () => { const C = chainOf(B1); return lay(C, [...Array(4)].map(() => ({ kind: "pillar", disc: PILLAR.r })).concat([{ kind: "plinth", disc: PLINTH.r }]), swing(0.7, C.len), WCY, { flushEnd: true }); });
-const B2L = fit(B2, () => { const C = chainOf(B2); return lay(C, [...Array(3)].map(() => ({ kind: "tile", ...TILE })).concat([{ kind: "plinth", disc: PLINTH.r }]), swing(-0.9, C.len), WCY, { flushEnd: true }); });
-{
-  const crumbs = YC - CRUMBS;
-  B1L.shapes.forEach((sh, k) => {
-    if (sh.it.kind === "pillar") pieces.push(discPiece(sh, YC + PILLAR.tops[k], crumbs - 1, { ruin: "pillar", beat: "B", group: "pillars", hop: hop++ }));
-    else { const top = YC; pieces.push(discPiece(sh, top, crumbs - 1, { ruin: "plinth", seal: 0, walkOff: true, beat: "B", group: "pillars", hop: hop++ })); R.seals.push({ i: 0, x: r3(sh.x), z: r3(sh.z), top: r3(top), r: PLINTH.r }); }
-  });
-  B2L.shapes.forEach((sh) => {
-    if (sh.it.kind === "tile") movers.push(crumbleTile(sh, YC, { crumble: true, look: "graham", beat: "B", group: "tilesC", hop: hop++ }));
-    else { const top = YC; pieces.push(discPiece(sh, top, crumbs - 1, { ruin: "plinth", seal: 1, walkOff: true, beat: "B", group: "tilesC", hop: hop++ })); R.seals.push({ i: 1, x: r3(sh.x), z: r3(sh.z), top: r3(top), r: PLINTH.r }); }
-  });
-  // the moving biscuit slab (docks SLAB.dock m from the path end and from seal 3's plinth: hop on, ride, hop off)
-  const C = chainOf(B3), near = C.at(SLAB.dock + SLAB.along / 2), far = C.at(C.len - SLAB.dock - SLAB.along / 2);
-  movers.push({ from: { x: r3(near.x), y: YC, z: r3(near.z) }, to: { x: r3(far.x), y: YC, z: r3(far.z) }, w: SLAB.across, h: 0.6, d: SLAB.along, yaw: r3(near.yaw), period: SLAB.period, pause: SLAB.pause, phase: 0, look: "biscuitSlab", tight: true, ferry: true, beat: "B", group: "slab", hop: hop++ });
-  // seal 3's plinth: its near edge at the slab pit's end, its far edge touching the floor that goes on
-  const C4 = chainOf(B4), q = C4.at(PLINTH.r), top3 = YC;
-  pieces.push(discPiece({ x: q.x, z: q.z, r: PLINTH.r }, top3, crumbs - 1, { ruin: "plinth", seal: 2, walkOff: true, beat: "B", group: "slab", hop: hop++ }));
-  R.seals.push({ i: 2, x: r3(q.x), z: r3(q.z), top: r3(top3), r: PLINTH.r });
-  for (const [kind, ss] of [["pitB1", [B1]], ["pitB2", [B2]], ["pitB3", [B3, B4]]]) {
-    const pts = chain(ss.map(railOf)).P.map((p) => [r3(p.x), r3(YC), r3(p.z)]);
-    R.pits.push({ kind, pts, hw: WCY / 2, crumbs: r3(crumbs), rim: r3(YC - 0.08), wallTop: COURT.top, court: true });
-  }
-}
 { // the steps up: 4 graham blocks (tops 8.8 .. 11.2) and the gate landing (12.0), the arch gate on the landing
   const C = chainOf(UP), n = STEP.n + 1, run = C.len / n, y0 = YC;
   for (let k = 0; k < n; k++) {
@@ -303,23 +274,129 @@ const B2L = fit(B2, () => { const C = chainOf(B2); return lay(C, [...Array(3)].m
     const cx = g.x + lx * sd * (GATE.open / 2), cz = g.z + lz * sd * (GATE.open / 2);
     movers.push({ from: { x: r3(cx), y: r3(top + GATE.h), z: r3(cz) }, to: { x: r3(cx + lx * sd * GATE.slide), y: r3(top + GATE.h), z: r3(cz + lz * sd * GATE.slide) }, w: GATE.w, h: GATE.h, d: GATE.t, yaw: r3(g.yaw), period: 6, pause: 0, phase: 0, gate: true, look: "archDoor", door: sd, beat: "B" });
   }
-  R.gate = { x: r3(g.x), y: r3(top), z: r3(g.z), yaw: r3(g.yaw), open: GATE.open, h: GATE.h, t: GATE.t, slide: GATE.slide, pier: 1.8 };
+  R.gate = { x: r3(g.x), y: r3(top), z: r3(g.z), yaw: r3(g.yaw), open: GATE.open, h: GATE.h, t: GATE.t, slide: GATE.slide, pier: 1.8, hw: WCY / 2 };
   // the arch's two piers (solid): from the opening's edge out to the courtyard wall, 1.8 m deep, up to the wall top (the doors slide into them)
   for (const sd of [-1, 1]) {
     const l0 = GATE.open, l1 = WCY / 2 + 0.6, lc = (l0 + l1) / 2; // (it reaches into the courtyard wall's collider)
     pieces.push({ type: "obox", x: r3(g.x + lx * sd * lc), y: r3((top + COURT.block) / 2), z: r3(g.z + lz * sd * lc), w: r3(l1 - l0), h: r3(COURT.block - top), d: 1.8, yaw: r3(g.yaw), barrier: true, wall: true, gatePier: sd });
   }
 }
-{ // the courtyard: walls along both sides from the top of the steps down to the top of the steps up (a closed run; the outer faces down to the plain)
-  const pts = chain(secs.filter((q) => q.sec.station >= 5 && q.sec.station <= 8).map((q) => q.out.rail)).P.map((p) => [r3(p.x), r3(p.y), r3(p.z)]);
-  R.court = { pts, hw: WCY / 2, top: COURT.top, t: COURT.t, floor: YC };
-  // the invisible walls (colliders) where no closed ribbon edge holds her: the pits and the steps (2 m pieces, 0.6 m thick, up to the wall top)
-  for (const q of secs.filter((s) => s.sec.station >= 5 && s.sec.station <= 8 && s.sec.air)) {
-    const C = chain([q.out.rail]), n = Math.max(1, Math.ceil(C.len / 2));
-    for (let k = 0; k < n; k++) for (const sd of [-1, 1]) {
-      const a = C.at((C.len * k) / n - 0.05, sd * (WCY / 2 + 0.3)), b = C.at((C.len * (k + 1)) / n + 0.05, sd * (WCY / 2 + 0.3)), y0 = YC - CRUMBS - 1;
-      pieces.push({ type: "obox", x: r3((a.x + b.x) / 2), y: r3((y0 + COURT.block) / 2), z: r3((a.z + b.z) / 2), w: 0.6, h: r3(COURT.block - y0), d: r3(Math.hypot(b.x - a.x, b.z - a.z)), yaw: r3(Math.atan2(b.x - a.x, b.z - a.z)), barrier: true, wall: true, courtWall: true });
-    }
+// ---- T139b: the open sunken cookie courtyard (stations 6-7): a wide floor of graham paving at Y 8, ruined walls all round, the three seals off
+// the main line in three parts of it (each behind its own challenge on a curve, out of a crumb pit), the exit up the steps in the cut corner ----
+// The courtyard frame: u along the steps' heading from the bottom of the steps (the near wall's line), v to the left of it. Every rect below
+// is [u0, u1, v0, v1] in that frame.
+const CF = (() => {
+  const s5 = secOf(DOWN).out.exit, fx = Math.sin(s5.yaw), fz = Math.cos(s5.yaw);
+  const W = (u, v) => ({ x: s5.x + u * fx - v * fz, z: s5.z + u * fz + v * fx });
+  const Lc = (x, z) => { const dx = x - s5.x, dz = z - s5.z; return { u: dx * fx + dz * fz, v: -dx * fz + dz * fx }; };
+  return { ox: s5.x, oz: s5.z, yaw: s5.yaw, fx, fz, W, Lc };
+})();
+const COURTR = {
+  P1: [6, 26, 8.5, COURT.W / 2],             // seal 1 (left side): the pillar pit
+  P2: [4, 28, -COURT.W / 2, -7],           // seal 2 (right side): the crumble-tile pit
+  P3a: [29, 36, 4.2, COURT.W / 2],           // seal 3 (the raised back terrace): the moat in front of it ...
+  P3b: [36, COURT.L, 4.2, 8],                // ... and beside it
+  TER: [36, COURT.L, 8, COURT.W / 2],      // the terrace (TERRACE.top)
+};
+export const SEALP = { r: 2.0, rMed: 1.3, rCol: 1.3, med: 0.14, knobR: 0.22, knobH: 0.1, knobAt: 1.72, rim: [YC + 1.2, YC + 0.4, TERRACE.top + 0.6] }; // the seal pedestals: rim disc, medallion, 4 knobs
+const rectW = (rc, y0, y1, extra) => { const c = CF.W((rc[0] + rc[1]) / 2, (rc[2] + rc[3]) / 2); return { type: "obox", x: r3(c.x), y: r3((y0 + y1) / 2), z: r3(c.z), w: r3(rc[3] - rc[2]), h: r3(y1 - y0), d: r3(rc[1] - rc[0]), yaw: r3(CF.yaw), barrier: true, ...extra }; };
+const bez = (p0, p1, p2, n = 48) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t, u = a * p0[0] + b * p1[0] + c * p2[0], v = a * p0[1] + b * p1[1] + c * p2[1], w = CF.W(u, v); return { x: w.x, y: YC, z: w.z }; });
+{
+  const crumbs = YC - CRUMBS, E = secOf(CEND).out.exit, eL = CF.Lc(E.x, E.z), eh = { u: Math.sin(E.yaw) * CF.fx + Math.cos(E.yaw) * CF.fz, v: -Math.sin(E.yaw) * CF.fz + Math.cos(E.yaw) * CF.fx };
+  const el = { u: -eh.v, v: eh.u }; // left of the exit heading (local)
+  const chU = (v) => eL.u - ((v - eL.v) * eh.v) / eh.u; // the cut corner's wall line (through the exit, across its heading): its u at v
+  const L = COURT.L, H = COURT.W / 2;
+  const poly = [[0, -H], [chU(-H), -H], [L, eL.v - ((L - eL.u) * eh.u) / eh.v], [L, H], [0, H]]; // near-right, the cut's two ends, far-left, near-left
+  // the floor: the court rect minus the pits and the terrace, cut into rects (u bands); colliders (their parts past the cut corner are behind its wall)
+  const holes = [COURTR.P1, COURTR.P2, COURTR.P3a, COURTR.P3b, COURTR.TER];
+  const us = [...new Set([0, L, ...holes.flatMap((h) => [h[0], h[1]])])].sort((a, b) => a - b), floor = [];
+  for (let i = 0; i < us.length - 1; i++) {
+    const u0 = us[i], u1 = us[i + 1], um = (u0 + u1) / 2, cuts = holes.filter((h) => h[0] < um && h[1] > um).map((h) => [h[2], h[3]]).sort((a, b) => a[0] - b[0]);
+    let v = -H;
+    for (const [a, b] of cuts) { if (a > v + 1e-6) floor.push([u0, u1, v, a]); v = Math.max(v, b); }
+    if (H > v + 1e-6) floor.push([u0, u1, v, H]);
+  }
+  // (where the cut corner crosses a rect, it is split into 0.5 m bands, each from the cut's wall line at its near end: what reaches past the
+  // wall line stays inside the cut wall's 0.6 m collider (<= 0.43 m), so no floor she could reach lies behind the wall)
+  const cutAt = (u) => eL.v - ((u - eL.u) * eh.u) / eh.v; // the cut line's v at u (it runs from the right wall up to the far wall)
+  const solid = [];
+  for (const rc of floor) {
+    if (rc[1] <= poly[1][0] + 1e-6) { solid.push(rc); continue; }
+    for (let u = rc[0]; u < rc[1] - 1e-6; u += 0.5) { const u1 = Math.min(rc[1], u + 0.5), v0 = Math.max(rc[2], cutAt(u)); if (rc[3] > v0 + 1e-6) solid.push([u, u1, v0, rc[3]]); }
+  }
+  for (const rc of solid) pieces.push(rectW(rc, YC - 3, YC, { courtFloor: true }));
+  const ter = rectW(COURTR.TER, crumbs - 1, TERRACE.top, { ruin: "terrace", tight: true, beat: "B", group: "slab" });
+  // the three challenges: a lip (the 1 m of floor at the pit edge she starts from, for the tests and the bot) and the pieces laid along a curve
+  const lipBox = (u, v, du, dv) => { const c = CF.W(u - du * 0.5, v - dv * 0.5), d = CF.W(u + du, v + dv), yaw = Math.atan2(d.x - CF.W(u, v).x, d.z - CF.W(u, v).z); return { type: "obox", x: c.x, z: c.z, w: 3, d: 1, yaw, y: YC - 0.5, h: 1 }; };
+  const lips = [], detours = [], seals = [];
+  const mainC = chain([secOf(CEND).out.rail]); void mainC;
+  const mainPts = chain(secs.filter((q) => q.sec.station === 6 || q.sec.station === 7).map((q) => q.out.rail)).P;
+  const toMain = (p) => Math.min(...mainPts.map((q) => Math.hypot(q.x - p.x, q.z - p.z)));
+  const sealAt = (i, sh, rim, bottom, group) => { // the rim disc (the last hop), the medallion she stands on (it lights), 4 peppermint knobs
+    const medTop = rim + SEALP.med;
+    pieces.push(discPiece({ x: sh.x, z: sh.z, r: SEALP.r }, rim, bottom, { ruin: "plinth", sealBase: i, deadEnd: true, beat: "B", group, hop: hop++ }));
+    pieces.push({ type: "disc", x: r3(sh.x), y: r3((medTop + rim - 0.1) / 2), z: r3(sh.z), r: SEALP.rCol, h: r3(medTop - rim + 0.1), barrier: true, tight: true, ruin: "medallion", seal: i }); // (tight: she stands on it only with her centre over its face)
+    const knobs = [];
+    for (let k = 0; k < 4; k++) { const a = CF.yaw + Math.PI / 4 + (k * Math.PI) / 2, x = sh.x + Math.sin(a) * SEALP.knobAt, z = sh.z + Math.cos(a) * SEALP.knobAt; knobs.push([r3(x), r3(z)]); pieces.push({ type: "disc", x: r3(x), y: r3(rim), z: r3(z), r: SEALP.knobR, h: r3(2 * SEALP.knobH), barrier: true, tight: true, ruin: "knob", knobOf: i }); }
+    seals.push({ i, x: r3(sh.x), z: r3(sh.z), rim: r3(rim), top: r3(medTop), bottom: r3(bottom), r: SEALP.r, rMed: SEALP.rMed, rCol: SEALP.rCol, knobs, knobR: SEALP.knobR, knobH: SEALP.knobH });
+  };
+  { // seal 1 (left side): 3 pillar tops rising 0.3 m a hop on a curve from the lip, then the seal's rim (+0.3 again)
+    const lip = [23.5, 8.5], first = lipBox(lip[0], lip[1], 0, 1), C = chain([bez(lip, [23.5, 14.9], [11, 13.9])]);
+    const Ls = lay(C, [...Array(3)].map(() => ({ kind: "pillar", disc: PILLAR.r })).concat([{ kind: "plinth", disc: SEALP.r }]), () => 0, WCY, { first });
+    Ls.shapes.forEach((sh, k) => { if (sh.it.kind === "pillar") pieces.push(discPiece(sh, YC + PILLAR.tops[k], crumbs - 1, { ruin: "pillar", beat: "B", group: "pillars", hop: hop++ })); else sealAt(0, sh, SEALP.rim[0], crumbs - 1, "pillars"); });
+    lips.push({ group: "pillars", ...first }); detours.push({ group: "pillars", toLip: toMain(CF.W(...lip)), chain: Ls.shapes.reduce((s, sh, k) => s + Math.hypot(sh.x - (k ? Ls.shapes[k - 1].x : CF.W(...lip).x), sh.z - (k ? Ls.shapes[k - 1].z : CF.W(...lip).z)), 0) });
+  }
+  { // seal 2 (right side): 3 crumble tiles on a curve (level with the floor), then the seal's rim (+0.4)
+    const lip = [7.2, -7], first = lipBox(lip[0], lip[1], 0, -1), C = chain([bez(lip, [7.2, -14.6], [19, -13.9])]);
+    const Ls = lay(C, [...Array(3)].map(() => ({ kind: "tile", ...TILE })).concat([{ kind: "plinth", disc: SEALP.r }]), () => 0, WCY, { first });
+    Ls.shapes.forEach((sh) => { if (sh.it.kind === "tile") movers.push(crumbleTile(sh, YC, { crumble: true, look: "graham", beat: "B", group: "tilesC", hop: hop++ })); else sealAt(1, sh, SEALP.rim[1], crumbs - 1, "tilesC"); });
+    lips.push({ group: "tilesC", ...first }); detours.push({ group: "tilesC", toLip: toMain(CF.W(...lip)), chain: Ls.shapes.reduce((s, sh, k) => s + Math.hypot(sh.x - (k ? Ls.shapes[k - 1].x : CF.W(...lip).x), sh.z - (k ? Ls.shapes[k - 1].z : CF.W(...lip).z)), 0) });
+  }
+  { // seal 3 (the raised back terrace): the moving biscuit slab over the moat (docks SLAB.dock m from the lip and the terrace), the terrace, the seal
+    const vS = 12.4, lip = [COURTR.P3a[0], vS], first = lipBox(lip[0], lip[1], 1, 0);
+    const near = CF.W(lip[0] + SLAB.dock + SLAB.along / 2, vS), far = CF.W(COURTR.P3a[1] - SLAB.dock - SLAB.along / 2, vS);
+    movers.push({ from: { x: r3(near.x), y: YC, z: r3(near.z) }, to: { x: r3(far.x), y: YC, z: r3(far.z) }, w: SLAB.across, h: 0.6, d: SLAB.along, yaw: r3(CF.yaw), period: SLAB.period, pause: SLAB.pause, phase: 0, look: "biscuitSlab", tight: true, ferry: true, beat: "B", group: "slab", hop: hop++ });
+    pieces.push({ ...ter, hop: hop++ });
+    const s3 = CF.W(40.3, 12.8);
+    sealAt(2, { x: s3.x, z: s3.z }, SEALP.rim[2], TERRACE.top - 0.2, "slab");
+    lips.push({ group: "slab", ...first }); detours.push({ group: "slab", toLip: toMain(CF.W(...lip)), chain: Math.hypot(s3.x - CF.W(...lip).x, s3.z - CF.W(...lip).z) });
+  }
+  // the crumb pits (drawn: crumbs, lumps, the floor's broken edges round them) and their fall floors (a capsule along the long side covers each rect)
+  const pits = [["P1", COURTR.P1], ["P2", COURTR.P2], ["P3a", COURTR.P3a], ["P3b", COURTR.P3b]].map(([kind, rect]) => ({ kind, rect, crumbs: r3(crumbs) }));
+  for (const p of pits) {
+    const [u0, u1, v0, v1] = p.rect, long = u1 - u0 >= v1 - v0, a = long ? CF.W(u0, (v0 + v1) / 2) : CF.W((u0 + u1) / 2, v0), b = long ? CF.W(u1, (v0 + v1) / 2) : CF.W((u0 + u1) / 2, v1);
+    R.floors.push({ kind: "court" + p.kind, pts: [[r3(a.x), r3(a.z)], [r3(b.x), r3(b.z)]], hw: r3((long ? v1 - v0 : u1 - u0) / 2 + 0.4), y: r3(crumbs) });
+  }
+  // the broken columns in the courtyard's free corners (solid, too tall to climb), two with a spinning pinwheel on top
+  const cols = [];
+  for (const [u, v, h, wheel] of [[3.2, 11.2, 3.4, true], [3.4, 15.2, 2.6, false], [2.2, -11.6, 3.8, true], [2.0, -15.3, 2.8, false], [30.6, -14.8, 3.2, false], [41.6, 2.6, 3.0, false]]) {
+    const c = CF.W(u, v), top = YC + h, r = 0.75;
+    cols.push({ x: r3(c.x), z: r3(c.z), r, top: r3(top) });
+    pieces.push({ type: "disc", x: r3(c.x), y: r3((top + YC - 1) / 2), z: r3(c.z), r, h: r3(top - YC + 1), barrier: true, wall: true, courtColumn: true });
+    if (wheel) R.spinners.push({ x: r3(c.x), y: r3(top + 1.45), z: r3(c.z), yaw: r3(CF.yaw), r: 1.15, base: YC });
+  }
+  // the walls: two runs (inside on the right of the walk), from the bridge down the steps, round the courtyard, up the steps to the gate
+  const up = 12, hw = WCY / 2, P = (u, v) => { const w = CF.W(u, v); return [r3(w.x), r3(w.z)]; }, At = (s, l) => P(eL.u + eh.u * s + el.u * l, eL.v + eh.v * s + el.v * l);
+  const runs = [
+    { side: "left", pts: [P(-chainOf(DOWN).len, hw), P(0, hw), P(0, H), P(L, H), P(...poly[2]), At(0, hw), At(up, hw)] },
+    { side: "right", pts: [At(up, -hw), At(0, -hw), P(...poly[1]), P(0, -H), P(0, -hw), P(-chainOf(DOWN).len, -hw)] },
+  ];
+  for (const run of runs) for (let i = 0; i < run.pts.length - 1; i++) { // the colliders: 0.6 m just outside each straight inner face, up past any jump
+    const a = run.pts[i], b = run.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ox = -dz / len, oz = dx / len, y0 = YC - CRUMBS - 1; // (outside = left of the walk)
+    pieces.push({ type: "obox", x: r3((a[0] + b[0]) / 2 + ox * 0.3), y: r3((y0 + COURT.block) / 2), z: r3((a[1] + b[1]) / 2 + oz * 0.3), w: 0.6, h: r3(COURT.block - y0), d: r3(len), yaw: r3(Math.atan2(dx, dz)), barrier: true, wall: true, courtWall: true });
+  }
+  // the camera zone (logic/camera.js): the courtyard's floor outline, at the floor's heights; the area camera looks along the courtyard
+  const zone = { id: "court", poly: poly.map(([u, v]) => P(u, v)), y0: r3(YC - 3), y1: r3(YC + 4.2), view: r3((CF.yaw * 180) / Math.PI), camera: { distance: 7.0, height: 5.0, lookHeight: 1.0, deadzone: 0.7, damping: 6 } };
+  json.cameraZones = [zone];
+  R.court = { frame: { ox: r3(CF.ox), oz: r3(CF.oz), yaw: r3(CF.yaw) }, L, W: COURT.W, poly: poly.map(([u, v]) => [r3(u), r3(v)]), polyW: zone.poly, floorY: YC, crumbs: r3(crumbs), top: COURT.top, t: COURT.t,
+    floor: floor.map((rc) => rc.map(r3)), pits: pits.map((p) => ({ ...p, rect: p.rect.map(r3) })), terrace: { rect: COURTR.TER, top: TERRACE.top }, runs, lips: lips.map((l) => ({ group: l.group, x: r3(l.x), z: r3(l.z), y: YC, w: l.w, d: l.d, yaw: r3(l.yaw) })),
+    detours: detours.map((d) => ({ group: d.group, toLip: r3(d.toLip), chain: r3(d.chain) })), cols, exit: { u: r3(eL.u), v: r3(eL.v), hu: r3(eh.u), hv: r3(eh.v) } };
+  R.seals = seals;
+  if (process.env.COURT_DEBUG) {
+    console.log("exit", eL, "poly", JSON.stringify(poly.map((q) => q.map((v) => +v.toFixed(2)))));
+    for (const s of seals) console.log("seal", s.i, JSON.stringify(CF.Lc(s.x, s.z)), "from the main line", toMain(s).toFixed(1));
+    for (const o of [...pieces, ...movers].filter((q) => q.group && q.beat === "B" && q.hop !== undefined)) { const c = o.from || o, l = CF.Lc(c.x, c.z); console.log(" ", o.group, o.ruin || o.look, l.u.toFixed(2), l.v.toFixed(2), "top", (o.from ? o.from.y : o.y + o.h / 2).toFixed(2)); }
+    console.log("detours", JSON.stringify(detours));
   }
 }
 
@@ -421,25 +498,43 @@ if (process.env.GEM_DEBUG) { const rs = pieces.find((p) => p.ruin === "rest"); c
   const firstOf = (group) => [...pieces, ...movers].filter((p) => p.group === group || p.part === group).sort((a, b) => a.hop - b.hop)[0];
   const cen = (o) => (o.from ? { x: o.from.x, z: o.from.z } : { x: o.x, z: o.z });
   const rest = pieces.find((p) => p.ruin === "rest" && p.part === "tilesA"), wheel = movers.find((m) => m.look === "pinwheel");
-  const tilesA = firstOf("tilesA"), pil = firstOf("pillars"), tC = firstOf("tilesC"), slab = movers.find((m) => m.ferry), span = firstOf("collapse");
+  const tilesA = firstOf("tilesA"), span = firstOf("collapse");
   const q = RD.at(RD.dist(rest));
   const specs = [
     { id: "s4-tiles", script: "candy-s4-sign-tiles", challenge: "the crumble tiles over the crumb pit", at: cen(tilesA), back: 5, side: 1, lat: 1.7 },
     { id: "s4-pinwheel", script: "candy-s4-sign-pinwheel", challenge: "the peppermint pinwheel (the sign stands on the column top before it)", at: cen(wheel), back: 3, side: 1, lat: 0.9, explicit: { x: rest.x + q.tz * 1.1 - q.tx * 0.1, z: rest.z - q.tx * 1.1 - q.tz * 0.1, y: rest.y + rest.h / 2 } },
-    { id: "s4-seals", script: "candy-s4-sign-seals", challenge: "the three seal plinths of the courtyard (at its entrance)", at: cen(pil), back: 9.5, side: -1, lat: 2.6 },
-    { id: "s4-pillars", script: "candy-s4-sign-pillars", challenge: "the pillar hops to seal 1", at: cen(pil), back: 5, side: 1, lat: 2.6 },
-    { id: "s4-crumble", script: "candy-s4-sign-crumble", challenge: "the crumble tiles to seal 2", at: cen(tC), back: 5, side: 1, lat: 2.6 },
-    { id: "s4-slab", script: "candy-s4-sign-slab", challenge: "the moving biscuit slab to seal 3", at: cen(slab), back: 4.5, side: -1, lat: 2.6 },
-    { id: "s4-gate", script: "candy-s4-sign-gate", challenge: "the steps up to the arch gate (it opens when all three seals are lit)", at: { x: secOf(UP).cur.x, z: secOf(UP).cur.z }, back: 4.5, side: 1, lat: 2.6 },
-    { id: "s4-collapse", script: "candy-s4-sign-collapse", challenge: "the collapse run over the crumbling spans", at: cen(span), back: 4.5, side: -1, lat: 1.5 },
+    { id: "s4-collapse", script: "candy-s4-sign-collapse", challenge: "the collapse run over the crumbling spans", at: cen(span), back: 4.5, side: -1, lat: 1.7 },
   ];
   const keep = [...gems.map((g) => ({ x: g.x, z: g.z, r: 1.6 })), ...st.checkpoints.map((c) => ({ x: c.x, z: c.z, r: 2.2 }))];
   const sw = createWorld({ player: PLAYER, pieces: st.pieces.filter((p) => !p.wall), movers: [] });
   const res = placeSigns(specs, { rail, groundAt: (x, z, y) => sw.groundHeight(x, z, y + 1.5), keepOff: keep, edgeDist: (p) => sw.distanceToEdge(p) });
-  json.signs = res.signs;
-  json.pieces = [...json.pieces, ...res.pieces];
   for (const sg of res.signs) console.log(`sign ${sg.id}: (${sg.x}, ${sg.y}, ${sg.z}) ${(RD.dist(sg.at) - RD.dist(sg)).toFixed(1)} m before ${sg.challenge}`);
+  // T139b: the courtyard's signs stand on its floor beside the way to each challenge (not along the rail: the seals are off the main line),
+  // facing her as she comes: at [u, v] (courtyard frame), facing back along [du, dv] (the way she walks there), `at` = the challenge's lip
+  const lipOf = (group) => R.court.lips.find((l) => l.group === group), ex = R.court.exit;
+  const court = [
+    { id: "s4-seals", script: "candy-s4-sign-seals", challenge: "the courtyard and its three purple seals (at its entrance)", uv: [2.6, -6.2], dir: [1, 0], at: CF.W(0, 0) },
+    { id: "s4-pillars", script: "candy-s4-sign-pillars", challenge: "the pillar hops to seal 1 (left side)", uv: [20.4, 6.6], dir: [0, 1], at: lipOf("pillars") },
+    { id: "s4-crumble", script: "candy-s4-sign-crumble", challenge: "the crumble tiles to seal 2 (right side)", uv: [10.4, -5.2], dir: [0, -1], at: lipOf("tilesC") },
+    { id: "s4-slab", script: "candy-s4-sign-slab", challenge: "the moving biscuit slab to seal 3 (the raised back terrace)", uv: [26.75, 9.2], dir: [0, 1], at: lipOf("slab") },
+    { id: "s4-gate", script: "candy-s4-sign-gate", challenge: "the steps up to the arch gate (it opens when all three seals are lit)", uv: [ex.u - ex.hu * 4.2 + ex.hv * 2.9, ex.v - ex.hv * 4.2 - ex.hu * 2.9], dir: [ex.hu, ex.hv], at: CF.W(ex.u, ex.v) },
+  ];
+  const signs = [...res.signs], cPieces = [];
+  for (const c of court) {
+    const w = CF.W(...c.uv), d = CF.W(c.uv[0] + c.dir[0], c.uv[1] + c.dir[1]), g = sw.groundHeight(w.x, w.z, YC + 1.5);
+    if (Math.abs(g - YC) > 1e-6) throw new Error(`sign ${c.id}: not on the courtyard floor (${g})`);
+    for (const k of keep) if (Math.hypot(w.x - k.x, w.z - k.z) < k.r) throw new Error(`sign ${c.id}: on a drop`);
+    const sg = { id: c.id, script: c.script, x: r3(w.x), y: YC, z: r3(w.z), yaw: r3(Math.atan2(-(d.x - w.x), -(d.z - w.z))), challenge: c.challenge, at: { x: r3(c.at.x), z: r3(c.at.z) }, court: true };
+    signs.push(sg);
+    cPieces.push({ type: "obox", x: sg.x, y: r3(YC + 1.5), z: sg.z, w: 0.76, h: 3, d: 0.76, yaw: 0, barrier: true, sign: true });
+    console.log(`sign ${sg.id}: (${sg.x}, ${sg.y}, ${sg.z}) ${Math.hypot(sg.x - sg.at.x, sg.z - sg.at.z).toFixed(1)} m from ${sg.challenge}`);
+  }
+  const order = ["s4-tiles", "s4-pinwheel", "s4-seals", "s4-pillars", "s4-crumble", "s4-slab", "s4-gate", "s4-collapse"];
+  json.signs = order.map((id) => signs.find((q) => q.id === id));
+  json.pieces = [...json.pieces, ...res.pieces, ...cPieces];
 }
+// T139b: the look's zones in rail metres (ruins.js zoneAt: the block bridge's deck); the courtyard stations 5-8 are "court"
+{ const names = { 1: "terrace", 2: "road", 3: "tiles", 4: "bridge", 5: "court", 9: "turn", 10: "collapse", 11: "choc", 12: "top" }; let d = 0; R.zones = []; for (const q of secs) { const n = names[q.sec.station]; if (n && !R.zones.some((z) => z[1] === n)) R.zones.push([r3(d), n]); d += chain([q.out.rail]).len; } }
 writeFileSync("public/stages/candy-s4.json", JSON.stringify(json, null, 1) + "\n");
 const stLen = {}; for (const q of secs) stLen[q.sec.station] = (stLen[q.sec.station] || 0) + chain([q.out.rail]).len;
 console.log("stations", Object.entries(stLen).map(([k, v]) => `${k}:${v.toFixed(1)}`).join(" "));

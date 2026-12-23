@@ -1,6 +1,6 @@
-# T139 Dessert Town sign post: Spoke 4, at the entrance of the sunken courtyard. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# T139 / T139b Dessert Town sign post: Spoke 4, at the entrance of the open sunken courtyard (T139b: the seals are off the main line: left side, right side, the back terrace). Talk: stand beside the post and press the interact button / E / Enter / pad Y.
 # Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
 # (npm test) happy because every script needs one. Keep each line under 140 characters.
 [scene forest_scene01]
-narrator: Di halaman ini ada tiga segel ungu. Berdirilah di atas setiap segel supaya segelnya menyala!
-narrator: Kalau ketiga segel sudah menyala, gerbang lengkung di atas tangga akan terbuka.
+narrator: Di halaman biskuit ini tersembunyi tiga segel ungu. Carilah cahaya ungu yang berkilau di kiri, di kanan, dan di teras belakang!
+narrator: Naiki setiap segel sampai menyala, urutannya bebas. Kalau ketiganya menyala, gerbang di atas tangga akan terbuka.

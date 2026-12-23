@@ -1,0 +1,65 @@
+OK   the hub loads at gate S4
+hub: into gate S4: done at (14.39, 12.00, 8.65)
+OK   hub gate S4: the interact button shows
+OK   gate S4 -> candy-s4 loaded
+OK   a fresh load: 3 seals dark, the gate shut {"lit":[false,false,false],"phase":"closed","open":0,"doors":[{"open":0},{"open":0}]}
+OK   seal 0: dark, its sparkle column shows
+OK   seal 1: dark, its sparkle column shows
+OK   seal 2: dark, its sparkle column shows
+OK   at the start: the rail camera
+OK   on the steps: still the rail camera
+hand-over: weight 0.259 at (146.30, 8.00, 74.79)
+OK   caught the camera mid hand-over
+OK   in the courtyard the zone camera keeps her near the middle (worst 11.3 deg over 151 samples)
+OK   the zone camera is on {"zone":"court","k":1,"w":1,"yaw":74}
+OK   standing on the medallion lights seal 1 [true,false,false]
+OK   the medallion sank (-0.050 m)
+OK   she stands on the sunk face (feet 9.290 vs 9.290)
+OK   lit: the bright medallion and its crystals, no column
+OK   the ring: 1 of 3 segments lit
+OK   all 3 lit: the gate is open {"lit":[true,true,true],"phase":"open","open":1,"doors":[{"open":1},{"open":1}]}
+OK   the ring: 3 of 3 lit
+OK   her feet on the paving (8.000)
+to the key: done at (172.99, 12.00, -41.15)
+OK   key 4 picked up
+to the end gate: done at (173.45, 12.99, -45.48)
+OK   the end gate button shows
+OK   spoke 4 end gate -> the hub
+play segment candy frames 28..89: 0 shader links 
+play segment candy-s4 frames 111..1154: 0 shader links 
+play segment candy frames 1180..now: 0 shader links 
+OK   0 shader links during play after the first play frame over 3 loads (31 links in all)
+OK   spoke 4 reloads
+stats: {"meshes":264,"active":100,"materials":29,"biscuitMat":true,"sealMats":["seal-glow-mat","seal-candy-mat"]}
+in the courtyard: {"active":64,"triangles":42770}
+exceptions: 0 
+done fails=0
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [01:21:07]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=787ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 1381 ms
+log: [Super Koy] t=2842ms start: ready
+log: [Super Koy] t=3573ms start: fade in done
+log: [hub] gate S4 -> candy-s4
+log: [Super Koy] t=6006ms start: fade out
+log: [Super Koy] t=6743ms start: loading
+log: [Super Koy] shaders warmed: 624 checks in 616 ms
+log: [Super Koy] t=8262ms start: ready
+log: [Super Koy] t=8993ms start: fade in done
+log: [spoke] key 4 picked up
+log: [spoke] candy-s4 -> candy @ gate4 (Key 4 found!)
+log: [Super Koy] t=108286ms start: fade out
+log: [Super Koy] t=109017ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 109 ms
+log: [Super Koy] t=109760ms start: ready
+log: [Super Koy] t=110493ms start: fade in done
+log: [hub] gate S4 lights up
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [01:22:59]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=498ms start: loading
+log: [Super Koy] shaders warmed: 624 checks in 986 ms
+log: [Super Koy] t=2178ms start: ready
+log: [Super Koy] t=2909ms start: fade in done

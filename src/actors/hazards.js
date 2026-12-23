@@ -7,10 +7,13 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { WOOD_U, WOOD_V, WOOD_NEUTRAL_UV } from "../world/textures/wood.js";
 import { geo, rgb, mix, frustum, capDisc } from "../world/decor/models.js";
 import { EDGING_COLORS } from "../world/decor/edging.js";
-import { flatMaterial, shadowCaster, seeThrough, woodTexture } from "../world/pieces.js";
+import { flatMaterial, shadowCaster, shadowReceiver, seeThrough, woodTexture } from "../world/pieces.js";
 import { platformAt, platformProgress, createRoller, stepRoller, hitRoller, rollerTouches, ROLL, orbitAngle } from "../logic/movers.js";
 import { newGeo as kitGeo, frustum as kitFrustum, prism as kitPrism, tri as kitTri, quad as kitQuad, col as kitCol, UP as KIT_UP } from "../world/dessert/kit.js"; // T137
 import { drumBreath, drumSquash } from "../logic/hubRides.js"; // T137: the spoke drums wobble like the hub's Jelly Bounce Drum
+import { biscuitUVs } from "../world/dessert/biscuitTex.js"; // T139b: the baked biscuit pads (crumble tiles, spans, the moving slab)
+import { sealMedallionGeo, sealBeamGeo, sealCrystalsGeo, SEAL_GEO } from "../world/dessert/sealGeo.js"; // T139b: the seal medallions
+import { SEALS, litCount } from "../logic/seals.js";
 
 // Visuals for the moving set pieces (T28). The motion rules live in logic/movers.js and collision.js; this
 // file only draws them.
@@ -24,7 +27,8 @@ import { drumBreath, drumSquash } from "../logic/hubRides.js"; // T137: the spok
 //   with the orbit, logic/movers.js orbit). Both share one material (made with the first one, the light plugin at creation).
 // createDrums(scene, defs) -> { update(t), boing(def, t), dispose() }   T137: the spoke bounce drums (`drum: true` disc pieces, logic/hubRides.js
 //   padBounce): a gumdrop base with mini marshmallow bumpers, a jelly cushion that breathes and squashes on a bounce, up-chevrons over it.
-// createSealGlow(scene, defs) -> { update(state, t), dispose() }   T139: the glow of the lit seals (Spoke 4; logic/seals.js).
+// createSealGlow(scene, defs, { ring }) -> { update(state, t), dispose() }   T139 / T139b: the seal look (Spoke 4; logic/seals.js): the candy
+//   medallions (dark / lit, they sink when lit), the sparkle columns over the dark ones, the crystals round the lit ones, the gate's seal ring.
 //   T139: looks "graham" / "span" (crumble tiles / collapse spans: they shake with their crumble state, def.sog), "pinwheel" (the pinwheel
 //   pads), "biscuitSlab" (the moving slab), "archDoor" (the arch gate's doors: logic/movers.js gate) share the pad material too.
 // createRollers(scene, defs, theme, sparkles) -> { list, update(dt, feet), touching(feet, player), damage(r), dispose() }
@@ -381,38 +385,40 @@ const T138_PADS = { wafer: waferPadData, liner: linerPadData, creamLift: creamLi
 
 // ---- T139: the Spoke 4 Crumbly Biscuit Ruins pieces (the same rules: kit format, palette colours, closed solids drawn from outside, the walking
 // top flat at y = 0 inside the w x d footprint; dock holes / sprinkles only up to 0.03 over it) ----
-// a small closed square stud (dock hole, crumb) on the top: x, z its centre, s its half size, from y0 up to y1
-const stud = (g, x, z, s, y0, y1, c) => kitPrism(g, [[x - s, z - s], [x + s, z - s], [x + s, z + s], [x - s, z + s]], y0, y1, c, c, c);
+// T139b: a baked biscuit block top: the sides of `out(0)` from y0 up to -drop, a toasted bevel ring (out(0) at -drop up to out(inset) at 0,
+// darker), the flat top over out(inset) at y = 0 (the walking height) and the bottom at y0: one closed solid. out(i) = the outline inset by i
+// (the same vertex count for every i). uvs: biscuitUVs in the piece's own frame (holes in neat rows along its edges).
+function biscuitBlock(g, out, y0, cSide, cTop, cEdge, inset = 0.1, drop = 0.022) {
+  const O = out(0), I = out(inset), n = O.length, cx = O.reduce((s, p) => s + p[0], 0) / n, cz = O.reduce((s, p) => s + p[1], 0) / n;
+  for (let i = 0; i < n; i++) {
+    const a = O[i], b = O[(i + 1) % n], ai = I[i], bi = I[(i + 1) % n], o = [(a[0] + b[0]) / 2 - cx, 0, (a[1] + b[1]) / 2 - cz];
+    kitQuad(g, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], -drop, b[1]], [a[0], -drop, a[1]], cSide, o);
+    kitQuad(g, [a[0], -drop, a[1]], [b[0], -drop, b[1]], [bi[0], 0, bi[1]], [ai[0], 0, ai[1]], cEdge, [o[0] * drop, inset, o[2] * drop]);
+    kitTri(g, [cx, 0, cz], [ai[0], 0, ai[1]], [bi[0], 0, bi[1]], cTop, KIT_UP);
+    kitTri(g, [cx, y0, cz], [a[0], y0, a[1]], [b[0], y0, b[1]], cSide, [0, -1, 0]);
+  }
+}
+const withUVs = (g) => ({ ...kitData(biscuitUVs(g)), uvs: g.uvs }); // (local frame: the piece's own axes)
 /** T139: a graham crumble tile (look "graham", a crumble mover: logic/soggy.js CRUMBLE): a rounded graham-cracker slab, a dark seam in its
- *  side, the cracker's perforation line across its middle and its dock holes on the top (studs 0.008 m), a crack. */
+ *  side, a crack. T139b: baked biscuit (matSpokeBiscuit: its uvs in the tile's frame, the docker holes in the texture), a toasted bevel. */
 export function grahamTileData(w, d, h = 0.6) {
   const g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.22, a * 0.2, b * 0.2), out = (i) => roundRect(a - i, b - i, Math.max(0.04, rr - i));
   kitPrism(g, out(0.06), -h, -0.4, kitCol("grahamD"), kitCol("graham"), kitCol("grahamD"));
   kitPrism(g, out(0.03), -0.4, -0.34, kitCol("grahamD"), kitCol("grahamD"), kitCol("grahamD"));
-  kitPrism(g, out(0), -0.34, 0, kitCol("graham"), kitCol("graham"), kitCol("graham"));
+  biscuitBlock(g, out, -0.34, kitCol("graham"), kitCol("graham"), kitCol("grahamD"));
   const dk = kitCol("grahamD");
-  for (let k = -3; k <= 3; k++) stud(g, (k * (w - 0.5)) / 7, 0, 0.025, 0, 0.008, dk); // the perforation line across the middle
-  for (const [fx, fz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3], [0, -0.3], [0, 0.3]]) stud(g, fx * w, fz * d, 0.04, 0, 0.008, dk); // dock holes
   beam(g, [-a * 0.55, 0.004, b * 0.15], [-a * 0.1, 0.004, b * 0.5], 0.025, dk); beam(g, [-a * 0.1, 0.004, b * 0.5], [a * 0.2, 0.004, b * 0.62], 0.025, dk); // a crack
-  return kitData(g);
+  return withUVs(g);
 }
-/** T139: a broken bridge span of the collapse run (look "span", a crumble mover): a thick graham slab with an icing band round its top edge
- *  and drips, a jagged graham wedge hanging under it (it reads as a piece broken out of a bridge), dock holes on the top. */
+/** T139: a broken bridge span of the collapse run (look "span", a crumble mover): a thick graham slab, a jagged graham wedge hanging under it
+ *  (it reads as a piece broken out of a bridge). T139b: baked biscuit all through (a toasted band where the icing was, a toasted bevel). */
 export function spanData(w, d, h = 0.7) {
   const g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.25, a * 0.2, b * 0.2), out = (i) => roundRect(a - i, b - i, Math.max(0.04, rr - i));
   kitPrism(g, out(0.05), -h, -0.26, kitCol("grahamD"), kitCol("biscuit"), kitCol("grahamD"));
-  kitPrism(g, out(0.02), -0.26, -0.1, kitCol("frost"), kitCol("frost"), kitCol("frost")); // the icing band
-  kitPrism(g, out(0), -0.1, 0, kitCol("graham"), kitCol("graham"), kitCol("graham"));
+  kitPrism(g, out(0.02), -0.26, -0.1, kitCol("grahamD"), kitCol("grahamD"), kitCol("grahamD")); // the toasted band
+  biscuitBlock(g, out, -0.1, kitCol("graham"), kitCol("graham"), kitCol("grahamD"));
   kitFrustum(g, 0, 0, Math.min(a, b) * 0.7, 0.05, -h - 0.005, -h - 1.1, 5, kitCol("grahamD"), { top: kitCol("grahamD"), bottom: kitCol("grahamD"), rot: 15 }); // the broken wedge under it
-  const R = out(0.02), n = R.length;
-  for (let i = 0; i < n; i += 2) { // drips over the band (thin closed sheets)
-    const p = R[i], q = R[(i + 1) % n], o = [(p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2], ol = Math.hypot(o[0], o[2]) || 1, e = [o[0] / ol * 0.012, 0, o[2] / ol * 0.012];
-    const A = [p[0] + e[0], -0.24, p[1] + e[2]], B = [q[0] + e[0], -0.24, q[1] + e[2]], M = [(p[0] + q[0]) / 2 + e[0], -0.45 - 0.08 * (i % 3), (p[1] + q[1]) / 2 + e[2]];
-    kitTri(g, A, B, M, kitCol("frost"), o); kitTri(g, A, M, B, kitCol("frost"), o.map((v) => -v));
-  }
-  const dk = kitCol("grahamD");
-  for (const [fx, fz] of [[-0.28, -0.3], [0.28, -0.3], [0, 0], [-0.28, 0.3], [0.28, 0.3]]) stud(g, fx * w, fz * d, 0.045, 0, 0.008, dk);
-  return kitData(g);
+  return withUVs(g);
 }
 /** T139: a peppermint pinwheel pad (look "pinwheel", an orbit mover round the pinwheel post): a rounded-square peppermint candy, its top a
  *  red / white swirl (a fan of wedges, flat at 0), striped sides, a white underside. */
@@ -428,14 +434,19 @@ export function pinwheelPadData(w, d) {
   return kitData(g);
 }
 /** T139: the moving biscuit slab (look "biscuitSlab", courtyard challenge 3): a sandwich biscuit (two golden biscuit layers, a cream filling
- *  between them, a little inset), sprinkles on its top. */
-export function biscuitSlabData(w, d) {
-  const g = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.35, a * 0.25, b * 0.25), out = (i) => roundRect(a - i, b - i, Math.max(0.05, rr - i));
+ *  between them, a little inset), sprinkles on its top. T139b: biscuitSlabParts -> { biscuit (the two layers: baked biscuit, uvs, a
+ *  toasted bevel), cream (the filling and the sprinkles: the glossy pad material) }; biscuitSlabData = both in one (the tests). */
+export function biscuitSlabParts(w, d) {
+  const g = kitGeo(), c = kitGeo(), a = w / 2, b = d / 2, rr = Math.min(0.35, a * 0.25, b * 0.25), out = (i) => roundRect(a - i, b - i, Math.max(0.05, rr - i));
   kitPrism(g, out(0.02), -0.6, -0.36, kitCol("waffle2"), kitCol("waffle"), kitCol("waffle2"));
-  kitPrism(g, out(0.12), -0.36, -0.24, kitCol("frost"), kitCol("frost"), kitCol("frost"));
-  kitPrism(g, out(0), -0.24, 0, kitCol("waffle"), kitCol("waffle"), kitCol("waffle2"));
-  sprinkleTop(g, w, d, 7, 3);
-  return kitData(g);
+  kitPrism(c, out(0.12), -0.36, -0.24, kitCol("frost"), kitCol("frost"), kitCol("frost"));
+  biscuitBlock(g, out, -0.24, kitCol("waffle"), kitCol("waffle"), kitCol("waffle2"));
+  sprinkleTop(c, w, d, 7, 3);
+  return { biscuit: withUVs(g), cream: kitData(c) };
+}
+export function biscuitSlabData(w, d) {
+  const { biscuit, cream } = biscuitSlabParts(w, d), k = biscuit.positions.length / 3;
+  return { positions: [...biscuit.positions, ...cream.positions], normals: [...biscuit.normals, ...cream.normals], colors: [...biscuit.colors, ...cream.colors], indices: [...biscuit.indices, ...cream.indices.map((i) => i + k)] };
 }
 /** T139: an arch-gate door slab (look "archDoor", a `gate` mover: logic/movers.js; the seals open it), local frame: y = 0 its top, down to
  *  -h; w along local x, d thick: graham slab bands, an icing cap with drips, half of the purple seal ring on both faces at its inner edge
@@ -462,6 +473,9 @@ export function archDoorData(w, h, d, inner = -1) {
   return kitData(g);
 }
 const T139_PADS = { graham: (def) => grahamTileData(def.w, def.d, def.h || 0.6), span: (def) => spanData(def.w, def.d, def.h || 0.7), pinwheel: (def) => pinwheelPadData(def.w, def.d), biscuitSlab: (def) => biscuitSlabData(def.w, def.d), archDoor: (def) => archDoorData(def.w, def.h, def.d, -(def.door || 1)) }; // T139: drawn with the shared pad material
+// T139b: the baked biscuit pads: drawn with the spoke look's one biscuit material (matSpokeBiscuit, made by world/dessert/spokeDecor.js with
+// the stage, before these; never cloned, never disposed here); the moving slab's cream filling stays on the pad material
+const BISCUIT_PADS = { graham: (def) => ({ biscuit: grahamTileData(def.w, def.d, def.h || 0.6) }), span: (def) => ({ biscuit: spanData(def.w, def.d, def.h || 0.7) }), biscuitSlab: (def) => biscuitSlabParts(def.w, def.d) };
 
 // T136b: the soggy raft's wet colour (it darkens while it wobbles and sinks, and dries back as it comes up).
 const SOGGY_HEX = "#A8743E";
@@ -490,6 +504,16 @@ export function createMovingPlatforms(scene, defs, theme) {
       slab.material = liftMat;
       slab.metadata = { track: true }; // the blob shadow lands on it
       return { def, root, mat: null, meshes: [slab], nodes: [], glow: true };
+    }
+    const biscuitMat = BISCUIT_PADS[def.look] ? scene.getMaterialByName("matSpokeBiscuit") : null;
+    const mkPad = (name, g, mat) => { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals; if (g.uvs) vd.uvs = g.uvs; vd.applyToMesh(m); m.parent = root; m.material = mat; m.metadata = { track: true }; shadowCaster(m); return m; };
+    if (biscuitMat) { // T139b: a baked biscuit pad (+ the slab's cream on the pad material)
+      const parts = BISCUIT_PADS[def.look](def), meshes = [mkPad(`mover-${i}-${def.look}`, parts.biscuit, biscuitMat)];
+      if (parts.cream) {
+        if (!padMat) { padMat = new StandardMaterial("mallow-pad-mat", scene); padMat.diffuseColor = Color3.White(); padMat.emissiveColor = new Color3(0.5, 0.5, 0.5); padMat.specularColor = new Color3(0.26, 0.22, 0.24); padMat.specularPower = 9; seeThrough(padMat); }
+        meshes.push(mkPad(`mover-${i}-${def.look}-cream`, parts.cream, padMat));
+      }
+      return { def, root, mat: null, meshes, nodes: [], orbit: false };
     }
     if (def.look === "mallow" || def.look === "coneCap" || T138_PADS[def.look] || T139_PADS[def.look]) { // T137: a Spoke 2 marshmallow island / a cone-cap turntable pad (T138: the Spoke 3 wafer platform, liner pads, cream lift; T139: the Spoke 4 crumble tiles, spans, pinwheel pads, biscuit slab, gate doors)
       if (!padMat) {
@@ -579,56 +603,60 @@ export function createMovingPlatforms(scene, defs, theme) {
   };
 }
 
-// T139: the glow of the lit seals (Spoke 4's courtyard; the seal state is logic/seals.js). Per seal: a bright rune ring inlaid on the plinth's
-// top (0.012 m over it), a glowing band round its top edge, and a ring of little floating crystals that turn and bob over it; all hidden
-// until the seal is lit. One shared material (made here, before the shader warm-up, the light plugin at creation), nearly all emissive
-// (they read as lit), vertex colours. defs = logic/seals.js sealDefs(stage.pieces). update(state, t): state = createSeals' state.
-export function sealGlowData(r) {
-  const ring = kitGeo(), gems = kitGeo(), n = 16, rr = r / Math.cos(Math.PI / n), lt = kitCol(Color3.FromHexString(SEAL_HEX.light).asArray()), wh = kitCol("pepW");
-  for (let k = 0; k < n; k++) { // the rune ring (a closed flat band 0.012 m thick) and the edge band (a closed short tube just outside the top's edge)
-    const a0 = (k / n) * 2 * Math.PI, a1 = ((k + 1) / n) * 2 * Math.PI, P = (rad, a, y) => [Math.cos(a) * rad, y, Math.sin(a) * rad], c = k % 2 ? lt : wh;
-    for (const [r0, r1, y0, y1] of [[rr * 0.62, rr * 0.72, 0, 0.012], [rr * 1.0, rr * 1.03, -0.2, 0.005]]) {
-      kitQuad(ring, P(r0, a0, y1), P(r1, a0, y1), P(r1, a1, y1), P(r0, a1, y1), c, KIT_UP);
-      kitQuad(ring, P(r0, a0, y0), P(r1, a0, y0), P(r1, a1, y0), P(r0, a1, y0), c, [0, -1, 0]);
-      kitQuad(ring, P(r1, a0, y0), P(r1, a1, y0), P(r1, a1, y1), P(r1, a0, y1), c, [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]);
-      kitQuad(ring, P(r0, a0, y0), P(r0, a1, y0), P(r0, a1, y1), P(r0, a0, y1), c, [-Math.cos((a0 + a1) / 2), 0, -Math.sin((a0 + a1) / 2)]);
-    }
-  }
-  for (let k = 0; k < 6; k++) { // the floating crystals (closed octahedra) on a ring over the top
-    const a = (k / 6) * 2 * Math.PI, x = Math.cos(a) * rr * 0.8, z = Math.sin(a) * rr * 0.8, y = 1.0 + 0.15 * (k % 2), s2 = 0.16;
-    const V = [[x, y + s2 * 1.6, z], [x, y - s2 * 1.6, z], [x + s2, y, z], [x - s2, y, z], [x, y, z + s2], [x, y, z - s2]];
-    for (const [i, j, m] of [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]]) {
-      const C = [(V[i][0] + V[j][0] + V[m][0]) / 3 - x, (V[i][1] + V[j][1] + V[m][1]) / 3 - y, (V[i][2] + V[j][2] + V[m][2]) / 3 - z];
-      kitTri(gems, V[i], V[j], V[m], k % 2 ? lt : kitCol(Color3.FromHexString(SEAL_HEX.base).asArray()), C);
-    }
-  }
-  return { ring: kitData(ring), gems: kitData(gems) };
-}
-export function createSealGlow(scene, defs) {
-  if (!defs || !defs.length) return { update() {}, dispose() {} };
-  const mat = new StandardMaterial("seal-glow-mat", scene);
-  mat.diffuseColor = Color3.White(); mat.emissiveColor = new Color3(0.95, 0.95, 0.95); mat.specularColor = Color3.Black();
-  seeThrough(mat);
+// T139 / T139b: the seal look of Spoke 4's courtyard (the seal state is logic/seals.js; the pedestals are decor, world/dessert/sealGeo.js).
+// Per seal: its candy medallion (dark: muted dusky purple, the rune dim, a glossy candy material; lit: bright, glowing) on the medallion
+// disc's top, the soft purple sparkle column over it while it is dark (findable from the courtyard's entrance), and when lit: the medallion
+// sinks SEALS.sink m (the collision follows: main.js sealWorldPieces) and sugar crystals float slowly round it. The gate's seal ring: 3 small
+// medallions in the plaque over the arch (sealRingSpots), the k-th lights when k + 1 seals are lit (the progress; no counter on screen).
+// Two shared materials, made here at load before the shader warm-up, the light plugin at creation, never cloned: "seal-candy-mat" (the dark
+// medallions: vertex colours, a soft sugar gloss) and "seal-glow-mat" (the lit parts, the columns, the crystals: nearly all emissive).
+// defs = logic/seals.js sealDefs(stage.pieces); opts.ring = sealRingSpots(json.ruins.gate) or null. update(state, t): state = createSeals'.
+const SINK_TIME = 0.3; // s: the medallion eases down when it lights
+export function createSealGlow(scene, defs, opts = {}) {
+  if (!defs || !defs.length) return { update() {}, dispose() {}, meshes: [] };
+  const glow = new StandardMaterial("seal-glow-mat", scene);
+  glow.diffuseColor = Color3.White(); glow.emissiveColor = new Color3(0.95, 0.95, 0.95); glow.specularColor = Color3.Black();
+  seeThrough(glow);
+  const candy = new StandardMaterial("seal-candy-mat", scene); // boiled candy: a soft broad gloss, a little self-light so the purple reads at dusk
+  candy.diffuseColor = Color3.White(); candy.emissiveColor = new Color3(0.42, 0.42, 0.42); candy.specularColor = new Color3(0.42, 0.38, 0.48); candy.specularPower = 16;
+  seeThrough(candy);
+  const all = [];
+  const mk = (name, gd, parent, mat, recv = false) => { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = gd.positions; vd.colors = gd.colors; vd.indices = gd.indices; vd.normals = gd.normals; vd.applyToMesh(m); m.parent = parent; m.material = mat; m.isPickable = false; if (recv) { shadowReceiver(m); m.metadata = { track: true }; } all.push(m); return m; };
+  const medDark = sealMedallionGeo({ lit: false }), medLit = sealMedallionGeo({ lit: true }), beamG = sealBeamGeo(), crysG = sealCrystalsGeo(1.7);
   const items = defs.map((def, i) => {
-    const g = sealGlowData(def.r), root = new TransformNode(`seal-${i}`, scene), spin = new TransformNode(`seal-${i}-gems`, scene);
-    root.position.set(def.x, def.top, def.z); spin.parent = root;
-    const mk = (name, gd, parent) => { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = gd.positions; vd.colors = gd.colors; vd.indices = gd.indices; vd.normals = gd.normals; vd.applyToMesh(m); m.parent = parent; m.material = mat; m.isPickable = false; return m; };
-    const meshes = [mk(`seal-${i}-ring`, g.ring, root), mk(`seal-${i}-gems`, g.gems, spin)];
-    root.setEnabled(false);
-    return { def, root, spin, meshes, on: false };
+    const root = new TransformNode(`seal-${i}`, scene), med = new TransformNode(`seal-${i}-med`, scene), spin = new TransformNode(`seal-${i}-gems`, scene), beamN = new TransformNode(`seal-${i}-beam`, scene);
+    root.position.set(def.x, def.top, def.z); med.parent = root; spin.parent = root; beamN.parent = root;
+    const dark = mk(`seal-${i}-dark`, medDark, med, candy, true), lit = mk(`seal-${i}-lit`, medLit, med, glow, true);
+    const beam = mk(`seal-${i}-column`, beamG, beamN, glow), gems = mk(`seal-${i}-crystals`, crysG, spin, glow);
+    lit.setEnabled(false); gems.setEnabled(false);
+    return { def, root, med, spin, beamN, dark, lit, beam, gems, on: false, t0: null };
+  });
+  const ringS = SEAL_GEO.ring.scale, ringDark = sealMedallionGeo({ lit: false, scale: ringS }), ringLit = sealMedallionGeo({ lit: true, scale: ringS });
+  const ring = (opts.ring || []).map((sp, k) => { // (local +y = the medallion's face; turned to look out of the arch toward the courtyard)
+    const node = new TransformNode(`seal-ring-${k}`, scene);
+    node.position.set(sp.x, sp.y, sp.z); node.rotation.set(Math.PI / 2, sp.yaw, 0);
+    const dark = mk(`seal-ring-${k}-dark`, ringDark, node, candy), lit = mk(`seal-ring-${k}-lit`, ringLit, node, glow);
+    lit.setEnabled(false);
+    return { node, dark, lit, on: false };
   });
   return {
-    /** Shows the lit seals' glow (state = logic/seals.js createSeals' state, t = game time). */
+    meshes: all,
+    /** Shows the seals' state (state = logic/seals.js createSeals' state, t = game time). */
     update(state, t) {
       for (const it of items) {
-        const s = state && state.list.find((q) => q.i === it.def.i), lit = !!(s && s.lit);
-        if (lit !== it.on) { it.root.setEnabled(lit); it.on = lit; }
-        if (!lit) continue;
-        it.spin.rotation.y = t * 0.8 + it.def.i;
-        it.spin.position.y = 0.12 * Math.sin(t * 2.1 + it.def.i);
+        const s = state && state.list.find((q) => q.i === it.def.i), on = !!(s && s.lit);
+        if (on !== it.on) { it.on = on; it.dark.setEnabled(!on); it.lit.setEnabled(on); it.beam.setEnabled(!on); it.gems.setEnabled(on); it.t0 = on ? t : null; if (!on) it.med.position.y = 0; }
+        if (on) {
+          const k = Math.min(1, Math.max(0, (t - it.t0) / SINK_TIME)), e = k * k * (3 - 2 * k);
+          it.med.position.y = -SEALS.sink * e;
+          it.spin.rotation.y = t * 0.6 + it.def.i;
+          it.spin.position.y = 0.12 * Math.sin(t * 2.1 + it.def.i);
+        } else it.beamN.rotation.y = t * 0.5 + it.def.i * 2;
       }
+      const n = state ? litCount(state) : 0;
+      ring.forEach((r, k) => { const on = k < n; if (on !== r.on) { r.on = on; r.dark.setEnabled(!on); r.lit.setEnabled(on); } });
     },
-    dispose() { for (const it of items) { it.meshes.forEach((m) => m.dispose()); it.spin.dispose(); it.root.dispose(); } mat.dispose(); },
+    dispose() { for (const m of all) m.dispose(); for (const it of items) { it.spin.dispose(); it.beamN.dispose(); it.med.dispose(); it.root.dispose(); } for (const r of ring) r.node.dispose(); glow.dispose(); candy.dispose(); },
   };
 }
 

@@ -2,12 +2,14 @@
 //   - standing on a plinth's top lights its seal (once: one "lit" event), a jump over it or a walk beside it does not;
 //   - all three lit: "allLit", the gate eases open over SEALS.open s, then "opened"; lit seals stay lit (a fall, a respawn at CP4);
 //   - a new stage load (resetSeals / a fresh createSeals) starts dark and shut;
-//   - the doors: closed = solid in the real collision world (she cannot pass), open = out of the way; without `gate` a platform is unchanged.
+//   - the doors: closed = solid in the real collision world (she cannot pass), open = out of the way; without `gate` a platform is unchanged;
+//   - T139b: a lit seal's medallion sinks SEALS.sink m and its collision follows (sealWorldPieces); any order lights all three; the gate's
+//     ring shows the progress (litCount: one segment per lit seal).
 // Run: node --test tests/seals.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SEALS, sealDefs, createSeals, stepSeals, onSeal, litCount, allLit, gateOpenK, resetSeals } from "../src/logic/seals.js";
+import { SEALS, sealDefs, createSeals, stepSeals, onSeal, litCount, allLit, gateOpenK, resetSeals, sealWorldPieces } from "../src/logic/seals.js";
 import { platformAt, platformProgress } from "../src/logic/movers.js";
 import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
@@ -84,4 +86,25 @@ test("gate doors (movers `gate`): `open` 0 = at `from`, 1 = at `to`, time does n
   assert.ok(walk(1).z > 8, "the open gate lets her through");
   const plain = { from: { x: 0, y: 0, z: 0 }, to: { x: 3, y: 0, z: 0 }, w: 2, h: 0.4, d: 2, period: 6, pause: 0.8, phase: 0 };
   assert.deepEqual(platformAt(plain, 2), platformAt({ ...plain, gate: false, open: 1 }, 2), "without `gate` a platform moves as before");
+});
+
+test("seals (T139b): any order lights all three (the ring's progress counts up one by one); a lit medallion sinks a few cm and its collision follows; the rest is untouched", () => {
+  for (const order of [[2, 0, 1], [1, 2, 0], [0, 1, 2]]) {
+    const S = createSeals(sealDefs(PIECES)), seen = [];
+    for (const i of order) { const ev = stepSeals(S, feetOn(S.list[i]), true, DT); seen.push(ev[0].n); }
+    assert.deepEqual(seen, [1, 2, 3], `the progress in order ${order}`);
+    assert.ok(allLit(S) && S.phase === "opening");
+  }
+  assert.ok(SEALS.sink >= 0.03 && SEALS.sink <= 0.08, "a few cm");
+  const S = createSeals(sealDefs(PIECES)), other = { type: "obox", x: 0, y: 0, z: 0, w: 1, h: 1, d: 1 }, list = [...PIECES, other];
+  assert.equal(sealWorldPieces(list, S), list, "none lit: the same pieces");
+  stepSeals(S, feetOn(S.list[1]), true, DT);
+  const out = sealWorldPieces(list, S);
+  assert.notEqual(out, list); assert.equal(out.length, list.length);
+  const a = PIECES[1], b = out[1];
+  assert.ok(Math.abs(b.y + b.h / 2 - (a.y + a.h / 2 - SEALS.sink)) < 1e-9 && Math.abs(b.y - b.h / 2 - (a.y - a.h / 2)) < 1e-9, "its top sinks, its bottom stays");
+  assert.equal(out[0], PIECES[0]); assert.equal(out[2], PIECES[2]); assert.equal(out[3], other);
+  assert.equal(PIECES[1].y, 0, "the stage's own pieces are never changed");
+  const world = createWorld({ player: cfg.player, pieces: out, movers: [] });
+  assert.ok(Math.abs(world.groundHeight(a.x, a.z, 5) - (a.y + a.h / 2 - SEALS.sink)) < 1e-9, "she stands on the sunk face");
 });
