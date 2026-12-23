@@ -3,4 +3,4 @@
 # (npm test) happy because every script needs one. Keep each line under 140 characters.
 [scene forest_scene01]
 narrator: Crumbly Biscuit Ruins.
-narrator: Jelajahi reruntuhan biskuit tua. Lantainya rapuh, jadi jangan berdiri terlalu lama di satu tempat!
+narrator: Lompati ubin biskuit yang runtuh, nyalakan tiga segel ungu di halaman tua, lalu lari menyeberangi jembatan yang rapuh!

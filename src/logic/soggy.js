@@ -11,8 +11,16 @@
 //   rise    eases back up over `rise` s (the colour dries back), then idle again. It always comes back.
 //
 // stepSoggy(s, def, dt, feet) advances it and returns the event of this step ("wobble" | "sink" | "rise" | "up") or null.
+//
+// T139 (optional): a def with `crumble: true` (or an object overriding CRUMBLE's timings) is a Spoke 4 crumble tile / collapse-run slab: the
+// same states with CRUMBLE's timings (it starts to shake almost as soon as she lands, shakes about a second, then drops away under the crumbs
+// like a falling stone (`fall`: the sink speeds up, t * t), stays down a few seconds and rises back). A def with `soggy` keeps SOGGY exactly
+// (Spoke 1 unchanged).
 
 export const SOGGY = { calm: 1.8, wobble: 1.0, sink: 1.0, under: 1.5, rise: 1.0, depth: 3.0, shake: 0.05 };
+// T139: the crumble tiles (Spoke 4 Crumbly Biscuit Ruins). depth: a rider's centre must end 1.5 m under the crumbs (main.js's fall floor, the
+// crumbs 2.6 m under a tile's top): 2.6 + 1.5 + half her height (0.6) = 4.7 m at least.
+export const CRUMBLE = { calm: 0.2, wobble: 1.1, sink: 0.9, under: 3.0, rise: 1.2, depth: 5.5, shake: 0.06, fall: true };
 const ON_Y = 0.12; // feet within this of the top (and over the footprint) = standing on it
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -20,6 +28,7 @@ const ease = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
 
 // The timings for one def: SOGGY with the def's own `soggy` object on top.
 export function soggyTimes(def) {
+  if (def && def.crumble) return { ...SOGGY, ...CRUMBLE, ...(typeof def.crumble === "object" ? def.crumble : {}) }; // T139
   return { ...SOGGY, ...(def && typeof def.soggy === "object" ? def.soggy : {}) };
 }
 
@@ -31,7 +40,7 @@ export function createSoggy(def) {
 export function attachSoggies(defs) {
   const out = [];
   for (const d of defs || []) {
-    if (!d || !d.soggy) continue;
+    if (!d || !(d.soggy || d.crumble)) continue; // (T139: a crumble tile too)
     d.sog = createSoggy(d);
     out.push(d);
   }
@@ -67,7 +76,7 @@ export function stepSoggy(s, def, dt, feet, top) {
   // the numbers the platform and the drawing read
   if (s.phase === "idle") { s.dy = 0; s.soak = 0; s.shake = 0; }
   else if (s.phase === "wobble") { const k = clamp01(s.t / T.wobble); s.dy = 0.06 * k; s.soak = k; s.shake = T.shake * (0.4 + 0.6 * k); }
-  else if (s.phase === "sink") { s.dy = 0.06 + (T.depth - 0.06) * ease(s.t / T.sink); s.soak = 1; s.shake = T.shake * 0.5 * (1 - clamp01(s.t / T.sink)); }
+  else if (s.phase === "sink") { const k = clamp01(s.t / T.sink); s.dy = 0.06 + (T.depth - 0.06) * (T.fall ? k * k : ease(k)); s.soak = 1; s.shake = T.shake * 0.5 * (1 - k); } // (T139 `fall`: drops away like a stone)
   else if (s.phase === "under") { s.dy = T.depth; s.soak = 1; s.shake = 0; }
   else { s.dy = T.depth * (1 - ease(s.t / T.rise)); s.soak = 1 - clamp01(s.t / T.rise); s.shake = 0; }
   return ev;

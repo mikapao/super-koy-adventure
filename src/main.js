@@ -41,8 +41,9 @@ import { createGems } from "./actors/gems.js";
 import { gemsBeforeCheckpoint } from "./logic/gems.js";
 import { createEnemies } from "./actors/enemies/index.js";
 import { createAnimals } from "./actors/animals/index.js";
-import { createMovingPlatforms, createRollers, createDrums } from "./actors/hazards.js";
+import { createMovingPlatforms, createRollers, createDrums, createSealGlow } from "./actors/hazards.js"; // (T139: createSealGlow)
 import { attachSoggies, stepSoggy, resetSoggy } from "./logic/soggy.js"; // T136b: the soggy biscuit raft (Spoke 1)
+import { sealDefs, createSeals, stepSeals, gateOpenK } from "./logic/seals.js"; // T139: the 3 seals of Spoke 4's courtyard and the arch gate they open
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
 import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen } from "./logic/progress.js";
@@ -230,6 +231,7 @@ async function boot() {
   let platforms = null, rollers = null; // moving platforms and rolling-lane logs of the loaded stage
   let soggies = []; // T136b: the stage's soggy raft defs (each with its live state def.sog; logic/soggy.js)
   let drumDefs = [], drums = null; // T137: the spoke bounce drums (`drum: true` disc pieces) and their look (actors/hazards.js createDrums)
+  let sealRun = null, sealView = null, archDoors = []; // T139: the seal state (logic/seals.js), their glow, the arch gate's door movers (`gate: true`)
   // T70: the forest boss fight (null in the other stages): rules, arena visuals, the bear, the trigger line.
   let boss = null, arena = null, bearActor = null, bossTrigger = null, bossStoryDone = false, bossStarting = false, bossEnd = 0; // T71: bossEnd = seconds of happy bear left before the end scenes (0 = not ending)
   // T128: the Ice Wolf trial on the Snow Mountain summit lake (null elsewhere and with ?wolfdemo): { WB (logic/wolfBoss.js), layout, lake, fight,
@@ -379,6 +381,7 @@ async function boot() {
     if (rollers) { rollers.dispose(); rollers = null; }
     soggies = []; // T136b
     if (drums) { drums.dispose(); drums = null; } drumDefs = []; // T137
+    if (sealView) { sealView.dispose(); sealView = null; } sealRun = null; archDoors = []; // T139
     if (arena) { arena.dispose(); arena = null; }
     if (wolfDemo) { wolfDemo.arena.dispose(); wolfDemo.wolf.dispose(); wolfDemo = null; } // T127
     if (wolfRun) { wolfRun.arena.dispose(); wolfRun.actor.dispose(); wolfRun = null; } // T128
@@ -528,6 +531,13 @@ async function boot() {
     rollers = createRollers(scene, stage.rollerDefs, stage.theme, sparkles);
     drumDefs = (stage.pieces || []).filter((p) => p.drum); // T137: before the shader warm-up (the drum material)
     drums = drumDefs.length ? createDrums(scene, drumDefs) : null;
+    { // T139: the seals (every load starts with them dark and the gate shut) and their glow (before the shader warm-up: its material)
+      const sd = sealDefs(stage.pieces);
+      sealRun = sd.length ? createSeals(sd) : null;
+      sealView = sealRun ? createSealGlow(scene, sd) : null;
+      archDoors = stage.moverDefs.filter((d) => d.gate);
+      for (const d of archDoors) d.open = 0;
+    }
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
     if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
@@ -804,6 +814,8 @@ async function boot() {
       wood: () => (woodRun ? { trees: woodRun.trees.map((t) => ({ id: t.id, x: t.x, z: t.z, hp: t.hp, state: t.state })), bundles: woodRun.bundles.map((b) => ({ x: b.x, z: b.z, state: b.state })), meshes: woodView ? woodView.meshes.map((m) => ({ name: m.name, on: m.isEnabled(), tris: m.getTotalIndices() / 3 })) : [] } : null), // T101
       woodTreeBars: () => [...document.querySelectorAll('.treebar')].filter((b) => b.style.display !== 'none').map((b) => b.querySelector('.treefill').style.width),
       interactShown: () => gateUiOn,
+      seals: () => (sealRun ? { lit: sealRun.list.map((q) => q.lit), phase: sealRun.phase, open: +sealRun.open.toFixed(3), doors: archDoors.map((d) => ({ open: d.open })) } : null), // T139
+      lightSeals: () => { if (sealRun) for (const q of sealRun.list) q.lit = true; }, // T139 shots: every seal lit (the gate then opens as in play)
       sled: () => (sledRide ? { phase: sledRide.phase, s: +sledRide.s.toFixed(2), v: +sledRide.v.toFixed(2), lat: +sledRide.lat.toFixed(2), h: +sledRide.h.toFixed(2), bumps: sledRide.bumps, bumpT: +sledRide.bumpT.toFixed(2), time: +sledRide.time.toFixed(2), hearts: health.hearts, air: !!sledRide.air, onRamp: !!sledRide.onRamp, fall: !!sledRide.fall, camF: +sledRide.camF.toFixed(2), pitfalls: sledRide.pitfalls, jumps: sledRide.jumps, def: sledRide.def, hit: sledRide.obstacles.filter((o) => o.hit).length, kind: gateUiKind } : null), // T111
       wind: () => (windZones ? { ...windInfo, zones: windZones, t: gameTime, streaks: windStreaks ? windStreaks.mesh.isEnabled() : false } : null), // T112
       crystals: () => (crystalRun ? crystalRun.puzzles.map((p) => ({ id: p.id, kind: p.kind, solved: p.solved, progress: p.progress, n: p.n, order: p.order, showT: +p.showT.toFixed(2), wrongT: +p.wrongT.toFixed(2), near: p.near, solvedT: p.solvedT, lit: p.crystals.map((c) => c.lit), pos: p.crystals.map((c) => ({ x: c.x, y: c.y, z: c.z })), def: p.def, meshOn: crystalView ? crystalView.meshes.map((m) => m.isEnabled()) : [] })) : null), // T113
@@ -1199,8 +1211,9 @@ async function boot() {
     // T136b: the soggy raft counts her time on it, wobbles (squelch), sinks and comes back up; platformAt reads its depth (def.sog.dy).
     for (const d of soggies) {
       const ev = stepSoggy(d.sog, d, dt, pos, platformAt(d, gameTime));
-      if (ev === "wobble" || ev === "sink") sfx.squelch();
+      if (ev === "wobble" || ev === "sink") { if (d.crumble) sfx.crumble(); else sfx.squelch(); } // (T139: a crumble tile crumbles)
     }
+    for (const d of archDoors) d.open = sealRun ? gateOpenK(sealRun) : 0; // T139: the arch gate's doors slide as the seals say
     // Moving platforms slide to the current time and carry Mikoy when she rides one. (T133: the hub's one platform is the lift cabin: its own clock.)
     stage.world.update(hubRun ? liftMoverTime(hubRun.lift) : gameTime, pos);
     const grounded = stage.world.groundedAt(pos);
@@ -1219,6 +1232,11 @@ async function boot() {
     if (drumDefs.length) { // T137: a spoke drum throws her up (her steering stays her own: the mid-air choice); a happy boing
       const d = padBounce(ctrl, drumDefs, pos, stage.world.groundedAt(pos), P.gravity);
       if (d) { if (drums) drums.boing(d, gameTime); sfx.jump(); sparkles.burst(d.x, d.y + d.h / 2 + 0.25, d.z, 6); wasAir = 0; }
+    }
+    if (sealRun) for (const e of stepSeals(sealRun, pos, stage.world.groundedAt(pos), dt)) { // T139: standing on a seal lights it; all 3 open the gate
+      if (e.type === "lit") { const s = sealRun.list.find((q) => q.i === e.i); sfx.crystal(e.i); if (s) sparkles.burst(s.x, s.top + 0.8, s.z, 18); }
+      else if (e.type === "allLit") { sfx.crystalDone(); sfx.rockCrush(); }
+      else if (e.type === "opened") { const d = archDoors[0]; sfx.rockCrush(); if (d) sparkles.burst(d.from.x, d.from.y - 1.5, d.from.z, 14); }
     }
     player.position.set(pos.x, pos.y + half, pos.z);
     if (hubRun && !busy) { // T133: the Jelly Bounce Drum: standing on it for BOUNCE.dwell s, or landing on it, launches her
@@ -2143,6 +2161,7 @@ async function boot() {
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);
     if (drums) drums.update(gameTime); // T137
+    if (sealView) sealView.update(sealRun, gameTime); // T139
     if (animals) animals.update(dt, pos.x, pos.z);
     updateCombat(dt);
     if (state !== "playing") return;

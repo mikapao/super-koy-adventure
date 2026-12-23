@@ -211,6 +211,7 @@ for (const sp of SPOKES) {
     if (sp.n === 1) assert.ok(L >= 350 && L <= 430, `run length ${L.toFixed(1)} m`); // T136: spoke 1 is the real run (about 390 m)
     else if (sp.n === 2) assert.ok(L >= 340 && L <= 416, `run length ${L.toFixed(1)} m`); // T137: spoke 2 is the real run (about 378 m)
     else if (sp.n === 3) assert.ok(L >= 387 && L <= 473, `run length ${L.toFixed(1)} m`); // T138: spoke 3 is the real run (about 430 m)
+    else if (sp.n === 4) assert.ok(L >= 371 && L <= 453, `run length ${L.toFixed(1)} m`); // T139: spoke 4 is the real run (about 412 m)
     else assert.ok(L >= 60 && L <= 80, `run length ${L.toFixed(1)} m`);
     assert.equal(a.checkpoints.length, 1);
     assert.equal(a.enemies.length, 0);
@@ -219,6 +220,7 @@ for (const sp of SPOKES) {
     if (sp.n === 5) assert.equal(j.key, undefined, "spoke 5 has no key");
     else if (sp.n === 2) assert.deepEqual(j.key, { n: 2, color: sp.color, before: 4 }); // T137: the key 4 m before the gate = 7 m before the end (map)
     else if (sp.n === 3) assert.deepEqual(j.key, { n: 3, color: sp.color, before: 3 }); // T138: the key 3 m before the gate = 6 m before the end (map)
+    else if (sp.n === 4) assert.deepEqual(j.key, { n: 4, color: sp.color, before: 5 }); // T139: the key 5 m before the gate = 8 m before the end (map)
     else assert.deepEqual(j.key, { n: sp.n, color: sp.color });
   });
 
@@ -226,6 +228,7 @@ for (const sp of SPOKES) {
     if (sp.n === 1) { ctx.skip("T136: spoke 1 has rafts and ledges; its bot walk (moving rafts, jumps) is tests/dessert-s1.test.mjs"); return; }
     if (sp.n === 2) { ctx.skip("T137: spoke 2 has bounce drums, islands and a turntable; its bot walk is tests/dessert-s2.test.mjs"); return; }
     if (sp.n === 3) { ctx.skip("T138: spoke 3 has pits, liners, drips, a moving wafer and a lift; its bot walk is tests/dessert-s3.test.mjs"); return; }
+    if (sp.n === 4) { ctx.skip("T139: spoke 4 has crumble tiles, a pinwheel, seals, a gate and a collapse run; its bot walk is tests/dessert-s4.test.mjs"); return; }
     const j = spokeJson(sp.n), a = assembleStage(j);
     const world = createWorld({ player: cfg.player, pieces: a.pieces.concat(gatePieces(a.goal)), movers: a.movers || [] });
     const spot = j.key ? keySpot(a.goal, j.key) : null;

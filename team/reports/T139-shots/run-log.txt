@@ -1,0 +1,72 @@
+OK   the hub loads at gate S4
+hub: into gate S4: done at (14.46, 12.00, 8.69)
+OK   hub gate S4: the interact button shows
+OK   gate S4 -> candy-s4 loaded
+OK   the spoke starts on Tier 2 (Y 12.00)
+OK   a fresh load: 3 seals dark, the gate shut {"lit":[false,false,false],"phase":"closed","open":0,"doors":[{"open":0},{"open":0}]}
+OK   tile 1 shakes under her (0.017 m off)
+OK   tile 1 dropped into the crumbs (y 6.50)
+OK   she hopped onto tile 2 (82.07, 11.97, 45.06)
+OK   tile 1 came back up (y 12.00)
+OK   a pinwheel pad comes round to the column
+OK   the pinwheel pad carries her round (2.40 m)
+to CP4: done at (117.39, 12.00, 64.95)
+OK   CP4 saved {"stage":"candy-s4","index":0}
+OK   the talk button shows at the gate's sign
+OK   the sign's dialog opens
+OK   the dialog closes
+into the closed gate: NOT done, at (236.42, 12.00, 112.66)
+OK   the closed gate blocks her (-0.70 m from it)
+OK   standing on seal 1 lights it
+OK   standing on seal 2 lights it
+OK   the third seal lit: the gate starts to open {"lit":[true,true,true],"phase":"opening","open":0.039,"doors":[{"open":0.0363792136863426},{"open":0.0363792136863426}]}
+OK   the gate is open {"lit":[true,true,true],"phase":"open","open":1,"doors":[{"open":1},{"open":1}]}
+through the open gate: done at (239.66, 12.00, 111.85)
+OK   she walks through the open gate (239.66, 12.00, 111.85)
+OK   she crossed onto the next span before the one behind her dropped (237.90, 11.92, 66.32)
+OK   her feet on the span's top (11.972 vs 11.982)
+to the key: done at (220.74, 12.00, -3.16)
+OK   key 4 picked up
+to the end gate: done at (221.17, 13.30, -7.31)
+OK   the end gate button shows
+OK   spoke 4 end gate -> the hub
+OK   back in the hub at gate S4's spawn: (13.29, 12.00, 7.98) vs (13.29, 12.00, 7.98)
+OK   banner "Key 4 found!"
+OK   key 4 saved [false,false,false,true,false], done [false,false,false,true,false]
+play segment candy frames 26..95: 0 shader links 
+play segment candy-s4 frames 119..2657: 0 shader links 
+play segment candy frames 2683..now: 0 shader links 
+OK   0 shader links during play after the first play frame over 3 loads (31 links in all)
+OK   spoke 4 reloads
+stats: {"meshes":250,"active":66,"materials":27}
+exceptions: 0 
+done fails=0
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [00:22:19]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=728ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 1234 ms
+log: [Super Koy] t=2722ms start: ready
+log: [Super Koy] t=3452ms start: fade in done
+log: [hub] gate S4 -> candy-s4
+log: [Super Koy] t=6084ms start: fade out
+log: [Super Koy] t=6814ms start: loading
+log: [Super Koy] shaders warmed: 575 checks in 455 ms
+log: [Super Koy] t=7843ms start: ready
+log: [Super Koy] t=8574ms start: fade in done
+log: [spoke] key 4 picked up
+log: [spoke] candy-s4 -> candy @ gate4 (Key 4 found!)
+log: [Super Koy] t=120590ms start: fade out
+log: [Super Koy] t=121322ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 133 ms
+log: [Super Koy] t=122059ms start: ready
+log: [Super Koy] t=122790ms start: fade in done
+log: [hub] gate S4 lights up
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [00:24:27]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=501ms start: loading
+log: [Super Koy] shaders warmed: 575 checks in 763 ms
+log: [Super Koy] t=1853ms start: ready
+log: [Super Koy] t=2584ms start: fade in done

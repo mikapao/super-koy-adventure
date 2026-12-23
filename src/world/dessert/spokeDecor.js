@@ -3,6 +3,7 @@
 // sky dome (hubSky.js; the page background is never seen) that follows the camera, and the glaze flow loop.
 // T137: Spoke 2 Marshmallow Meadow (meadow.js) adds a fourth material for the jelly lanterns (matSpokeGlow, made only for a look with `glow`).
 // T138: Spoke 3 Cupcake Cliffs (cliffs.js) uses the same materials (its glow = the cave's sprinkle lights); its plan's groundAt is passed on.
+// T139: Spoke 4 Crumbly Biscuit Ruins (ruins.js) too (no glow; the glaze = the golden crumbs, dull; a few turning pinwheel meshes).
 // Render rules (T48 / T49): the three materials are made ONCE here (never cloned), each with the light plugin at creation (seeThrough), and
 // one hidden sample mesh per material is registered with warmSample() so warmShaders compiles them before play (also right after a hub <->
 // spoke swap: the stage is built, then warmed, then played). No collision, not pickable, no shadows.
@@ -19,6 +20,8 @@ import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js
 import { meadowPlan, buildMeadowCell, MB } from "./meadow.js"; // T137: Spoke 2 Marshmallow Meadow
 import { cliffsPlan, buildCliffsCell, CB } from "./cliffs.js"; // T138: Spoke 3 Cupcake Cliffs
 import { creamImage } from "./creamTex.js"; // T138b: the cliffs' organic strawberry-vanilla cream (its glaze texture)
+import { ruinsPlan, buildRuinsCell, RU, pinwheelGeo } from "./ruins.js"; // T139: Spoke 4 Crumbly Biscuit Ruins
+import { crumbImage } from "./crumbTex.js"; // T139: the ruins' golden crumbs (its glaze texture)
 
 // T137: a look may also have `glow` (its cells return a `glow` geometry: drawn with matSpokeGlow, lit by itself: the jelly lanterns) and `track`
 // (its receiving meshes are blob-shadow surfaces too: the meadow's marshmallow blocks, islands, gumdrops and pillars stand on invisible
@@ -29,6 +32,9 @@ export const SPOKE_LOOKS = {
   // T138: the cliffs' plan also has groundAt (the cream in the pits / cracks: a fall floor, stage.groundAt). T138b: its glaze texture is the
   // marbled cream (creamTex.js) instead of the caramel's flow glints; the same one material, the same scroll (CB.flow.rate)
   cliffs: { plan: cliffsPlan, cell: buildCliffsCell, size: CB.cell, flow: creamImage, rate: CB.flow.rate, glow: true, track: true },
+  // T139: the ruins' glaze texture is the golden crumbs (crumbTex.js; it does not scroll: rate 0, and a dull sheen: `dull`); `spinners` = the
+  // plan's peppermint pinwheels that turn (one small mesh each, matSpokeSugar, made here with the look, so the warm-up sees them)
+  ruins: { plan: ruinsPlan, cell: buildRuinsCell, size: RU.cell, flow: crumbImage, rate: RU.flow.rate, track: true, dull: true, spinners: true },
 };
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
 
@@ -75,6 +81,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   const glazeMat = new StandardMaterial("matSpokeGlaze", scene); // like matDessertGlaze (the hub's recipe) with the look's flow texture: the flowing caramel
   glazeMat.diffuseTexture = glazeTex; glazeMat.diffuseColor = Color3.White(); glazeMat.emissiveColor = new Color3(0.62, 0.62, 0.62);
   glazeMat.specularColor = new Color3(0.42, 0.4, 0.4); glazeMat.specularPower = 28;
+  if (L.dull) { glazeMat.specularColor = new Color3(0.06, 0.05, 0.04); glazeMat.specularPower = 6; } // T139: crumbs are not glossy (set at creation)
   seeThrough(glazeMat);
 
   // T137: the jelly lanterns' glow (only for a look with `glow`): white diffuse + vertex colours, nearly all emissive (they read as lit at dusk)
@@ -128,6 +135,13 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     }
     stats.tris = [...built.values()].reduce((n, b) => n + b.tris, 0);
   }
+  // T139: the turning peppermint pinwheels (a wheel standing on edge turns round its own axis, a flat one round the vertical)
+  const spinners = (L.spinners && Array.isArray(plan.spinners) ? plan.spinners : []).map((sp, i) => {
+    const m = meshOf(scene, `spoke-spinner-${i}`, pinwheelGeo(sp.r, { flat: !!sp.flat }), sugarMat, { frozen: false });
+    m.position.set(sp.x, sp.y, sp.z);
+    m.rotation.y = sp.flat ? 0 : (sp.yaw || 0) + Math.PI / 2; // (an edge-on wheel faces the path)
+    return { m, sp, dir: i % 2 ? 1 : -1 };
+  });
   // the loops: one u offset for every glaze surface (the look's rate), the high clouds drift
   let clock = 0;
   const loop = scene.onBeforeRenderObservable.add(() => {
@@ -135,6 +149,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     const u = (clock * L.rate) % 1;
     glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
     skyMeshes[1].rotation.y = clock * SKY.driftRate;
+    for (const s of spinners) { if (s.sp.flat) s.m.rotation.y = clock * 0.9 * s.dir; else s.m.rotation.z = clock * 1.3 * s.dir; } // T139
   });
   return {
     shade: null,
@@ -147,6 +162,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
       built.clear();
       skyMeshes.forEach((m) => m.dispose());
+      spinners.forEach((s) => s.m.dispose()); // T139
       for (const m of warm) if (!m.isDisposed()) m.dispose();
       skyMat.dispose(); mat.dispose(); sugarMat.dispose(); glazeMat.dispose(); glazeTex.dispose();
       if (glowMat) glowMat.dispose();

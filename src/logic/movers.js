@@ -22,6 +22,9 @@
 //     orbit { x, z, r, dir } the cone-cap turntable: the platform rides round the pivot (x, z) on radius r at constant speed, one turn per
 //                           `period` s (dir +1 = clockwise seen from above, -1 = the other way; the angle starts at `a0` radians, 0 = +z), at
 //                           from.y; the box keeps its yaw (only its centre moves), so it is a carousel pad, not a spinning box.
+//   T139 option (optional; without it a platform moves exactly as before):
+//     gate (true)           a Spoke 4 arch-gate door slab: it stands at `from` (closed) and slides to `to` (open) as its live `def.open`
+//                           (0..1, set by the game from the seal state, logic/seals.js gateOpenK) says; game time does not move it.
 //
 // Rolling lane def (made by the rollingLane set piece):
 //   { from: { x, y, z }, to: { x, y, z }, length, radius, speed, rest }
@@ -54,6 +57,7 @@ export function platformSpeed(def) {
 // 0 at `from`, 1 at `to`, at game time t.
 export function platformProgress(def, t) {
   const P = def.period, pause = def.pause, T = travelTime(def);
+  if (def.gate) return clamp(def.open || 0, 0, 1); // T139: an arch-gate door (the seals open it)
   const u = ((((t + (def.phase || 0)) % P) + P) % P);
   if (def.drift) return u / P; // T136b: one way, constant speed
   if (u < pause) return 0;
