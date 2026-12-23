@@ -67,7 +67,7 @@ import { createQuiz, answerQuiz, parseMaths, DEFAULT_MATHS } from "./logic/maths
 import { createFishing, stepFishing, tapFishing, nextFish } from "./logic/fishing.js";
 import { UI_ROOT } from "./ui/util.js";
 import { createSfx } from "./audio/sfx.js";
-import { createMusic } from "./audio/music.js";
+import { createMusic, musicId } from "./audio/music.js";
 import { createBossMusic } from "./audio/bossMusic.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges, requestFullscreenLandscape } from "./ui/util.js";
@@ -369,8 +369,8 @@ async function boot() {
     document.body.classList.toggle("menu", s !== "playing");
   }
 
-  function unloadStage() {
-    music.stop();
+  function unloadStage({ keepMusic = false } = {}) {
+    if (!keepMusic) music.stop(); // T137g: hub <-> spoke keeps the shared Dessert Town track (it resumes where it was)
     bossMusic.fadeOut(0.3); wolfMusic.fadeOut(0.3); bossMusicOn = false;
     if (enemies) { enemies.dispose(); enemies = null; }
     if (gems) { gems.dispose(); gems = null; }
@@ -502,10 +502,11 @@ async function boot() {
     climbCam = data.climbCamera === true; // T110
     cam.maxZ = climbCam ? 420 : 200; // T110: the cliff top looks down on the frozen lake far away (the haze hides the rest)
     fallFree = data.fallCostsHeart === false; // T108 (T131: the owner wants every fall to cost a heart; snow.json no longer sets it)
-    unloadStage();
+    const keepMusic = music.id() !== null && music.id() === musicId(id); // T137g: same track (Dessert Town hub <-> spokes): keep it
+    unloadStage({ keepMusic });
     // Music starts loading now (silent, held) while the stage builds. Without an audio context yet (no tap so far) it
     // would only wait for one, so it is not waited for.
-    const musicLoad = music.start(id, { hold: true });
+    const musicLoad = music.start(musicId(id), { hold: true }); // T137g: musicId maps the spokes to Dessert Town's track
     const musicReady = sfx.getContext() ? musicLoad : null;
     title.hide();
     clearScreen.hide();

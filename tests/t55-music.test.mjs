@@ -142,3 +142,14 @@ test("createMusic with null sfx-like object: calls do not throw", () => {
   const music = createMusic({ getContext: () => null, getOutput: () => null });
   assert.doesNotThrow(() => { music.resume(); music.fadeOut(); music.stop(true); });
 });
+
+// T137g: Dessert Town's hub and its 5 spokes share one track (public/audio/candy/bgm.mp3); every other stage keeps its own
+import { musicId } from "../src/audio/music.js";
+test("T137g musicId: the hub and every spoke play candy, other stages their own id", () => {
+  for (const id of ["candy", "candy-s1", "candy-s2", "candy-s3", "candy-s4", "candy-s5"]) assert.equal(musicId(id), "candy");
+  for (const id of ["forest", "snow", "village", "title", "candyland", "candy-boss"]) assert.equal(musicId(id), id);
+});
+test("T137g: public/audio/candy/bgm.mp3 exists", async () => {
+  const { existsSync } = await import("node:fs");
+  assert.ok(existsSync(new URL("../public/audio/candy/bgm.mp3", import.meta.url)));
+});

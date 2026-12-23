@@ -8,6 +8,12 @@ export const FADE_OUT = 0.6;
 
 // Files for a stage: public/audio/<stageId>/bgm.mp3 and ambience.mp3 (null for a bad id). The id "title" is the title
 // screen: public/audio/title/title.mp3.
+// The music a stage plays (T137g): Dessert Town's hub and its 5 spokes share public/audio/candy/ (one track for the whole stage;
+// the boss fight has its own music later). Every other stage plays its own folder.
+export function musicId(stageId) {
+  return typeof stageId === "string" && /^candy(-s\d+)?$/.test(stageId) ? "candy" : stageId;
+}
+
 export function audioPaths(stageId, base = "/") {
   if (typeof stageId !== "string" || !/^[a-z0-9_-]+$/i.test(stageId)) return null;
   if (stageId === "title") return { bgm: `${base}audio/title/title.mp3`, ambience: null }; // T58: title screen music, no ambience
@@ -84,7 +90,7 @@ export function createMusic(sfx, base = "/") {
     // The returned promise resolves when the buffers are ready (a missing file just gives silence, never an error).
     // opts.hold: stay silent after loading until play() (T57: the loading screen waits for this promise).
     async start(id, opts = {}) {
-      if (id === stageId && tracks.length) { if (!opts.hold) fadeIn(); return; }
+      if (id === stageId && tracks.length) { want = true; hold = !!opts.hold; if (!hold) fadeIn(); return; } // T137g: same track again (hub <-> spoke): play on from where it paused (a held start waits for play())
       this.stop(true);
       hold = !!opts.hold;
       const paths = audioPaths(id, base);
@@ -117,6 +123,7 @@ export function createMusic(sfx, base = "/") {
       for (const tr of tracks) { fadeTo(tr, 0, dur); halt(tr, dur + 0.05); }
     },
     // T78 debug: the current gain of each track (the stage music must be 0 during the boss fight)
+    id: () => stageId, // T137g: the music id loaded now (null after stop)
     info: () => ({ want, tracks: tracks.map((tr) => ({ playing: !!tr.src, gain: tr.gain.gain.value })) }),
     resume() { if (tracks.length) fadeIn(); else want = !!stageId; },
     // Leave the stage: fade out and forget the decoded buffers.
