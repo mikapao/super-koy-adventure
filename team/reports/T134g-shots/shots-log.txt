@@ -1,0 +1,14 @@
+look: {"meshes":["dessert-hub:21816","dessert-glaze:1262","dessert-wafer:1056","dessert-rock:520","dessert-land:6883","dessert-sky:2712","dessert-clouds:672","dessert-jelly:40","dessert-lift-cup:222","dessert-cog-a:86","dessert-cog-b:62","dessert-lift-rail:204","dessert-lollipop-0:192","dessert-lollipop-1:192","dessert-lollipop-2:192","dessert-lollipop-3:192","dessert-lollipop-4:192","dessert-lollipop-5:192","dessert-lollipop-6:192","dessert-sign-names:10","dessert-signs:730"],"materials":["matDessertSky","matDessertOpaque","matDessertWafer","matDessertRock","matDessertGlaze","matDessertGlow","matDessertSign","matDessertSignName"]}
+shot 01-owner-view
+shot 01b-owner-view-turned-right
+shot 01c-owner-view-game-camera
+shot 02-key-art-view
+shot 02b-key-art-view-banks
+shot 03-bank-close-up-north-west
+shot 03b-bank-close-up-south-east
+shot 04-courtyard-side-wall
+shot 05-far-banks-west
+shot 05b-far-banks-east
+shot 06-pad-side-landing
+OK   0 shader links after the stage was ready (0)
+OK   no console errors (0) 

@@ -20,7 +20,7 @@
 import { PALETTE, newGeo, tri, quad, UP, frustum, ball, stick, caneStick, prism, slab, drips, FLAT_UV } from "./kit.js";
 import { polar } from "./hubPlan.js";
 import { GLAZE } from "./hubDecor.js"; // T134e: the river's flow uvs
-import { waferUV } from "./waferTex.js"; // T134e: the wafer-cake banks' tops
+import { ROCK } from "./rockTex.js"; // T134g: the rocky banks (world-scale uvs, one repeat per ROCK.m metres)
 
 const C = PALETTE;
 const DEG = Math.PI / 180;
@@ -245,21 +245,28 @@ function clearOfRiver(hub, c, rr) {
 //                              distB(x, z) (straight from the bridge point), wetAt(nr) (0..1: the bed dips and the land facets over the
 //                              water drop out away from the bridge) }
 //   hubRiverGeometry(hub)   -> { geo (opaque: banks, the valley ribbon, the cliff, rocks, bank props), glaze (the water, swirl streaks,
-//                              rapids, the waterfall, the foam ring; flow uvs), wafer (the wafer-cake banks' tops near the bridge),
-//                              tris, counts, sections, falls, props }
+//                              rapids, the waterfall, the foam ring; flow uvs), rock (T134g: the rocky banks near the bridge, painted
+//                              rock uvs), tris, counts, sections, falls, props, boulders }
 // The water is one flat glaze ribbon at stream.y (u = -(arc length) * k: the glaze scroll runs downstream round the bends; the outside of
-// a bend is stretched, so it flows a little faster there). Near the bridge the banks are the T134b wafer-cake cliffs (cake layer, cream
-// filling, biscuit cliff, wafer top, slope down to the plain); further out they turn into low sugar-sand / crumble banks and a wide valley
+// a bend is stretched, so it flows a little faster there). Near the bridge the banks are rock cliffs (T134g, the owner's key art: the
+// painted bulging-rock texture on the cliff, the top and the slope down to the plain, a darker wet foot, and a row of chunky rounded
+// boulders along the waterline); further out they turn into low sugar-sand / crumble banks and a wide valley
 // ribbon (out to RIVER.out past the water edge) that follows landHeight a little low: the coarse polar terrain facets near the water are
 // dropped there (hubLandGeometry), the ribbon covers their place and tucks under the facets that stay.
 export const BANK = { top: -1.45, jag: 0.36, layer: 0.42, cream: 0.14, lip: 0.18, shelf: 1.0, toe: 2.5 }; // T134b (was in hubGeo.js)
+// T134g: the boulders along the waterline near the bridge (both banks, up and down stream): from `from` to `to` metres (arc) from the
+// bridge, radius r, height above the water h, centre `inset` (of r) out over the water (they sit against the cliff foot), every one a
+// 6-sided faceted pebble (30 tris); `skip` = the chance of a gap; clear of the bridge deck (|x| >= bridgeX + r), the jetty and the
+// stepping-stone gumdrops
+export const BOULDERS = { from: 3.2, to: 27, r: [0.42, 0.78], h: [0.42, 0.85], inset: 0.3, skip: 0.16, bridgeX: 2.9, seed: 7310, sides: 6 };
 export const RIVER = {
   sample: 1,                   // centreline query samples (m)
   step: { near: 4, falls: 6, far: 12 }, // ribbon sections: every 4 m within 60 m of the bridge, 6 m round the falls, 12 m further out
   lock: [14, 22],              // the width is stream.w within 14 m (arc) of the bridge, free again 22 m further
   outs: [24, 10],              // the valley columns grow out from 24 m (straight from the bridge point) over 10 m
   wet: [42, 54],               // the bed dips / the polar facets over the water drop from 42 to 54 m
-  style: [38, 58],             // wafer-cake cliff banks (near) -> sugar-sand banks (far)
+  style: [38, 58],             // rock cliff banks (near; T134b-e: wafer-cake cliffs) -> sugar-sand banks (far)
+  rockEdge: 0.8,               // T134g: the banks are rock while the style blend t < 0.5; the edge at the water (cliff) stays rock to t 0.8
   out: [11, 21, 36],           // the valley columns past the water edge (m)
   drop: 0.15,                  // the valley ribbon lies this much under landHeight (the kept polar facets cover it)
   bed: 1.8,                    // the bed's dip under the water (away from the bridge)
@@ -375,12 +382,13 @@ export function facetOverWater(hub, A, B, Cc) {
 /** The river's geometry (see above). */
 export function hubRiverGeometry(hub) {
   const R = riverOf(hub), S = hub.stream, yW = S.y, base = S.y - 0.06, counts = {};
-  const g = newGeo(counts), glaze = newGeo(counts, { uv: true }), wafer = newGeo(counts, { uv: true });
-  wafer.uvAt = waferUV;
+  const g = newGeo(counts), glaze = newGeo(counts, { uv: true }), rock = newGeo(counts, { uv: true });
   const kS = GLAZE.k.stream, V = GLAZE.v;
   // a glaze quad with its own uvs (each corner array -> its uv)
   const uvQuad = (a, b, c, d, uv, colour, want = UP) => { const m = new Map([[a, uv[0]], [b, uv[1]], [c, uv[2]], [d, uv[3]]]); glaze.uvAt = (q) => m.get(q) || FLAT_UV; quad(glaze, a, b, c, d, colour, want); glaze.uvAt = null; };
   const uvTri = (a, b, c, uv, colour, want = UP) => { const m = new Map([[a, uv[0]], [b, uv[1]], [c, uv[2]]]); glaze.uvAt = (q) => m.get(q) || FLAT_UV; tri(glaze, a, b, c, colour, want); glaze.uvAt = null; };
+  // T134g: a rock quad with its own uvs (u = metres along the bank at its lip / ROCK.m, v = metres along the bank profile / ROCK.m)
+  const rockQuad = (a, b, c, d, uv, colour, want) => { const m = new Map([[a, uv[0]], [b, uv[1]], [c, uv[2]], [d, uv[3]]]); rock.uvAt = (q) => m.get(q); quad(rock, a, b, c, d, colour, want); rock.uvAt = null; };
   const LH = (x, z) => landHeight(hub, x, z);
   const vAcross = (f) => V.streamA + f * (V.streamB - V.streamA); // f 0 (left bank) .. 1 (right bank)
 
@@ -417,14 +425,23 @@ export function hubRiverGeometry(hub) {
         prof.push([xz[0], y, xz[1]]);
       });
       if (!wet) for (const q of prof) q[1] = LH(q[0], q[2]) - RIVER.drop; // behind the waterfall's face: only the valley floor (hidden)
-      return { sd, prof, outer: Math.hypot(prof.at(-1)[0] - p.x, prof.at(-1)[2] - p.z) };
+      const v = [0]; // T134g: metres along the profile from its foot in the water (the rock texture's v)
+      for (let k = 1; k < prof.length; k++) v.push(v[k - 1] + Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1], prof[k][2] - prof[k - 1][2]));
+      return { sd, prof, v, outer: Math.hypot(prof.at(-1)[0] - p.x, prof.at(-1)[2] - p.z) };
     });
     return { s, p, hw, dB, t, oF, wet, lat, sides };
   });
+  // T134g: metres along each bank (at its lip), the rock texture's u: the stones keep their size round the bends
+  for (let k = 0; k < 2; k++) sections.forEach((S2, i) => {
+    const a = S2.sides[k].prof[3], b = i ? sections[i - 1].sides[k].prof[3] : a;
+    S2.sides[k].u = i ? sections[i - 1].sides[k].u + Math.hypot(a[0] - b[0], a[2] - b[2]) : 0;
+  });
 
   // ---- the water, the banks and the valley ribbon ----
-  g.part = "river"; glaze.part = "river"; wafer.part = "river";
-  const NEAR_COLS = ["cocoa", "van", "graham", "WAFER", "waferTan"], FAR_COLS = ["toasted", "toasted", "caramelL", "SAND", "biscuit"];
+  g.part = "river"; glaze.part = "river"; rock.part = "river";
+  // T134g: near the bridge the bank is rock all over (the wet foot darker, the cliff, the top in the light, the slope to the plain); further
+  // out the T134e sugar-sand banks as before
+  const NEAR_COLS = ["rockD", "rock", "rock", "rockL", "rock"], FAR_COLS = ["toasted", "toasted", "caramelL", "SAND", "biscuit"], RM = ROCK.m;
   for (let i = 0; i < sections.length - 1; i++) {
     const A = sections[i], B = sections[i + 1];
     if (A.wet && B.wet) {
@@ -432,9 +449,9 @@ export function hubRiverGeometry(hub) {
       const a0 = e(A, 1), a1 = e(A, -1), b0 = e(B, 1), b1 = e(B, -1);
       uvQuad(a0, a1, b1, b0, [[-A.s * kS, vAcross(0)], [-A.s * kS, vAcross(1)], [-B.s * kS, vAcross(1)], [-B.s * kS, vAcross(0)]], "choc");
     }
-    const near = (A.t + B.t) / 2 < 0.5;
+    const near = (A.t + B.t) / 2 < 0.5, edgeRock = (A.t + B.t) / 2 < RIVER.rockEdge; // T134g: the rock edge at the water lasts a little longer (a softer change to sand)
     for (let k = 0; k < 2; k++) {
-      const pa = A.sides[k].prof, pb = B.sides[k].prof, sd = A.sides[k].sd;
+      const pa = A.sides[k].prof, pb = B.sides[k].prof, sd = A.sides[k].sd, va = A.sides[k].v, vb = B.sides[k].v;
       const toWater = [-sd * (A.lat[0] + B.lat[0]) / 2, 0.25, -sd * (A.lat[1] + B.lat[1]) / 2];
       for (let j = 0; j < pa.length - 1; j++) {
         const q = [pa[j], pb[j], pb[j + 1], pa[j + 1]];
@@ -442,7 +459,12 @@ export function hubRiverGeometry(hub) {
         let cc = j < 5 ? (near ? NEAR_COLS : FAR_COLS)[j] : null;
         if (!A.wet || !B.wet) cc = null;
         const want = near && j < 3 ? toWater : UP;
-        if (cc === "WAFER") { quad(wafer, ...q, i % 2 ? C.wafer : C.waferL, UP); continue; }
+        if (cc && !near && edgeRock && j < 3) cc = NEAR_COLS[j];
+        if (cc && (near || (edgeRock && j < 3))) { // T134g: u = sd * metres along the bank (it runs to the right as seen from the water), v along the profile
+          const ua = (sd * A.sides[k].u) / RM, ub = (sd * B.sides[k].u) / RM;
+          rockQuad(...q, [[ua, va[j] / RM], [ub, vb[j] / RM], [ub, vb[j + 1] / RM], [ua, va[j + 1] / RM]], C[cc], want);
+          continue;
+        }
         if (cc === "SAND") cc = i % 2 ? "caramelL" : "waffle";
         quad(g, ...q, cc ? C[cc] : groundColour(m[0], m[1]), want);
       }
@@ -516,12 +538,43 @@ export function hubRiverGeometry(hub) {
       props.push({ kind: "reeds", x: c.x, z: c.z });
     }
   }
-  { // wafer rocks on the shelves
+  { // wafer rocks on the shelves (T134g: in the boulders' colours, they lie on the rock bank now)
     for (const [dsB, sd, rr] of [[-9, -1, 0.75], [12, 1, 0.65], [26, -1, 0.9]]) {
       const c = onBank(dsB, sd, 1.1), poly = [];
       for (let k = 0; k < 5; k++) { const a = ((k * 72 + dsB * 7) * Math.PI) / 180, q = rr * (0.8 + 0.4 * ((k * 2 + 1) % 3) / 2); poly.push([c.x + Math.cos(a) * q, c.z + Math.sin(a) * q]); }
-      prism(g, poly, c.y - 0.2, c.y + rr * 0.55, C.waferL, C.waferTan);
+      prism(g, poly, c.y - 0.2, c.y + rr * 0.55, C.boulderL, C.boulder);
       props.push({ kind: "waferRock", x: c.x, z: c.z, r: rr * 1.2 });
+    }
+  }
+  // T134g: chunky rounded boulders along the waterline near the bridge (the key art): against the cliff foot, half in the chocolate
+  g.part = "bankRocks";
+  const boulders = [];
+  { const BO = BOULDERS, rnd = rng(BO.seed), n = BO.sides, sun = [0.6, 0, 0.8];
+    const keepOff = [[-17, 1, 2.6], [22.45, 1, 2.0], [22.45, -1, 2.0]]; // the jetty; the stepping stones reach both banks
+    for (const sd of [1, -1]) for (const dir of [-1, 1]) {
+      for (let ds = BO.from + rnd() * 0.6; ds < BO.to;) {
+        const r = BO.r[0] + rnd() * (BO.r[1] - BO.r[0]), h = BO.h[0] + rnd() * (BO.h[1] - BO.h[0]), yaw = rnd() * Math.PI * 2, gapNext = rnd() < BO.skip;
+        const dsB = dir * (ds + r), s = R.sB + dsB, p = R.at(s), hw = R.hwAt(s), lat = [-p.tz, p.tx], o = hw - BO.inset * r;
+        const cx = p.x + lat[0] * sd * o, cz = p.z + lat[1] * sd * o;
+        ds += 2 * r + 0.15 + rnd() * 0.5 + (gapNext ? 1.6 + rnd() * 1.2 : 0);
+        if (Math.abs(cx) < BO.bridgeX + r) continue;
+        if (keepOff.some(([d, s2, w]) => s2 === sd && Math.abs(dsB - d) < w + r)) continue;
+        // the pebble: a ring under the water, the widest ring, a smaller top ring and a raised centre (long along the river)
+        const T = [p.tx, p.tz], ringAt = (rad, y, turn) => Array.from({ length: n }, (_, k) => {
+          const a = yaw + turn + (k * 2 * Math.PI) / n, q = rad * (0.86 + 0.28 * hash2(k, boulders.length, 17)), u = Math.cos(a) * q * 1.3, w = Math.sin(a) * q;
+          return [cx + T[0] * u + lat[0] * w, y, cz + T[1] * u + lat[1] * w];
+        });
+        const r0 = ringAt(r * 0.92, yW - 0.14, 0), r1 = ringAt(r, yW + h * 0.42, 0.25), r2 = ringAt(r * 0.6, yW + h * 0.9, 0.5), top = [cx, yW + h, cz];
+        const ctr = [cx, yW + h * 0.35, cz], out = (a, b) => [(a[0] + b[0]) / 2 - ctr[0], (a[1] + b[1]) / 2 - ctr[1], (a[2] + b[2]) / 2 - ctr[2]];
+        const lit = (a, b) => { const m = out(a, b); return m[0] * sun[0] + m[2] * sun[2] > 0 ? C.boulder : C.boulderD; };
+        for (let k = 0; k < n; k++) {
+          const k1 = (k + 1) % n;
+          quad(g, r0[k], r0[k1], r1[k1], r1[k], lit(r0[k], r1[k1]), out(r0[k], r1[k1]));
+          quad(g, r1[k], r1[k1], r2[k1], r2[k], lit(r1[k], r2[k1]), out(r1[k], r2[k1]));
+          tri(g, r2[k], r2[k1], top, C.boulderL, out(r2[k], top));
+        }
+        boulders.push({ x: cx, z: cz, r: r * 1.3 * 1.14, h, sd, dsB, s }); // r: its widest reach (long along the river, the ring jitter)
+      }
     }
   }
 
@@ -578,6 +631,6 @@ export function hubRiverGeometry(hub) {
     [[-2.6, -0.6, 1.2], [2.4, -0.9, 1.1], [-0.9, -2.6, 1.3], [1.6, -3.4, 0.9]].forEach(([a, b, r]) => { const q = W(a, b - 1.75); ball(g, q[0], yW - 0.15, q[1], r, 5, C.frost, { sy: 0.5, half: true }); });
     falls = { x: imp[0], z: imp[1], lipY, top, face: cf.o, centre: cf.centre, r: cf.r };
   }
-  const tris = (g.indices.length + glaze.indices.length + wafer.indices.length) / 3;
-  return { geo: g, glaze, wafer, tris, counts, sections, falls, rapids, props };
+  const tris = (g.indices.length + glaze.indices.length + rock.indices.length) / 3;
+  return { geo: g, glaze, rock, tris, counts, sections, falls, rapids, props, boulders };
 }

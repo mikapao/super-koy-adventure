@@ -277,7 +277,7 @@ const land = hubLandGeometry(hub);
 const skyCols = json.sky, sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: json.fog.color });
 const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
-test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris (T134e: + the river <= 10,000); the hub (walkable + rides) still <= 30,000; draw calls <= T134b + 6", async () => {
+test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris (T134e: + the river <= 10,000; T134g: <= 11,500 with the waterline boulders); the hub (walkable + rides) still <= 30,000; draw calls <= T134b + 6", async () => {
   await loadMikoyEnv();
   const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
   const g = hubGeometry(hub);
@@ -286,7 +286,9 @@ test("T134c budgets: sky dome + clouds + landscape <= 8,000 tris (T134e: + the r
   assert.equal(sky.tris, (sky.dome.indices.length + sky.drift.indices.length) / 3);
   assert.ok(land.tris + sky.tris <= 8000, `sky ${sky.tris} + land ${land.tris}`);
   const river = hubRiverGeometry(hub); // T134e: the landscape budget is 10,000 with the river (water, banks, waterfall)
-  assert.ok(land.tris + sky.tris + river.tris <= 10000, `sky ${sky.tris} + land ${land.tris} + river ${river.tris}`);
+  // T134g: raised to 11,500 for the row of waterline boulders (the owner's key art); without them the river is as T134e
+  assert.ok(land.tris + sky.tris + river.tris <= 11500, `sky ${sky.tris} + land ${land.tris} + river ${river.tris}`);
+  assert.ok(land.tris + sky.tris + river.tris - river.counts.bankRocks <= 10000, "T134e's 10,000 without the boulders");
   // T134b drew 14 meshes; T134c adds the wafer floor, the land, the sky dome and the drifting clouds (4 <= 6)
   const t134b = 7 + g.lollies.length, now = t134b + 4;
   assert.ok(now - t134b <= 6);
@@ -476,8 +478,8 @@ test("T134e river path: from the waterfall's cliff out past r 190, 8-12 m wide (
 test("T134e river look: flat palette facets, glaze uvs that flow downstream round the bends (u = -arc length * k), banks and bank props, swirl streaks, rapids, a waterfall with a foam ring", () => {
   checkGeo(river.geo, "river (opaque)");
   checkGeo(river.glaze, "river (glaze)");
-  checkGeo(river.wafer, "river (wafer tops)");
-  for (const g of [river.glaze, river.wafer]) { assert.equal(g.uvs.length / 2, g.positions.length / 3); assert.ok(g.uvs.every(Number.isFinite)); }
+  checkGeo(river.rock, "river (rock banks)"); // T134g: the near banks are rock (their tops were wafer, T134e)
+  for (const g of [river.glaze, river.rock]) { assert.equal(g.uvs.length / 2, g.positions.length / 3); assert.ok(g.uvs.every(Number.isFinite)); }
   const C = river.counts;
   for (const part of ["river", "streaks", "rapids", "bankProps", "falls", "foam"]) assert.ok(C[part] > 0, `${part} drawn`);
   assert.ok((hub.stream.rapids || []).length >= 1 && river.rapids.length === hub.stream.rapids.length);
@@ -494,10 +496,10 @@ test("T134e river look: flat palette facets, glaze uvs that flow downstream roun
     assert.ok(nr.d <= RV.hwAt(nr.s) + RIVER.edge + 0.05, "the water stays within its banks");
   }
   assert.ok(water > 100, `${water} water vertices`);
-  // the near banks (wafer-cake cliffs) put their wafer tops on the wafer geo, above the water
-  const W = river.wafer.positions; let tops = 0;
-  for (let i = 0; i < W.length / 3; i++) { assert.ok(W[i * 3 + 1] > yW + 0.5); if (RV.distB(W[i * 3], W[i * 3 + 2]) < 40) tops++; }
-  assert.ok(tops > 50, "wafer bank tops by the bridge");
+  // the near banks (T134g: rock cliffs; T134e: wafer-cake cliffs with wafer tops) put their tops on the rock geo, above the water
+  const W = river.rock.positions, N = river.rock.normals; let tops = 0;
+  for (let i = 0; i < W.length / 3; i++) { assert.ok(W[i * 3 + 1] > yW - 0.5); if (N[i * 3 + 1] > 0.9 && W[i * 3 + 1] > yW + 0.5 && RV.distB(W[i * 3], W[i * 3 + 2]) < 40) tops++; }
+  assert.ok(tops > 50, "rock bank tops by the bridge");
   // the waterfall pours from the lip down to the water (glaze, part "falls"): its lowest point at the water, its highest at the lip
   const fy = []; for (let i = 0; i < G.positions.length / 3; i++) { const x = G.positions[i * 3], z = G.positions[i * 3 + 2]; if (Math.hypot(x - river.falls.x, z - river.falls.z) < 8) fy.push(G.positions[i * 3 + 1]); }
   assert.ok(Math.min(...fy) <= yW + 0.05 && Math.max(...fy) >= river.falls.lipY - 1e-6, "the falls reach from the lip to the pool");
@@ -674,4 +676,167 @@ test("T134f pad: the wafer top (wafer geo, the bridge deck's waffle colours) cov
     assert.ok(upAt(g.static, s.x, s.z, P.top + 0.006), `sprinkle at (${s.x.toFixed(2)}, ${s.z.toFixed(2)}) not 6 mm over the top`);
   }
   for (const c of p.crumbs) assert.ok(Math.abs(c.x) > hub.bridge.w / 2 || c.z < P.archZ, "a crumb on the way to the bridge");
+});
+
+// ---- T134g: the rocky banks and the courtyard's rock side walls (the owner's key art) ----
+import { rockImage, ROCK } from "../src/world/dessert/rockTex.js";
+import { BOULDERS, BANK } from "../src/world/dessert/hubLand.js";
+
+test("T134g rock texture: no NaN, seamless both ways, rounded stones lit from the top-left with dark gaps between them", () => {
+  const img = rockImage(), S = img.w, D = img.data;
+  assert.equal(img.h, S); assert.equal(D.length, S * S * 4);
+  assert.ok(img.mean.every(Number.isFinite) && img.mean.every((m) => m > 0.65 && m <= 0.95), `mean ${img.mean}`);
+  const lum = (x, y) => { const o = ((((y % S) + S) % S) * S + (((x % S) + S) % S)) * 4; return (D[o] + D[o + 1] + D[o + 2]) / 765; };
+  for (let i = 0; i < S * S; i++) assert.equal(D[i * 4 + 3], 255);
+  // seamless: the same tile drawn with its origin moved half a tile (and a third) sees the old edge in its middle, computed straight
+  // through (the stone centres and the noise lattices wrap); it is the original rolled over, texel for texel (+-1 for rounding)
+  const dx = S / 2, dy = Math.round(S / 3), sh = rockImage(S, { shift: [dx, dy] }).data;
+  let worst = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 4; c++) worst = Math.max(worst, Math.abs(sh[(y * S + x) * 4 + c] - D[(((y + dy) % S) * S + ((x + dx) % S)) * 4 + c]));
+  assert.ok(worst <= 1, `the rolled tile differs by ${worst}`);
+  // the stones: ROCK.cells^2 of them per tile (about 0.6 m: 0.4-0.8 m with the jitter), each texel belongs to its nearest centre (wrapping)
+  assert.equal(img.stones.length, ROCK.cells * ROCK.cells);
+  const size = ROCK.m / ROCK.cells;
+  assert.ok(size >= 0.4 && size <= 0.8, `stone size ${size} m`);
+  let lit = 0, nl = 0, shd = 0, ns = 0, gap = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const L = lum(x, y);
+    if (L < 0.5) { gap++; continue; }
+    let best = Infinity, dx = 0, dy = 0;
+    for (const c of img.stones) for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) {
+      const ex = (x + 0.5) / S - (c.x + ox), ey = (y + 0.5) / S - (c.y + oy), d = ex * ex + ey * ey;
+      if (d < best) { best = d; dx = ex; dy = ey; }
+    }
+    const r = Math.sqrt(best) * ROCK.cells; // of a cell
+    if (r < 0.2) continue;
+    const w = (-dx + dy) / Math.SQRT2 / Math.sqrt(best); // toward the top-left (-u, +v)
+    if (w > 0.6) { lit += L; nl++; } else if (w < -0.6) { shd += L; ns++; }
+  }
+  lit /= nl; shd /= ns;
+  assert.ok(lit > shd + 0.06, `top-left rims ${lit.toFixed(3)} vs bottom-right ${shd.toFixed(3)}`);
+  const gf = gap / (S * S);
+  assert.ok(gf > 0.04 && gf < 0.3, `dark gaps ${(gf * 100).toFixed(1)} %`);
+  // deterministic
+  assert.deepEqual(Array.from(rockImage().data.slice(0, 4000)), Array.from(D.slice(0, 4000)));
+});
+
+// every rock triangle edge: its uv length (in metres, x ROCK.m) against its length in the world
+function rockScale(geo) {
+  let lo = Infinity, hi = 0;
+  for (let t = 0; t < geo.indices.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = geo.indices[t + k], b = geo.indices[t + (k + 1) % 3];
+    const d = Math.hypot(...[0, 1, 2].map((c) => geo.positions[a * 3 + c] - geo.positions[b * 3 + c]));
+    if (d < 0.05) continue;
+    const r = (Math.hypot(geo.uvs[a * 2] - geo.uvs[b * 2], geo.uvs[a * 2 + 1] - geo.uvs[b * 2 + 1]) * ROCK.m) / d;
+    lo = Math.min(lo, r); hi = Math.max(hi, r);
+  }
+  return [lo, hi];
+}
+
+test("T134g courtyard: the Tier 1 side walls are on the rock geo (rockL, world-scale uvs, no seam round the octagon) under the strawberry band; no plain opaque wall left", async () => {
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub), R = g.rock, T1 = hub.tiers[1];
+  checkGeo(R, "courtyard rock");
+  assert.equal(R.uvs.length / 2, R.positions.length / 3);
+  assert.ok(R.uvs.every(Number.isFinite));
+  for (let i = 0; i < R.positions.length / 3; i++) {
+    assert.ok(isPal(R, i, "rockL"), "the courtyard face is rockL");
+    assert.ok(Math.abs(R.normals[i * 3 + 1]) < 1e-9, "a vertical wall");
+    assert.ok(R.positions[i * 3 + 1] >= T1.bottom - 1e-9 && R.positions[i * 3 + 1] <= T1.top - 0.35 + 1e-9);
+  }
+  assert.equal(R.indices.length / 3, 2 * T1.n);
+  const [lo, hi] = rockScale(R);
+  assert.ok(lo > 0.97 && hi < 1.03, `uv scale ${lo.toFixed(3)} .. ${hi.toFixed(3)} (one repeat per ${ROCK.m} m)`);
+  // the u runs on round the octagon: equal at the shared corners, and the last corner is a whole number of repeats (no seam)
+  const uAt = new Map();
+  for (let i = 0; i < R.positions.length / 3; i++) {
+    const key = `${R.positions[i * 3].toFixed(4)},${R.positions[i * 3 + 2].toFixed(4)}`, u = R.uvs[i * 2];
+    (uAt.get(key) || uAt.set(key, []).get(key)).push(u);
+  }
+  assert.equal(uAt.size, T1.n);
+  for (const us of uAt.values()) { const frac = us.map((u) => ((u % 1) + 1) % 1); assert.ok(frac.every((v) => Math.min(Math.abs(v - frac[0]), 1 - Math.abs(v - frac[0])) < 1e-6), `corner u ${us}`); }
+  // no opaque side wall left at the octagon (the strawberry band above stays on the opaque mesh)
+  const oct = Array.from({ length: T1.n }, (_, k) => { const a = ((T1.rot + (k * 360) / T1.n) * Math.PI) / 180; return [T1.r * Math.cos(a), T1.r * Math.sin(a)]; });
+  const wallAt = (geo, x, y, z) => { for (let t = 0; t < geo.indices.length; t += 3) { const v = [0, 1, 2].map((k) => geo.indices[t + k]); if (Math.abs(geo.normals[v[0] * 3 + 1]) > 0.1) continue;
+    const P = v.map((i) => [geo.positions[i * 3], geo.positions[i * 3 + 1], geo.positions[i * 3 + 2]]), n = [geo.normals[v[0] * 3], 0, geo.normals[v[0] * 3 + 2]];
+    if (Math.abs((x - P[0][0]) * n[0] + (z - P[0][2]) * n[2]) > 1e-3) continue;
+    const ax = Math.abs(n[0]) > Math.abs(n[2]) ? 2 : 0, q = P.map((p) => [p[ax], p[1]]), s = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), pt = [ax === 2 ? z : x, y];
+    const d1 = s(q[0], q[1], pt), d2 = s(q[1], q[2], pt), d3 = s(q[2], q[0], pt); if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) return true; } return false; };
+  for (let k = 0; k < T1.n; k++) {
+    const a = oct[k], b = oct[(k + 1) % T1.n];
+    for (const f of [0.25, 0.5, 0.75]) {
+      const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+      assert.ok(wallAt(R, x, -1.2, z), `rock wall at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+      assert.ok(!wallAt(g.static, x, -1.2, z), `an opaque wall left at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+      assert.ok(wallAt(g.static, x, T1.top - 0.15, z), "the strawberry band stays");
+    }
+  }
+});
+
+test("T134g river banks: near the bridge every bank quad (wet foot, cliff, top, slope) is on the rock geo with uvs at the rock scale; further out the sugar-sand banks as before", () => {
+  const R = river.rock, [lo, hi] = rockScale(R);
+  assert.ok(lo > 0.8 && hi < 1.35, `uv scale ${lo.toFixed(3)} .. ${hi.toFixed(3)} (one repeat per ${ROCK.m} m, round the bends)`);
+  const key = (p) => p.map((v) => v.toFixed(5)).join(",");
+  const rockPts = new Set(); for (let i = 0; i < R.positions.length / 3; i++) rockPts.add(key([R.positions[i * 3], R.positions[i * 3 + 1], R.positions[i * 3 + 2]]));
+  const opPts = new Set(); { const G = river.geo; for (let i = 0; i < G.positions.length / 3; i++) opPts.add(key([G.positions[i * 3], G.positions[i * 3 + 1], G.positions[i * 3 + 2]])); }
+  const S = river.sections;
+  let near = 0, far = 0;
+  for (let i = 0; i < S.length - 1; i++) {
+    const A = S[i], B = S[i + 1];
+    if (!A.wet || !B.wet) continue;
+    const t = (A.t + B.t) / 2;
+    for (let k = 0; k < 2; k++) for (let j = 0; j < 5; j++) {
+      const q = [A.sides[k].prof[j], B.sides[k].prof[j], B.sides[k].prof[j + 1], A.sides[k].prof[j + 1]];
+      if (Math.hypot(q[0][0] - q[2][0], q[0][1] - q[2][1], q[0][2] - q[2][2]) < 1e-6 && Math.hypot(q[1][0] - q[3][0], q[1][1] - q[3][1], q[1][2] - q[3][2]) < 1e-6) continue;
+      if (t < 0.5) { near++; assert.ok(q.every((p) => rockPts.has(key(p))), `rock bank quad at section ${i}, side ${k}, row ${j}`); }
+      else if (t >= RIVER.rockEdge && j < 5) { if (q.some((p) => !rockPts.has(key(p)))) far++; }
+    }
+  }
+  assert.ok(near > 100, `${near} rock bank quads by the bridge`);
+  assert.ok(far > 100, `${far} sugar-sand bank quads further out`);
+  // the bank right by the bridge (both banks, both sides of the deck) is rock: the cliff faces the water, the tops face up
+  for (const ds of [-6, 6]) for (const k of [0, 1]) {
+    const sec = S.reduce((b, x) => (Math.abs(x.s - (RV.sB + ds)) < Math.abs(b.s - (RV.sB + ds)) ? x : b));
+    assert.ok(sec.t < 0.5 && sec.sides[k].prof.slice(0, 5).every((p) => rockPts.has(key(p))));
+  }
+  // rock colours only (the darker wet foot, the cliff and slope, the lit top)
+  const cols = new Set(); for (let i = 0; i < R.positions.length / 3; i++) for (const c of ["rockL", "rock", "rockD"]) if (isPal(R, i, c)) cols.add(c);
+  assert.equal(cols.size, 3);
+  for (let i = 0; i < R.positions.length / 3; i++) assert.ok(["rockL", "rock", "rockD"].some((c) => isPal(R, i, c)));
+});
+
+test("T134g boulders: a row of chunky rounded rocks along the waterline by the bridge, half in the chocolate against the cliff foot, clear of the bridge deck, the jetty and the stepping stones", () => {
+  const Bs = river.boulders, B = hub.bridge;
+  assert.ok(Bs.length >= 30, `${Bs.length} boulders`);
+  assert.equal(river.counts.bankRocks, Bs.length * BOULDERS.sides * 5);
+  for (const sd of [1, -1]) for (const dir of [1, -1]) assert.ok(Bs.filter((b) => b.sd === sd && Math.sign(b.dsB) === dir).length >= 6, `boulders on side ${sd}, ${dir > 0 ? "down" : "up"}stream`);
+  for (const b of Bs) {
+    const nr = RV.nearest(b.x, b.z), hw = RV.hwAt(nr.s);
+    assert.ok(nr.d < hw && nr.d > hw - b.r, `boulder at (${b.x.toFixed(1)}, ${b.z.toFixed(1)}) not at the waterline`);
+    assert.ok(Math.abs(b.dsB) <= BOULDERS.to + 1 && Math.abs(b.dsB) >= BOULDERS.from);
+    assert.ok(b.h >= BOULDERS.h[0] && b.h <= BOULDERS.h[1] && b.h < -1.45 - yW - BANK.jag / 2, "below the bank top");
+    assert.ok(Math.abs(b.x) - b.r > B.w / 2 + 0.2, `boulder at x ${b.x.toFixed(2)} under the bridge deck`);
+    for (const p of river.props) if (p.kind === "jetty" || p.kind === "gumdrop") assert.ok(Math.hypot(p.x - b.x, p.z - b.z) > b.r + (p.r || 1), `boulder on the ${p.kind}`);
+  }
+  for (let i = 0; i < Bs.length; i++) for (let j = i + 1; j < Bs.length; j++) assert.ok(Math.hypot(Bs[i].x - Bs[j].x, Bs[i].z - Bs[j].z) > 0.5, "two boulders in one place");
+  assert.ok(!stage.pieces.some((p) => /boulder|bankRock/.test(p.tag || "")), "decor only: no colliders");
+});
+
+test("T134g material: matDessertRock made once in buildHubLook (rock texture, the light plugin at creation, a warm sample, never cloned); one more mesh (dessert-rock); budgets", async () => {
+  const src = readFileSync(new URL("../src/world/dessert/hubGeo.js", import.meta.url), "utf8");
+  assert.equal((src.match(/new StandardMaterial\("matDessertRock"/g) || []).length, 1);
+  assert.ok(/rockMat\.diffuseTexture = rockTex;\s*\n[^]*?seeThrough\(rockMat\)/.test(src), "seeThrough at creation");
+  assert.ok(src.indexOf("seeThrough(rockMat)") < src.indexOf('meshOf("dessert-rock"'), "the plugin before the mesh uses it");
+  assert.ok(/warmSample\(warmR\)/.test(src) && /"dessert-warm-rock"[^\n]*rockMat/.test(src), "a warm sample");
+  assert.ok(!/\.clone\(/.test(src), "no material clones");
+  assert.ok(/meshOf\("dessert-rock", geo\.rock, true, true, rockMat\)/.test(src) && /appendGeo\(geo\.rock, river\.rock\)/.test(src), "the river's rock banks join the one rock mesh");
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub);
+  assert.ok(g.tris <= 30000, `hub ${g.tris}`);
+  assert.equal(Object.values(g.counts).reduce((a, b) => a + b, 0), g.tris, "the rock walls count in the hub budget");
+  const meshes = [g.static, g.glaze, g.wafer, g.rock, g.jelly, g.cabin, g.cogA, g.cogB, g.helix, ...g.lollies.map((l) => l.geo)];
+  assert.ok(meshes.length + 3 <= 5 + 15, `${meshes.length} meshes + the land, sky and cloud meshes`);
+  console.log(`T134g tris: hub ${g.tris} (courtyard rock ${g.rock.indices.length / 3}), river ${river.tris} (rock banks ${river.rock.indices.length / 3}, boulders ${river.counts.bankRocks}), land + sky + river ${land.tris + sky.tris + river.tris}`);
 });

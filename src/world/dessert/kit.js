@@ -35,6 +35,10 @@ export const PALETTE_HEX = {
   caneR: "#C8102E",
   // T134f: the portal's chiselled stone (the owner's gate reference): cool grey faces, a lighter grey, the chip facets and the cracks
   slate: "#A8ACB3", slateL: "#C3C7CD", slateD: "#868B94", slateK: "#5A5F69",
+  // T134g: the rocky river banks and the courtyard's side walls (the owner's key art). rockL / rock / rockD are drawn under the painted rock
+  // texture (rockTex.js, a multiplier: mean about 0.78), so they are lighter than they look; the boulders along the waterline are plain
+  // flat colours (lit top, side, shaded side)
+  rockL: "#FADBA5", rock: "#EDC48C", rockD: "#D6A672", boulderL: "#DDB987", boulder: "#C89E6B", boulderD: "#A87D50",
 };
 export const PALETTE = Object.fromEntries(Object.entries(PALETTE_HEX).map(([k, v]) => [k, hex(v)]));
 /** A palette colour by name ([r, g, b] 0..1); throws for a name that is not in the biome palette. */

@@ -19,6 +19,7 @@ import { hubDecor, glazeImage, GLAZE } from "./hubDecor.js";
 import { hubLandGeometry, hubRiverGeometry, HILLS, BANK } from "./hubLand.js"; // T134c: the landscape to the horizon; T134e: the river
 import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, clouds and the far range
 import { waferImage, waferUV } from "./waferTex.js"; // T134c: the wafer emboss
+import { rockImage, ROCK } from "./rockTex.js"; // T134g: the painted bulging rock (river banks, the courtyard's side walls)
 export { newGeo, HILLS, BANK };
 
 // The palette and the flat-shaded builder live in kit.js (T134); DESSERT is the palette (names -> [r, g, b]).
@@ -186,7 +187,7 @@ function portalGeometry(P, g, wafer, counts) {
 }
 
 // ---- the whole hub ----
-// hub = assembleHub(json).hub. Returns { static, glaze, wafer, jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, liftTop, portal (T134f: the
+// hub = assembleHub(json).hub. Returns { static, glaze, wafer, rock (T134g: the courtyard's rock side walls, rock uvs), jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, liftTop, portal (T134f: the
 // closed gate pieces, the tongue outlines, sprinkles, crumbs), counts, tris }. jelly is
 // local to the drum's top centre (x, z = 0, y = 0 at the jelly's foot), cabin local to the cabin floor's top centre, the cogs local to their
 // axles (axis = z), helix local to the shaft axis (y = world y). T134: glaze (with uvs) = the glaze material's surfaces; lollies = the
@@ -195,8 +196,9 @@ export function hubGeometry(hub) {
   const counts = {};
   const g = newGeo(counts);
   const glaze = newGeo(counts, { uv: true }); // T134: the glaze surfaces (syrup, the stream, the pool and jets, the lamps)
-  const wafer = newGeo(counts, { uv: true }); // T134c: the wafer-embossed tops (matDessertWafer): the Tier 1 checker, the bridge deck, the bank tops
+  const wafer = newGeo(counts, { uv: true }); // T134c: the wafer-embossed tops (matDessertWafer): the Tier 1 checker, the bridge deck, the portal pad
   wafer.uvAt = waferUV;
+  const rock = newGeo(counts, { uv: true }); // T134g: the painted rock (matDessertRock): the courtyard's side walls (+ the river's rock banks)
   const T1 = hub.tiers[1], T2 = hub.tiers[2], T3 = hub.tiers[3];
 
   // Tier 1: the Wafer Courtyard (checker wafer tiles, toasted sides, a strawberry trim band)
@@ -208,7 +210,16 @@ export function hubGeometry(hub) {
     const p = clipPoly([[x, z], [x + 2, z], [x + 2, z + 2], [x, z + 2]], oct);
     if (p.length >= 3) fanTop(wafer, p, T1.top, Math.abs((x + z) / 2) % 2 === 0 ? C.wafer : C.waferL);
   }
-  prism(g, oct, T1.bottom, T1.top - 0.35, null, C.waferTan);
+  // T134g: the side walls are a sandy rock face (the key art) under the strawberry trim band: u runs round the octagon (counter-clockwise =
+  // to the right as seen from outside), a whole number of texture repeats round it (no seam), v = y
+  rock.part = "tier1";
+  { const n = oct.length, side = Math.hypot(oct[1][0] - oct[0][0], oct[1][1] - oct[0][1]), um = (n * side) / Math.max(1, Math.round((n * side) / ROCK.m));
+    for (let i = 0; i < n; i++) {
+      const a = oct[i], b = oct[(i + 1) % n], ex = (b[0] - a[0]) / side, ez = (b[1] - a[1]) / side;
+      rock.uvAt = (q) => [(i * side + (q[0] - a[0]) * ex + (q[2] - a[1]) * ez) / um, q[1] / um];
+      quad(rock, [a[0], T1.bottom, a[1]], [b[0], T1.bottom, b[1]], [b[0], T1.top - 0.35, b[1]], [a[0], T1.top - 0.35, a[1]], C.rockL, [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]);
+    }
+    rock.uvAt = null; }
   prism(g, oct, T1.top - 0.35, T1.top, null, C.straw);
 
   // Tier 2: the cake drum (chocolate-cake layers with vanilla cream stripes, a pink frosting band with drips over the edge, the frosting
@@ -441,8 +452,8 @@ export function hubGeometry(hub) {
 
   const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: liftTop.cogs[0].x, y: axleY, z: cogZ }, cogB: { x: liftTop.cogs[1].x, y: axleY, z: cogZ } };
 
-  const tris = [g, glaze, wafer, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
-  return { static: g, glaze, wafer, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
+  const tris = [g, glaze, wafer, rock, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
+  return { static: g, glaze, wafer, rock, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
 }
 
 // ---- Babylon: the hub's meshes ----
@@ -453,12 +464,14 @@ export function hubGeometry(hub) {
 //                     chocolate stream, the slide syrup, the fountain pool and jets, the Tier 3 lamps (a brighter emissive: they glow).
 //                     T134b: the cherry moved to matDessertOpaque (no specular dot).
 //   T134c: matDessertWafer  the opaque look with the wafer emboss texture (waferTex.js) as a multiplier: the Tier 1 checker, the bridge
-//                     deck, the stream banks' wafer tops;
+//                     deck, the portal pad top (T134g: the river's bank tops are rock now);
 //          matDessertSky    unlit vertex colours, no fog, no depth write, made first (painted before every hub mesh): the sky dome with the
 //                     sun, the low clouds and the far range (hubSky.js), and the drifting clouds (turn slowly); both meshes follow the camera.
 //          The landscape (hubLand.js) is one more matDessertOpaque mesh (fogged).
 //   T134e: the river (hubLand.js hubRiverGeometry) adds no mesh: its water, streaks, rapids, waterfall and foam ring join dessert-glaze,
-//          the wafer-cake bank tops join dessert-wafer, the banks / valley ribbon / cliff / rocks / bank props join dessert-land.
+//          the banks / valley ribbon / cliff / rocks / bank props join dessert-land.
+//   T134g: matDessertRock  the opaque look with the painted bulging-rock texture (rockTex.js) as a multiplier: one mesh dessert-rock = the
+//                     courtyard's side walls and the river's rock banks near the bridge (their bank tops were dessert-wafer before).
 // The loops (T134) run on the scene's frame clock (onBeforeRenderObservable): the glaze scroll and the lollipop spins; the spiral rail
 // turns with the lift's cogs (setCogs). All are transform / texture-offset changes, no mesh is rebuilt.
 // ---- T137e: the glow of a finished spoke's gate (an additive, unlit overlay: one shared material, one small mesh per gate) ----
@@ -518,7 +531,7 @@ export function buildHubLook(scene, stage) {
   const land = hubLandGeometry(stage.hub); // T134c
   const river = hubRiverGeometry(stage.hub); // T134e: its water / falls join the glaze mesh, the bank tops the wafer mesh, the rest the land
   const hubTris = geo.tris;
-  appendGeo(geo.glaze, river.glaze); appendGeo(geo.wafer, river.wafer); appendGeo(land.geo, river.geo);
+  appendGeo(geo.glaze, river.glaze); appendGeo(geo.rock, river.rock); appendGeo(land.geo, river.geo); // T134g: the rock banks join dessert-rock
   const skyCols = Array.isArray(stage.sky) && stage.sky.length === 2 ? stage.sky : ["#F3A6C6", "#FFDCC0"];
   const sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: (stage.fog && stage.fog.color) || skyCols[1] }); // T134c
   // T134c: matDessertSky first (the lowest material id of the hub: the opaque queue is sorted by material, so the sky is painted before
@@ -548,6 +561,18 @@ export function buildHubLook(scene, stage) {
   waferMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
   waferMat.specularColor = Color3.Black();
   seeThrough(waferMat);
+  // T134g: matDessertRock = the opaque look with the painted rock as a multiplier on the vertex colours (flat shading, no normal map)
+  const rImg = rockImage();
+  const rockTex = RawTexture.CreateRGBATexture(rImg.data, rImg.w, rImg.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  rockTex.name = "dessertRockTex";
+  rockTex.wrapU = rockTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  rockTex.anisotropicFilteringLevel = 8;
+  const rockMat = new StandardMaterial("matDessertRock", scene);
+  rockMat.diffuseTexture = rockTex;
+  rockMat.diffuseColor = Color3.White();
+  rockMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
+  rockMat.specularColor = Color3.Black();
+  seeThrough(rockMat); // the light plugin at creation (never cloned)
   const img = glazeImage();
   const glazeTex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   glazeTex.wrapU = glazeTex.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -576,7 +601,8 @@ export function buildHubLook(scene, stage) {
   const P = geo.pivots;
   const main = meshOf("dessert-hub", geo.static, true, true);
   const glaze = meshOf("dessert-glaze", geo.glaze, true, true, glazeMat);
-  const wafer = meshOf("dessert-wafer", geo.wafer, true, true, waferMat); // T134c: the Tier 1 floor, the bridge deck, the bank tops
+  const wafer = meshOf("dessert-wafer", geo.wafer, true, true, waferMat); // T134c: the Tier 1 floor, the bridge deck, the portal pad top
+  const rockMesh = meshOf("dessert-rock", geo.rock, true, true, rockMat); // T134g: the courtyard's side walls, the rock banks (camera / shadow rays as before)
   const landMesh = meshOf("dessert-land", land.geo, true, false); // T134c: the landscape (fogged)
   // T134c: the sky follows the camera (never clipped, the horizon never moves); always drawn, no fog
   const skyMeshes = [["dessert-sky", sky.dome], ["dessert-clouds", sky.drift]].map(([name, gb]) => {
@@ -611,6 +637,9 @@ export function buildHubLook(scene, stage) {
   const warmW = meshOf("dessert-warm-wafer", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], uvs: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5], indices: [0, 1, 2] }, false, false, waferMat);
   warmW.setEnabled(false);
   warmSample(warmW);
+  const warmR = meshOf("dessert-warm-rock", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], uvs: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5], indices: [0, 1, 2] }, false, false, rockMat);
+  warmR.setEnabled(false);
+  warmSample(warmR); // T134g
   const warmS = meshOf("dessert-warm-sky", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2] }, false, false, skyMat);
   warmS.applyFog = false;
   warmS.setEnabled(false);
@@ -656,9 +685,9 @@ export function buildHubLook(scene, stage) {
       for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
     }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes])];
+  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes])];
   return {
-    meshes, materials: [skyMat, mat, waferMat, glazeMat, glowMat], glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, glazeMat, glowMat], glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
@@ -669,8 +698,8 @@ export function buildHubLook(scene, stage) {
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);
       meshes.forEach((m) => m.dispose());
-      for (const w of [warm, warmG, warmW, warmS]) if (!w.isDisposed()) w.dispose();
-      mat.dispose(); glazeMat.dispose(); glowMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose();
+      for (const w of [warm, warmG, warmW, warmR, warmS]) if (!w.isDisposed()) w.dispose();
+      mat.dispose(); glazeMat.dispose(); glowMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose(); rockMat.dispose(); rockTex.dispose();
     },
   };
 }
