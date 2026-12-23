@@ -735,6 +735,78 @@
    "mallow": "gumdrop",
    "beat": "C",
    "hop": 39
+  },
+  {
+   "type": "obox",
+   "x": 5.542,
+   "y": 1.5,
+   "z": 82.296,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": 5.513,
+   "y": 1.5,
+   "z": 97.418,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": 18.254,
+   "y": 1.127,
+   "z": 135.431,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": 35.616,
+   "y": 1.1,
+   "z": 190.502,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": 62.675,
+   "y": 6,
+   "z": 302.413,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": 61.564,
+   "y": 9,
+   "z": 309.969,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
   }
  ],
  "movers": [
@@ -1328,6 +1400,86 @@
    "x": 50.344,
    "y": 11.1,
    "z": 319.658
+  }
+ ],
+ "signs": [
+  {
+   "id": "s2-drum",
+   "script": "candy-s2-sign-drum",
+   "x": 5.542,
+   "y": 0,
+   "z": 82.296,
+   "yaw": -2.793,
+   "challenge": "bounce drum over the marshmallow wall",
+   "at": {
+    "x": 4.809,
+    "z": 87.884
+   }
+  },
+  {
+   "id": "s2-court",
+   "script": "candy-s2-sign-court",
+   "x": 5.513,
+   "y": 0,
+   "z": 97.418,
+   "yaw": -2.793,
+   "challenge": "the drum court (choose a drum)",
+   "at": {
+    "x": 9.666,
+    "z": 101.227
+   }
+  },
+  {
+   "id": "s2-pond",
+   "script": "candy-s2-sign-pond",
+   "x": 18.254,
+   "y": -0.373,
+   "z": 135.431,
+   "yaw": -3.054,
+   "challenge": "pond islands (bobbing pads)",
+   "at": {
+    "x": 14.78,
+    "z": 141.836
+   }
+  },
+  {
+   "id": "s2-drift",
+   "script": "candy-s2-sign-drift",
+   "x": 35.616,
+   "y": -0.4,
+   "z": 190.502,
+   "yaw": -2.454,
+   "challenge": "drifting islands (the sign stands on lantern island 2)",
+   "at": {
+    "x": 41.32,
+    "z": 196.338
+   }
+  },
+  {
+   "id": "s2-pad",
+   "script": "candy-s2-sign-pad",
+   "x": 62.675,
+   "y": 4.5,
+   "z": 302.413,
+   "yaw": -2.705,
+   "challenge": "spire bounce pad (the sign stands on pillar 1)",
+   "at": {
+    "x": 62.396,
+    "z": 305.466
+   }
+  },
+  {
+   "id": "s2-turn",
+   "script": "candy-s2-sign-turntable",
+   "x": 61.564,
+   "y": 7.5,
+   "z": 309.969,
+   "yaw": 3.098,
+   "challenge": "turntable (the sign stands on pillar 2)",
+   "at": {
+    "x": 62.25,
+    "z": 313.676
+   }
   }
  ]
 }

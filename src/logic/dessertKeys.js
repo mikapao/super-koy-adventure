@@ -42,6 +42,12 @@ export function hubGateAt(gates, feet) {
   return null;
 }
 
+// ---- T137e: the glowing hub gates ----
+/** Which hub gates glow: [bool x 5] in gate order, true exactly for the done spokes (done = progress getDessertDone); `hideN` (1..5) = a gate that lights up a moment later (kept dark for now). */
+export function glowFlags(done, hideN = 0) {
+  return SPOKES.map((sp, i) => !!(Array.isArray(done) && done[i] === true) && sp.n !== hideN);
+}
+
 // ---- the key pickup in a spoke ----
 export const KEY = { before: 5, float: 1.0, r: 1.1, bob: 0.12, spin: 3.2 }; // m before the goal, float height over the floor, touch radius, bob (m), s per turn
 /** Where a spoke's key floats: `before` m back from the goal along the gate's facing (the goal pad is straight), `float` m over the floor. */

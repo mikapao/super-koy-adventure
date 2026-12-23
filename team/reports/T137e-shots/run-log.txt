@@ -1,0 +1,72 @@
+  before A hub play segment candy frames 26..1000000000000: 0 shader links
+OK   before A hub: 0 shader links during play over 1 loads (21 links in all)
+OK   A: a fresh save glows nothing ([], done [false,false,false,false,false])
+shot 01-hub-fresh-none-glowing-wide
+shot 01b-hub-fresh-gate-S1-courtyard
+OK   A fresh hub: 0 shader links since the stage is ready (0)
+  before B hub play segment candy frames 21..1000000000000: 0 shader links
+OK   before B hub: 0 shader links during play over 1 loads (21 links in all)
+OK   B: S1 + S2 glow, no other gate (["S1","S2"])
+glow tris 1110
+shot 02-hub-S1-S2-glowing-wide
+shot 02b-hub-S1-glowing-courtyard
+shot 02c-hub-S2-glowing-courtyard
+shot 03-hub-gate-S1-glow-close
+shot 04-hub-gate-S2-glow-close
+shot 05-hub-gate-S3-plain-close
+OK   B glowing hub: 0 shader links since the stage is ready (0)
+OK   dev panel: All spokes done -> saved done [true,true,true,true,true]
+shot 06-dev-panel-spokes-buttons
+OK   dev panel: Spokes reset -> undefined
+C: to the end gate: reached {"x":-109.7769709202082,"y":11.3,"z":256.36912835062725}
+OK   C: back in the hub, S1 saved as done, its glow waits (glowing [])
+shot 07-hub-return-before-burst-banner
+C: lit 1305 ms after the hub was ready
+shot 08-hub-return-burst-a
+shot 09-hub-return-burst-b
+shot 10-hub-return-lit-after
+OK   C: only S1 glows (["S1"])
+OK   C return + light up: 0 shader links since the stage is ready (0)
+  before C2 spoke 1 end zone play segment candy-s1 frames 30..163: 0 shader links
+  before C2 spoke 1 end zone play segment candy frames 187..1000000000000: 0 shader links
+OK   before C2 spoke 1 end zone: 0 shader links during play over 2 loads (33 links in all)
+C2: to the end gate: reached {"x":-109.79207606178504,"y":11.3,"z":256.36208473822154}
+OK   C2: second return shows S1 glowing from the start (["S1"])
+  before D spoke 1 play segment candy-s1 frames 32..167: 0 shader links
+  before D spoke 1 play segment candy frames 189..1000000000000: 0 shader links
+OK   before D spoke 1: 0 shader links during play over 2 loads (33 links in all)
+spoke 1: 6 signs, mesh on true, 1092 tris
+shot 11-s1-sign1-s1-raft
+OK   s1-raft: the talk button shows beside the sign
+shot 21-s1-dialog-s1-raft
+s1-raft: dialog closed
+shot 11-s1-sign2-s1-island
+shot 11-s1-sign3-s1-canal
+shot 11-s1-sign4-s1-logs
+OK   s1-logs: the talk button shows beside the sign
+shot 21-s1-dialog-s1-logs
+s1-logs: dialog closed
+shot 11-s1-sign5-s1-pillars
+shot 11-s1-sign6-s1-lift
+OK   D spoke 1 signs: 0 shader links since the stage is ready (0)
+  before D spoke 2 play segment candy-s1 frames 23..1000000000000: 0 shader links
+OK   before D spoke 2: 0 shader links during play over 1 loads (31 links in all)
+spoke 2: 6 signs, mesh on true, 1092 tris
+shot 12-s2-sign1-s2-drum
+OK   s2-drum: the talk button shows beside the sign
+shot 22-s2-dialog-s2-drum
+s2-drum: dialog closed
+shot 12-s2-sign2-s2-court
+shot 12-s2-sign3-s2-pond
+shot 12-s2-sign4-s2-drift
+OK   s2-drift: the talk button shows beside the sign
+shot 22-s2-dialog-s2-drift
+s2-drift: dialog closed
+shot 12-s2-sign5-s2-pad
+shot 12-s2-sign6-s2-turn
+OK   D spoke 2 signs: 0 shader links since the stage is ready (0)
+  final (spoke 2 signs) play segment candy-s2 frames 21..1000000000000: 0 shader links
+OK   final (spoke 2 signs): 0 shader links during play over 1 loads (27 links in all)
+console: ["debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected.","log: [spoke] key 1 picked up","log: [spoke] candy-s1 -> candy @ gate1 (Key 1 found!)","log: [hub] gate S1 lights up","debug: [vite] connecting...","debug: [vite] connected.","log: [spoke] key 1 picked up","log: [spoke] candy-s1 -> candy @ gate1 (Key 1 found!)","debug: [vite] connecting...","debug: [vite] connected.","debug: [vite] connecting...","debug: [vite] connected."]
+exceptions: 0
+ALL CHECKS PASSED

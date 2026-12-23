@@ -391,6 +391,58 @@ export function hubGeometry(hub) {
 //          the wafer-cake bank tops join dessert-wafer, the banks / valley ribbon / cliff / rocks / bank props join dessert-land.
 // The loops (T134) run on the scene's frame clock (onBeforeRenderObservable): the glaze scroll and the lollipop spins; the spiral rail
 // turns with the lift's cogs (setCogs). All are transform / texture-offset changes, no mesh is rebuilt.
+// ---- T137e: the glow of a finished spoke's gate (an additive, unlit overlay: one shared material, one small mesh per gate) ----
+// Local frame of the stone gate (gateGeometry, floor at y 0.72, arch centre (0, 2.8, 0.65), opening 1.0 m radius, pillars out to x 1.57).
+// halo: a warm band over both faces of the arch and the pillars that fades into an aura (vertex colours = intensity; black adds nothing),
+// a faint film in the opening and a soft pool on the floor in front (the hub side, -z). motes: 10 small diamonds round the arch (a mesh
+// that turns slowly about the gate's z axis, centred on the arch centre).
+export const GATE_GLOW = { floorY: 0.72, cy: 2.8, cz: 0.65, face: 0.54, rIn: 1.0, rOut: 2.3, tint: [1.0, 0.8, 0.4], poolR: 2.6, motes: 10, seg: 12 };
+export function gateGlowGeometry() {
+  const G = GATE_GLOW, halo = { positions: [], normals: [], colors: [], indices: [] }, motes = { positions: [], normals: [], colors: [], indices: [] };
+  const vtx = (g, p, n, k) => { g.positions.push(p[0], p[1], p[2]); g.normals.push(n[0], n[1], n[2]); g.colors.push(G.tint[0] * k, G.tint[1] * k, G.tint[2] * k, 1); return g.positions.length / 3 - 1; };
+  // a quad / triangle with an intensity per corner; the material draws both sides (no culling), so the winding is free
+  const poly = (g, pts, ks, n) => { const i = pts.map((p, j) => vtx(g, p, n, ks[j])); for (let j = 1; j < i.length - 1; j++) g.indices.push(i[0], i[j + 1], i[j]); };
+  const prof = (r) => (r <= 1.55 ? 0.55 - (0.15 * (r - G.rIn)) / (1.55 - G.rIn) : 0.4 * (1 - (r - 1.55) / (G.rOut - 1.55))); // the band's intensity at distance r from the opening
+  const rings = [G.rIn, 1.55, G.rOut];
+  for (const sd of [-1, 1]) {
+    const z = G.cz + sd * G.face, n = [0, 0, sd];
+    for (let i = 0; i < G.seg; i++) { // the arch band + aura: half annulus round the arch centre
+      const a0 = (i / G.seg) * Math.PI, a1 = ((i + 1) / G.seg) * Math.PI;
+      for (let t = 0; t < 2; t++) {
+        const r0 = rings[t], r1 = rings[t + 1], P = (r, a) => [r * Math.cos(a), G.cy + r * Math.sin(a), z];
+        poly(halo, [P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1)], [prof(r0), prof(r1), prof(r1), prof(r0)], n);
+      }
+    }
+    for (const sx of [-1, 1]) for (let t = 0; t < 2; t++) { // the pillars: the same band beside the opening, from the floor up to the arch springing
+      const x0 = rings[t], x1 = rings[t + 1];
+      poly(halo, [[sx * x0, G.floorY, z], [sx * x1, G.floorY, z], [sx * x1, G.cy, z], [sx * x0, G.cy, z]], [prof(x0) * 0.7, prof(x1) * 0.7, prof(x1), prof(x0)], n); // weaker at the foot
+    }
+  }
+  { // the film in the opening: bottom brighter, top faint
+    const z = G.cz, n = [0, 0, 1], r = G.rIn - 0.04;
+    poly(halo, [[-r, G.floorY, z], [r, G.floorY, z], [r, G.cy, z], [-r, G.cy, z]], [0.3, 0.3, 0.12, 0.12], n);
+    for (let i = 0; i < G.seg; i++) {
+      const a0 = (i / G.seg) * Math.PI, a1 = ((i + 1) / G.seg) * Math.PI;
+      poly(halo, [[0, G.cy, z], [r * Math.cos(a0), G.cy + r * Math.sin(a0), z], [r * Math.cos(a1), G.cy + r * Math.sin(a1), z]], [0.12, 0.08, 0.08], n);
+    }
+  }
+  { // the pool on the floor in front: a disc fading to nothing at its rim (5 cm over the tier floor; additive, no depth write)
+    const y = G.floorY + 0.05, c = [0, y, -0.7], N = 16;
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * 2 * Math.PI, a1 = ((i + 1) / N) * 2 * Math.PI;
+      poly(halo, [c, [c[0] + G.poolR * Math.cos(a0), y, c[2] + G.poolR * Math.sin(a0)], [c[0] + G.poolR * Math.cos(a1), y, c[2] + G.poolR * Math.sin(a1)]], [0.34, 0, 0], [0, 1, 0]);
+    }
+  }
+  // the motes: local to the arch centre; the ring radius stays under 1.8 m (+ a diamond 0.23 m) so a turn never dips into the floor (arch centre 2.08 m over it)
+  for (let m = 0; m < G.motes; m++) {
+    const a = (m / G.motes) * 2 * Math.PI + (m % 2) * 0.2, rad = 1.45 + 0.3 * ((m * 7) % 5) / 4, zOff = (m % 2 ? 1 : -1) * (0.75 + 0.15 * (m % 3)), sz = 0.1 + 0.05 * (m % 3);
+    const c = [rad * Math.cos(a), rad * Math.sin(a), zOff];
+    const T = [c[0], c[1] + sz * 1.5, c[2]], B = [c[0], c[1] - sz * 1.5, c[2]], E = [[c[0] + sz, c[1], c[2]], [c[0], c[1], c[2] + sz], [c[0] - sz, c[1], c[2]], [c[0], c[1], c[2] - sz]];
+    for (let k = 0; k < 4; k++) { poly(motes, [T, E[k], E[(k + 1) % 4]], [1, 0.75, 0.75], [0, 1, 0]); poly(motes, [B, E[(k + 1) % 4], E[k]], [0.75, 0.75, 1], [0, -1, 0]); }
+  }
+  return { halo, motes, haloTris: halo.indices.length / 3, moteTris: motes.indices.length / 3 };
+}
+
 export function buildHubLook(scene, stage) {
   const geo = hubGeometry(stage.hub);
   const land = hubLandGeometry(stage.hub); // T134c
@@ -493,6 +545,33 @@ export function buildHubLook(scene, stage) {
   warmS.applyFog = false;
   warmS.setEnabled(false);
   warmSample(warmS);
+  // T137e: the glow of finished spokes' gates: ONE shared additive material (never cloned, the light plugin at creation) and per gate two
+  // small meshes (the halo, frozen; the motes, turning). All are built here, before the shader warm-up (which compiles every scene mesh, enabled
+  // or not), and only switched on / off later: no shader compile when a gate lights up. The pulse is the material's emissive level (~2 s).
+  const glowMat = new StandardMaterial("matDessertGlow", scene);
+  glowMat.diffuseColor = Color3.Black();
+  glowMat.emissiveColor = new Color3(0.8, 0.8, 0.8);
+  glowMat.specularColor = Color3.Black();
+  glowMat.disableLighting = true;
+  glowMat.backFaceCulling = false;
+  glowMat.disableDepthWrite = true;
+  glowMat.alpha = 0.999; // blended (the queue and the define stay the same for every glow mesh)
+  glowMat.alphaMode = 1; // additive
+  seeThrough(glowMat);
+  const GG = gateGlowGeometry();
+  const gateGlows = stage.hub.gates.map((gt) => {
+    const goal = gt.goal;
+    const halo = meshOf(`dessert-gate-glow-${gt.id}`, GG.halo, false, false, glowMat);
+    halo.position.set(goal.x, goal.y, goal.z); halo.rotation.y = goal.yaw;
+    halo.computeWorldMatrix(true); halo.freezeWorldMatrix();
+    const motes = meshOf(`dessert-gate-motes-${gt.id}`, GG.motes, false, false, glowMat);
+    const c = Math.cos(goal.yaw), sn = Math.sin(goal.yaw), lz = GATE_GLOW.cz;
+    motes.position.set(goal.x + lz * sn, goal.y + GATE_GLOW.cy, goal.z + lz * c); motes.rotation.y = goal.yaw;
+    halo.setEnabled(false); motes.setEnabled(false);
+    return { id: gt.id, halo, motes, on: false, spin: (gt.id.charCodeAt(1) % 3) * 1.3 };
+  });
+  let glowCount = 0;
+  const lights = (list) => { glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; }); };
   // the loops: one u offset for every glaze surface, the lollipops' spin (7 s a turn, staggered)
   let clock = 0;
   const loop = scene.onBeforeRenderObservable.add(() => {
@@ -501,18 +580,27 @@ export function buildHubLook(scene, stage) {
     glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
     for (const l of lollies) l.mesh.rotation.z = (l.phase + clock / l.spin) * 2 * Math.PI;
     clouds.rotation.y = clock * SKY.driftRate; // T134c: the high clouds drift
+    if (glowCount) { // T137e: the finished gates pulse (~2 s a breath) and their motes turn about the arch
+      const e = 0.62 + 0.3 * Math.sin((clock * 2 * Math.PI) / 2);
+      glowMat.emissiveColor.set(e, e, e);
+      for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
+    }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh)];
+  const meshes = [...skyMeshes, main, glaze, wafer, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes])];
   return {
-    meshes, materials: [skyMat, mat, waferMat, glazeMat], tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, glazeMat, glowMat], glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
+    /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
+    setGlow(list) { lights(Array.isArray(list) ? list : []); },
+    /** T137e: which gates glow now (ids of the enabled halos), for tests and the debug hook. */
+    glowing() { return gateGlows.filter((g) => g.on && g.halo.isEnabled(false)).map((g) => g.id); },
     setCogs(a) { cogA.rotation.z = a; cogB.rotation.z = -a * (0.7 / 0.48); helix.rotation.y = -a * 0.6; },
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);
       meshes.forEach((m) => m.dispose());
       for (const w of [warm, warmG, warmW, warmS]) if (!w.isDisposed()) w.dispose();
-      mat.dispose(); glazeMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose();
+      mat.dispose(); glazeMat.dispose(); glowMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose();
     },
   };
 }

@@ -1,0 +1,6 @@
+# T137e Dessert Town sign post: Spoke 1, before the rock-candy pillar hops. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
+# (npm test) happy because every script needs one. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Lompat dari tiang permen ke tiang permen. Jaraknya agak jauh, jadi lompatlah dari tepi!
+narrator: Kalau meleset, kamu jatuh ke bawah dan harus mencoba lagi.

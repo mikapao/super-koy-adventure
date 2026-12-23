@@ -12,7 +12,7 @@ import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Desse
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 // }
 // Returns { open(), close(), isOpen() }.
-export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null }) {
+export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null }) {
   const screen = el("div", "screen dev-panel");
   screen.style.display = "none";
   const box = el("div", "dev-box");
@@ -130,7 +130,24 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
     questSection.append(line, questMsg);
   }
 
-  box.append(goSection, ...(onQuest ? [questSection] : []), toggles, actions, close);
+  // ---- T137e: Dessert Town spokes done (the glowing hub gates) ----
+  const spokeSection = el("div", "dev-section");
+  const spokeBtns = [];
+  const spokeMsg = el("div", "dev-msg", "");
+  if (onSpokes) {
+    spokeSection.append(el("h3", null, "Dessert spokes"));
+    const line = el("div", "dev-line");
+    for (const [action, text] of [["done", "All spokes done"], ["reset", "Spokes reset"]]) {
+      const b = el("button", "btn gold dev-action", text);
+      b.dataset.spokes = action;
+      b.addEventListener("click", () => { spokeMsg.textContent = onSpokes(action) || ""; });
+      line.append(b);
+      spokeBtns.push(b);
+    }
+    spokeSection.append(line, spokeMsg);
+  }
+
+  box.append(goSection, ...(onQuest ? [questSection] : []), ...(onSpokes ? [spokeSection] : []), toggles, actions, close);
   // Always-visible close button in the screen's top-right corner (the box scrolls on phones, so "Close" can be off screen).
   const closeX = el("button", "btn gold dev-close-x", "✕");
   closeX.setAttribute("aria-label", "Close dev tools");
@@ -156,7 +173,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
 
   const menu = createMenu(
     screen,
-    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
+    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...spokeBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
     () => { if (confirming) setConfirm(false); else closePanel(); },
   );
 

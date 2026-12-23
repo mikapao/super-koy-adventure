@@ -369,6 +369,78 @@
    "stone": true,
    "seed": 3,
    "tight": true
+  },
+  {
+   "type": "obox",
+   "x": -5.381,
+   "y": 0.903,
+   "z": 82.95,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": -11.671,
+   "y": 0.9,
+   "z": 97.505,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": -28.639,
+   "y": 1.5,
+   "z": 144.872,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": -24.236,
+   "y": 2.5,
+   "z": 206.329,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": -46.494,
+   "y": 5.825,
+   "z": 243.134,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
+  },
+  {
+   "type": "obox",
+   "x": -65.448,
+   "y": 8.1,
+   "z": 265.622,
+   "w": 0.76,
+   "h": 3,
+   "d": 0.76,
+   "yaw": 0,
+   "barrier": true,
+   "sign": true
   }
  ],
  "movers": [
@@ -805,6 +877,86 @@
    "x": -91.235,
    "y": 10.6,
    "z": 265.613
+  }
+ ],
+ "signs": [
+  {
+   "id": "s1-raft",
+   "script": "candy-s1-sign-raft",
+   "x": -5.381,
+   "y": -0.597,
+   "z": 82.95,
+   "yaw": 2.705,
+   "challenge": "raft crossing (rafts + drifting logs)",
+   "at": {
+    "x": -9.668,
+    "z": 88.123
+   }
+  },
+  {
+   "id": "s1-island",
+   "script": "candy-s1-sign-soggy",
+   "x": -11.671,
+   "y": -0.6,
+   "z": 97.505,
+   "yaw": 2.705,
+   "challenge": "leg 2 rafts + the soggy raft (the sign stands on the macaron island)",
+   "at": {
+    "x": -18.11,
+    "z": 101.73
+   }
+  },
+  {
+   "id": "s1-canal",
+   "script": "candy-s1-sign-canal",
+   "x": -28.639,
+   "y": 0,
+   "z": 144.872,
+   "yaw": 3.054,
+   "challenge": "broken canal path",
+   "at": {
+    "x": -31.067,
+    "z": 149.679
+   }
+  },
+  {
+   "id": "s1-logs",
+   "script": "candy-s1-sign-logs",
+   "x": -24.236,
+   "y": 1,
+   "z": 206.329,
+   "yaw": -2.076,
+   "challenge": "rolling biscuit logs",
+   "at": {
+    "x": -19.748,
+    "z": 208.015
+   }
+  },
+  {
+   "id": "s1-pillars",
+   "script": "candy-s1-sign-pillars",
+   "x": -46.494,
+   "y": 4.325,
+   "z": 243.134,
+   "yaw": 2.039,
+   "challenge": "rock-candy pillar hops",
+   "at": {
+    "x": -49.776,
+    "z": 247.545
+   }
+  },
+  {
+   "id": "s1-lift",
+   "script": "candy-s1-sign-lift",
+   "x": -65.448,
+   "y": 6.6,
+   "z": 265.622,
+   "yaw": 2.356,
+   "challenge": "crystal lift",
+   "at": {
+    "x": -68.913,
+    "z": 266.682
+   }
   }
  ]
 }

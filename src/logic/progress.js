@@ -68,7 +68,7 @@ function save(p) {
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
-    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.introSeen)) data.dessert = { keys: p.dessert.keys.slice(), introSeen: p.dessert.introSeen }; // T135
+    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen)) data.dessert = { keys: p.dessert.keys.slice(), done: p.dessert.done.slice(), introSeen: p.dessert.introSeen }; // T135; T137e: done
     if (p.checkpoint) {
       data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
       if (p.checkpoint.gems) { data.checkpoint.gems = p.checkpoint.gems; data.checkpoint.gemTotal = p.checkpoint.gemTotal; }
@@ -172,13 +172,35 @@ export function resetVillageQuests(p) {
 
 // ---- T135: Dessert Town (the spoke keys and the hub's first-visit story flag) ----
 // Saved as dessert: { keys: [bool x 5], introSeen } (only once something is set). keys[n - 1] = the key of spoke n (spoke 5 has none yet).
+// T137e: + done: [bool x 5], spoke n was left through its end gate at least once (the hub gate glows). A found key counts as done (old saves).
 function validDessert(d) {
   const keys = Array.from({ length: DESSERT_KEYS }, (_, i) => !!d && Array.isArray(d.keys) && d.keys[i] === true);
-  return { keys, introSeen: !!d && d.introSeen === true };
+  const done = Array.from({ length: DESSERT_KEYS }, (_, i) => keys[i] || (!!d && Array.isArray(d.done) && d.done[i] === true));
+  return { keys, done, introSeen: !!d && d.introSeen === true };
 }
 function dessertOf(p) {
-  if (!p.dessert || !Array.isArray(p.dessert.keys) || p.dessert.keys.length !== DESSERT_KEYS) p.dessert = validDessert(p.dessert);
+  if (!p.dessert || !Array.isArray(p.dessert.keys) || p.dessert.keys.length !== DESSERT_KEYS || !Array.isArray(p.dessert.done) || p.dessert.done.length !== DESSERT_KEYS) p.dessert = validDessert(p.dessert);
   return p.dessert;
+}
+/** T137e: the 5 "spoke completed" flags (a copy; a found key counts as done). */
+export function getDessertDone(p) {
+  const d = dessertOf(p);
+  return d.done.map((v, i) => v || d.keys[i]);
+}
+/** T137e: records spoke n (1..5) as completed and saves. Returns true when it is new (false: already done, a key already found, or a bad n). */
+export function markSpokeDone(p, n) {
+  if (!Number.isInteger(n) || n < 1 || n > DESSERT_KEYS) return false;
+  const d = dessertOf(p);
+  if (d.done[n - 1] || d.keys[n - 1]) return false;
+  d.done[n - 1] = true;
+  save(p);
+  return true;
+}
+/** T137e dev tool: all spokes done (true) or none (false: the keys go too, since a key counts as done). */
+export function setAllSpokesDone(p, on) {
+  const d = dessertOf(p);
+  for (let i = 0; i < DESSERT_KEYS; i++) { d.done[i] = !!on; if (!on) d.keys[i] = false; }
+  save(p);
 }
 /** The 5 key flags (a copy). */
 export function getDessertKeys(p) {

@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import {
   STAGE_ORDER, SUBSTAGES, STORAGE_KEY, createProgress, nextStage, completeStage, recordGems, bestGems, saveCheckpoint, loadCheckpoint,
-  clearCheckpoint, unlockAll, getDessertKeys, collectKey, dessertIntroSeen, markDessertIntroSeen,
+  clearCheckpoint, unlockAll, getDessertKeys, collectKey, dessertIntroSeen, markDessertIntroSeen, getDessertDone, markSpokeDone, setAllSpokesDone,
 } from "../src/logic/progress.js";
-import { SPOKES, KEY_GATES, HUB_GATE, KEY, spokeOf, spokeOfGate, isSpoke, keyCount, keyGateOpen, hubGateAt, keySpot, touchesKey, keyPose, spokeReturn, introWanted } from "../src/logic/dessertKeys.js";
+import { SPOKES, KEY_GATES, HUB_GATE, KEY, spokeOf, spokeOfGate, isSpoke, keyCount, keyGateOpen, hubGateAt, keySpot, touchesKey, keyPose, spokeReturn, introWanted, glowFlags } from "../src/logic/dessertKeys.js";
 import { assembleHub } from "../src/world/dessert/hubPlan.js";
 import { assembleStage } from "../src/world/assemble.js";
 import { createWorld } from "../src/world/collision.js";
@@ -16,6 +16,9 @@ import { createController, step } from "../src/logic/controller.js";
 import { nearGate, gatePieces } from "../src/logic/gate.js";
 import { keyGeometry } from "../src/world/dessert/keyGeo.js";
 import { THEMES, resolveTheme } from "../src/world/themes.js";
+import { parseScript, parseCast } from "../src/logic/story.js";
+import { closestOnRail } from "../src/logic/rail.js";
+import { loadMikoyEnv } from "./babylon-node.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../src/config.json");
@@ -347,5 +350,170 @@ test("key look: a small flat-coloured mesh in each spoke colour", () => {
     let lo = Infinity, hi = -Infinity;
     for (let i = 1; i < g.positions.length; i += 3) { lo = Math.min(lo, g.positions[i]); hi = Math.max(hi, g.positions[i]); }
     assert.ok(hi - lo > 0.8 && hi - lo < 1.2, `height ${(hi - lo).toFixed(2)} m`);
+  }
+});
+
+// ================= T137e: glowing hub gates + sign posts =================
+
+test("T137e progress: dessert.done saves and loads, a fresh and an old save have none, a key counts as done", () => {
+  const st = fakeStorage(), p = createProgress(st);
+  assert.deepEqual(getDessertDone(p), [false, false, false, false, false], "a fresh save: nothing glows");
+  assert.equal(st.log.length, 0, "nothing saved yet");
+  assert.equal(markSpokeDone(p, 2), true, "new");
+  assert.equal(markSpokeDone(p, 2), false, "set once");
+  assert.equal(markSpokeDone(p, 0), false); assert.equal(markSpokeDone(p, 6), false); assert.equal(markSpokeDone(p, 1.5), false);
+  assert.deepEqual(saved(st).dessert.done, [false, true, false, false, false]);
+  const q = createProgress(st);
+  assert.deepEqual(getDessertDone(q), [false, true, false, false, false], "survives a reload");
+  // old saves: no `done` field, keys only
+  const old = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ unlocked: ["forest"], dessert: { keys: [true, false, true, false, false], introSeen: true } }) });
+  const o = createProgress(old);
+  assert.deepEqual(getDessertDone(o), [true, false, true, false, false], "a collected key counts as done");
+  assert.equal(markSpokeDone(o, 1), false, "already counted by its key: no new light-up");
+  assert.equal(markSpokeDone(o, 2), true);
+  assert.deepEqual(getDessertKeys(o), [true, false, true, false, false], "keys stay as they are");
+  for (const bad of [null, "x", { done: "yes" }, { done: [1, "true", null] }, { keys: [], done: [true] }]) {
+    const b = createProgress(fakeStorage({ [STORAGE_KEY]: JSON.stringify({ unlocked: ["forest"], dessert: bad }) }));
+    assert.equal(getDessertDone(b).length, 5);
+    assert.ok(getDessertDone(b).every((v) => typeof v === "boolean"));
+  }
+});
+
+test("T137e progress: the spoke's return sets done before the key, only the first time (the key-implied rule cannot hide the burst)", () => {
+  const st = fakeStorage(), p = createProgress(st);
+  const first = markSpokeDone(p, 1); collectKey(p, 1); // the order of main.js returnFromSpoke
+  assert.equal(first, true);
+  assert.equal(markSpokeDone(p, 1), false, "the second return: no burst");
+  assert.deepEqual(saved(st).dessert, { keys: [true, false, false, false, false], done: [true, false, false, false, false], introSeen: false });
+  assert.deepEqual(getDessertDone(p), [true, false, false, false, false]);
+  // spoke 5 has no key: done alone
+  assert.equal(markSpokeDone(p, 5), true);
+  assert.deepEqual(getDessertDone(p), [true, false, false, false, true]);
+  setAllSpokesDone(p, true);
+  assert.deepEqual(getDessertDone(p), [true, true, true, true, true]);
+  setAllSpokesDone(p, false);
+  assert.deepEqual(getDessertDone(p), [false, false, false, false, false]);
+  assert.deepEqual(getDessertKeys(p), [false, false, false, false, false], "dev reset clears the keys (a key counts as done)");
+  assert.equal(st.map.get(STORAGE_KEY).includes('"dessert"'), false, "nothing set: the field is not saved");
+});
+
+test("T137e hub: the glow flags are exactly the done spokes (none on a fresh save), a lighting gate waits dark", () => {
+  assert.deepEqual(glowFlags([false, false, false, false, false]), [false, false, false, false, false]);
+  assert.deepEqual(glowFlags(undefined), [false, false, false, false, false]);
+  assert.deepEqual(glowFlags([true, true, false, false, false]), [true, true, false, false, false]);
+  assert.deepEqual(glowFlags([true, true, false, false, true], 2), [true, false, false, false, true]);
+  assert.deepEqual(glowFlags([true, false, false, false, false], 2), [true, false, false, false, false], "hiding a gate that is not done changes nothing");
+  assert.equal(glowFlags([true, true, true, true, true]).length, hub.hub.gates.length);
+});
+
+test("T137e hub: the gate glow geometry is small, finite, additive-only (no negative colours) and sits on each gate's own frame", async () => {
+  await loadMikoyEnv();
+  const { gateGlowGeometry, GATE_GLOW } = await import("../src/world/dessert/hubGeo.js");
+  const g = gateGlowGeometry();
+  assert.ok(g.haloTris > 100 && g.haloTris < 400, `${g.haloTris} halo tris`);
+  assert.ok(g.moteTris >= 40 && g.moteTris < 200, `${g.moteTris} mote tris`);
+  for (const part of [g.halo, g.motes]) {
+    assert.equal(part.positions.length, part.normals.length);
+    assert.equal(part.colors.length / 4, part.positions.length / 3);
+    assert.ok(part.positions.every(Number.isFinite) && part.normals.every(Number.isFinite));
+    assert.ok(part.colors.every((c) => c >= 0 && c <= 1.0001), "intensities 0..1");
+    assert.ok(part.indices.every((i) => i >= 0 && i < part.positions.length / 3));
+  }
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 1; i < g.halo.positions.length; i += 3) { lo = Math.min(lo, g.halo.positions[i]); hi = Math.max(hi, g.halo.positions[i]); }
+  assert.ok(lo >= GATE_GLOW.floorY - 1e-6, "the halo never dips under the gate's floor");
+  assert.ok(hi <= GATE_GLOW.cy + GATE_GLOW.rOut + 1e-6);
+  let mlo = Infinity;
+  for (let i = 1; i < g.motes.positions.length; i += 3) mlo = Math.min(mlo, g.motes.positions[i]);
+  const reach = Math.max(...Array.from({ length: g.motes.positions.length / 3 }, (_, i) => Math.hypot(g.motes.positions[i * 3], g.motes.positions[i * 3 + 1])));
+  assert.ok(GATE_GLOW.cy - reach > GATE_GLOW.floorY - 1e-6, `a turn never dips into the floor (reach ${reach.toFixed(2)} m)`);
+  assert.equal(hub.hub.gates.length, 5);
+  assert.ok(hub.hub.gates.every((gt) => Number.isFinite(gt.goal.yaw) && gt.goal.y < gt.y), "the sunk gate frame (floor = goal.y + 0.72) is what the glow is built on");
+});
+
+// ---- the sign posts ----
+const SIGN_SPOKES = [1, 2].map((n) => { const json = spokeJson(n), st = assembleStage(json); return { n, json, st, rail: st.rail.map((p) => [p.x, p.y || 0, p.z]), world: createWorld({ player: cfg.player, pieces: st.pieces, movers: [] }) }; });
+
+test("T137e signs: every S1 / S2 challenge has a sign 2.5-10 m (along the path) before it, on ground, beside the path, off the gems and the checkpoint", () => {
+  const want = { 1: ["s1-raft", "s1-island", "s1-canal", "s1-logs", "s1-pillars", "s1-lift"], 2: ["s2-drum", "s2-court", "s2-pond", "s2-drift", "s2-pad", "s2-turn"] };
+  for (const { n, json, st, rail, world } of SIGN_SPOKES) {
+    assert.deepEqual(json.signs.map((s) => s.id), want[n], `spoke ${n} sign ids`);
+    assert.equal(new Set(json.signs.map((s) => s.script)).size, json.signs.length, "one script each");
+    const ts = json.signs.map((s) => closestOnRail(rail, s.at).t);
+    json.signs.forEach((sg, i) => {
+      const before = closestOnRail(rail, sg.at).t - closestOnRail(rail, sg).t;
+      assert.ok(before >= 2.5 && before <= 10, `${sg.id} is ${before.toFixed(1)} m before ${sg.challenge}`);
+      assert.ok(ts[i] > 0, "challenge on the rail");
+      const g = world.groundHeight(sg.x, sg.z, sg.y + 1);
+      assert.ok(Math.abs(g - sg.y) < 0.05, `${sg.id} stands on solid ground (${g} vs ${sg.y})`);
+      const off = closestOnRail(rail, sg).dist ?? Math.hypot(closestOnRail(rail, sg).point.x - sg.x, closestOnRail(rail, sg).point.z - sg.z);
+      assert.ok(off >= 1.3 && off <= 3.0, `${sg.id} is ${off.toFixed(2)} m off the centre line`);
+      for (const q of json.gems) assert.ok(Math.hypot(q.x - sg.x, q.z - sg.z) >= 1.5, `${sg.id} not on a drop`);
+      for (const c of st.checkpoints) assert.ok(Math.hypot(c.x - sg.x, c.z - sg.z) >= 2, `${sg.id} not on the checkpoint`);
+      const d = st.pieces.find((p) => p.sign && Math.hypot(p.x - sg.x, p.z - sg.z) < 1e-3);
+      assert.ok(d && d.type === "obox" && d.barrier && d.w >= 0.6 && d.h >= 2.5, `${sg.id}: an invisible solid square collider (not a disc: the S1 relay counts discs)`);
+      assert.ok(world.groundHeight(sg.x, sg.z, sg.y + 3.5) <= sg.y + 0.01 || world.groundHeight(sg.x, sg.z, sg.y + 3.5) >= sg.y + 2.9, "nothing to climb on top");
+      assert.ok(Number.isFinite(sg.yaw) && typeof sg.script === "string");
+    });
+    for (let i = 0; i < json.signs.length; i++) for (let j = i + 1; j < json.signs.length; j++) assert.ok(Math.hypot(json.signs[i].x - json.signs[j].x, json.signs[i].z - json.signs[j].z) > 6, "signs are well apart");
+  }
+});
+
+test("T137e signs: no sign sits on a jump line (drum, island, pad and mover hops keep 1.2 m of clear ground at the sign)", () => {
+  for (const { json, st } of SIGN_SPOKES) {
+    const movers = st.movers || [];
+    for (const sg of json.signs) {
+      for (const m of movers) { // a mover's whole travel path (a sign is on fixed ground, so it can only touch a mover that sweeps over it)
+        const pts = m.orbit ? [] : [m.from, m.to];
+        for (let k = 0; k <= 8; k++) for (const [a, b] of [pts]) if (a && b) {
+          const x = a.x + (b.x - a.x) * (k / 8), z = a.z + (b.z - a.z) * (k / 8);
+          assert.ok(Math.hypot(x - sg.x, z - sg.z) > Math.max(m.w, m.d) / 2 + 0.6, `${sg.id} is clear of a mover`);
+        }
+      }
+      for (const p of st.pieces) if (p.drum) assert.ok(Math.hypot(p.x - sg.x, p.z - sg.z) > p.r + 1.0, `${sg.id} is clear of a drum`);
+    }
+  }
+  // the S1 / S2 bots and walk tests (dessert-s1 / dessert-s2) run on these files: they are the real proof that no lane is blocked
+});
+
+test("T137e signs: every sign script exists, has 1-2 narrator lines under 140 characters, a scene line and passes the story checker", () => {
+  const cast = parseCast(readFileSync(new URL("../public/story/cast.txt", import.meta.url), "utf8"));
+  for (const { json } of SIGN_SPOKES) for (const sg of json.signs) {
+    const text = readFileSync(new URL(`../public/story/${sg.script}.txt`, import.meta.url), "utf8");
+    assert.ok(/^\[scene forest_scene01\]/m.test(text), `${sg.script}: dummy scene line`);
+    const lines = text.split("\n").filter((l) => /^narrator:/.test(l));
+    assert.ok(lines.length >= 1 && lines.length <= 2, `${sg.script}: ${lines.length} lines`);
+    for (const l of lines) assert.ok(l.length - "narrator: ".length < 140, `${sg.script}: line is ${l.length} characters`);
+    const res = parseScript(text, cast.cast);
+    assert.deepEqual(res.errors, [], sg.script);
+    assert.ok(res.steps.some((st) => st.type === "say"), `${sg.script} says something`);
+  }
+});
+
+test("T137e signs: the dessert sign geometry is small, flat-coloured and stands on its foot facing back along the path", async () => {
+  await loadMikoyEnv();
+  const { dessertSignGeometry, SIGN_VIEW } = await import("../src/world/signs.js");
+  const one = { x: 10, y: 2, z: -4, yaw: Math.PI / 2 };
+  const g = dessertSignGeometry([one]);
+  assert.ok(g.tris > 100 && g.tris < 500, `${g.tris} tris for a post`);
+  assert.equal(dessertSignGeometry([one, { ...one, x: 30 }]).tris, g.tris * 2);
+  assert.equal(g.colors.length / 4, g.positions.length / 3);
+  assert.ok(g.positions.every(Number.isFinite) && g.normals.every(Number.isFinite) && g.colors.every(Number.isFinite));
+  let lo = Infinity, hi = -Infinity, bx = 0, bn = 0;
+  for (let i = 0; i < g.positions.length; i += 3) { lo = Math.min(lo, g.positions[i + 1]); hi = Math.max(hi, g.positions[i + 1]); }
+  assert.ok(Math.abs(lo - one.y) < 0.05, "the foot is on the ground");
+  assert.ok(hi - one.y > SIGN_VIEW.height - 0.1 && hi - one.y < SIGN_VIEW.height + 0.8, `height ${(hi - one.y).toFixed(2)} m`);
+  // the board (the wafer boxes at local z ~ 0.1) lies in front of the post along the facing: yaw pi/2 turns local +z to world +x
+  for (let i = 0; i < g.positions.length; i += 3) if (g.positions[i + 1] - one.y > 1.2 && g.positions[i + 1] - one.y < 1.9) { bx += g.positions[i] - one.x; bn++; }
+  assert.ok(bx / bn > 0.02, "the board is on the +x side of the post for yaw pi/2");
+});
+
+test("T137e signs: a sign is solid (walking into it pushes her out)", () => {
+  for (const { json, st, world } of SIGN_SPOKES) {
+    for (const sg of json.signs) {
+      const pos = { x: sg.x + 1.6 * Math.sin(sg.yaw), y: sg.y, z: sg.z + 1.6 * Math.cos(sg.yaw) }; // in front of the board
+      for (let i = 0; i < 90; i++) world.move(pos, -3 * Math.sin(sg.yaw), 0, -3 * Math.cos(sg.yaw), 1 / 60);
+      assert.ok(Math.hypot(pos.x - sg.x, pos.z - sg.z) >= 0.38 + cfg.player.radius - 0.05, `${sg.id}: solid`);
+    }
   }
 });

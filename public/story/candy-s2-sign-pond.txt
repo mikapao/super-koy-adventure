@@ -1,0 +1,6 @@
+# T137e Dessert Town sign post: Spoke 2, before the pond islands. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
+# (npm test) happy because every script needs one. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Lompat dari pulau ke pulau di atas sirup. Pulau marshmallow bergoyang, jadi lompatlah dari tepinya!
+narrator: Kalau jatuh ke sirup merah muda, hatimu berkurang satu.

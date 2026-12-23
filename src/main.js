@@ -45,7 +45,7 @@ import { createMovingPlatforms, createRollers, createDrums } from "./actors/haza
 import { attachSoggies, stepSoggy, resetSoggy } from "./logic/soggy.js"; // T136b: the soggy biscuit raft (Spoke 1)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, dessertIntroSeen, markDessertIntroSeen } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen } from "./logic/progress.js";
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -80,7 +80,7 @@ import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { assembleHub, onDrum, atSlideTop, inShaft } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub
 import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip, padBounce } from "./logic/hubRides.js"; // T133 (T137: padBounce, the spoke drums)
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
-import { hubGateAt, spokeOfGate, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
+import { hubGateAt, spokeOfGate, spokeOf, glowFlags, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
 import { PALETTES, resolveTheme } from "./world/themes.js";
 
 // Menus and HUD use the neonHearts palette through CSS variables (see ui.css).
@@ -297,6 +297,7 @@ async function boot() {
       },
       onUnlockAll: () => { unlockAll(progress); title.refresh(); },
       onQuest: (action) => devQuest(action), // T100
+      onSpokes: (action) => { setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -471,7 +472,7 @@ async function boot() {
   let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged); T131: no stage does any more
   let gemsGot = new Set(); // T80: indices of the gems collected this run
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0 } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
     if (busy) return;
     if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
     busy = true;
@@ -527,7 +528,7 @@ async function boot() {
     drumDefs = (stage.pieces || []).filter((p) => p.drum); // T137: before the shader warm-up (the drum material)
     drums = drumDefs.length ? createDrums(scene, drumDefs) : null;
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
-    if (stage.kind === "hub") hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; // T133
+    if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
     if (stage.kind === "area") { // T101: the quest trees + bundles (2 meshes, hidden) are built here, before the shader warm-up
@@ -557,6 +558,7 @@ async function boot() {
       const snowMat = scene.getMaterialByName("matVillageSnow"), woodMat = scene.getMaterialByName("matVillageWood");
       if (assembled && assembled.snowballs && snowMat) { snowRun = createSnowballRun(assembled.snowballs); snowView = buildSnowballView(scene, snowRun, snowMat); snowView.enableForWarm(); }
       if (assembled && assembled.signs && woodMat) { signList = assembled.signs; signView = buildSigns(scene, signList, woodMat); }
+      else if (stage.returnTo && Array.isArray(data.signs) && data.signs.length) { signList = data.signs; signView = buildSigns(scene, signList, null, "dessert"); } // T137e: the dessert signs of a spoke (stage file "signs")
     }
     if (assembled && assembled.crystals) { crystalRun = createCrystalRun(assembled.crystals); crystalView = buildCrystalView(scene, crystalRun); crystalView.enableForWarm(); } // T113: before the shader warm-up
     { // T114: the crystal ice cave of the Snow Mountain: the hazard icicles (before the shader warm-up) and the cave light's base values
@@ -680,7 +682,8 @@ async function boot() {
     await fader.fadeIn(FADE_MS);
     busy = false;
     logT("start: fade in done");
-    if (banner && stage === loading) showBanner(banner); // T135: "Key N found!" / "Back to Dessert Town" on the way back from a spoke
+    if (banner && stage === loading) showBanner(banner);
+    if (lightGate && stage === loading && stage.kind === "hub") setTimeout(() => { if (stage === loading && stage.kind === "hub") lightGateUp(lightGate); }, 1300); // T137e // T135: "Key N found!" / "Back to Dessert Town" on the way back from a spoke
   }
 
   // Pillars stand ~2 m beside the path (on the side the checkpoint point already leans to, left of the
@@ -820,7 +823,7 @@ async function boot() {
       hubRide: (kind) => (hubRun ? startHubRide(kind) : false), // T133 shots: start the bounce (she must stand on the drum) or the slide
       hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
-      dessert: () => ({ keys: getDessertKeys(progress), introSeen: dessertIntroSeen(progress), checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
+      dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
     };
   }
 
@@ -1727,10 +1730,11 @@ async function boot() {
     const r = spokeReturn(stage.id, stage.returnTo, stage.key, keyGot);
     recordGems(progress, stage.id, gems ? gems.found() : 0);
     clearCheckpoint(progress, stage.id);
+    const sp = spokeOf(stage.id), fresh = sp ? markSpokeDone(progress, sp.n) : false; // T137e: left through its end gate = completed (true the first time only); before the key, which also counts as done
     if (r.keyN) collectKey(progress, r.keyN);
     if (statLog) statLog(`[spoke] ${stage.id} -> ${r.stage} @ ${r.spawn} (${r.banner})`);
     setState("paused"); // the world stands still under the fade
-    startStage(r.stage, { skipStory: true, spawn: r.spawn, banner: r.banner });
+    startStage(r.stage, { skipStory: true, spawn: r.spawn, banner: r.banner, lightGate: fresh && sp ? sp.n : 0 });
   }
 
   // T135: a gentle banner over the game for a few seconds (no button, nothing to press). One element, reused.
@@ -1766,6 +1770,15 @@ async function boot() {
       startStage(sp.id, { skipStory: true });
     }
     return true;
+  }
+  // T137e: the hub gate of a spoke finished for the first time lights up: its glow switches on and a small burst of sparkles goes up from the arch.
+  function lightGateUp(n) {
+    const g = stage.hub.gates[n - 1];
+    if (!g) return;
+    stage.look.setGlow(glowFlags(getDessertDone(progress), 0));
+    for (const [d, ex] of [[1.7, 14], [3.1, 10], [4.2, 8]]) { const o = gateOpening(g.goal, d); sparkles.burst(o.x, o.y, o.z, ex); }
+    sfx.gem();
+    if (statLog) statLog(`[hub] gate ${g.id} lights up`);
   }
   // T135: the spoke key, once per frame: it spins and bobs; touching it picks it up (sparkles, a chime). Saved at the end gate.
   function updateKey() {
