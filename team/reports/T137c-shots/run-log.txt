@@ -1,0 +1,49 @@
+OK   spoke 2 loads
+island 1 top -0.40, r 3.8; next piece mover-5 (2.8 x 2.8 m, bobbing true)
+OK   S2 island 1 -> bobbing island: walked at it without jumping -> fell (lowest y -2.75, top -0.40)
+OK   S2 island 1 -> bobbing island: jumped at a walk -> landed (lowest y -0.40, now (25.31, -0.38, 170.09))
+OK   S2 island 1 -> bobbing island (try 2): jumped at a walk -> landed (lowest y -0.40, now (25.31, -0.35, 170.09))
+OK   S2 island 1 -> bobbing island (try 3): jumped at a walk -> landed (lowest y -0.40, now (25.31, -0.38, 170.09))
+OK   S2 island 1 -> bobbing island (try 4): jumped at a walk -> landed (lowest y -0.58, now (25.31, -0.58, 170.09))
+OK   S2 island 1 -> bobbing island (try 5): jumped at a walk -> landed (lowest y -0.56, now (25.31, -0.47, 170.09))
+OK   S2 island 1 -> bobbing island (try 6): jumped at a walk -> landed (lowest y -0.44, now (25.31, -0.44, 170.09))
+OK   S2 island 1 -> bobbing island (try 7): jumped at a walk -> landed (lowest y -0.58, now (25.31, -0.43, 170.09))
+OK   S2 island 1: centre 0.06 m past the edge -> still held (lowest y -0.40, now (24.27, -0.40, 167.74))
+OK   S2 island 1: centre 0.30 m past the edge -> drops (lowest y -2.78)
+shot 07-s2-edge-half-over-phone
+OK   S2 island 1 (phone shot): centre 0.08 m past the edge -> still held (lowest y -0.40, now (24.27, -0.40, 167.75))
+shot 08-s2-edge-dropping-phone
+OK   S2 island 1 (phone shot): centre 0.32 m past the edge -> drops (lowest y -2.78)
+shot 01-s2-pond-phone
+shot 02-s2-pond-drifting-phone
+shot 03-s2-pond-side-gaps
+shot 04-s2-walk-off-falling
+OK   spoke 1 loads
+OK   S1 stone 1 -> stone 2: walked at it without jumping -> fell (lowest y -2.95, top -0.60)
+OK   S1 stone 1 -> stone 2: jumped at a walk -> landed (lowest y -0.60, now (-24.15, -0.60, 120.18))
+OK   S1 stone 1 -> stone 2 (try 2): jumped at a walk -> landed (lowest y -0.60, now (-24.15, -0.60, 120.18))
+OK   S1 stone 1 -> stone 2 (try 3): jumped at a walk -> landed (lowest y -0.60, now (-24.15, -0.60, 120.18))
+OK   S1 stone 1 -> stone 2 (try 4): jumped at a walk -> landed (lowest y -0.60, now (-24.15, -0.60, 120.18))
+OK   S1 stone 1: centre 0.06 m past the edge -> still held (lowest y -0.60, now (-23.72, -0.60, 117.80))
+OK   S1 stone 1: centre 0.30 m past the edge -> drops (lowest y -2.98)
+shot 09-s1-stone-edge-half-over-phone
+OK   S1 stone 1 (phone shot): centre 0.08 m past the edge -> still held (lowest y -0.60, now (-23.72, -0.60, 117.82))
+shot 05-s1-stones-phone
+shot 06-s1-stones-side
+logs: 
+exceptions: 0
+done fails=0
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [11:21:50]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=845ms start: loading
+log: [Super Koy] shaders warmed: 574 checks in 4852 ms
+log: [Super Koy] t=6476ms start: ready
+log: [Super Koy] t=7207ms start: fade in done
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [11:23:32]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=578ms start: loading
+log: [Super Koy] shaders warmed: 457 checks in 1896 ms
+log: [Super Koy] t=3448ms start: ready
+log: [Super Koy] t=4179ms start: fade in done

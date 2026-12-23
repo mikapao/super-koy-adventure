@@ -39,12 +39,12 @@ export const RB = {
   // the S1 map's length (dessert-spoke-maps.html; T136b: the river beat's stations 4 + 5 are 35 m + 18 m, the raft relay and the stones);
   // zones are in map metres, scaled to the built rail
   mapLen: 395,
-  // T137b: the stepping stones are 1.69 m longer (gaps of 2 m so a walk cannot cross them): map metres past `shiftAt` are that much further on the rail
-  shiftAt: 146, shift: 1.69,
+  // T137b/c: the stepping stones are 0.86 m longer than the map (gaps of 1.5 m: a tight stone holds only under her centre, so a walk cannot cross): map metres past `shiftAt` are that much further on the rail
+  shiftAt: 146, shift: 0.86,
   zones: [[0, "bank"], [80, "river"], [157, "canal"], [197, "dam"], [227, "debris"], [267, "grotto"]],
   // T136b: the river is about 50 m wide where it crosses the path (the jetty to the far end of the stepping stones)
   // (full width for crossFull m of the river each side of the crossing, back to hw over crossReach m: T136 had 12 and 34 for a 30 m crossing)
-  river: { hwCross: 25, hw: 10, crossFull: 4, crossReach: 24, reach: 190, from: 93, to: 145.2 },
+  river: { hwCross: 25, hw: 10, crossFull: 4, crossReach: 24, reach: 190, from: 93, to: 144.37 },
   channel: { hw: 4 },
   stream: { hw: 1.25 },          // T136d: the side streams through the canal breaks (half width)
   curb: { len: 1.7, step: 1.9, depth: 0.6, out: 0.33, top: 0.42, under: 0.45 },

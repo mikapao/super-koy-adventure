@@ -96,11 +96,11 @@ test("S1 path: the 16 map stations in order, lengths within 10 %, the turns, the
   assert.equal(Math.min(...ys), -0.6, "the jetty and the rafts are the low point");
   assert.ok(Math.abs(Math.max(...ys) - 10.6) < 0.01, "the grotto top at 10.6 m");
   // the kinds the map asks for
-  assert.ok(st[4].types.filter((t) => t === "movingPlatform").length === 1, "the leg 1 raft");
-  assert.ok(st[4].out.some((o) => o.pieces.some((p) => p.type === "disc" && p.r >= 3)), "the macaron island");
+  assert.ok(stage.movers.filter((m) => !m.relay && !m.elevator).length === 1 && stage.movers.find((m) => !m.relay && !m.elevator).tight, "the leg 1 raft (T137c: a raw tight mover)");
+  assert.ok(stage.pieces.some((p) => p.type === "disc" && p.stone && p.r >= 3 && p.tight), "the macaron island (T137c: a raw tight disc; its section is an air straight)");
   const relay = (k) => json.movers.filter((m) => m.relay === k).length;
   assert.deepEqual([relay("A"), relay("B"), relay("soggy"), relay("log")], [1, 1, 1, 4], "legs 2 + 3: rafts A and B, the soggy raft, 4 candy logs");
-  assert.ok(st[5].types.includes("steppingStones"), "stepping stones");
+  assert.equal(stage.pieces.filter((p) => p.type === "disc" && p.stone && p.r < 3 && p.tight).length, 4, "4 stepping stones (T137c: raw tight discs, the section is an air straight)");
   for (const n of [11, 15]) assert.ok(st[n].out.some((o) => o.pieces.some((p) => p.stair)), `station ${n}: ledges`);
   assert.ok(st[13].out.some((o) => o.pieces.filter((p) => p.pillar).length === 5), "station 13: rock-candy pillar hops (T136d)");
   assert.ok(st[14].out.some((o) => (o.movers || []).some((m) => m.elevator)), "station 14: the crystal lift (T136d)");
@@ -364,17 +364,19 @@ function runBot(t0 = 0) {
       wasOn = onPlatform;
       const farX = pos.x + dx * 1.5, farZ = pos.z + dz * 1.5;
       const platformNear = leg1Only.some((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - farX, p.z - farZ) < 6; });
-      const wait = grounded && !onPlatform && gapAhead && platformNear;
+      // T137c: the island is `tight` (it holds only over its drawn disc), so a 0.3 m dead zone can open just past the raft's far end: she does not wait there for the raft, she walks on
+      const dockedFar = leg1Only.some((d) => platformProgress(d, simT) >= 0.999 && Math.hypot(platformAt(d, simT).x - pos.x, platformAt(d, simT).z - pos.z) < 4.5);
+      const wait = grounded && !onPlatform && gapAhead && platformNear && !dockedFar;
       const ridden = leg1Only.find((d) => { const p = platformAt(d, simT); return Math.hypot(p.x - pos.x, p.z - pos.z) < 3.2; });
       const parkedFar = !!ridden && platformProgress(ridden, simT) >= 0.999;
-      const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5].some((d) => { // the biscuit rafts are 6 m long
+      const staticAhead = [0.3, 0.6, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8].some((d) => { // the biscuit rafts are 6 m long (T137c: the tight island holds only over its drawn disc, so look 1.5 m further)
         const gx = pos.x + dx * d, gz = pos.z + dz * d, g = world.groundHeight(gx, gz, pos.y + 1);
         return g !== -Infinity && Math.abs(g - pos.y) <= 0.05 && !world.onMover({ x: gx, y: g, z: gz });
       });
       const ride = relay === "off" && onPlatform && !(parkedFar && staticAhead);
       const arrived = closestOnRail(RAIL, pos).t > RAIL_LEN - 9 && Math.hypot(front.x - pos.x, front.z - pos.z) < 0.4;
       if (wait || ride || arrived) { moveX = 0; moveY = 0; }
-      input.jumpPressed = (grounded && hazard && !wait && !ride && !(onPlatform && gapAhead && relay === "off")) || rollJump;
+      input.jumpPressed = (grounded && hazard && !wait && !ride && !(onPlatform && gapAhead && relay === "off" && !dockedFar)) || rollJump; // T137c: the docked leg 1 raft -> island is now a small hop (jump at the raft's end)
     }
     input.moveX = moveX; input.moveY = moveY;
     if (input.jumpPressed) jumps++;
@@ -415,7 +417,7 @@ test("S1 bot: spawn -> raft relay (leg 1 raft, island, rafts A + B, soggy raft) 
 
 // ---- the relay (T136b) ----
 test("S1 relay: leg 2 rafts pass alongside each other (<= 1.2 m) in every 6 s cycle; every hop <= 1.8 m at its best (soggy raft -> first stone <= 2.0 m, T137b); no shortcut", () => {
-  const A = relayDef("A"), B = relayDef("B"), S = relayDef("soggy"), L1 = stage.movers.find((m) => !m.relay);
+  const A = relayDef("A"), B = relayDef("B"), S = relayDef("soggy"), L1 = stage.movers.find((m) => !m.relay && !m.elevator);
   assert.notEqual(A.period, B.period, "different periods");
   for (const m of [A, B, S]) { assert.equal(m.yaw, RELAY.yaw); assert.ok(travelDistance(m) / (m.period / 2 - m.pause) <= 1.5 + 0.01, "<= 1.5 m/s"); }
   const P = A.period * B.period; // one joint loop
@@ -443,9 +445,10 @@ test("S1 relay: leg 2 rafts pass alongside each other (<= 1.2 m) in every 6 s cy
     "B -> soggy": hop((t) => rectGap(rectAt(B, t), sRect)),
     "soggy -> first stone": stone.f - stone.r - (sRect.f + sRect.d / 2),
   };
-  // T137b: the soggy raft -> the first stone is a hop that needs a jump: its real gap after both catches (a mover 0.6 m, a disc 0.35 m) is >= 1.0 m
+  // T137b/c: the soggy raft -> the first stone is a hop that needs a jump: its real gap after both catches (tight pieces: 0.12 m each) is >= 1.0 m
   for (const [k, g] of Object.entries(hops)) assert.ok(g <= (k === "soggy -> first stone" ? 2.0 + 1e-6 : 1.8), `${k}: ${g.toFixed(2)} m`);
-  assert.ok(hops["soggy -> first stone"] - 0.6 - 0.35 >= 1.0 - 1e-6, `soggy -> first stone: real gap ${(hops["soggy -> first stone"] - 0.95).toFixed(2)} m`);
+  // T137c: both are `tight` (collision.js: the centre must be over the drawn shape + 0.12 m), so each catches 0.12 m
+  assert.ok(hops["soggy -> first stone"] - 0.24 >= 1.0 - 1e-6, `soggy -> first stone: real gap ${(hops["soggy -> first stone"] - 0.24).toFixed(2)} m`);
   console.log(`# S1 relay hops at best: ${Object.entries(hops).map(([k, g]) => `${k} ${g.toFixed(2)}`).join(", ")}`);
   // no way round a leg: the island never comes near B, A never near the soggy raft (both further than any jump, 2.6 m)
   assert.ok(hop((t) => islandGap(rectAt(B, t))) > 2.6, "island -> B is out of reach");
@@ -1010,7 +1013,7 @@ test("T137b S1: the stepping stones, the canal breaks and the pillar hops cannot
   assert.equal(pillars.length, 5);
   [pit, ...pillars, landing].slice(0, -1).forEach((a, k, all) => pairs.push([a, [...pillars, landing][k], `pillar hop ${k + 1}`, 0.7]));
   // geometry: the stones' real gaps (drawn gap - both catches) are >= 1.0 m
-  assert.ok(discGap(stones[0], stones[1]) - 0.7 >= 1.0 - 1e-6, "stone gaps");
+  assert.ok(discGap(stones[0], stones[1]) - 0.24 >= 1.0 - 1e-6, "stone gaps (T137c: tight discs catch 0.12 m each)");
   const STEP = 0.5;
   for (const [a, b, name] of pairs) {
     const moving = !!(a.from || b.from);

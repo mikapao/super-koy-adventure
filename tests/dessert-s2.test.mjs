@@ -169,9 +169,10 @@ const bestGap = (a, b) => { // over the movers' cycles
 
 // T137b: a piece's landing catch past its drawn edge (collision.js: a mover's top r + LAND_PAD = 0.6 m, a disc / box r = 0.35 m, a path end 0)
 const CATCH = { mover: P.radius + 0.25, solid: P.radius, ribbon: 0 };
-const catchOf = (o) => (o.from ? CATCH.mover : o.type === "ribbon" ? CATCH.ribbon : CATCH.solid);
+const CATCH_TIGHT = 0.12; // T137c: a `tight` piece / platform (the whole pond) holds her only while her centre is within 0.12 m of its drawn edge
+const catchOf = (o) => (o.tight ? CATCH_TIGHT : o.from ? CATCH.mover : o.type === "ribbon" ? CATCH.ribbon : CATCH.solid);
 
-test("S2 beats B + C: every hop gap <= 1.8 m (pond: 1.0 m real gap after both catches, <= 2.6 m drawn) and every step <= 1.0 m at the best timing (the bounce pad's flight onto pillar 2 excepted)", () => {
+test("S2 beats B + C: every hop gap <= 1.8 m (pond: 1.0 m real gap after both tight catches, drawn 1.2-1.8 m at the best timing) and every step <= 1.0 m at the best timing (the bounce pad's flight onto pillar 2 excepted)", () => {
   const H = hops();
   let n = 0;
   for (let h = 1; h < H.length; h++) {
@@ -183,7 +184,7 @@ test("S2 beats B + C: every hop gap <= 1.8 m (pond: 1.0 m real gap after both ca
     n++;
     if (b.beat === "B") { // T137b: a level hop that needs a jump: the real gap (drawn - both catches) is >= 1.0 m, the drawn gap still a walking jump
       const real = best.g - catchOf(b) - catchOf(prev[0]);
-      assert.ok(real >= 1.0 - 1e-6 && best.g <= 2.6, `hop ${h} (${b.mallow || b.look}): drawn ${best.g.toFixed(2)} m, real ${real.toFixed(2)} m`);
+      assert.ok(real >= 1.0 - 1e-6 && best.g <= 1.8 + 1e-6 && best.g >= 1.2, `hop ${h} (${b.mallow || b.look}): drawn ${best.g.toFixed(2)} m, real ${real.toFixed(2)} m`);
     } else assert.ok(best.g <= 1.8, `hop ${h} (${b.mallow || b.look}): best gap ${best.g.toFixed(2)} m`);
     if (H[h - 1][0].pad) { assert.ok(best.rise > P.jumpHeight + 0.5, "pillar 2 is the bounce pad's (out of a plain jump's reach)"); continue; }
     assert.ok(best.rise <= 1.0 + 1e-6, `hop ${h} (${b.mallow || b.look}): rise ${best.rise.toFixed(2)} m`);
@@ -194,7 +195,7 @@ test("S2 beats B + C: every hop gap <= 1.8 m (pond: 1.0 m real gap after both ca
   for (const beat of ["B", "C"]) {
     const list = H.filter((l) => l && l[0].beat === beat);
     const g0 = Math.min(...ends.map((e) => bestGap(e, list[0][0]).g)), g1 = Math.min(...ends.map((e) => bestGap(list[list.length - 1][0], e).g));
-    const lim = beat === "B" ? 2.6 : 1.8;
+    const lim = beat === "B" ? 1.8 + 1e-6 : 1.8;
     assert.ok(g0 <= lim && g1 <= lim, `beat ${beat}: in ${g0.toFixed(2)} m, out ${g1.toFixed(2)} m`);
   }
 });
@@ -264,6 +265,15 @@ test("T137b S2: walking or sprinting straight at a pond / spire hop without jump
       for (const ja of [0.3, 0.0]) if (!canJump && K.run(a, b, t, "jump", ja).landed) canJump = true;
     }
     assert.ok(canJump, `${name}: no walking jump lands`);
+    // T137c: the beat's main move: at EVERY phase of the bobbing, a walking jump lands (a jump 0.3 m before the edge or at the edge; every pond hop between
+    // bobbing / lantern islands lands with both timings). The drifting islands (timing) and the turntable are excluded.
+    if (b.beat === "B" && !a.drifting && !b.drifting && !a.pad && !b.pad && b.look !== "coneCap") {
+      for (let t = 0; t < (moving ? TMAX : STEP); t += STEP) {
+        const both = [0.3, 0.0].map((ja) => K.run(a, b, t, "jump", ja).landed);
+        assert.ok(both.some(Boolean), `${name}: no walking jump lands at t ${t}`);
+        if (a.mallow !== undefined || a.from) assert.ok(name.startsWith("shore") || name.endsWith("shore") || both.every(Boolean), `${name}: a jump at 0.3 / 0.0 m misses at t ${t}`);
+      }
+    }
   }
 });
 
@@ -397,7 +407,7 @@ function runBot(t0 = 0, choice = "wall") {
       } else if (tgt.from && !tgt.bob && grounded) { // a moving target (drifting / turntable; a bobbing island stays in reach): wait at the edge until it is in reach
         const gap = cur ? edgeGap(cur, tgt, simT) : Math.hypot(c.x - pos.x, c.z - pos.z) - halfOf(tgt) - 0.4;
         const later = cur ? edgeGap(cur, tgt, simT + 0.5) : gap;
-        ready = tgt.orbit ? gap < 0.9 && later < 1.6 : gap < 2.35 && later < 2.9; // T137b: drifting islands line up 2.2 m apart
+        ready = tgt.orbit ? gap < 0.9 && later < 1.6 : gap < 1.75 && later < 2.0; // T137c: drifting islands line up 1.5 m apart (tight pads: a walking jump covers it only near that moment)
         if (!ready && cur) { // stand 0.3 m inside the current surface's edge facing the target
           const cc = centre(cur, simT), dx = c.x - cc.x, dz = c.z - cc.z, L = Math.hypot(dx, dz) || 1, k = Math.max(0, halfOf(cur) - 0.55);
           aim = { x: cc.x + (dx / L) * k, z: cc.z + (dz / L) * k };

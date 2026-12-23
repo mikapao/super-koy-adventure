@@ -19,7 +19,9 @@
 // step before groundedAt()/move(). It slides the platforms to time t and carries the player along when she
 // stands on (or is in the air just above) one. Platforms are solid boxes turned by def.yaw (like obox; w along the
 // local x, d along the local z). There is no guard: she may step or jump off over the gap (a fall respawns her on
-// safe ground, see main.js). Landing is forgiving: in move()/groundedAt() a platform top counts LAND_PAD m beyond its edge.
+// safe ground, see main.js). Opt-in `tight: true` on a platform def or a box / obox / disc piece (T137c): its top holds her only while her
+// CENTRE is within TIGHT_PAD of the drawn edge (half her body may hang over, no invisible rim), and a tight platform also carries her then.
+// Landing is forgiving: in move()/groundedAt() a platform top counts LAND_PAD m beyond its edge.
 import { platformAt } from "../logic/movers.js";
 import {
   createRibbon, ribbonLocal, ribbonElevation, ribbonPointAt, ribbonInside, ribbonEdgeOpen, ribbonDistanceToEdge, segmentBounds,
@@ -32,6 +34,7 @@ const SLOPE_SNAP = 0.4;  // while grounded, follow ramp surfaces up/down by this
 const RIDE_ABOVE = 3;    // in the air up to this far above a platform still counts as riding it
 const RIDE_BELOW = 0.05; // feet this far below the platform top still count as on it
 const LAND_PAD = 0.25;   // a platform's top catches the feet this much further out than its edge (early jumps still land)
+const TIGHT_PAD = 0.12;  // T137c: a `tight` piece / platform holds her only while her centre is within this far of its drawn edge
 const WALL_ABOVE = 3;    // ribbon walls hold while the feet are up to this far above the ribbon (jumps)
 const HANDOFF = 0.5;     // a closed ribbon edge may be crossed onto another ribbon whose surface is this close in y
 const CELL = 8;          // spatial grid cell size (m)
@@ -104,7 +107,7 @@ export function createWorld(spec) {
   const ribbons = [];
   for (const def of spec.movers || []) {
     const yaw = def.yaw || 0;
-    const m = { def, hw: def.w / 2, hd: def.d / 2, h: def.h || 0.4, c: Math.cos(yaw), s: Math.sin(yaw), x: 0, z: 0, y0: 0, y1: 0 };
+    const m = { tight: !!def.tight, def, hw: def.w / 2, hd: def.d / 2, h: def.h || 0.4, c: Math.cos(yaw), s: Math.sin(yaw), x: 0, z: 0, y0: 0, y1: 0 };
     placeMover(m, platformAt(def, 0));
     movers.push(m);
   }
@@ -122,13 +125,14 @@ export function createWorld(spec) {
     } else if (p.type === "obox") {
       const yaw = p.yaw || 0;
       oboxes.push({
-        x: p.x, z: p.z, c: Math.cos(yaw), s: Math.sin(yaw), hw: p.w / 2, hd: p.d / 2,
+        tight: !!p.tight, x: p.x, z: p.z, c: Math.cos(yaw), s: Math.sin(yaw), hw: p.w / 2, hd: p.d / 2,
         y0: p.y - p.h / 2, y1: p.y + p.h / 2,
       });
     } else if (p.type === "disc") {
-      discs.push({ x: p.x, z: p.z, r: p.r, y0: p.y - p.h / 2, y1: p.y + p.h / 2 });
+      discs.push({ tight: !!p.tight, x: p.x, z: p.z, r: p.r, y0: p.y - p.h / 2, y1: p.y + p.h / 2 });
     } else {
       boxes.push({
+        tight: !!p.tight,
         x0: p.x - p.w / 2, x1: p.x + p.w / 2,
         y0: p.y - p.h / 2, y1: p.y + p.h / 2,
         z0: p.z - p.d / 2, z1: p.z + p.d / 2,
@@ -209,7 +213,7 @@ export function createWorld(spec) {
   // The platform the player's centre is over (feet on it or up to RIDE_ABOVE above it), or null.
   function riding(pos) {
     for (const m of movers) {
-      if (pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE && overMover(m, pos.x, pos.z, 0)) return m;
+      if (pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE && overMover(m, pos.x, pos.z, m.tight ? TIGHT_PAD : 0)) return m;
     }
     return null;
   }
@@ -219,7 +223,7 @@ export function createWorld(spec) {
     let carried = false;
     for (const m of movers) {
       const p = platformAt(m.def, t);
-      const ride = !!pos && !carried && pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE && overMover(m, pos.x, pos.z, 0);
+      const ride = !!pos && !carried && pos.y >= m.y1 - RIDE_BELOW && pos.y <= m.y1 + RIDE_ABOVE && overMover(m, pos.x, pos.z, m.tight ? TIGHT_PAD : 0);
       const dx = p.x - m.x, dy = p.y - m.y1, dz = p.z - m.z;
       placeMover(m, p);
       if (ride) {
@@ -233,7 +237,7 @@ export function createWorld(spec) {
   // True while the feet stand on a moving platform.
   function onMover(pos) {
     for (const m of movers) {
-      if (Math.abs(pos.y - m.y1) <= RIDE_BELOW && overMover(m, pos.x, pos.z, 0)) return true;
+      if (Math.abs(pos.y - m.y1) <= RIDE_BELOW && overMover(m, pos.x, pos.z, m.tight ? TIGHT_PAD : 0)) return true;
     }
     return false;
   }
@@ -245,10 +249,11 @@ export function createWorld(spec) {
     let best = -Infinity;
     for (const i of boxesNear(x - r, z - r, x + r, z + r)) {
       const b = boxes[i];
-      if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= feet + tol && b.y1 > best) best = b.y1;
+      if ((b.tight ? x > b.x0 - TIGHT_PAD && x < b.x1 + TIGHT_PAD && z > b.z0 - TIGHT_PAD && z < b.z1 + TIGHT_PAD
+        : x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) && b.y1 <= feet + tol && b.y1 > best) best = b.y1;
     }
     for (const m of movers) {
-      if (m.y1 <= feet + tol && m.y1 > best && overMover(m, x, z, r + pad)) best = m.y1;
+      if (m.y1 <= feet + tol && m.y1 > best && overMover(m, x, z, m.tight ? TIGHT_PAD : r + pad)) best = m.y1;
     }
     if (ramps.length) {
       for (const i of rampGrid.query(x, z, x, z)) {
@@ -264,13 +269,14 @@ export function createWorld(spec) {
       for (const i of oboxGrid.query(x, z, x, z)) {
         const o = oboxes[i];
         const { lx, lz } = oboxLocal(o, x, z);
-        if (Math.abs(lx) < o.hw + r && Math.abs(lz) < o.hd + r && o.y1 <= feet + tol && o.y1 > best) best = o.y1;
+        const e = o.tight ? TIGHT_PAD : r;
+        if (Math.abs(lx) < o.hw + e && Math.abs(lz) < o.hd + e && o.y1 <= feet + tol && o.y1 > best) best = o.y1;
       }
     }
     if (discs.length) {
       for (const i of discGrid.query(x, z, x, z)) {
         const c = discs[i];
-        if (Math.hypot(x - c.x, z - c.z) < c.r + r && c.y1 <= feet + tol && c.y1 > best) best = c.y1;
+        if (Math.hypot(x - c.x, z - c.z) < c.r + (c.tight ? TIGHT_PAD : r) && c.y1 <= feet + tol && c.y1 > best) best = c.y1;
       }
     }
     for (const { rb, loc } of ribbonsAt(x, z)) {
