@@ -176,3 +176,26 @@ export function riverMistGeometry(hub, t = 0, right = [1, 0, 0], up = [0, 1, 0])
   }
   return { positions: Array.from(P), normals: Array.from(b.normals), colors: Array.from(b.colors), uvs: Array.from(b.uvs), indices, part: "riverMist", tris: plan.tris };
 }
+
+// ---- T146: the Grand Sundae Fountain's polluted pool: the river's swirl tint shared with it ----
+// The same swirl band of mistTex.js on the same material (matDessertMist: no new shader), as its own small mesh round the fountain's axis
+// (hubGeo.js: dessert-fountain-tint at the pool, turning slowly like a lazy whirl; off together with the river's mist when the river is clean).
+// A flat ring `y` m over the courtyard floor (just over the pool's chocolate, under the 0.031 m standing rule), from r[0] (under the cup) out to
+// r[2] (under the biscuit ring); the band's middle (its strongest swirl) at r[1], over the open pool; `repeats` swirl tiles round it (radii
+// for basinR 3.0, x the fountain's scale).
+export const POOL_TINT = { y: 0.028, r: [0.3, 1.75, 2.45], n: 36, repeats: 3, turn: 0.06 }; // turn: radians per second
+/** The tint ring in its own frame (centre at the origin, y 0), its radii x k (the fountain's scale, hubPlan.js fountainScale): { positions,
+ *  normals, colors, uvs, indices, tris, y }. */
+export function fountainTintGeometry(scale = 1) {
+  const T = POOL_TINT, TV = MIST_TEX.swirl, positions = [], normals = [], colors = [], uvs = [], indices = [];
+  const vAt = [TV.v0, (TV.v0 + TV.v1) / 2, TV.v1];
+  for (let k = 0; k <= T.n; k++) { // a column per angle (the last repeats the first in place, u = repeats: the band wraps without a seam)
+    const a = (k / T.n) * 2 * Math.PI;
+    for (let j = 0; j < 3; j++) {
+      positions.push(T.r[j] * scale * Math.cos(a), 0, T.r[j] * scale * Math.sin(a)); normals.push(0, 1, 0); colors.push(1, 1, 1, 1);
+      uvs.push((k / T.n) * T.repeats, vAt[j]);
+    }
+  }
+  for (let k = 0; k < T.n; k++) for (let j = 0; j < 2; j++) { const a = k * 3 + j, b = a + 3; indices.push(a, b, a + 1, a + 1, b, b + 1); }
+  return { positions, normals, colors, uvs, indices, tris: indices.length / 3, y: T.y };
+}

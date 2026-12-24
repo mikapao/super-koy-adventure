@@ -1,0 +1,34 @@
+OK   the hub loads
+OK   river clean: saved true, mist on false (live switched twice)
+OK   hub gate 2: the interact button shows
+OK   gate 2 -> candy-s2
+OK   spoke 2: the end gate button shows
+OK   spoke 2 end gate -> the hub
+OK   back in the hub: the river is clean (mist on false)
+play segment candy frames 38..133: 0 shader links 
+play segment candy-s2 frames 153..420: 0 shader links 
+play segment candy frames 438..now: 0 shader links 
+OK   0 shader links during play over 3 play segments (38 links in all, all at loads)
+exceptions: none
+all OK
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [19:47:43]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=770ms start: loading
+log: [Super Koy] shaders warmed: 468 checks in 1838 ms
+log: [Super Koy] t=3879ms start: ready
+log: [Super Koy] t=4610ms start: fade in done
+log: [hub] gate S2 -> candy-s2
+log: [Super Koy] t=10852ms start: fade out
+log: [Super Koy] t=11586ms start: loading
+log: [Super Koy] shaders warmed: 586 checks in 846 ms
+log: [Super Koy] t=13501ms start: ready
+log: [Super Koy] t=14232ms start: fade in done
+log: [spoke] candy-s2 -> candy @ gate2 (Back to Dessert Town)
+log: [Super Koy] t=30199ms start: fade out
+log: [Super Koy] t=30930ms start: loading
+log: [Super Koy] shaders warmed: 468 checks in 134 ms
+log: [Super Koy] t=32187ms start: ready
+log: [Super Koy] t=32917ms start: fade in done
+log: [hub] gate S2 lights up

@@ -118,8 +118,9 @@ test("walk: portal -> over the bridge crest -> Tier 1 courtyard (no step over 0.
 test("walk: the Tier 1 ring all the way round at r 25 (inside the drum and the fountain only), never blocked by the slide or a gate", () => {
   const w = newWorld();
   const norm = (b) => ((b % 360) + 360) % 360;
-  // inside the drum (r 25, bearing -117) and, T134, inside the Grand Sundae Fountain (r 25.8, bearing 38: under the high slide chute)
-  const rAt = (b) => { const n = norm(b); if (n >= 226 && n <= 260) return 21.4; if (n >= 26 && n <= 50) return 22.4; return 25; };
+  // inside the drum (r 25, bearing -117) and, T134, inside the Grand Sundae Fountain (bearing 38: under the high slide chute; T146: its
+  // biscuit ring reaches 3.4 m from its centre at r 26.1, so the detour runs at r 22.1)
+  const rAt = (b) => { const n = norm(b); if (n >= 226 && n <= 260) return 21.4; if (n >= 24 && n <= 52) return 22.1; return 25; };
   const wps = ring(25, -90, 270, 4, rAt);
   const start = { x: wps[0].x, y: 0, z: wps[0].z };
   const r = walk(w, start, wps, { label: "tier 1 ring" });
@@ -127,7 +128,7 @@ test("walk: the Tier 1 ring all the way round at r 25 (inside the drum and the f
   assert.ok(r.minY > -0.05 && Math.abs(r.pos.y) < 0.2);
   // the ring at r 25 itself is free of the slide (r <= 22.2) and the gate pillars
   for (const p of ring(25, 0, 359, 1)) {
-    const h = hits({ x: p.x, y: 0.01, z: p.z }, 0.2, { skip: (q) => q.tag === "drum" || q.tag === "pedestal" || q.tag === "tier1" || q.tag === "fountain" });
+    const h = hits({ x: p.x, y: 0.01, z: p.z }, 0.2, { skip: (q) => q.tag === "drum" || q.tag === "pedestal" || q.tag === "tier1" || q.tag === "fountain" || q.tag === "fountain-rim" });
     assert.deepEqual(h, [], `r 25 at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) touches ${h}`);
   }
 });

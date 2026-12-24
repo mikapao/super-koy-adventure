@@ -30,13 +30,13 @@
       { "id": "S4", "tier": 2, "bearing": 31, "r": 17.5 },
       { "id": "S5", "tier": 3, "x": 0, "z": 11.0, "bearing": 90 }
     ],
-    "signs": { "in": 3.6, "side": 2.4, "sides": [1, 1, -1, 1, 1], "h": 2.2 },
+    "signs": { "in": 0.05, "side": 2.7, "sides": [1, 1, 1, 1, 1], "h": 2.2 },
     "pedestals": [
       { "id": "T1", "x": -25.2, "y": 0, "z": -12.4, "r": 1.4, "h": 1.6, "label": "2" },
       { "id": "T2", "x": 10.8, "y": 12, "z": -12.8, "r": 1.1, "h": 1.4, "label": "4" },
       { "id": "T3", "x": -6.4, "y": 28, "z": 5.2, "r": 0.9, "h": 1.2, "label": "" }
     ],
-    "fountain": { "bearing": 38, "r": 25.8, "basinR": 2.5, "h": 0.6, "columnR": 1.0, "columnH": 3.2 },
+    "fountain": { "bearing": 38, "r": 26.1, "basinR": 3.4, "face": -61 },
     "trees": [
       { "bearing": -72, "r": 27.2 }, { "bearing": -38, "r": 27.4 }, { "bearing": 12, "r": 27.2 }, { "bearing": 68, "r": 27.2 },
       { "bearing": 118, "r": 26.6 }, { "bearing": 158, "r": 27.2 }, { "bearing": 172, "r": 22.9 }

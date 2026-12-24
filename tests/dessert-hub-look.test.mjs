@@ -120,32 +120,43 @@ test("floor bits: on their floor (within 0.01 m), never inside a collider footpr
 test("plaza props: the fountain and the lollipop trees stand >= 1 m from the gates, pedestals, drum, slide, stairs and the bridge corridor", () => {
   const P = hub.props;
   assert.ok(P.trees.length >= 5 && P.trees.length <= 8);
-  const mine = stage.pieces.filter((p) => p.tag === "fountain" || p.tag === "lollipop");
-  assert.equal(mine.length, 2 + P.trees.length);
+  // T146: the fountain is its column (one disc) and its biscuit ring (three oboxes per block); the lollipops one disc each
+  const mine = stage.pieces.filter((p) => p.tag === "fountain" || p.tag === "fountain-rim" || p.tag === "lollipop");
+  assert.equal(mine.length, 1 + 3 * P.fountain.ring.length + P.trees.length);
   const others = stage.pieces.filter((p) => ["gate-pillar", "pedestal", "drum", "macaron-step", "slide-runout", "slide-trough", "plaza-step", "threshold", "arch-post", "bridge", "bridge-guard"].includes(p.tag));
   const foot = (p) => p.type === "disc" ? null : p.type === "obox" ? rectPoly(p) : (() => { const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z; return rectPoly({ x: (p.from.x + p.to.x) / 2, z: (p.from.z + p.to.z) / 2, w: p.w, d: Math.hypot(dx, dz), yaw: Math.atan2(dx, dz) }); })();
+  // the horizontal distance from a point to a piece's footprint (a disc: its circle)
+  const ptDist = (m, x, z) => (m.type === "disc" ? Math.hypot(m.x - x, m.z - z) - m.r : pointPolyDist([x, z], foot(m)));
+  const pieceDist = (m, o) => {
+    if (o.type === "disc") return ptDist(m, o.x, o.z) - o.r;
+    if (m.type === "disc") return pointPolyDist([m.x, m.z], foot(o)) - m.r;
+    const a = foot(m), b = foot(o);
+    return Math.min(...a.map((q) => pointPolyDist(q, b)), ...b.map((q) => pointPolyDist(q, a)));
+  };
   for (const m of mine) {
     for (const o of others) {
       if (o.type !== "ramp" && o.y - o.h / 2 > 3) continue; // Tier 2 / 3 things
-      const d = o.type === "disc" ? Math.hypot(m.x - o.x, m.z - o.z) - o.r - m.r : pointPolyDist([m.x, m.z], foot(o)) - m.r;
+      const d = pieceDist(m, o);
       assert.ok(d >= 1, `${m.tag} at (${m.x.toFixed(1)}, ${m.z.toFixed(1)}) is ${d.toFixed(2)} m from ${o.tag}`);
     }
-    for (const gt of hub.gates.filter((q) => q.tier === 1)) assert.ok(Math.hypot(m.x - gt.x, m.z - gt.z) - m.r >= 2.3, `${m.tag} near gate ${gt.id}`);
+    for (const gt of hub.gates.filter((q) => q.tier === 1)) assert.ok(ptDist(m, gt.x, gt.z) >= 2.3, `${m.tag} near gate ${gt.id}`);
     // the slide chute (overhead) and its end: horizontally clear by >= 1 m
     const S = hub.slide;
     for (let b = S.b0; b <= S.b1 + S.runout; b += 1) {
       const c = { x: S.r * Math.cos((b * Math.PI) / 180), z: S.r * Math.sin((b * Math.PI) / 180) };
-      assert.ok(Math.hypot(m.x - c.x, m.z - c.z) - m.r - S.w / 2 - 0.15 >= 1, `${m.tag} under the slide chute at bearing ${b}`);
+      assert.ok(ptDist(m, c.x, c.z) - S.w / 2 - 0.15 >= 1, `${m.tag} under the slide chute at bearing ${b}`);
     }
     // the bridge / arch corridor
-    const B = hub.bridge;
-    assert.ok(Math.abs(m.x) - m.r - (B.w / 2 + 0.25) >= 1 || m.z - m.r > -27, `${m.tag} in the bridge corridor`);
+    const B = hub.bridge, pts = m.type === "disc" ? [[m.x + m.r, m.z], [m.x - m.r, m.z], [m.x, m.z - m.r]] : foot(m);
+    for (const [x, z] of pts) assert.ok(Math.abs(x) - (B.w / 2 + 0.25) >= 1 || z > -27, `${m.tag} in the bridge corridor`);
   }
-  // the fountain is the plaza centrepiece on the Tier 1 walkway (between the slide and the rim)
+  // the fountain is the plaza centrepiece on the Tier 1 walkway (between the slide and the rim); T146: its ring reaches basinR (3.4: the
+  // key art's size, was <= 3 for the T134 basin)
   const F = P.fountain, rF = Math.hypot(F.x, F.z);
-  assert.ok(F.basinR >= 1.5 && F.basinR <= 3 && rF - F.basinR > 22.2 && polyEdgeDist(hub.tiers[1], F.x, F.z) < -F.basinR);
+  assert.ok(F.basinR >= 1.5 && F.basinR <= 3.5 && rF - F.basinR > 22.2 && polyEdgeDist(hub.tiers[1], F.x, F.z) < -F.basinR);
+  for (const b of F.ring) for (const [x, z] of b.corners) assert.ok(Math.hypot(x - F.x, z - F.z) <= F.basinR + 1e-9, "the ring inside basinR");
   // spawns stay clear of the new colliders
-  for (const [n, s] of Object.entries(stage.spawns)) for (const m of mine) assert.ok(Math.hypot(m.x - s.x, m.z - s.z) - m.r > 1, `spawn ${n}`);
+  for (const [n, s2] of Object.entries(stage.spawns)) for (const m of mine) assert.ok(ptDist(m, s2.x, s2.z) > 1, `spawn ${n}`);
   // border blocks and corner canes stand on the rim (inside Tier 1), off the bridge mouth and the S1 / S2 spokes
   for (const b of P.borders) {
     assert.ok(polyEdgeDist(hub.tiers[1], b.x, b.z) < 0 && polyEdgeDist(hub.tiers[1], b.x, b.z) > -1.2);
@@ -400,27 +411,34 @@ test("T134c wafer floor: the Tier 1 checker, the bridge deck tops and the bank t
   assert.ok(deck >= BR.segs.length * 6, `${deck} deck vertices`);
 });
 
-test("T134d fountain: the cup is capped and every scoop and the cherry rest on the part below (no gap, no floating)", async () => {
+test("T134d / T146 fountain: the cup is capped and every scoop and the cherry rest on the part below (no gap, no floating)", async () => {
   const { fountainStack } = await import("../src/world/dessert/hubDecor.js");
   const F = hub.props.fountain, k = fountainStack(F, hub.tiers[1].top);
-  assert.ok(k.cup.y0 < k.poolY + 0.01 && k.cup.y1 > k.poolY + 1, "the cup stands in the pool, on the basin floor level");
+  assert.ok(k.cup.y0 <= k.poolY && k.cup.y1 > k.poolY + 1, "the cup stands in the pool, on the courtyard floor");
   // a scoop (ball r, squashed by sy, centre y) reaches below the support's top surface, and its section at that height is not wider than the support
   const section = (b, y) => { const f = (y - b.y) / (b.r * (b.sy || 1)); return Math.abs(f) >= 1 ? 0 : b.r * Math.sqrt(1 - f * f); };
   const bottom = (b) => b.y - b.r * (b.sy || 1), top = (b) => b.y + b.r * (b.sy || 1);
-  const [s1, s2] = k.scoops;
-  assert.ok(bottom(s1) < k.cup.y1 - 0.05 && section(s1, k.cup.y1) > 0.3 && section(s1, k.cup.y1) < k.cup.r1, "the strawberry scoop sits in the cup's capped rim");
-  assert.ok(bottom(s2) < top(s1) - 0.05 && section(s1, bottom(s2)) > section(s2, bottom(s2)), "the mint scoop sits on the strawberry scoop");
-  assert.ok(bottom({ ...k.cherry }) < top(s2) - 0.05 && section(s2, k.cherry.y - k.cherry.r) > 0, "the cherry sits on the mint scoop");
-  // the cup's top is drawn (a cap facing up at its rim): a triangle with every vertex at the rim height, normal up
-  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
-  const g = hubGeometry(hub);
-  let cap = 0;
-  for (let i = 0; i < g.static.indices.length; i += 3) {
-    const ys = [0, 1, 2].map((j) => g.static.positions[g.static.indices[i + j] * 3 + 1]);
-    const xs = [0, 1, 2].map((j) => g.static.positions[g.static.indices[i + j] * 3]), zs = [0, 1, 2].map((j) => g.static.positions[g.static.indices[i + j] * 3 + 2]);
-    if (ys.every((y) => Math.abs(y - k.cup.y1) < 1e-6) && xs.every((x, j) => Math.hypot(x - F.x, zs[j] - F.z) < k.cup.r1 + 1e-6)) cap++;
+  const [s1, s2, mint] = k.scoops;
+  assert.deepEqual(k.scoops.map((q) => q.name), ["strawberry", "vanilla", "mint"]);
+  for (const q of [s1, s2]) {
+    const off = Math.hypot(q.x - F.x, q.z - F.z);
+    assert.ok(bottom(q) < k.cup.y1 - 0.05 && q.y > k.cup.y1, `the ${q.name} scoop sits in the cup's capped rim`);
+    assert.ok(off + section(q, k.cup.y1) < k.cup.r1, `the ${q.name} scoop is inside the rim where it passes it`);
   }
-  assert.ok(cap >= 8, `cup cap triangles ${cap}`);
+  assert.ok(Math.abs(Math.hypot(s1.x - s2.x, s1.z - s2.z) - 2 * Math.hypot(s1.x - F.x, s1.z - F.z)) < 1e-9, "side by side across the axis");
+  assert.ok(Math.hypot(mint.x - F.x, mint.z - F.z) < 1e-9, "the mint scoop on the axis");
+  for (const q of [s1, s2]) assert.ok(bottom(mint) < top(q) - 0.05, `the mint scoop sits on the ${q.name} scoop`);
+  assert.ok(bottom(k.cherry) < top(mint) - 0.03 && k.cherry.y > top(mint), "the cherry sits on the mint scoop");
+  // the cup's top is drawn (it is closed by a vanilla mound over its rim, on the cup's wafer geo): up-facing triangles inside the rim
+  await loadMikoyEnv();
+  const { hubGeometry } = await import("../src/world/dessert/hubGeo.js");
+  const g = hubGeometry(hub), W = g.cupWafer;
+  let cap = 0;
+  for (let i = 0; i < W.indices.length; i += 3) {
+    const v = [0, 1, 2].map((j) => W.indices[i + j]);
+    if (W.normals[v[0] * 3 + 1] > 0.3 && v.every((j) => W.positions[j * 3 + 1] >= k.cup.y1 - 1e-6 && Math.hypot(W.positions[j * 3] - F.x, W.positions[j * 3 + 2] - F.z) <= k.cup.r1 + 1e-6)) cap++;
+  }
+  assert.ok(cap >= 16, `cup cap triangles ${cap}`);
 });
 
 // ---- T134e: the winding chocolate river ----

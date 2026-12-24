@@ -12,8 +12,9 @@
 // The glaze material (hubGeo.js) has one small flow texture (glazeImage) whose u offset scrolls at GLAZE.rate tiles per second. A flowing
 // surface maps u = -(distance along its flow) * k, so its pattern moves along the flow at rate / k metres per second (GLAZE.k per surface);
 // rows v 0..0.31 are plain white (kit.js FLAT_UV: the lamps shine but do not move).
-import { KIT, col, newGeo, tri, quad, UP, canePost, cross } from "./kit.js";
-import { regularPoly, inradius, polar, polyEdgeDist } from "./hubPlan.js";
+import { KIT, col, newGeo, tri, quad, UP, DOWN, canePost, cross, lathe, torus, tubeAlong, blob, ball, insetPoly } from "./kit.js";
+import { inradius, polar, polyEdgeDist, FOUNTAIN, fountainScale } from "./hubPlan.js";
+import { SPONGE } from "./spongeTex.js";
 
 const DEG = Math.PI / 180;
 export const GLAZE = {
@@ -22,41 +23,160 @@ export const GLAZE = {
   v: { pool: 0.6, jet: 0.9, streamA: 0.36, streamB: 0.96, slideA: 0.42, slideB: 0.86 },
 };
 export const BITS = { sprinkleY: 0.006, gap: 0.04, ring: [0.8, 0.83], t1Sprinkles: 1300, t2Sprinkles: 620, t3Sprinkles: 70, t3Mallows: 18, rimCrumbs: 120, bridgeCrumbs: 48 };
-// T134b: the fountain jets (t = the tube's side, 20 % over T134's 0.13), the rim cupcakes (wrapper foot radius / top radius), the cane stripes
-export const JET = { t: 0.156, n: 10 };
+// T134b: the rim cupcakes (wrapper foot radius / top radius), the cane stripes
 export const CUPCAKE = { foot: 0.72 };
 const CANE_BAND = 0.45;
-/** The (r, y) points of one fountain jet (from inside the cup under its rim, over the rim, into the pool), r from the fountain axis. */
-export function fountainJet(FO, s, cupTop, poolY) {
-  const A = [0.92 * s, cupTop - 0.1], Cc = [1.6 * s, cupTop + 1.25 * s], E = [FO.basinR - 0.55, poolY - 0.06];
-  const out = [];
-  for (let i = 0; i <= JET.n; i++) { const t = i / JET.n; out.push([(1 - t) * (1 - t) * A[0] + 2 * t * (1 - t) * Cc[0] + t * t * E[0], (1 - t) * (1 - t) * A[1] + 2 * t * (1 - t) * Cc[1] + t * t * E[1]]); }
+
+// ---- T146: the Grand Sundae Fountain of the owner's key art (team/art/dessert-fountain-ref.jpg = the Dessert Town intro picture 02) ----
+// Heights from Tier 1's floor, radii from the fountain's axis (m), for basinR 3.0: everything is drawn x fountainScale (basinR / 3.0); the
+// solid parts (the ring's blocks, the column) are hubPlan.js FOUNTAIN.
+//   cup: a faceted waffle cup (16 sides, the wafer emboss as its waffle grid: one groove per facet edge, uTiles repeats round, a square per
+//     vTile / 4 m up) on a short foot, flaring in three bands (the key art's horizontal ridges) up to its rim (prof[rim]), closed by a low
+//     vanilla mound under the scoops, with a rolled lip (a torus) round the rim;
+//   scoops: strawberry and vanilla side by side in the cup (across the fountain's `face`: strawberry on the left as seen from the key art's
+//     camera; each `wide` fatter across that line, so the two fill the round cup), mint on top; each a ball with a soft wavy drip edge (a
+//     frill a little below its middle, lobes hanging down) and tucked in under it;
+//   cherry: a glossy cherry (a small sun glint) on the mint scoop, a bent stem;
+//   drizzle: four chocolate streams (glaze, flowing) from under the mint scoop out over the rim like a dome cage and down into the pool
+//     (bearings face +- 45 / 135), each widening into the pool, a crown round its foot and a ripple ring on the pool;
+//   pool: the chocolate (glaze, ripple glints running outward) from the cup's foot to under the ring; the polluted swirl over it is the
+//     T145 tint (riverMist.js fountainTintGeometry, the mist material, off when the river is clean);
+//   ring: the biscuit blocks (FOUNTAIN.ring) as rounded slabs (corners chamfered, the top edge in two bevels) on the sponge material: the
+//     baked crumb (spongeTex.js) as their crumb texture, mapped flat on every face inside one sponge layer (no cream stripe).
+export const FOUNT = {
+  cup: { n: 16, uTiles: 4, vTile: 1.44, rim: 9, prof: [[0, 0], [0.56, 0], [0.57, 0.07], [0.48, 0.1], [0.58, 0.5], [0.63, 0.53], [0.74, 0.93], [0.79, 0.96], [0.92, 1.38], [0.92, 1.42], [0.84, 1.42], [0.62, 1.53], [0, 1.6]], lip: { t: 0.075, n: 16, m: 5 } },
+  scoops: [
+    { name: "strawberry", colour: "straw", side: -1, off: 0.42, y: 1.72, r: 0.48, sy: 0.92, phase: 0.3, wide: 0.25 },
+    { name: "vanilla", colour: "van", side: 1, off: 0.42, y: 1.72, r: 0.48, sy: 0.92, phase: 1.1, wide: 0.25 },
+    { name: "mint", colour: "mint", side: 0, off: 0, y: 2.12, r: 0.46, sy: 0.82, phase: 0.7 },
+  ],
+  scoop: { seg: 12, rings: 8, th: 0.62 * Math.PI, w: 0.3, amp: 0.1, lobes: 4, sag: 0.05, tuck: 0.2 },
+  cherry: { r: 0.19, sink: 0.06, seg: 10, stem: { r: 0.026, pts: [[0, 0.16, 0], [0.03, 0.3, 0], [0.11, 0.42, 0.02], [0.17, 0.47, 0.03]] }, glint: 0.045 },
+  drizzle: { n: 4, r: 0.052, rEnd: 0.068, sides: 6, sub: 2, path: [[0.3, 2.0], [0.62, 2.1], [0.92, 1.98], [1.1, 1.7], [1.12, 1.42], [1.08, 0.9], [1.05, 0.3], [1.05, -0.02]], crown: { R: 0.1, t: 0.035, sy: 0.6 }, ripple: [0.2, 0.3] },
+  pool: { r0: 0.5, rOut: 2.52, n: 32, ripple: 0.008 },
+  block: { chamfer: 0.05, bev: [0.035, 0.05], drop: [0.015, 0.06], vBase: [1.0, 2.0] },
+  colour: { cup: "waferB", foot: "waferTan", lip: "waffle", cap: "van", pool: "choc", drizzle: "cocoa", cherry: "cherry", stem: "crust", glint: "pepW", block: [["biscuit", "graham"], ["graham", "grahamD"]] },
+};
+const smooth01 = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+// Catmull-Rom through pts ([x, y, z]), `sub` points per span.
+function spline(pts, sub) {
+  const out = [], P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sub; j++) {
+    const t = j / sub, p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    out.push([0, 1, 2].map((c) => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t * t * t)));
+  }
+  out.push(pts[pts.length - 1].slice());
   return out;
 }
-// T134d: the fountain's cup, scoops and cherry stack (y values from Tier 1's top): the cup (capped), then each scoop (a ball squashed by sy)
-// and the cherry rest on the part below. hubDecor() draws exactly this; tests/dessert-hub-look.test.mjs checks that nothing floats.
+/** T146: the stack the drawing uses (y from Tier 1's top `top`): { poolY, cup: { y0, y1, r0, r1 }, lipTop, scoops: [{ name, x, y, z, r, sy,
+ *  colour }], cherry: { x, y, z, r }, drizzles: [{ bearing, pts: [[x, y, z], ...] }] }. FO = hub.props.fountain ({ x, z, face }). */
 export function fountainStack(FO, top = 0) {
-  const Rb = FO.basinR, s = Rb / 1.5 * 0.9, poolY = top + FO.h - 0.15, cupTop = poolY + 1.0 * s / 0.9;
+  const C = FOUNT, fx = FO.x, fz = FO.z, poolY = top + FOUNTAIN.pool.y, face = Number.isFinite(FO.face) ? FO.face : -61, k = fountainScale(FO);
+  const prof = C.cup.prof.map(([r, y]) => [r * k, y * k]), rim = prof[C.cup.rim];
+  // the scoops' side axis: across the line of sight from the `face` bearing (the viewer's right = the bearing face + 90)
+  const side = polar(1, face + 90);
+  const scoops = C.scoops.map((q) => ({ name: q.name, colour: q.colour, x: fx + side.x * q.side * q.off * k, y: top + q.y * k, z: fz + side.z * q.side * q.off * k, r: q.r * k, sy: q.sy, phase: q.phase, wide: q.wide || 0, sideAt: ((face + 90) * Math.PI) / 180 }));
+  const mint = scoops[2], cherryY = mint.y + mint.r * mint.sy + (C.cherry.r - C.cherry.sink) * k;
+  const drizzles = [];
+  for (let j = 0; j < C.drizzle.n; j++) {
+    const b = face + 45 + j * 90, u = polar(1, b);
+    drizzles.push({ bearing: b, pts: spline(C.drizzle.path.map(([r, y]) => [fx + u.x * r * k, top + (y < 0 ? y : y * k), fz + u.z * r * k]), C.drizzle.sub) });
+  }
   return {
-    s, poolY, cupTop, cup: { y0: poolY - 0.02, y1: cupTop, r0: 0.5 * s, r1: 1.0 * s },
-    scoops: [{ y: cupTop + 0.42 * s, r: 0.68 * s, sy: 0.85, name: "strawberry" }, { y: cupTop + 1.1 * s, r: 0.52 * s, sy: 0.85, name: "mint" }],
-    cherry: { y: cupTop + 1.62 * s, r: 0.24 * s },
+    k, poolY, face, side, prof, cup: { y0: top, y1: top + rim[1], r0: prof[3][0], r1: rim[0] }, lipTop: top + rim[1] + C.cup.lip.t * k, lip: C.cup.lip.t * k,
+    scoops, cherry: { x: fx, y: cherryY, z: fz, r: C.cherry.r * k }, drizzles, drizzleR: C.drizzle.r * k, drizzleREnd: C.drizzle.rEnd * k,
+    pool: { r0: C.pool.r0 * k, rOut: C.pool.rOut * k },
   };
 }
-// A square tube (4 flat sides of width t) through pts, with one fixed side vector (perpendicular to the curve's plane): every ring has the
-// same size and turn, so the tube never pinches or twists.
-function tube(g, pts, side, t, colour) {
-  const h = t / 2, rings = pts.map((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const dl = Math.hypot(...d); d = d.map((x) => x / dl);
-    let nn = cross(d, side); const nl = Math.hypot(...nn); nn = nn.map((x) => x / nl);
-    return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v]) => [p[0] + (side[0] * u + nn[0] * v) * h, p[1] + (side[1] * u + nn[1] * v) * h, p[2] + (side[2] * u + nn[2] * v) * h]);
-  });
-  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < 4; k++) {
-    const a0 = rings[i][k], a1 = rings[i][(k + 1) % 4], b0 = rings[i + 1][k], b1 = rings[i + 1][(k + 1) % 4], p = pts[i];
-    const m = [(a0[0] + a1[0]) / 2 - p[0], (a0[1] + a1[1]) / 2 - p[1], (a0[2] + a1[2]) / 2 - p[2]];
-    tri(g, a0, a1, b1, colour, m); tri(g, a0, b1, b0, colour, m);
+/** T146: the factor a scoop's radius is bent by at (th, ph) (the wavy drip edge; `wide` fatter across the side axis at angle sideAt), and the drop of its lobes. */
+export function scoopShape(th, ph, phase = 0, wide = 0, sideAt = 0) {
+  const S = FOUNT.scoop, wave = 0.5 + 0.5 * Math.cos(S.lobes * ph + phase);
+  const frill = Math.exp(-(((th - S.th) / S.w) ** 2));
+  const tuck = th > S.th ? -S.tuck * smooth01((th - S.th - 0.15) / (Math.PI - S.th - 0.15)) : 0;
+  const across = 1 + wide * Math.sin(ph - sideAt) ** 2;
+  return { m: (1 + S.amp * frill * (0.7 + 0.3 * wave) + tuck) * across, dy: -S.sag * frill * wave };
+}
+
+// the fountain drawing (hubDecor): into g (opaque), glaze, wafer (the cup) and sponge (the ring)
+function drawFountain(FO, top, { g, glaze, wafer, sponge }) {
+  const C = FOUNT, K = fountainStack(FO, top), fx = FO.x, fz = FO.z, CO = C.colour, k = K.k;
+  g.part = glaze.part = wafer.part = sponge.part = "fountain";
+  // the waffle cup on its foot (wafer: u round it, one square per facet; v up the profile), capped; its rolled lip
+  { const prof = K.prof, len = [0];
+    for (let i = 1; i < prof.length; i++) len.push(len[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
+    const n = C.cup.n, rot = 0;
+    const uvAt = wafer.uvs ? (p, seg, i) => {
+      const r = Math.hypot(p[0] - fx, p[2] - fz), y = p[1] - top;
+      let a = Math.atan2(p[2] - fz, p[0] - fx) - rot; const am = ((seg + 0.5) * 2 * Math.PI) / n;
+      while (a < am - Math.PI) a += 2 * Math.PI; while (a > am + Math.PI) a -= 2 * Math.PI;
+      if (r < 1e-6) a = am;
+      const i0 = Math.max(0, i), i1 = Math.min(prof.length - 1, i + 1), d0 = Math.hypot(r - prof[i0][0], y - prof[i0][1]), d1 = Math.hypot(r - prof[i1][0], y - prof[i1][1]);
+      return [(a / (2 * Math.PI)) * C.cup.uTiles, (d0 <= d1 ? len[i0] : len[i1]) / (C.cup.vTile * k)];
+    } : null;
+    lathe(wafer, fx, fz, prof.map(([r, y]) => [r, top + y]), n, col(CO.cup), { rot, uvAt, colour: (i) => col(i < 3 ? CO.foot : i >= C.cup.rim ? CO.cap : CO.cup) });
+    const rim = prof[C.cup.rim];
+    torus(g, fx, top + rim[1], fz, rim[0], K.lip, C.cup.lip.n, C.cup.lip.m, col(CO.lip));
   }
+  // the scoops (strawberry, vanilla, mint), each with its wavy drip edge
+  for (const q of K.scoops) blob(g, q.x, q.y, q.z, q.r, C.scoop.seg, C.scoop.rings, col(q.colour), q.sy, (th, ph) => scoopShape(th, ph, q.phase, q.wide, q.sideAt));
+  // the cherry (a sun glint: the hub's sun comes from the north-east, high) and its bent stem
+  { const ch = K.cherry, sun = [0.51, 0.7, 0.51];
+    ball(g, ch.x, ch.y, ch.z, ch.r, C.cherry.seg, col(CO.cherry));
+    const gr = C.cherry.glint * k, gd = ch.r - gr * 0.55;
+    ball(g, ch.x + sun[0] * gd, ch.y + sun[1] * gd, ch.z + sun[2] * gd, gr, 6, col(CO.glint), { sy: 0.7 });
+    const st = C.cherry.stem, sd = K.side;
+    tubeAlong(g, st.pts.map(([a, y, b]) => [ch.x + (sd.x * a - sd.z * b) * k, ch.y + y * k, ch.z + (sd.z * a + sd.x * b) * k]), st.r * k, 4, col(CO.stem)); }
+  // the pool: a ring of chocolate from the cup's foot to under the blocks; u runs inward, so its glints travel outward (ripples)
+  const kP = GLAZE.k.pool, poolY = K.poolY;
+  glaze.uvAt = (p) => [-Math.hypot(p[0] - fx, p[2] - fz) * kP, GLAZE.v.pool];
+  { const P = C.pool, Q = (r, j) => { const q = polar(r, (j * 360) / P.n); return [fx + q.x, poolY, fz + q.z]; };
+    for (let j = 0; j < P.n; j++) quad(glaze, Q(K.pool.r0, j), Q(K.pool.rOut, j), Q(K.pool.rOut, j + 1), Q(K.pool.r0, j + 1), col(CO.pool), UP); }
+  // the four drizzle streams (flowing glaze: u = -(m along the stream) * k), a crown and a ripple ring where each meets the pool
+  for (const d of K.drizzles) {
+    const cum = [0]; for (let i = 1; i < d.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(d.pts[i][0] - d.pts[i - 1][0], d.pts[i][1] - d.pts[i - 1][1], d.pts[i][2] - d.pts[i - 1][2]));
+    const kJ = GLAZE.k.jet, n = d.pts.length, D = C.drizzle;
+    const nearest = (p) => { let b = 0, bd = Infinity; for (let i = 0; i < n; i++) { const e = Math.hypot(p[0] - d.pts[i][0], p[1] - d.pts[i][1], p[2] - d.pts[i][2]); if (e < bd) { bd = e; b = i; } } return b; };
+    tubeAlong(glaze, d.pts, (i) => (i >= n - 2 ? K.drizzleREnd : K.drizzleR), D.sides, col(CO.drizzle), { uvAt: (p) => [-cum[nearest(p)] * kJ, GLAZE.v.jet] });
+    const end = d.pts[n - 1];
+    glaze.uvAt = null;
+    torus(glaze, end[0], poolY + 0.004, end[2], D.crown.R * k, D.crown.t * k, 8, 3, col(CO.drizzle), { sy: D.crown.sy });
+    glaze.uvAt = (p) => [-Math.hypot(p[0] - end[0], p[2] - end[2]) * kP * 2, GLAZE.v.pool];
+    const [r0, r1] = D.ripple.map((r) => r * k), Q = (r, j) => [end[0] + r * Math.cos((j * Math.PI) / 6), poolY + C.pool.ripple, end[2] + r * Math.sin((j * Math.PI) / 6)];
+    for (let j = 0; j < 12; j++) quad(glaze, Q(r0, j), Q(r1, j), Q(r1, j + 1), Q(r0, j + 1), col(CO.pool), UP);
+  }
+  glaze.uvAt = null;
+  // the ring of biscuit blocks (sponge: the crumb texture flat on every face)
+  FO.ring.forEach((b) => biscuitBlock(sponge, b, top, C.colour.block[b.tone]));
+  return K;
+}
+// One rounded biscuit block: the trapezoid footprint (FOUNTAIN.ring corners) with chamfered corners, straight sides up to the top's
+// bevels, the flat top at exactly b.top (her standing height), a closed bottom on the floor.
+function biscuitBlock(geo, b, top, [colTop, colSide]) {
+  const B = FOUNT.block, ch = B.chamfer, y0 = top, y1 = top + b.top;
+  const Q = [];
+  for (let i = 0; i < 4; i++) { // each corner cut by `ch` along both of its edges (counter-clockwise in (x, z))
+    const p = b.corners[i], a = b.corners[(i + 3) % 4], c = b.corners[(i + 1) % 4];
+    const to = (q) => { const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); return [p[0] + (dx / l) * ch, p[1] + (dz / l) * ch]; };
+    Q.push(to(a), to(c));
+  }
+  const rings = [{ poly: Q, y: y0 }, { poly: Q, y: y1 - B.drop[1] }, { poly: insetPoly(Q, B.bev[0]), y: y1 - B.drop[0] }, { poly: insetPoly(Q, B.bev[1]), y: y1 }];
+  const c = [b.x, b.z], u = [Math.sin(b.yaw), Math.cos(b.yaw)], t = [u[1], -u[0]]; // the block's axis (outward) and its width direction
+  const vb = B.vBase[0] + ((b.i * 0.37) % 1) * (B.vBase[1] - B.vBase[0]), uo = b.i * 0.83; // each block its own patch of crumb
+  const keep = geo.uvAt, uv = geo.uvs ? (fn) => { geo.uvAt = fn; } : () => {};
+  for (let r = 0; r < rings.length - 1; r++) {
+    const A = rings[r], Bq = rings[r + 1];
+    for (let i = 0; i < Q.length; i++) {
+      const j = (i + 1) % Q.length, e = [A.poly[j][0] - A.poly[i][0], A.poly[j][1] - A.poly[i][1]], el = Math.hypot(e[0], e[1]), en = [e[0] / el, e[1] / el];
+      const out = [en[1], (r ? 0.6 * r : 0), -en[0]]; // (CCW in (x, z): the outside is to the right of the edge)
+      uv((p) => [(uo + (p[0] - A.poly[i][0]) * en[0] + (p[2] - A.poly[i][1]) * en[1]) / SPONGE.m, (vb + p[1] - y0) / SPONGE.h]);
+      quad(geo, [A.poly[i][0], A.y, A.poly[i][1]], [A.poly[j][0], A.y, A.poly[j][1]], [Bq.poly[j][0], Bq.y, Bq.poly[j][1]], [Bq.poly[i][0], Bq.y, Bq.poly[i][1]], col(r ? colTop : colSide), out);
+    }
+  }
+  const topP = rings[rings.length - 1].poly;
+  uv((p) => [(uo + (p[0] - c[0]) * t[0] + (p[2] - c[1]) * t[1]) / SPONGE.m, (vb + 0.7 + (p[0] - c[0]) * u[0] + (p[2] - c[1]) * u[1]) / SPONGE.h]);
+  for (let i = 1; i < topP.length - 1; i++) tri(geo, [topP[0][0], y1, topP[0][1]], [topP[i][0], y1, topP[i][1]], [topP[i + 1][0], y1, topP[i + 1][1]], col(colTop), UP);
+  for (let i = 1; i < Q.length - 1; i++) tri(geo, [Q[0][0], y0, Q[0][1]], [Q[i][0], y0, Q[i][1]], [Q[i + 1][0], y0, Q[i + 1][1]], col(colSide), DOWN);
+  geo.uvAt = keep;
 }
 export const LAMPS = { step: 18, from: -171, inset: 0.45, post: 0.75, r: 0.2, clear: 1.6 };
 
@@ -146,7 +266,7 @@ function crumbOn(g, { x, z, s, h, a, colour, top, yAt }) {
   }
 }
 
-export function hubDecor(hub, { g, glaze, counts }) {
+export function hubDecor(hub, { g, glaze, wafer = null, sponge = null, counts }) {
   const T1 = hub.tiers[1], T2 = hub.tiers[2], T3 = hub.tiers[3];
   const pieces = hub.pieces || [];
   const props = hub.props;
@@ -263,40 +383,8 @@ export function hubDecor(hub, { g, glaze, counts }) {
   // ---- the plaza props ----
   const lollies = [];
   if (props) {
-    const FO = props.fountain, fx = FO.x, fz = FO.z, top = T1.top, Rb = FO.basinR;
-    const { s, poolY, cupTop: cupTop0 } = fountainStack(FO, top); // s: the sheet's fountain scaled up
-    // the basin: strawberry sides, a vanilla rim, a strawberry inner wall down to the syrup pool
-    g.part = "fountain";
-    KIT.cylinder(g, { x: fx, z: fz, y0: top, y1: top + FO.h, r: Rb, n: 12, side: "straw" });
-    { const n = 12, ro = regularPoly(Rb, n, 0), ri = regularPoly(Rb - 0.32, n, 0);
-      for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, [fx + ro[i][0], top + FO.h, fz + ro[i][1]], [fx + ro[j][0], top + FO.h, fz + ro[j][1]], [fx + ri[j][0], top + FO.h, fz + ri[j][1]], [fx + ri[i][0], top + FO.h, fz + ri[i][1]], col("van"), UP);
-        const m = [-(ri[i][0] + ri[j][0]), 0, -(ri[i][1] + ri[j][1])];
-        quad(g, [fx + ri[i][0], poolY, fz + ri[i][1]], [fx + ri[j][0], poolY, fz + ri[j][1]], [fx + ri[j][0], top + FO.h, fz + ri[j][1]], [fx + ri[i][0], top + FO.h, fz + ri[i][1]], col("straw"), m); } }
-    // the cup and scoops (sheet: wafer cone, strawberry and mint scoops, the cherry), a wafer stick
-    const cy0 = poolY, cupTop = cupTop0;
-    KIT.frustum(g, { x: fx, z: fz, y0: cy0 - 0.02, y1: cupTop, r0: 0.5 * s, r1: 1.0 * s, n: 10, side: "waferB", alt: ["waferB", "waferTan"], top: "van" }); // T134d: the cup is capped (a vanilla top): the scoop sits on it, no see-through gap round its foot
-    KIT.ball(g, { x: fx, y: cupTop + 0.42 * s, z: fz, r: 0.68 * s, seg: 10, colour: "straw", sy: 0.85 });
-    KIT.ball(g, { x: fx, y: cupTop + 1.1 * s, z: fz, r: 0.52 * s, seg: 9, colour: "mint", sy: 0.85 });
-    const cherryY = cupTop + 1.62 * s;
-    KIT.stick(g, { a: [fx + 0.15, cherryY + 0.15 * s, fz], b: [fx + 0.32 * s, cherryY + 0.55 * s, fz + 0.1], t: 0.07, colour: "licorice" });
-    KIT.stick(g, { a: [fx - 0.25 * s, cupTop + 0.3 * s, fz + 0.2 * s], b: [fx - 0.55 * s, cupTop + 1.3 * s, fz + 0.45 * s], t: 0.22, colour: "waferB" });
-    KIT.ball(g, { x: fx, y: cherryY, z: fz, r: 0.24 * s, seg: 8, colour: "cherry" }); // T134b: flat (no specular dot), like the big cherry
-    glaze.part = "fountain";
-    // the syrup pool: a ring from the cup foot to the inner wall; u runs inward so the glints travel outward (ripple rings)
-    const kP = GLAZE.k.pool;
-    glaze.uvAt = (p) => [-Math.hypot(p[0] - fx, p[2] - fz) * kP, GLAZE.v.pool];
-    { const n = 16, r0 = 0.5 * s - 0.05, r1 = Rb - 0.3; const P = (r, k) => { const q = polar(r, (k * 360) / n); return [fx + q.x, poolY, fz + q.z]; };
-      for (let k = 0; k < n; k++) quad(glaze, P(r0, k), P(r1, k), P(r1, k + 1), P(r0, k + 1), col("straw"), UP); }
-    // six syrup jets (T134b: 20 % thicker, one continuous square tube with a fixed frame, so it never pinches): each rises from inside the
-    // wafer cup (below its rim, so it comes out of the bowl), arcs over the rim and ends under the pool surface (seated in the syrup)
-    const kJ = GLAZE.k.jet;
-    glaze.uvAt = (p) => [-(Math.hypot(p[0] - fx, p[2] - fz) * 1.0 + (cupTop + 1.0 * s - p[1]) * 0.6) * kJ, GLAZE.v.jet];
-    for (let j = 0; j < 6; j++) {
-      const b = j * 60 + 30, u = polar(1, b);
-      const pts = fountainJet(FO, s, cupTop, poolY).map(([rr, yy]) => [fx + u.x * rr, yy, fz + u.z * rr]);
-      tube(glaze, pts, [-u.z, 0, u.x], JET.t, col("straw"));
-    }
-    glaze.uvAt = null;
+    const top = T1.top;
+    drawFountain(props.fountain, top, { g, glaze, wafer: wafer || g, sponge: sponge || g }); // T146 (the dressing test builds it without the textured geos)
 
     // swirl lollipop trees: wafer foot, white stick (static); the disc is its own mesh (spins about its axis, 7 s a turn)
     g.part = "lollipops";

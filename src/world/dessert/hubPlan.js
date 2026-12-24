@@ -48,8 +48,11 @@ export const HUB_DEFAULTS = {
     { id: "S4", tier: 2, bearing: 31, r: 17.5 },
     { id: "S5", tier: 3, x: 0, z: 11.0, bearing: 90 },
   ],
-  // T137f: a dessert sign post in front of every gate: `in` m inside the arch along the spoke, `side` m to the side (sides: +1 / -1 per gate)
-  signs: { in: 3.6, side: 2.4, sides: [1, 1, -1, 1, 1], h: 2.2 },
+  // T137f: a dessert sign post at every gate: `in` m in front of the gate's centre (toward the hub, along the spoke), `side` m to the side
+  // (sides: +1 = the right as she walks up / -1 per gate). T146: right beside the gate's right-hand pillar (the name plate beside a door):
+  // 2.7 m out (the pillar's outer face is at 1.55 m, the T137e glow band ends at 2.3 m, its motes at 1.95 m), 0.05 m in front of the
+  // gate's centre line (the board stands just ahead of the pillar's front face, 0.225 m, clear of the glow's front plane at 0.11 m)
+  signs: { in: 0.05, side: 2.7, sides: [1, 1, 1, 1, 1], h: 2.2 },
   pedestals: [
     { id: "T1", x: -25.2, y: 0, z: -12.4, r: 1.4, h: 1.6, label: "2" },
     { id: "T2", x: 10.8, y: 12, z: -12.8, r: 1.1, h: 1.4, label: "4" },
@@ -57,7 +60,11 @@ export const HUB_DEFAULTS = {
   ],
   // T134: the plaza props on Tier 1 (bearing / r as the gates; the Grand Sundae Fountain, the swirl lollipop trees, the rim's scoop border
   // blocks with candy-cane posts at the octagon corners, and two plaza step blocks down from the rim at the S1 / S2 spokes)
-  fountain: { bearing: 38, r: 25.8, basinR: 2.5, h: 0.6, columnR: 1.0, columnH: 3.2 },
+  // T146: the key art's fountain (team/art/dessert-fountain-ref.jpg): basinR = the biscuit ring's outer reach (the whole fountain is drawn
+  // to that size: FOUNTAIN / hubDecor.js FOUNT hold it at basinR 3.0); face = the bearing (from the fountain) of the key art's camera: the
+  // strawberry and vanilla scoops sit side by side across it (strawberry on the left as seen from there). r 26.1 (T134: 25.8): the bigger
+  // ring keeps 1 m off the slide chute's outer edge and stays inside the courtyard's rim
+  fountain: { bearing: 38, r: 26.1, basinR: 3.4, face: -61 },
   trees: [
     { bearing: -72, r: 27.2 }, { bearing: -38, r: 27.4 }, { bearing: 12, r: 27.2 }, { bearing: 68, r: 27.2 },
     { bearing: 118, r: 26.6 }, { bearing: 158, r: 27.2 }, { bearing: 172, r: 22.9 },
@@ -70,6 +77,54 @@ export const HUB_DEFAULTS = {
 };
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
+// T146: the Grand Sundae Fountain's solid shape (hubDecor.js draws it from the same numbers): a ring of chunky biscuit blocks round a low
+// chocolate pool, the waffle cup with its scoops and drizzle cage in the middle. Every length here is for basinR 3.0 and scales with
+// fountainScale(F) = basinR / 3.0 (the block tops, the gap and the pool's height do not: standing heights, her size).
+//   ring: n blocks (their angular spans jittered by up to +-jit degrees, summing to 360), the inner face rIn m from the axis (+-rJit), each
+//     d m deep (radially), its top at one of `tops` (neighbours differ by at most 0.1 m: she walks round the rim on them), gap m between
+//     two blocks (the same at the inner and the outer face: the blocks are trapezoids); each block's collider is three oboxes, top = the drawn
+//     top (the T138b standing rule): the core (the inner face's width, the block's depth) and one thin box along each slanted side (covering
+//     the sliver between the core and that side; its ends reach at most ~2 cm past the block's inner / outer face);
+//   column: the solid round the cup, its scoops and the four drizzle streams (r covers the streams' landing crowns), its top out of her jump
+//     from a rim block (0.44 + 1.6 m) so she never stands up there among the scoops;
+//   pool: the chocolate's surface (0.015 m over the courtyard floor: she wades in it, her feet on the floor) out to under the blocks.
+export const fountainScale = (F) => (F && Number.isFinite(F.basinR) ? F.basinR / 3.0 : 1);
+export const FOUNTAIN = {
+  ring: { n: 16, rIn: 2.32, rJit: 0.03, d: [0.56, 0.63], tops: [0.36, 0.44, 0.39, 0.43, 0.35, 0.42, 0.38, 0.44], gap: 0.08, jit: 3.5, seed: 146 },
+  column: { r: 1.22, top: 2.65 },
+  pool: { y: 0.015 },
+};
+/** T146: the biscuit blocks of the fountain's ring (pure): [{ i, x, z, yaw, w, d, top, rIn, rOut, a (axis bearing, deg), corners: [[x, z] x 4]
+ *  (inner, outer, outer, inner: counter-clockwise in the (x, z) plane), boxes: [{ x, z, w, d, yaw }] (the colliders' footprints: the core,
+ *  the two side slivers), tone (0 light, 1 toasted) }]. F = { x, z, face, basinR }. */
+export function fountainRing(F) {
+  const R = FOUNTAIN.ring, n = R.n, k = fountainScale(F);
+  let seed = R.seed;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const spans = Array.from({ length: n }, () => 360 / n + (rnd() * 2 - 1) * R.jit), sum = spans.reduce((a, b) => a + b, 0);
+  const out = [];
+  let a0 = F.face !== undefined ? F.face + 360 / n / 2 : 0;
+  for (let i = 0; i < n; i++) {
+    const span = (spans[i] * 360) / sum, a = a0 + span / 2, hs = (span / 2) * DEG; a0 += span;
+    const rIn = (R.rIn + (rnd() * 2 - 1) * R.rJit) * k, top = R.tops[i % R.tops.length];
+    let rOut = rIn + (R.d[0] + rnd() * (R.d[1] - R.d[0])) * k;
+    for (let it = 0; it < 3; it++) rOut = Math.min(rOut, (F.basinR || 3) * 0.997 * Math.cos(hs - R.gap / 2 / rOut)); // (its outer corners stay inside basinR)
+    const d = rOut - rIn;
+    const u = polar(1, a), t = { x: -u.z, z: u.x }; // the axis (outward) and the tangent (counter-clockwise)
+    const li = rIn * Math.tan(hs - R.gap / 2 / rIn), lo = rOut * Math.tan(hs - R.gap / 2 / rOut); // half widths at the inner / outer face
+    const P = (r, l) => [F.x + u.x * r + t.x * l, F.z + u.z * r + t.z * l];
+    const corners = [P(rIn, -li), P(rOut, -lo), P(rOut, lo), P(rIn, li)];
+    const c = P((rIn + rOut) / 2, 0), yaw = Math.atan2(u.x, u.z);
+    const boxes = [{ x: c[0], z: c[1], w: 2 * li, d, yaw }];
+    for (const sd of [-1, 1]) { // the slanted side: a box along it, (lo - li) + 1 cm thick, reaching inward over the core's edge
+      const A = P(rIn, sd * li), Bq = P(rOut, sd * lo), ex = Bq[0] - A[0], ez = Bq[1] - A[1], L = Math.hypot(ex, ez), th = lo - li + 0.01;
+      const nIn = { x: -t.x * sd, z: -t.z * sd }; // toward the block's axis (about: the side is a few degrees off the axis)
+      boxes.push({ x: (A[0] + Bq[0]) / 2 + nIn.x * th / 2, z: (A[1] + Bq[1]) / 2 + nIn.z * th / 2, w: th, d: L, yaw: Math.atan2(ex / L, ez / L) });
+    }
+    out.push({ i, x: c[0], z: c[1], yaw, w: li + lo, d, top, rIn, rOut, a, corners, boxes, tone: i % 3 === 1 ? 1 : 0 });
+  }
+  return out;
+}
 // T144: the slide's joins to the cake (the canopy deck and the bank against the drum): degrees of deck behind the chute's top (it runs down
 // the chute until the bank's top comes down to the Tier 2 top: the bank starts there, flush), the bank's top over the chute, its boxes'
 // length (degrees) and their tops under the drawn top, the walk-on ramps' edge in from the chute's inner edge (her centre over the chute's
@@ -334,12 +389,13 @@ export function assembleHub(json) {
   const pedestals = H.pedestals.map((q) => ({ ...q }));
   pedestals.forEach((q) => push({ type: "disc", x: q.x, z: q.z, r: q.r, y: q.y + q.h / 2, h: q.h, tag: "pedestal" }));
 
-  // -- T134: plaza props on Tier 1 (solid: the fountain basin + its scoop column, the lollipop trunks, the border blocks and corner canes,
-  // the plaza steps). The spots go to hub.props for hubGeo.js / hubDecor.js.
+  // -- T134: plaza props on Tier 1 (solid: the fountain, the lollipop trunks, the border blocks and corner canes, the plaza steps). The
+  // spots go to hub.props for hubGeo.js / hubDecor.js. T146: the fountain is a column round the cup (tag "fountain") and its ring of biscuit
+  // blocks (tag "fountain-rim", one obox each, standable); the pool between them is the courtyard floor (she can hop in and wade round)
   const props = plazaProps(H, gates);
-  const FO = props.fountain;
-  push({ type: "disc", x: FO.x, z: FO.z, r: FO.basinR, y: H.tier1.top + FO.h / 2, h: FO.h, tag: "fountain" });
-  push({ type: "disc", x: FO.x, z: FO.z, r: FO.columnR, y: H.tier1.top + FO.columnH / 2, h: FO.columnH, tag: "fountain" });
+  const FO = props.fountain, FC = FO.column;
+  push({ type: "disc", x: FO.x, z: FO.z, r: FC.r, y: H.tier1.top + FC.top / 2, h: FC.top, tag: "fountain" });
+  FO.ring.forEach((b) => b.boxes.forEach((q) => obox(q.x, q.z, H.tier1.top, H.tier1.top + b.top, q.w, q.d, q.yaw, "fountain-rim")));
   props.trees.forEach((t) => push({ type: "disc", x: t.x, z: t.z, r: t.r, y: H.tier1.top + t.h / 2, h: t.h, tag: "lollipop" }));
   props.borders.forEach((b) => push({ type: "disc", x: b.x, z: b.z, r: b.r, y: H.tier1.top + b.h / 2, h: b.h, tag: "border" })); // T134b: round cupcakes
   props.canes.forEach((c) => push({ type: "disc", x: c.x, z: c.z, r: c.r, y: H.tier1.top + c.h / 2, h: c.h, tag: "border-cane" }));
@@ -391,13 +447,15 @@ export function hubSigns(H, gates) {
 const spokeNames = ["Caramel Riverbank", "Marshmallow Meadow", "Cupcake Cliffs", "Crumbly Biscuit Ruins", "Candy Cane Sky-Bridge"];
 
 // T134: where the plaza props stand (pure). Returns { fountain, trees, borders, canes, steps }:
-//   fountain { x, z, basinR, h, columnR, columnH, bearing, r }; trees [{ x, z, r, h, discY, discR, spin, yaw (the disc faces along the
+//   fountain { x, z, basinR, face, bearing, r, ring (T146: fountainRing), column (FOUNTAIN.column x scale), pool (FOUNTAIN.pool), scale (fountainScale) }; trees [{ x, z, r, h, discY, discR, spin, yaw (the disc faces along the
 //   ring, (sin yaw, cos yaw)), phase (0..1 of a turn: staggered starts) }]; borders [{ x, z, r, w, d, h, yaw }] (T134b: round rim cupcakes);
 //   canes [{ x, z, r, h }] at the octagon corners; steps [{ x, z, w, d, top, yaw, gate }] just outside the rim on the S1 / S2 spokes.
 export function plazaProps(H, gates) {
   const T1 = H.tier1, F = H.fountain, TR = H.tree, BD = H.border, ST = H.steps;
   const fp = polar(F.r, F.bearing);
-  const fountain = { ...F, x: fp.x, z: fp.z };
+  const fountain = { ...F, x: fp.x, z: fp.z, face: num(F.face, -61) };
+  const fk = fountainScale(fountain);
+  fountain.ring = fountainRing(fountain); fountain.column = { r: FOUNTAIN.column.r * fk, top: FOUNTAIN.column.top * fk }; fountain.pool = FOUNTAIN.pool; fountain.scale = fk;
   const trees = H.trees.map((t, i) => {
     const p = polar(t.r, t.bearing), tan = polar(1, t.bearing + 90);
     return { x: p.x, z: p.z, r: TR.r, h: TR.h, discY: T1.top + TR.discY, discR: TR.discR, spin: TR.spin, yaw: Math.atan2(tan.x, tan.z), phase: ((i * 0.37) % 1), bearing: t.bearing };
@@ -423,6 +481,7 @@ export function plazaProps(H, gates) {
       const s = BD.margin + i * step, px = A[0] + t[0] * s, pz = A[1] + t[1] * s;
       if (n[1] < -0.99 && Math.abs(px) < BD.gapBridge) continue; // the bridge mouth (the south face)
       if (cuts.some((q) => Math.abs(q.s - s) < BD.gapGate)) continue; // the S1 / S2 spokes
+      if (Math.hypot(px - n[0] * (BD.inset + BD.cupR) - fountain.x, pz - n[1] * (BD.inset + BD.cupR) - fountain.z) < fountain.basinR + BD.cupR + 0.6) continue; // T146: none crowding the fountain's biscuit ring
       const inward = BD.inset + BD.cupR; // T134b: a round rim cupcake (radius cupR at its top)
       borders.push({ x: px - n[0] * inward, z: pz - n[1] * inward, r: BD.cupR, w: 2 * BD.cupR, d: 2 * BD.cupR, h: BD.h, yaw, face: k });
     }

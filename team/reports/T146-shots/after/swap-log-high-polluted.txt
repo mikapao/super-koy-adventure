@@ -1,0 +1,54 @@
+OK   the hub loads
+OK   river polluted: saved false, mist on true (live switched twice)
+OK   hub gate 1: the interact button shows
+OK   gate 1 -> candy-s1
+OK   spoke 1: the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   back in the hub: the river is polluted (mist on true)
+OK   hub gate 3: the interact button shows
+OK   gate 3 -> candy-s3
+OK   spoke 3: the end gate button shows
+OK   spoke 3 end gate -> the hub
+OK   back in the hub: the river is polluted (mist on true)
+play segment candy frames 37..140: 0 shader links 
+play segment candy-s1 frames 162..397: 0 shader links 
+play segment candy frames 413..497: 0 shader links 
+play segment candy-s3 frames 519..794: 0 shader links 
+play segment candy frames 806..now: 0 shader links 
+OK   0 shader links during play over 5 play segments (49 links in all, all at loads)
+exceptions: none
+all OK
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [19:46:36]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=781ms start: loading
+log: [Super Koy] shaders warmed: 468 checks in 1803 ms
+log: [Super Koy] t=3987ms start: ready
+log: [Super Koy] t=4719ms start: fade in done
+log: [hub] gate S1 -> candy-s1
+log: [Super Koy] t=11379ms start: fade out
+log: [Super Koy] t=12112ms start: loading
+log: [Super Koy] shaders warmed: 479 checks in 821 ms
+log: [Super Koy] t=14168ms start: ready
+log: [Super Koy] t=14899ms start: fade in done
+log: [spoke] candy-s1 -> candy @ gate1 (Back to Dessert Town)
+log: [Super Koy] t=27660ms start: fade out
+log: [Super Koy] t=28394ms start: loading
+log: [Super Koy] shaders warmed: 468 checks in 108 ms
+log: [Super Koy] t=29631ms start: ready
+log: [Super Koy] t=30362ms start: fade in done
+log: [hub] gate S1 lights up
+log: [hub] gate S3 -> candy-s3
+log: [Super Koy] t=35135ms start: fade out
+log: [Super Koy] t=35865ms start: loading
+log: [Super Koy] shaders warmed: 462 checks in 421 ms
+log: [Super Koy] t=37074ms start: ready
+log: [Super Koy] t=37805ms start: fade in done
+log: [spoke] candy-s3 -> candy @ gate3 (Back to Dessert Town)
+log: [Super Koy] t=55164ms start: fade out
+log: [Super Koy] t=55894ms start: loading
+log: [Super Koy] shaders warmed: 468 checks in 301 ms
+log: [Super Koy] t=57567ms start: ready
+log: [Super Koy] t=58299ms start: fade in done
+log: [hub] gate S3 lights up

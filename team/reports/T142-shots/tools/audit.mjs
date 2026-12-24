@@ -313,6 +313,7 @@ async function loadHub(id, json) {
   };
   const glazeName = (lab) => ({ slide: "slideSyrup", fountain: "fountainSyrup", river: "river", streaks: "streaks", rapids: "rapidsWater", falls: "fallsWater", foam: "foamWater", lamps: "lampGlobe" }[lab] || lab);
   addGeo(geo.static, "opaque"); addGeo(geo.glaze, "glaze", glazeName); addGeo(geo.wafer, "wafer"); addGeo(geo.rock, "rock"); if (geo.sponge) addGeo(geo.sponge, "sponge"); // (T144: the cake walls' sponge)
+  if (geo.cupWafer) addGeo(geo.cupWafer, "wafer"); if (geo.ringSponge) addGeo(geo.ringSponge, "sponge"); // (T146: the fountain's waffle cup and biscuit ring)
   addGeo(land.geo, "land"); addGeo(river.geo, "land"); addGeo(river.glaze, "glaze", glazeName); addGeo(river.rock, "rock");
   { const { riverMistGeometry } = await mod("src/world/dessert/riverMist.js"); addGeo(riverMistGeometry(hub), "mist"); } // T145: the polluted river's mist + swirl tint (hover-tagged: it floats on / over the water on purpose)
   // the moving parts at rest (the lift cup at the bottom, the jelly, the cogs) are colliders' looks: left out; the lollipop discs turn (hover)
@@ -330,7 +331,7 @@ async function loadHub(id, json) {
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // the checks
 const FLOOR_TAGS = new Set(["ground", "piece", "structure", "surface"]);
-const HUB_FLOORS = new Set(["tier1", "tier2", "tier3", "portal-pad", "bridge", "bridge-landing", "threshold", "deck", "macaron-step", "gangplank", "plaza-step", "slide-runout", "drum"]);
+const HUB_FLOORS = new Set(["tier1", "tier2", "tier3", "portal-pad", "bridge", "bridge-landing", "threshold", "deck", "macaron-step", "gangplank", "plaza-step", "slide-runout", "drum", "fountain-rim"]); // (T146: the fountain's biscuit blocks: she stands on them)
 function floorPieces(S) {
   if (S.look === "hub") return S.pieces.filter((p) => HUB_FLOORS.has(p.tag) && p.type !== "ramp");
   return S.pieces.filter((p) => p.type !== "ribbon" && p.type !== "ramp" && !p.wall && !p.seam);

@@ -314,6 +314,81 @@ export function bevelBlock(g, F, Q, w0, w1, bev, o = {}) {
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, P(Q[i], w1 - bev), P(Q[j], w1 - bev), P(Q[j], w0 + bev), P(Q[i], w0 + bev), side, dir(out2(i), 0)); }
 }
 
+// ---- T146: closed round solids (the Grand Sundae Fountain): every edge shared by two triangles (poles are fans, open ends are capped) ----
+/** A closed solid of revolution round (cx, cz): prof = [[r, y], ...] from the bottom to the top (an end with r > 0 is capped flat), n sides.
+ *  o: { rot (deg), colour (i, k) -> colour of profile span i / side k (else `colour`), uvAt (p, k, i) -> [u, v] (sets g.uvAt per facet) }. */
+export function lathe(g, cx, cz, prof, n, colour, o = {}) {
+  const rot = (o.rot || 0) * DEG, P = (r, y, k) => { const a = rot + (k * 2 * Math.PI) / n; return [cx + r * Math.cos(a), y, cz + r * Math.sin(a)]; };
+  const pr = prof.slice(), keep = g.uvAt;
+  const cc = (i, k) => (o.colour ? o.colour(i, k) : colour);
+  const uv = (k, i) => { if (o.uvAt) g.uvAt = (p) => o.uvAt(p, k, i); };
+  for (let k = 0; k < n; k++) {
+    const am = rot + ((k + 0.5) * 2 * Math.PI) / n, ca = Math.cos(am), sa = Math.sin(am);
+    if (pr[0][0] > 1e-9) { uv(k, -1); tri(g, [cx, pr[0][1], cz], P(pr[0][0], pr[0][1], k), P(pr[0][0], pr[0][1], k + 1), cc(0, k), DOWN); }
+    for (let i = 0; i < pr.length - 1; i++) {
+      const [r0, y0] = pr[i], [r1, y1] = pr[i + 1], nr = y1 - y0, ny = -(r1 - r0), want = [nr * ca, ny, nr * sa];
+      uv(k, i);
+      if (r0 <= 1e-9) tri(g, P(0, y0, k), P(r1, y1, k), P(r1, y1, k + 1), cc(i, k), want);
+      else if (r1 <= 1e-9) tri(g, P(r0, y0, k), P(r0, y0, k + 1), P(0, y1, k), cc(i, k), want);
+      else quad(g, P(r0, y0, k), P(r0, y0, k + 1), P(r1, y1, k + 1), P(r1, y1, k), cc(i, k), want);
+    }
+    const L = pr[pr.length - 1];
+    if (L[0] > 1e-9) { uv(k, pr.length - 1); tri(g, [cx, L[1], cz], P(L[0], L[1], k), P(L[0], L[1], k + 1), cc(pr.length - 1, k), UP); }
+  }
+  g.uvAt = keep;
+}
+/** A closed torus round the vertical axis through (cx, cy, cz): ring radius R, tube radius t, n around the ring, m round the tube. o: { sy } (the tube squashed in y). */
+export function torus(g, cx, cy, cz, R, t, n, m, colour, o = {}) {
+  const sy = o.sy || 1, P = (k, j) => { const a = (k * 2 * Math.PI) / n, b = (j * 2 * Math.PI) / m, rr = R + t * Math.cos(b); return [cx + rr * Math.cos(a), cy + t * sy * Math.sin(b), cz + rr * Math.sin(a)]; };
+  for (let k = 0; k < n; k++) for (let j = 0; j < m; j++) {
+    const a = ((k + 0.5) * 2 * Math.PI) / n, b = ((j + 0.5) * 2 * Math.PI) / m, want = [Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)];
+    quad(g, P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1), colour, want);
+  }
+}
+/** A closed round tube (`sides` facets, end caps) through pts ([x, y, z]); rad = a number or (i) -> radius at pts[i]. Frames are carried
+ *  along the curve (parallel transport: no twist, no pinch). o: { uvAt (p, i) -> [u, v] } (i = the span along the tube). */
+export function tubeAlong(g, pts, rad, sides, colour, o = {}) {
+  const R = typeof rad === "function" ? rad : () => rad, keep = g.uvAt, n = pts.length;
+  const T = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], d = sub(b, a), l = Math.hypot(...d); return d.map((x) => x / l); });
+  let ref = Math.abs(T[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let N = norm3(cross(T[0], ref));
+  const rings = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0) { const b = cross(T[i], N), l = Math.hypot(...b); N = norm3(cross(b.map((x) => x / l), T[i])); }
+    const B = cross(T[i], N), r = R(i);
+    rings.push(Array.from({ length: sides }, (_, k) => { const a = (k * 2 * Math.PI) / sides, c = Math.cos(a) * r, s2 = Math.sin(a) * r; return [pts[i][0] + N[0] * c + B[0] * s2, pts[i][1] + N[1] * c + B[1] * s2, pts[i][2] + N[2] * c + B[2] * s2]; }));
+  }
+  for (let i = 0; i < n - 1; i++) {
+    if (o.uvAt) g.uvAt = (p) => o.uvAt(p, i);
+    for (let k = 0; k < sides; k++) {
+      const a0 = rings[i][k], a1 = rings[i][(k + 1) % sides], b0 = rings[i + 1][k], b1 = rings[i + 1][(k + 1) % sides];
+      const m = [(a0[0] + a1[0]) / 2 - pts[i][0], (a0[1] + a1[1]) / 2 - pts[i][1], (a0[2] + a1[2]) / 2 - pts[i][2]];
+      quad(g, a0, a1, b1, b0, colour, m);
+    }
+  }
+  for (const [i, sg] of [[0, -1], [n - 1, 1]]) {
+    if (o.uvAt) g.uvAt = (p) => o.uvAt(p, Math.max(0, i - 1));
+    const want = T[i].map((x) => x * sg);
+    for (let k = 0; k < sides; k++) tri(g, pts[i], rings[i][k], rings[i][(k + 1) % sides], colour, want);
+  }
+  g.uvAt = keep;
+}
+/** A closed deformed ball (a scoop, a blob): seg round, rings from the top pole to the bottom pole; at(th, ph) -> { m (radius factor), dy }
+ *  bends it (th 0 = top .. PI = bottom). Centre (cx, cy, cz), radius r, sy = the y squash. */
+export function blob(g, cx, cy, cz, r, seg, rings, colour, sy = 1, at = () => ({ m: 1, dy: 0 })) {
+  const P = (i, k) => {
+    if (i === 0) return [cx, cy + r * sy, cz];
+    if (i === rings) { const q = at(Math.PI, 0); return [cx, cy - r * sy * q.m + q.dy, cz]; }
+    const th = (Math.PI * i) / rings, ph = (2 * Math.PI * k) / seg, q = at(th, ph), rr = r * q.m;
+    return [cx + rr * Math.sin(th) * Math.cos(ph), cy + rr * sy * Math.cos(th) + q.dy, cz + rr * Math.sin(th) * Math.sin(ph)];
+  };
+  for (let i = 0; i < rings; i++) for (let k = 0; k < seg; k++) {
+    const a = P(i, k), b = P(i, k + 1), c = P(i + 1, k + 1), d = P(i + 1, k);
+    const m = [(a[0] + c[0]) / 2 - cx, (a[1] + c[1]) / 2 - cy, (a[2] + c[2]) / 2 - cz];
+    if (i === 0) tri(g, a, c, d, colour, m); else if (i === rings - 1) tri(g, a, b, c, colour, m); else quad(g, a, b, c, d, colour, m);
+  }
+}
+
 // ---- the 10 base meshes of the biome sheet (palette names only) ----
 // Every one writes into geo g. Names follow the sheet: 01 SLAB · 02 PLANE · 03 FACET CYLINDER · 04 TIER FRUSTUM · 05 FACET BALL ·
 // 06 BOUNCE CUBE · 07 SWIRL DISC · 08 STICK · 09 DRIP CAP · 10 CRUMB SLAB.

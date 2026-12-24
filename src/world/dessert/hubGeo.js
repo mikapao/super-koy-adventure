@@ -27,7 +27,7 @@ import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, cloud
 import { waferImage, waferUV } from "./waferTex.js"; // T134c: the wafer emboss
 import { rockImage, ROCK } from "./rockTex.js"; // T134g: the painted bulging rock (river banks, the courtyard's side walls)
 import { spongeImage, spongeUV, SPONGE } from "./spongeTex.js"; // T144: the baked chocolate sponge (the cake drum, the column)
-import { riverMistPlan, fillMist, mistBuffers, mistExtents } from "./riverMist.js"; // T145: the polluted river's mist and swirl tint
+import { riverMistPlan, fillMist, mistBuffers, mistExtents, fountainTintGeometry, POOL_TINT } from "./riverMist.js"; // T145: the polluted river's mist and swirl tint (T146: and the fountain pool's)
 import { mistImage } from "./mistTex.js";
 export { newGeo, HILLS, BANK };
 
@@ -263,7 +263,7 @@ function spongeWall(geo, poly, bands, layers) {
 }
 
 // ---- the whole hub ----
-// hub = assembleHub(json).hub. Returns { static, glaze, wafer, rock (T134g: the courtyard's rock side walls, rock uvs), jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, liftTop, portal (T134f: the
+// hub = assembleHub(json).hub. Returns { static, glaze, wafer, rock (T134g: the courtyard's rock side walls, rock uvs), cupWafer / ringSponge (T146: the fountain's waffle cup and biscuit ring, merged into the wafer / sponge meshes), jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, liftTop, portal (T134f: the
 // closed gate pieces, the tongue outlines, sprinkles, crumbs), counts, tris }. jelly is
 // local to the drum's top centre (x, z = 0, y = 0 at the jelly's foot), cabin local to the cabin floor's top centre, the cogs local to their
 // axles (axis = z), helix local to the shaft axis (y = world y). T134: glaze (with uvs) = the glaze material's surfaces; lollies = the
@@ -541,12 +541,16 @@ export function hubGeometry(hub) {
     return k; };
   const cogA = cog(0.7, 10, C.biscuit), cogB = cog(0.48, 7, C.waferB);
   // T134: the dressing (floor bits, plaza props, the Tier 3 lamps; hubDecor.js)
-  const decor = hubDecor(hub, { g, glaze, counts });
+  // T146: the fountain's waffle cup (wafer emboss, its own uvs round the cup) and its biscuit ring (the sponge crumb, flat on every face) are
+  // their own geos: buildHubLook merges them into the dessert-wafer / dessert-sponge meshes (the floor's planar wafer uvs and the cake walls'
+  // sponge rows stay as they are)
+  const cupWafer = newGeo(counts, { uv: true }), ringSponge = newGeo(counts, { uv: true });
+  const decor = hubDecor(hub, { g, glaze, wafer: cupWafer, sponge: ringSponge, counts });
 
   const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: liftTop.cogs[0].x, y: axleY, z: cogZ }, cogB: { x: liftTop.cogs[1].x, y: axleY, z: cogZ } };
 
-  const tris = [g, glaze, wafer, rock, sponge, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
-  return { static: g, glaze, wafer, rock, sponge, spongeLayers, slideJoins: joins, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
+  const tris = [g, glaze, wafer, rock, sponge, cupWafer, ringSponge, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
+  return { static: g, glaze, wafer, rock, sponge, cupWafer, ringSponge, spongeLayers, slideJoins: joins, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
 }
 
 // ---- Babylon: the hub's meshes ----
@@ -639,13 +643,14 @@ export function buildHubLook(scene, stage) {
   const river = hubRiverGeometry(stage.hub); // T134e: its water / falls join the glaze mesh, the bank tops the wafer mesh, the rest the land
   const hubTris = geo.tris;
   appendGeo(geo.glaze, river.glaze); appendGeo(geo.rock, river.rock); appendGeo(land.geo, river.geo); // T134g: the rock banks join dessert-rock
+  appendGeo(geo.wafer, geo.cupWafer); appendGeo(geo.sponge, geo.ringSponge); // T146: the fountain's waffle cup and biscuit ring (no new mesh)
   { // T143: baked AO (on copies of the colours: hubGeometry's own arrays are what the tests read) and the prop casters
     const parts = [geo.static, geo.glaze, geo.wafer, geo.rock, geo.sponge]; // (T144: the sponge walls keep their AO)
     for (const p of parts) p.colors = p.colors.slice();
     const field = aoField(parts), cache = new Map();
     for (const p of parts) bakeAO(p, field, cache);
   }
-  const castTiles = splitGeo(castGeo([geo.static, geo.glaze, geo.wafer, geo.rock], new Set(LOOK_LIGHT.hub.cast)), LOOK_LIGHT.hub.tile);
+  const castTiles = splitGeo(castGeo([geo.static, geo.glaze, geo.wafer, geo.rock, geo.sponge], new Set(LOOK_LIGHT.hub.cast)), LOOK_LIGHT.hub.tile);
   const skyCols = Array.isArray(stage.sky) && stage.sky.length === 2 ? stage.sky : ["#F3A6C6", "#FFDCC0"];
   const sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: (stage.fog && stage.fog.color) || skyCols[1] }); // T134c
   // T134c: matDessertSky first (the lowest material id of the hub: the opaque queue is sorted by material, so the sky is painted before
@@ -863,6 +868,17 @@ export function buildHubLook(scene, stage) {
     mist.updateVerticesData("uv", mistBuf.uvs, false, false);
   };
   const mistCam = scene.onBeforeCameraRenderObservable.add((cam) => { if (cam === scene.activeCamera) mistTick(cam); });
+  // T146: the fountain pool's polluted swirl: the river's tint band on the same material (no new shader), its own small mesh (culled with the
+  // fountain, not with the river), turning slowly; built here before the shader warm-up and switched with the mist (clean = off)
+  const FO = stage.hub.props.fountain, FTG = fountainTintGeometry(FO.scale || 1);
+  const poolTint = new Mesh("dessert-fountain-tint", scene);
+  { const vd = new VertexData();
+    vd.positions = FTG.positions; vd.normals = FTG.normals; vd.colors = FTG.colors; vd.uvs = FTG.uvs; vd.indices = FTG.indices;
+    vd.applyToMesh(poolTint, false); }
+  poolTint.material = mistMat;
+  poolTint.hasVertexAlpha = true;
+  poolTint.isPickable = false;
+  poolTint.position.set(FO.x, stage.hub.tiers[1].top + FTG.y, FO.z);
   let glowCount = 0;
   const lights = (list) => { glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; }); };
   // the loops: one u offset for every glaze surface, the lollipops' spin (7 s a turn, staggered)
@@ -871,6 +887,7 @@ export function buildHubLook(scene, stage) {
     const dt = Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
     clock += dt;
     mistClock += dt; // T145 (the mist is filled per camera: mistCam)
+    if (!mistClean) poolTint.rotation.y = -clock * POOL_TINT.turn; // T146: the pool's swirl turns slowly
     const u = (clock * GLAZE.rate) % 1;
     glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
     for (const l of lollies) l.mesh.rotation.z = (l.phase + clock / l.spin) * 2 * Math.PI;
@@ -881,9 +898,9 @@ export function buildHubLook(scene, stage) {
       for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
     }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters, mist];
+  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters, mist, poolTint];
   return {
-    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, poolTintTris: FTG.tris, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
@@ -891,12 +908,12 @@ export function buildHubLook(scene, stage) {
     /** T137e: which gates glow now (ids of the enabled halos), for tests and the debug hook. */
     glowing() { return gateGlows.filter((g) => g.on && g.halo.isEnabled(false)).map((g) => g.id); },
     /** T145: the river clean (true: today's chocolate, no mist / tint) or polluted (false, the default); live, no shader compile. */
-    setRiverClean(on) { mistClean = on === true; mist.setEnabled(!mistClean); if (!mistClean) mistTick(); },
+    setRiverClean(on) { mistClean = on === true; mist.setEnabled(!mistClean); poolTint.setEnabled(!mistClean); if (!mistClean) mistTick(); }, // (T146: the fountain pool's swirl too)
     riverClean() { return mistClean; },
     /** T145: Graphics Low = every other wisp left out. */
     setMistLow(on) { mistLow = on === true; mistTick(); },
     /** T145: the mist's numbers for tests / the debug hook. */
-    mistInfo() { return { on: mist.isEnabled(false), low: mistLow, tris: mistPlan.tris, wisps: mistPlan.wisps.length, verts: mistPlan.nVerts, material: mistMat.name, clock: mistClock }; },
+    mistInfo() { return { on: mist.isEnabled(false), pool: poolTint.isEnabled(false), low: mistLow, tris: mistPlan.tris, wisps: mistPlan.wisps.length, verts: mistPlan.nVerts, material: mistMat.name, clock: mistClock }; },
     setCogs(a) { cogA.rotation.z = a; cogB.rotation.z = -a * (0.7 / 0.48); helix.rotation.y = -a * 0.6; },
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);

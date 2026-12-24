@@ -13,7 +13,7 @@ import { assembleHub } from "../src/world/dessert/hubPlan.js";
 import { assembleStage } from "../src/world/assemble.js";
 import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
-import { nearGate, gatePieces } from "../src/logic/gate.js";
+import { nearGate, gatePieces, GATE } from "../src/logic/gate.js";
 import { keyGeometry } from "../src/world/dessert/keyGeo.js";
 import { THEMES, resolveTheme } from "../src/world/themes.js";
 import { parseScript, parseCast } from "../src/logic/story.js";
@@ -526,7 +526,9 @@ test("T137e signs: a sign is solid (walking into it pushes her out)", () => {
 });
 
 // ================= T137f: name signs at the 5 hub gates =================
-test("T137f hub signs: one sign per gate 2.5-5 m in front of it, beside the approach: off the trigger, the spawn and the walk to the arch, solid, clear of the props", () => {
+test("T137f / T146 hub signs: one sign per gate right beside its right-hand pillar on the approach side: off the arch opening, the trigger, the spawn and the walk to the arch, clear of the glow, solid, clear of the props", async () => {
+  await loadMikoyEnv();
+  const { GATE_GLOW } = await import("../src/world/dessert/hubGeo.js"), { SIGN_VIEW } = await import("../src/world/signs.js");
   assert.equal(hub.hub.signs.length, 5);
   const solid = hub.pieces.filter((p) => p.tag === "sign");
   assert.equal(solid.length, 5, "one solid collider per sign");
@@ -535,9 +537,25 @@ test("T137f hub signs: one sign per gate 2.5-5 m in front of it, beside the appr
     const sg = hub.hub.signs[i];
     assert.equal(sg.gate, g.id); assert.equal(sg.n, i + 1); assert.equal(sg.name, SPOKES[i].name, "the board shows the spoke's name");
     const yaw = g.goal.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), tx = g.x - fx * HUB_GATE.frontIn, tz = g.z - fz * HUB_GATE.frontIn;
-    const dFront = Math.hypot(sg.x - g.x, sg.z - g.z);
-    assert.ok(dFront >= 2.5 && dFront <= 5, `${g.id}: ${dFront.toFixed(2)} m from the gate`);
+    // T146: right beside the gate: in the gate's local frame (x to her right as she walks up, z along the spoke) the post stands beside
+    // the right-hand pillar (x > the pillar's outer face), its centre within ~1.2 m of the pillar's box, not ahead of the gate's front
+    // slab (z >= -1.0: not out on the approach) nor behind the pillar's front face, the same side for all five
+    const rx = fz, rz = -fx, lx = (sg.x - g.x) * rx + (sg.z - g.z) * rz, lz = (sg.x - g.x) * fx + (sg.z - g.z) * fz, PL = GATE.pillar;
+    const px0 = PL.cx - PL.w / 2, px1 = PL.cx + PL.w / 2, pz0 = PL.cz - PL.d / 2, pz1 = PL.cz + PL.d / 2;
+    const dPillar = Math.hypot(Math.max(px0 - lx, 0, lx - px1), Math.max(pz0 - lz, 0, lz - pz1));
+    assert.ok(lx > px1 + 0.38 + 0.2, `${g.id}: beside the right pillar, outside it (local x ${lx.toFixed(2)})`);
+    assert.ok(dPillar <= 1.2, `${g.id}: ${dPillar.toFixed(2)} m from the pillar`);
+    assert.ok(lz >= -1.0 && lz <= pz0, `${g.id}: on the approach side, level with the pillar's front (local z ${lz.toFixed(2)})`);
+    assert.ok(Math.hypot(sg.x - g.x, sg.z - g.z) < 3.2, `${g.id}: right beside the gate`);
+    // its drawn post and board clear the T137e glow (the halo's front band ends 2.3 m out at local z 0.11, the motes within 1.95 m of the
+    // arch's axis on the approach side) and the arch's stones / leaf tufts (x <= 2.2)
+    const board = SIGN_VIEW.boardW / 2 + 0.07;
+    assert.ok(lx - board > 1.95 + 0.03, `${g.id}: the board clears the glow's motes (${(lx - board).toFixed(2)})`);
+    assert.ok(lx - 0.22 > GATE_GLOW.rOut || lz + 0.22 < GATE_GLOW.cz - GATE_GLOW.face, `${g.id}: the post clears the glow band`);
+    assert.ok(lz - 0.02 < GATE_GLOW.cz - GATE_GLOW.face, `${g.id}: the board (to 0.02 m behind the post's centre) stands in front of the glow band's plane`);
+    assert.ok(Math.hypot(lx, lz + 0.7) - 0.22 >= GATE_GLOW.poolR * 0.97, `${g.id}: the post is out of the glow pool (centre 0.7 m in front of the gate; its rim fades to 0)`);
     assert.ok(Math.hypot(sg.x - tx, sg.z - tz) > HUB_GATE.r + 1.2, `${g.id}: off the trigger`);
+    assert.equal(hub.hub.signs[i].yaw, sg.yaw);
     assert.equal(hubGateAt(hub.hub.gates, { x: sg.x, y: sg.y, z: sg.z }), null);
     assert.ok(Math.hypot(sg.x - g.spawn.x, sg.z - g.spawn.z) >= 1.5, `${g.id}: off the spawn`);
     assert.ok(Math.abs(sg.y - g.y) < 1e-9, "on the tier floor");
@@ -547,9 +565,10 @@ test("T137f hub signs: one sign per gate 2.5-5 m in front of it, beside the appr
     const pos = { x: g.spawn.x, y: g.spawn.y, z: g.spawn.z };
     for (let k = 0; k < 400 && Math.hypot(tx - pos.x, tz - pos.z) > 0.25; k++) { const d = Math.hypot(tx - pos.x, tz - pos.z); world.move(pos, ((tx - pos.x) / d) * 3, 0, ((tz - pos.z) / d) * 3, 1 / 60); }
     assert.equal(hubGateAt(hub.hub.gates, pos) && hubGateAt(hub.hub.gates, pos).id, g.id, `${g.id}: the trigger is reachable`);
-    // clear of every other solid (>= 0.6 m between footprints)
+    // clear of every other solid (>= 0.6 m between footprints; the gate's own pillars are checked above: it stands beside them on purpose)
     for (const p of hub.pieces) {
       if (p === solid[i] || (p.type !== "disc" && p.type !== "obox") || /^tier|^plaza|^sign/.test(p.tag || "")) continue;
+      if (p.tag === "gate-pillar" && Math.hypot(p.x - g.x, p.z - g.z) < 2) continue;
       const r = p.type === "disc" ? p.r : Math.hypot(p.w, p.d) / 2;
       assert.ok(Math.hypot(p.x - sg.x, p.z - sg.z) - r - 0.54 >= 0.6 || Math.abs(p.y - sg.y) > 8, `${g.id}: too close to ${p.tag}`);
     }
