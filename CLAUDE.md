@@ -30,6 +30,9 @@ npm install          # once
 npm run dev          # Vite dev server (--host); phone on same Wi-Fi uses the Network URL
                      # Ubuntu server: team uses :5180 (.claude/launch.json); ufw allows 5180 from 192.168.18.0/24 (2026-12-09)
                      # -> http://192.168.18.231:5180/?stage=village&dev on the home Wi-Fi
+                     # 2026-12-25: 5180 = owner phone, served from a clean checkout of the last commit (git worktree
+                     # ../super-koy-play, launch.json "play"; after each commit: git -C ../super-koy-play checkout --detach <sha>).
+                     # Coders/shot tools use 5181 (launch.json "game", the working tree). Live edits on 5180 made the phone reload.
 npm run build        # production build into dist/
 npm test             # fast suite (~1 min): node --test "tests/*.test.mjs"
 npm run test:stages  # long full-stage bot runs (~4 min): tests/stages/
