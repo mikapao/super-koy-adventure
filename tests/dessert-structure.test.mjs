@@ -1,0 +1,32 @@
+// T142: the structure audit of Dessert Town (team/reports/T142-shots/tools/audit.mjs): every static decor piece of the hub and of the spokes
+// candy-s1..s5 (the looks' items and ground cells, the hub's geometry / land / river, the dessert signs, the end gate, the checkpoint totems,
+// the stage pieces the chunks draw) is built from the same plan / geometry functions as the game and checked:
+//   - floating: no piece meant to stand hangs over the surface under it (> 0.05 m at any foot sample) unless a piece it touches holds it;
+//   - pathClip: nothing drawn stands in her walking room (0.12 .. 1.2 m over a path / deck / floor) where no collider keeps her out;
+//   - zfight: no two pieces share a plane (4 mm) with overlapping faces of different colours / materials (not under opaque water);
+//   - sliver: no free, closed, knife-thin (< 0.03 m) upright plate; wallGap: every wall kind closed up its height at both ends;
+//   - sink: the drawn top over every collider top she can stand on is within 0.03 m (nothing drawn over her feet, nothing invisible).
+// Pieces meant to hover (clouds, floating marshmallows, the cave's light strings, ripples, streaks, the lollipop discs, the key, the sugar
+// drops) are tagged and listed; the few findings T142 cannot fix in its files (the shared stone gate, the checkpoint totems' placement, the
+// chunk-drawn stepping stones, actor-drawn colliders, two rides and a tight-wall trade-off) are listed with their reasons.
+// Run: node --test tests/dessert-structure.test.mjs        (the full report: node team/reports/T142-shots/tools/audit.mjs --list 5)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { auditStage, STAGES, EXEMPT } from "../team/reports/T142-shots/tools/audit.mjs";
+
+for (const id of STAGES) {
+  test(`T142 structure: ${id} has no floating, gapped, clipping, z-fighting, knife-thin, open-ended or sinking decor`, async () => {
+    const r = await auditStage(id);
+    const hover = Object.entries(r.hover).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
+    const exempt = Object.entries(r.exempt).map(([k, v]) => `${k} ${v.n}`).join(", ") || "none";
+    console.log(`# ${id}: ${r.stats.subjects} standing pieces (${r.stats.tris} triangles, ${r.stats.float.samples} foot samples, ${r.stats.float.held} held by another piece), ${r.stats.sink.samples} collider-top samples; hover-tagged: ${hover}; outside T142's files: ${exempt}`);
+    assert.ok(r.stats.subjects > 500 && r.stats.float.samples > 1000, "the audit saw the stage's pieces");
+    const show = r.findings.slice(0, 12).map((f) => `${f.check} ${f.kind} at (${f.x}, ${f.y}, ${f.z}): ${f.err} m, ${f.note}`);
+    assert.deepEqual(show, [], `${r.findings.length} findings`);
+  });
+}
+
+test("T142 structure: every exception has a reason and names what it covers", () => {
+  assert.ok(EXEMPT.length >= 1);
+  for (const e of EXEMPT) assert.ok(e.id && typeof e.match === "function" && e.reason.length > 60, `${e.id}: a reason`);
+});

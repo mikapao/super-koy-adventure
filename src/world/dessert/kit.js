@@ -52,8 +52,12 @@ export const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 // ---- the flat-shaded geometry builder ----
 export const FLAT_UV = [0.5, 0.15]; // the glaze texture's plain white band (hubGeo.js): surfaces that shine but do not flow
+// T142: the structure audit (team/reports/T142-shots/tools/audit.mjs) turns TRACE.on for a build: every geo made meanwhile then keeps
+// g.trace = the part name of each triangle (so the merged hub geometry can be split back into its pieces). Off in the game.
+export const TRACE = { on: false };
 export function newGeo(counts = {}, o = {}) {
   const g = { positions: [], normals: [], colors: [], indices: [], counts, part: "misc" };
+  if (TRACE.on) g.trace = [];
   if (o.uv) { g.uvs = []; g.uvAt = null; }
   return g;
 }
@@ -76,6 +80,7 @@ export function tri(g, a, b, c, colour, want) {
   }
   g.indices.push(k, k + 1, k + 2);
   g.counts[g.part] = (g.counts[g.part] || 0) + 1;
+  if (g.trace) g.trace.push(g.part); // T142
 }
 export const quad = (g, a, b, c, d, colour, want) => { tri(g, a, b, c, colour, want); tri(g, a, c, d, colour, want); };
 
@@ -85,6 +90,7 @@ export function appendGeo(dst, src) {
   for (const key of ["positions", "normals", "colors"]) for (const v of src[key]) dst[key].push(v);
   if (dst.uvs) { if (src.uvs) for (const v of src.uvs) dst.uvs.push(v); else for (let i = 0; i < src.positions.length / 3; i++) dst.uvs.push(FLAT_UV[0], FLAT_UV[1]); }
   for (const i of src.indices) dst.indices.push(i + k0);
+  if (dst.trace) for (let t = 0; t < src.indices.length / 3; t++) dst.trace.push(src.trace && src.trace[t] !== undefined ? src.trace[t] : src.part || "misc"); // T142
 }
 
 const DEG = Math.PI / 180;
@@ -311,6 +317,24 @@ export function bevelBlock(g, F, Q, w0, w1, bev, o = {}) {
 // ---- the 10 base meshes of the biome sheet (palette names only) ----
 // Every one writes into geo g. Names follow the sheet: 01 SLAB · 02 PLANE · 03 FACET CYLINDER · 04 TIER FRUSTUM · 05 FACET BALL ·
 // 06 BOUNCE CUBE · 07 SWIRL DISC · 08 STICK · 09 DRIP CAP · 10 CRUMB SLAB.
+// T142: the drawn ground of a look's cells. A cell's ground is a grid of n x n quads (size G, corners H(i, j) = the look's ground height
+// function at the grid points), each split (0,0)-(1,0)-(1,1) + (0,0)-(1,1)-(0,1) like the cell builders draw it. facetY(grid, x, z) is the
+// height of that drawn facet (not of the smooth function: between the grid points the two differ by up to a metre on the dunes), so props
+// placed with it stand on the ground the player sees.
+//   grid = { x0, z0, n, G, h: (i, j) -> y }
+export function facetY(grid, x, z) {
+  const fx = (x - grid.x0) / grid.G, fz = (z - grid.z0) / grid.G;
+  const i = Math.min(grid.n - 1, Math.max(0, Math.floor(fx))), j = Math.min(grid.n - 1, Math.max(0, Math.floor(fz)));
+  const u = fx - i, v = fz - j, y00 = grid.h(i, j), y10 = grid.h(i + 1, j), y11 = grid.h(i + 1, j + 1), y01 = grid.h(i, j + 1);
+  return u >= v ? y00 + (y10 - y00) * u + (y11 - y10) * v : y00 + (y11 - y01) * u + (y01 - y00) * v;
+}
+/** The lowest drawn ground under a round footprint (centre + 8 points round it at r): where a prop's foot must reach down to. */
+export function facetLow(at, x, z, r) {
+  let y = at(x, z);
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * 2 * Math.PI; y = Math.min(y, at(x + Math.cos(a) * r, z + Math.sin(a) * r)); }
+  return y;
+}
+
 export const KIT = {
   /** 01 slab: a box (x, y = its foot, z), w x h x d, turned by yaw; side / top colours. */
   slab(g, { x, y, z, w, h, d, yaw = 0, side, top = side, noBottom = true }) {

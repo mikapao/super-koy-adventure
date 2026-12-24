@@ -251,7 +251,7 @@ if (Math.abs(LAY.end - PL) >= 0.002) throw new Error(`pond length does not conve
       pieces.push({ type: "disc", x: r3(p.x), y: r3(POND.top - 0.9), z: r3(p.z), r: it.r, h: 1.8, barrier: true, tight: true, mallow: "island", lantern: it.n, beat: "B", hop: hop++ });
       // the jelly lantern on its post (solid post, the lantern is decor)
       const f = frame(it.sg), q = { x: f.x + f.tz * postLat[it.n], z: f.z - f.tx * postLat[it.n] };
-      pieces.push({ type: "disc", x: r3(q.x), y: r3(POND.top + 1.1), z: r3(q.z), r: 0.28, h: 2.2, barrier: true, lanternPost: it.n });
+      pieces.push({ type: "disc", x: r3(q.x), y: r3(POND.top + 1.5), z: r3(q.z), r: 0.28, h: 3.0, barrier: true, lanternPost: it.n }); // T142: up to the lantern's cherry (h 2.2 ended under the lantern: a jump onto the post stood inside it)
       json.pond.islands.push({ n: it.n, x: r3(p.x), z: r3(p.z), r: it.r, post: { x: r3(q.x), z: r3(q.z) } });
     } else if (it.k === "bob") {
       movers.push({ from: { x: r3(p.x), y: POND.padTop, z: r3(p.z) }, to: { x: r3(p.x), y: POND.padTop, z: r3(p.z) }, w: it.w, h: 0.5, d: it.d, period: 6, pause: 0.8, phase: r3((bk * 1.37) % POND.bob.period), yaw, bob: { ...POND.bob }, look: "mallow", tight: true, beat: "B", hop: hop++ });

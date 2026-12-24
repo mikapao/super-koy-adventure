@@ -29,7 +29,7 @@
 //     down and up, the three seal pedestals (sealGeo.js; the medallions are actors), the arch gate's piers, broken arch and seal ring;
 //   - the broken columns and pillars of the beats (cracked, fluted, a graham cap = the top she stands on), the start arch, the ruin platform
 //     with its broken colonnade and the key's inlay; floor bits (crumbs, sprinkles) on every path.
-import { col, newGeo, tri, quad, UP, DOWN, frustum, box, ball, drips, caneStick, stick } from "./kit.js";
+import { col, newGeo, tri, quad, UP, DOWN, frustum, box, ball, drips, caneStick, stick, facetY, facetLow } from "./kit.js";
 import { createRibbon, ribbonPointAt } from "../ribbon.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
@@ -225,6 +225,10 @@ function planItems(plan) {
   let route = true; // (false for the landmarks on the plain)
   const add = (x, z, kind, build, uv = null) => items.push({ x, z, kind, build, uv, route }); // uv: the biscuit uv frame (biscuitTex.js biscuitUVs options)
   const rnd = rng(4139);
+  // T142: floor bits never overlap (one plane: two colours z-fight) and keep off the key's inlay
+  const taken = new Map(), bitKey = (x, z) => `${Math.floor(x)},${Math.floor(z)}`, keyAt = stage.goal && stage.key ? keySpot(stage.goal, stage.key) : null;
+  const bitFree = (x, z, r) => { if (keyAt && Math.hypot(x - keyAt.x, z - keyAt.z) < 1.0 + r) return false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of taken.get(bitKey(x + i, z + j)) || []) if (Math.hypot(b.x - x, b.z - z) < b.r + r + 0.03) return false; return true; };
+  const take = (x, z, r) => { const k = bitKey(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k).push({ x, z, r }); };
   const dOf = (x, z) => closestOnRail(plan.rail, { x, z }).t;
   const zoneOf = (x, z) => plan.zoneAt(dOf(x, z));
   const bridgeZone = (x, z) => zoneOf(x, z) === "bridge";
@@ -319,7 +323,7 @@ function planItems(plan) {
         for (const [end, P0, P1, y, q, o] of [[k === 0, Ai, Ao, ya, a, -1], [k === ns - 1, Bi, Bo, yb, b, 1]]) { // the run's two ends: closed faces
           if (!end) continue;
           const f = [q.tx * o, 0, q.tz * o];
-          slopedWall(gB, P0, P1, p.crumbs - 0.4, baseAt(P1[0], P1[1]), y - 0.3, y - 0.3, f, salt);
+          slopedWall(gB, P0, P1, Math.min(p.crumbs - 0.4, baseAt(P0[0], P0[1])), baseAt(P1[0], P1[1]), y - 0.3, y - 0.3, f, salt); // (T142: down to the plain at both corners: its inner corner stopped under the crumbs, an open triangle under it)
           quad(gS, [P0[0], y - 0.3, P0[1]], [P1[0], y - 0.3, P1[1]], [P1[0], y, P1[1]], [P0[0], y, P0[1]], col("frost"), f);
         }
       });
@@ -448,9 +452,10 @@ function planItems(plan) {
     }, { cyl: { cx: c.x, cz: c.z, r: c.r } });
   }
   // the graham block steps (down and up): a block each, its top = the collision top (a toasted bevel round it), slab layers on its faces
-  for (const st of Rf.steps || []) {
+  for (const [si, st] of (Rf.steps || []).entries()) {
     add(st.x, st.z, "step", (gO, gG, gR, gS, gW, gB) => {
-      const c = Math.cos(st.yaw), s = Math.sin(st.yaw), W = (lx, lz) => [st.x + lx * c + lz * s, st.z - lx * s + lz * c], a = st.w / 2, b = st.d / 2, bv = 0.12, dr = 0.022;
+      const ins = si % 2 ? 0.009 : 0; // (T142: every other block 4 mm inside its footprint: neighbouring blocks overlap and shared their side planes)
+      const c = Math.cos(st.yaw), s = Math.sin(st.yaw), W = (lx, lz) => [st.x + lx * c + lz * s, st.z - lx * s + lz * c], a = st.w / 2 - ins, b = st.d / 2 - ins, bv = 0.12, dr = 0.022;
       const C = [W(a, b), W(-a, b), W(-a, -b), W(a, -b)], I = [W(a - bv, b - bv), W(-a + bv, b - bv), W(-a + bv, -b + bv), W(a - bv, -b + bv)];
       for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], mo = [(A[0] + B[0]) / 2 - st.x, 0, (A[1] + B[1]) / 2 - st.z]; wall(gB, A, B, st.base, st.top - 0.25, mo, 3); quad(gB, [A[0], st.top - 0.25, A[1]], [B[0], st.top - 0.25, B[1]], [B[0], st.top - dr, B[1]], [A[0], st.top - dr, A[1]], col("biscuit"), mo); }
       quad(gB, ...I.map((p) => [p[0], st.top, p[1]]), col("graham"), UP); // the top she stands on
@@ -472,7 +477,7 @@ function planItems(plan) {
       for (let k = 0; k < nA; k++) {
         const f0 = k / nA, f1 = (k + 1) / nA, l0 = -G.open + 2 * G.open * f0, l1 = -G.open + 2 * G.open * f1, h0 = Math.sin(Math.PI * f0) * 1.6, h1 = Math.sin(Math.PI * f1) * 1.6;
         const lm = (l0 + l1) / 2, hm = (h0 + h1) / 2, p = W(lm, 0), broken = k === 4 ? 0.35 : 0;
-        box(gB, p[0], top + hm + 0.45 - broken / 2, p[1], (l1 - l0) * 1.02, 0.9 - broken, G.pier * 0.9, G.yaw, col(k % 2 ? "graham" : "biscuit"), { top: col("frost") });
+        box(gB, p[0], top + hm + 0.45 - broken / 2 + (k % 2 ? 0.012 : 0), p[1], (l1 - l0) * 1.02, 0.9 - broken, G.pier * (k % 2 ? 0.9 : 0.87), G.yaw, col(k % 2 ? "graham" : "biscuit"), { top: col("frost") });
       }
       drawSealRingFrame(gB, gS, G); // T139b: the round plaque with the 3 sockets (the small seal medallions in them are actors: they light one by one)
     });
@@ -492,9 +497,10 @@ function planItems(plan) {
       // the shaft (fluted slab bands), slightly narrower than the cap; cracks down its side; an icing collar under the cap
       const shaft = p.r * 0.8;
       columnSides(gB, p.x, p.z, shaft, bottom, top - 0.45, 10, salt);
-      for (let k = 0; k < 2; k++) { const a = salt * 1.3 + k * 2.6, x = p.x + Math.sin(a) * shaft * 1.003, z = p.z + Math.cos(a) * shaft * 1.003; for (let j = 0; j < 3; j++) { const y0 = top - 0.6 - j * 0.7 - k * 0.4; beam(gO, [x, y0, z], [x + Math.cos(a) * 0.12 * (j % 2 ? 1 : -1), y0 - 0.7, z - Math.sin(a) * 0.12 * (j % 2 ? 1 : -1)], 0.05, "cocoaD"); } }
+      for (let k = 0; k < 2; k++) { const a = salt * 1.3 + k * 2.6, x = p.x + Math.sin(a) * shaft * Math.cos(Math.PI / 10), z = p.z + Math.cos(a) * shaft * Math.cos(Math.PI / 10); /* (T142: on the 10-sided shaft's face, not off its corners) */ for (let j = 0; j < 3; j++) { const y0 = top - 0.6 - j * 0.7 - k * 0.4; beam(gO, [x, y0, z], [x + Math.cos(a) * 0.12 * (j % 2 ? 1 : -1), y0 - 0.7, z - Math.sin(a) * 0.12 * (j % 2 ? 1 : -1)], 0.05, "cocoaD"); } }
       frustum(gS, p.x, p.z, shaft * 1.04, rr, top - 0.45, top - 0.2, n, col("frost"), {}); // the icing collar
-      for (let k = 0; k < n; k += 2) { const a0 = (k / n) * 360 * DEG, a1 = ((k + 1) / n) * 360 * DEG; drips(gS, [p.x + Math.cos(a0) * rr * 0.995, p.z + Math.sin(a0) * rr * 0.995], [p.x + Math.cos(a1) * rr * 0.995, p.z + Math.sin(a1) * rr * 0.995], top - 0.43, 1, 0.45 + 0.2 * (k % 3), col("frost"), [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]); }
+      // T142: the drips hang from the collar's top edge on its face (from top - 0.43 they hung in the air beside its narrow foot)
+      for (let k = 0; k < n; k += 2) { const a0 = (k / n) * 360 * DEG, a1 = ((k + 1) / n) * 360 * DEG, rd = rr * Math.cos(Math.PI / n) - 0.035; drips(gS, [p.x + Math.cos(a0) * rd, p.z + Math.sin(a0) * rd], [p.x + Math.cos(a1) * rd, p.z + Math.sin(a1) * rd], top - 0.22, 1, 0.3 + 0.15 * (k % 3), col("frost"), [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]); }
       // the biscuit cap: its side, a toasted bevel ring (0.022 m down at its edge), the flat top = the collision top
       const ri = rr - 0.12, dr = 0.022;
       frustum(gB, p.x, p.z, rr, rr, top - 0.2, top - dr, n, col("graham"), {});
@@ -531,7 +537,7 @@ function planItems(plan) {
       add(m.x, m.z, "choc", (gO, gG, gR, gS) => {
         const P = (q, l, dy) => [q.x + q.lx * l, y + dy, q.z + q.lz * l], g2 = 0.06, aI = W.at(s0 + g2), bI = W.at(s1 - g2);
         // the segment's top (flat at y), its groove shoulders 0.02 down at both ends, the sides, the underside
-        quad(gS, P(aI, hw - 0.12, 0), P(bI, hw - 0.12, 0), P(bI, -hw + 0.12, 0), P(aI, -hw + 0.12, 0), toward(col("choc"), 0.08), UP);
+        quad(gS, P(aI, hw - 0.12, 0.006), P(bI, hw - 0.12, 0.006), P(bI, -hw + 0.12, 0.006), P(aI, -hw + 0.12, 0.006), toward(col("choc"), 0.08), UP); // (T142: 6 mm over the bridge path drawn under it: no shared plane)
         quad(gS, P(a, hw - 0.12, -0.02), P(aI, hw - 0.12, 0), P(aI, -hw + 0.12, 0), P(a, -hw + 0.12, -0.02), col("cocoa"), [-(a.tx), 0.5, -(a.tz)]);
         quad(gS, P(bI, hw - 0.12, 0), P(b, hw - 0.12, -0.02), P(b, -hw + 0.12, -0.02), P(bI, -hw + 0.12, 0), col("cocoa"), [b.tx, 0.5, b.tz]);
         for (const sd of [1, -1]) { // the rounded long edges (a bevel), the side down to the underside
@@ -542,7 +548,7 @@ function planItems(plan) {
         }
         quad(gS, P(a, hw, -0.7), P(b, hw, -0.7), P(b, -hw, -0.7), P(a, -hw, -0.7), col("cocoaD"), DOWN);
         if (k === 0 || k === n - 1) { const q = k === 0 ? a : b, d = k === 0 ? -1 : 1; quad(gS, P(q, hw, -0.7), P(q, -hw, -0.7), P(q, -hw, k === 0 ? -0.02 : -0.02), P(q, hw, -0.02), col("cocoaD"), [q.tx * d, 0, q.tz * d]); }
-        if (k % 2 === 0) for (const sd of [1, -1]) { // the peppermint posts (just outside the bar) and the licorice rope between them
+        if (k % 2 === 0 && k + 2 < n) for (const sd of [1, -1]) { // the peppermint posts (just outside the bar) and the licorice rope between them (T142: not on the end platform: they stood in her way there)
           const p = P(m, sd * (hw + 0.14), -0.7), p2 = k + 2 <= n ? W.at(Math.min(L, (s0 + s1) / 2 + (2 * L) / n)) : null;
           caneStick(gS, p, [p[0], y + 1.1, p[2]], 0.16, ["pepR", "pepW"].map(col), 0.25);
           ball(gS, p[0], y + 1.18, p[2], 0.14, 6, col("pepW"));
@@ -557,11 +563,11 @@ function planItems(plan) {
     const { rb } = R;
     for (let s = 0.5; s < rb.length - 0.3; s += 1) {
       const q = ribbonPointAt(rb, s), bits = [];
-      for (let k = 0; k < 3; k++) { const lat = (rnd() * 2 - 1) * (rb.hw - 0.4), fwd = rnd() - 0.5; bits.push({ x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.45, c: rnd() }); }
+      for (let k = 0; k < 3; k++) { const lat = (rnd() * 2 - 1) * (rb.hw - 0.4), fwd = rnd() - 0.5, b = { x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.45, c: rnd(), y: ribbonPointAt(rb, s + fwd).y }; if (!bitFree(b.x, b.z, 0.13)) continue; take(b.x, b.z, 0.13); bits.push(b); } // (T142: no overlaps, each at its own height)
       add(q.x, q.z, "bits", (gO, gG, gR, g) => { // (T139b: in the sugar mesh: receiving)
         for (const b of bits) {
-          if (b.crumb) { const w = 0.05 + 0.05 * b.c; flatBit(g, b.x, q.y + 0.012, b.z, b.a, w, w * 0.8, b.c < 0.5 ? "grahamD" : "waffle2"); }
-          else flatBit(g, b.x, q.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
+          if (b.crumb) { const w = 0.05 + 0.05 * b.c; flatBit(g, b.x, b.y + 0.012, b.z, b.a, w, w * 0.8, b.c < 0.5 ? "grahamD" : "waffle2"); }
+          else flatBit(g, b.x, b.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
         }
       });
     }
@@ -609,7 +615,8 @@ function planItems(plan) {
     marks.push({ x, z, r, kind, s: 0.75 + rnd() * 0.6, seed: k });
   }
   for (const m of marks) {
-    const y = plainAt(m.x, m.z) - 0.2, S = m.s, x = m.x, z = m.z, rr = rng(m.seed + 11), yaw = rr() * 6.28;
+    const S = m.s, x = m.x, z = m.z, rr = rng(m.seed + 11), yaw = rr() * 6.28;
+    const y = (() => { const R = ({ tower: 3.6, column: 1.05, chip: 2.4, mound: 3.6, pinwheel: 0.3, arch: 2.0 }[m.kind] || 1.5) * S; let lo = drawnGroundAt(plan, x, z); for (let k = 0; k < 16; k++) { const a = (k / 16) * 2 * Math.PI; lo = Math.min(lo, drawnGroundAt(plan, x + Math.cos(a) * R, z + Math.sin(a) * R)); } return lo - 0.2; })(); // (T142: the drawn plain's lowest point under its foot)
     if (m.kind === "tower") add(x, z, "tower", (g) => { // a broken round ruin tower: slab bands, a jagged top with icing, a window slot
       const R = 3.6 * S, H = (9 + rr() * 7) * S;
       columnSides(g, x, z, R, y, y + H, 12, m.seed % 4);
@@ -638,18 +645,31 @@ function planItems(plan) {
 }
 
 // ---- one cell: the plain under it, its items ----
-export function buildRuinsCell(plan, key) {
-  const cell = plan.cells.get(key);
-  const counts = {};
-  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts), biscuit = newGeo(counts, { uv: true });
-  if (!cell) return { opaque, glaze, recv, sugar, glow, biscuit, tris: 0 };
+// ---- T142: the drawn plain (the cell's facets; props and walls stand on it, not on the smooth plainAt) ----
+function groundGrid(plan, key) {
+  if (!plan.grids) plan.grids = new Map();
+  let gr = plan.grids.get(key);
+  if (gr) return gr;
   const [ci, cj] = key.split(",").map(Number), x0 = ci * RU.cell, z0 = cj * RU.cell;
-  opaque.part = "ground";
   let near = Infinity;
   for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const x = x0 + (a * RU.cell) / 4, z = z0 + (b * RU.cell) / 4; near = Math.min(near, lineDist(plan.rail2, x, z).d); }
   const n = near < 30 ? RU.grid[0] : near < 80 ? RU.grid[1] : RU.grid[2], G = RU.cell / n;
   const H = [];
   for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(plainAt(x0 + i * G, z0 + j * G)); }
+  gr = { x0, z0, n, G, H, h: (i, j) => H[i][j] };
+  plan.grids.set(key, gr);
+  return gr;
+}
+/** T142: the height of the drawn plain facet at (x, z). */
+export function drawnGroundAt(plan, x, z) { return facetY(groundGrid(plan, cellKey(x, z)), x, z); }
+
+export function buildRuinsCell(plan, key) {
+  const cell = plan.cells.get(key);
+  const counts = {};
+  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts), biscuit = newGeo(counts, { uv: true });
+  if (!cell) return { opaque, glaze, recv, sugar, glow, biscuit, tris: 0 };
+  opaque.part = "ground";
+  const { x0, z0, n, G, H } = groundGrid(plan, key); // T142: shared with drawnGroundAt (props stand on these facets)
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const P = (a, b) => [x0 + (i + a) * G, H[i + a][j + b], z0 + (j + b) * G];
     const cx = x0 + (i + 0.5) * G, cz = z0 + (j + 0.5) * G, nz = noise2(cx / 40, cz / 40, 21), nb = noise2(cx / 13, cz / 13, 24);

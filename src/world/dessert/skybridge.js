@@ -20,7 +20,7 @@
 // peppermint rails along every closed edge (none on the wind planks: T116). A ribbon's stretch that lies inside a wider ribbon (the joins) is
 // not drawn twice. The raw pieces of the file (json.skybridge) are drawn over their collision shapes: the marshmallow clouds of the hop chain,
 // the round cookie island, the gumball machines, the wafer gate and the candy-cane arches, the pinwheel post, the frosting steps, the arena.
-import { col, newGeo, tri, quad, UP, DOWN, frustum, box, ball, stick } from "./kit.js";
+import { col, newGeo, tri, quad, UP, DOWN, frustum, box, ball, stick, facetY, facetLow } from "./kit.js";
 import { createRibbon, ribbonPointAt, ribbonLocal, ribbonEdgeOpen, ribbonElevation } from "../ribbon.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { biscuitUVs } from "./biscuitTex.js";
@@ -211,6 +211,14 @@ function planItems(plan) {
   const styleAt = (x, z, wind) => (wind ? "chocBar" : SB.styles[plan.zoneAt(dOf(x, z))] || "biscuit");
   const arena = Sf.arena || null;
   const inArena = (x, z, pad = 0) => !!arena && Math.hypot(x - arena.x, z - arena.z) < arena.r + pad;
+  // T142: a rail post standing where she walks on ANOTHER floor (a joining deck, the arena, a landing) is in her way: those posts are left out
+  const floorPieces = (stage.pieces || []).filter((q) => (q.type === "disc" || q.type === "obox") && !q.wall);
+  const onOtherFloor = (x, z, y, self) => {
+    if (inArena(x, z, 0.5) && Math.abs(arena.y - y) < 0.6 && self.rb.hw < arena.r) { const d = Math.hypot(x - arena.x, z - arena.z); if (d < arena.r + 0.45) return true; }
+    for (const R2 of ribbons) { if (R2 === self) continue; const L = ribbonLocal(R2.rb, x, z); if (L && L.s > -0.2 && L.s < R2.rb.length + 0.2 && Math.abs(L.t) < R2.rb.hw + 0.25 && Math.abs(ribbonPointAt(R2.rb, L.s).y - y) < 0.6) return true; }
+    for (const q of floorPieces) { const top = q.y + q.h / 2; if (Math.abs(top - y) > 0.6) continue; if (q.type === "disc") { if (Math.hypot(x - q.x, z - q.z) < q.r + 0.4) return true; continue; } const c = Math.cos(q.yaw || 0), sn = Math.sin(q.yaw || 0), dx = x - q.x, dz = z - q.z; if (Math.abs(dx * c - dz * sn) < q.w / 2 + 0.4 && Math.abs(dx * sn + dz * c) < q.d / 2 + 0.4) return true; }
+    return false;
+  };
 
   // -- the decks: every ribbon, in pieces of about 12 m (one item each: its own uv frame, its own cell) --
   for (const R of ribbons) {
@@ -236,7 +244,8 @@ function planItems(plan) {
       add(mid.x, mid.z, "deck", (opaque, glaze, recv, sugar, glow, biscuit) => {
         const top = C.geo === "biscuit" ? biscuit : sugar;
         const edge = (s, side) => (ribbonEdgeOpen(rb, s, side) ? rb.hw : rb.hw + SB.rim); // (+1 = left)
-        const W = (q, lat, dy = 0) => [q.x - q.tz * lat, q.y + dy, q.z + q.tx * lat]; // lat > 0 = left
+        const lift = (ribbons.indexOf(R) % 2) * 0.006; // (T142: every other deck 6 mm higher: where two decks overlap at a join they shared a plane)
+        const W = (q, lat, dy = 0) => [q.x - q.tz * lat, q.y + dy + lift, q.z + q.tx * lat]; // lat > 0 = left
         for (const [s0, s1, k] of pc.iv) {
           const a = P(s0), b = P(s1), sg = Math.max(s0, s1 - SB.groove), g = P(sg), smid = (s0 + s1) / 2;
           const lo = Math.min(edge(smid, 1), rb.hw), ro = Math.min(edge(smid, -1), rb.hw), lw = edge(smid, 1), rw = edge(smid, -1);
@@ -269,9 +278,9 @@ function planItems(plan) {
           const ss2 = [a0]; let last = P(a0), acc = 0;
           for (let s = a0 + 0.25; s < a1 - 0.6; s += 0.25) { const q = P(s); acc += 0.25; const turn = Math.abs(Math.atan2(q.tx * last.tz - q.tz * last.tx, q.tx * last.tx + q.tz * last.tz)); if (acc >= SB.postEvery || turn > 7 * DEG) { ss2.push(s); last = q; acc = 0; } }
           ss2.push(a1);
-          const pts = ss2.map((s) => W(P(s), side * (rb.hw + 0.12)));
-          for (const p of pts) canePostS(sugar, p[0], p[1], p[2]);
-          for (let i = 0; i < pts.length - 1; i++) pepRail(sugar, [pts[i][0], pts[i][1] + SB.railH, pts[i][2]], [pts[i + 1][0], pts[i + 1][1] + SB.railH, pts[i + 1][2]]);
+          const pts = ss2.map((s) => W(P(s), side * (rb.hw + 0.17))), ok = pts.map((p) => !onOtherFloor(p[0], p[2], p[1], R)); // (T142: none on another floor)
+          pts.forEach((p, i) => { if (ok[i]) canePostS(sugar, p[0], p[1], p[2]); });
+          for (let i = 0; i < pts.length - 1; i++) if (ok[i] && ok[i + 1]) pepRail(sugar, [pts[i][0], pts[i][1] + SB.railH, pts[i][2]], [pts[i + 1][0], pts[i + 1][1] + SB.railH, pts[i + 1][2]]);
         };
         for (const side of [1, -1]) {
           let r0 = null, r1 = null;
@@ -287,7 +296,8 @@ function planItems(plan) {
           if (!isEnd || open) continue;
           const q = P(s), off = (d) => ({ ...q, x: q.x + q.tx * d, z: q.z + q.tz * d });
           if (!joined) {
-            const d = -sg * 0.12, a = W(off(d), rb.hw + 0.12), b = W(off(d), -(rb.hw + 0.12));
+            const d = sg * 0.06, a = W(off(d), rb.hw + 0.17), b = W(off(d), -(rb.hw + 0.17)); // (T142: just past the end line, not 0.12 m in over the deck)
+            if (onOtherFloor(a[0], a[2], a[1], R) || onOtherFloor(b[0], b[2], b[1], R) || onOtherFloor(q.x + q.tx * sg * 0.6, q.z + q.tz * sg * 0.6, q.y, R)) continue; // (T142: no rail across an end that another floor carries on from)
             canePostS(sugar, ...a); canePostS(sugar, ...b);
             pepRail(sugar, [a[0], a[1] + SB.railH, a[2]], [b[0], b[1] + SB.railH, b[2]]);
             continue;
@@ -362,7 +372,7 @@ function planItems(plan) {
     ball(sugar, M.x, M.y + 1.62, M.z, 0.62, 10, col("cyan"));
     for (let k = 0; k < 6; k++) { const a = k * 1.1, d = 0.32; ball(sugar, M.x + Math.cos(a) * d, M.y + 1.45 + (k % 3) * 0.14, M.z + Math.sin(a) * d, 0.17, 6, col(["pepR", "mint", "lemon", "mag", "lav", "straw"][k])); }
     frustum(sugar, M.x, M.z, 0.3, 0.14, M.y + 2.2, M.y + 2.42, 8, col("cherry"), { top: col("cherry") });
-    box(sugar, M.x + r[0] * 0.55, M.y + 0.42, M.z + r[1] * 0.55, 0.5, 0.36, 0.42, M.yaw + Math.PI / 2, col("lemon")); // the chute
+    box(sugar, M.x + r[0] * 0.33, M.y + 0.42, M.z + r[1] * 0.33, 0.42, 0.36, 0.42, M.yaw + Math.PI / 2, col("lemon")); // the chute (T142: 3 cm out of the collider, not 0.3 m into her way)
     void f; void opaque;
   });
 
@@ -403,7 +413,8 @@ function planItems(plan) {
     const ST = Sf.stairs, MAC = ["straw", "mint", "lav", "lemon"];
     for (const s of Sf.steps) add(s.x, s.z, "step", (opaque, glaze, recv, sugar) => {
       const c = col(MAC[s.k % 4]), w = s.w + 2 * SB.rim, f = [Math.sin(s.yaw), Math.cos(s.yaw)];
-      box(sugar, s.x, s.top - s.t / 2, s.z, w, s.t, s.d, s.yaw, c);
+      const ins = s.k % 2 ? 0.009 : 0; // (T142: every other step a hair narrower: neighbours overlap and shared their side planes)
+      box(sugar, s.x, s.top - s.t / 2, s.z, w - 2 * ins, s.t, s.d - ins, s.yaw, c);
       // the cream band across the riser (a thin closed bar just in front of the shell, under the top edge)
       const r = [Math.cos(s.yaw), -Math.sin(s.yaw)], fx = -f[0] * (s.d / 2 + 0.012), fz = -f[1] * (s.d / 2 + 0.012);
       beam(sugar, [s.x + fx - r[0] * (w / 2 - 0.05), s.top - 0.07, s.z + fz - r[1] * (w / 2 - 0.05)], [s.x + fx + r[0] * (w / 2 - 0.05), s.top - 0.07, s.z + fz + r[1] * (w / 2 - 0.05)], 0.05, "van");
@@ -455,7 +466,7 @@ function planItems(plan) {
       // candy-cane posts and peppermint rails round the rim (on the trim), with the openings
       for (const [a0, a1] of A.arcs) {
         const m = Math.max(1, Math.round(((a1 - a0) * (A.r + 0.12)) / SB.postEvery)), pts = [];
-        for (let k = 0; k <= m; k++) { const t = a0 + ((a1 - a0) * k) / m; pts.push([A.x + Math.sin(t) * (A.r + 0.12), A.y, A.z + Math.cos(t) * (A.r + 0.12)]); }
+        for (let k = 0; k <= m; k++) { const t = a0 + ((a1 - a0) * k) / m; pts.push([A.x + Math.sin(t) * (A.r + 0.2), A.y, A.z + Math.cos(t) * (A.r + 0.2)]); } // (T142: 8 cm further out: the rail reached into her room)
         for (const p of pts) canePostS(sugar, p[0], p[1], p[2]);
         for (let k = 0; k < m; k++) pepRail(sugar, [pts[k][0], pts[k][1] + SB.railH, pts[k][2]], [pts[k + 1][0], pts[k + 1][1] + SB.railH, pts[k + 1][2]]);
         for (const p of [pts[0], pts[pts.length - 1]]) caneTube(sugar, [[p[0], A.y - 0.02, p[2]], [p[0], A.y + 2.2, p[2]]], 0.16, { n: 6, pitch: 1.2, seg: 0.3 }); // tall gate canes at the openings
@@ -463,9 +474,9 @@ function planItems(plan) {
       // the 3 phase pads: a coloured disc just over the floor, a white ring, n dots (marked only; the boss is a later milestone)
       for (const pd of A.pads || []) {
         const cc = ["lemon", "mint", "straw"][(pd.n - 1) % 3];
-        frustum(sugar, pd.x, pd.z, pd.r, pd.r, A.y - 0.02, A.y + 0.02, 18, col(cc), { top: col(cc) });
-        for (let k = 0; k < 18; k++) { const t0 = (k / 18) * 2 * Math.PI, t1 = ((k + 1) / 18) * 2 * Math.PI, Pq = (r, t) => [pd.x + Math.sin(t) * r, A.y + 0.024, pd.z + Math.cos(t) * r]; quad(sugar, Pq(pd.r - 0.28, t0), Pq(pd.r - 0.1, t0), Pq(pd.r - 0.1, t1), Pq(pd.r - 0.28, t1), col("pepW"), UP); }
-        for (let k = 0; k < pd.n; k++) { const off = (k - (pd.n - 1) / 2) * 0.45; frustum(sugar, pd.x + rx * off, pd.z + rz * off, 0.16, 0.16, A.y + 0.02, A.y + 0.026, 8, col("pepW"), { top: col("pepW") }); }
+        frustum(sugar, pd.x, pd.z, pd.r, pd.r, A.y - 0.02, A.y + 0.016, 18, col(cc), { top: col(cc) }); // (T142: the pad, its ring and dots 9-11 mm apart: no near-shared planes)
+        for (let k = 0; k < 18; k++) { const t0 = (k / 18) * 2 * Math.PI, t1 = ((k + 1) / 18) * 2 * Math.PI, Pq = (r, t) => [pd.x + Math.sin(t) * r, A.y + 0.027, pd.z + Math.cos(t) * r]; quad(sugar, Pq(pd.r - 0.28, t0), Pq(pd.r - 0.1, t0), Pq(pd.r - 0.1, t1), Pq(pd.r - 0.28, t1), col("pepW"), UP); }
+        for (let k = 0; k < pd.n; k++) { const off = (k - (pd.n - 1) / 2) * 0.45; frustum(sugar, pd.x + rx * off, pd.z + rz * off, 0.16, 0.16, A.y + 0.01, A.y + 0.027, 8, col("pepW"), { top: col("pepW") }); }
       }
     }, { top: { ox: A.x, oz: A.z, yaw: A.yaw } });
   }
@@ -519,6 +530,23 @@ function planItems(plan) {
 }
 
 // ---- one cell: the cloud floor under it, its items ----
+// ---- T142: the drawn cloud floor (the cell's facets) ----
+function groundGrid(plan, key) {
+  if (!plan.grids) plan.grids = new Map();
+  let gr = plan.grids.get(key);
+  if (gr) return gr;
+  const [ci, cj] = key.split(",").map(Number), x0 = ci * SB.cell, z0 = cj * SB.cell, cy = plan.cloudY;
+  let near = Infinity;
+  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) near = Math.min(near, lineDist(plan.rail2, x0 + (a * SB.cell) / 4, z0 + (b * SB.cell) / 4));
+  const n = near < 40 ? SB.grid[0] : SB.grid[1], G = SB.cell / n, H = [];
+  for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(cloudFloorAt(x0 + i * G, z0 + j * G, cy)); }
+  gr = { x0, z0, n, G, H, near, h: (i, j) => H[i][j] };
+  plan.grids.set(key, gr);
+  return gr;
+}
+/** T142: the height of the drawn cloud floor facet at (x, z). */
+export function drawnGroundAt(plan, x, z) { return facetY(groundGrid(plan, cellKey(x, z)), x, z); }
+
 export function buildSkyCell(plan, key) {
   const cell = plan.cells.get(key);
   const counts = {};
@@ -527,10 +555,7 @@ export function buildSkyCell(plan, key) {
   const [ci, cj] = key.split(",").map(Number), x0 = ci * SB.cell, z0 = cj * SB.cell, cy = plan.cloudY;
   glaze.part = "clouds";
   glaze.uvAt = (q) => [q[0] / CLOUD.tile, q[2] / CLOUD.tile]; // planar: the cloud texture runs on seamlessly across cells
-  let near = Infinity;
-  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) near = Math.min(near, lineDist(plan.rail2, x0 + (a * SB.cell) / 4, z0 + (b * SB.cell) / 4));
-  const n = near < 40 ? SB.grid[0] : SB.grid[1], G = SB.cell / n, H = [];
-  for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(cloudFloorAt(x0 + i * G, z0 + j * G, cy)); }
+  const { n, G, H, near } = groundGrid(plan, key); // T142: shared with drawnGroundAt (the pillars reach into these facets)
   // the cloud floor's tint blends smoothly between the pastel palette colours (per-vertex colours from a soft world noise: no patches, no seams
   // at the cell borders); each triangle keeps its own vertices and normal (flat facets like the kit)
   const tint = (x, z) => {

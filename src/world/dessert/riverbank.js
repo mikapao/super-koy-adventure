@@ -27,8 +27,8 @@
 //     channel (glaze water like the channel, carved into the ground), wafer edges on both lips (in the shadow-receiving mesh); the rock-candy
 //     pillars of the pillar hops (crystal columns down to the catch floor, a white sugar rim on each top: receiving); the crystal lift's shaft
 //     (a rock-candy face under the upper ledge, two crystal spires beside it; the lift itself is a mover, actors/hazards.js).
-import { col, newGeo, tri, quad, UP, prism, frustum, box, stick, ball, drips, FLAT_UV } from "./kit.js";
-import { createRibbon, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
+import { col, newGeo, tri, quad, UP, prism, frustum, box, stick, ball, drips, FLAT_UV, facetY, facetLow } from "./kit.js";
+import { createRibbon, ribbonPointAt, ribbonEdgeOpen, ribbonLocal, ribbonElevation } from "../ribbon.js";
 import { createWalkTest } from "../decor/edging.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
@@ -191,7 +191,7 @@ export function riverbankPlan(stage) {
   // ---- the floodgate channel: from the gate at the dam's foot south beside the canal path (on its right), into the river on the right of
   // the far bank (T136b: the stepping stones now stand in the river itself) ----
   const R = (d, l, f = 0) => { const p = M(d); return { x: p.x - p.lx * l + p.tx * f, z: p.z - p.lz * l + p.tz * f }; }; // l m to the right
-  const chCtrl = [R(201, 6.5), R(191, 11), R(173, 11), R(159, 11), R(150, 11.5), R(143, 12)];
+  const chCtrl = [R(201, 9.2), R(191, 11), R(173, 11), R(159, 11), R(150, 11.5), R(143, 12)]; // (T142: the floodgate's near tower stood 0.8 m in the dam path: its start 2.7 m further right)
   const nearRiver = nearestOnLine(river, chCtrl[chCtrl.length - 1].x, chCtrl[chCtrl.length - 1].z);
   const rp = river.pts[Math.max(0, nearRiver.i - 2)];
   chCtrl.push({ x: rp.x, z: rp.z });
@@ -276,7 +276,7 @@ function log(g, a, b, r, n, side, { hollow = false, ends = "biscuit", segs = 1, 
   const pl = Math.hypot(...p); p = p.map((v) => v / pl);
   const q = [ax[1] * p[2] - ax[2] * p[1], ax[2] * p[0] - ax[0] * p[2], ax[0] * p[1] - ax[1] * p[0]];
   const ringAt = (o, rr) => Array.from({ length: n }, (_, k) => { const t = (k / n) * 2 * Math.PI + 0.3; return [o[0] + (p[0] * Math.cos(t) + q[0] * Math.sin(t)) * rr, o[1] + (p[1] * Math.cos(t) + q[1] * Math.sin(t)) * rr, o[2] + (p[2] * Math.cos(t) + q[2] * Math.sin(t)) * rr]; });
-  const gap = segs > 1 ? 0.06 : 0, segL = (L - gap * (segs - 1)) / segs;
+  const gap = segs > 1 ? -0.03 : 0, segL = (L - gap * (segs - 1)) / segs; // T142: the segments overlap 3 cm (with 6 cm gaps the middle one hung in the air); the joints still read by their radius steps
   for (let sg = 0; sg < segs; sg++) {
     const f0 = sg * (segL + gap), f1 = f0 + segL;
     const o0 = [a[0] + ax[0] * f0, a[1] + ax[1] * f0, a[2] + ax[2] * f0], o1 = [a[0] + ax[0] * f1, a[1] + ax[1] * f1, a[2] + ax[2] * f1];
@@ -317,9 +317,13 @@ function planItems(plan) {
   const busyNear = (x, z, r) => plan.edgeDist(x, z, r + 6) < r;
 
   // -- curbs along closed path edges (outside the grotto), rows across closed ends with nothing beyond, jetty faces at open ends over water --
+  const ground = (x, z) => drawnGroundAt(plan, x, z); // T142: the drawn ground facets (props stand on what is drawn)
   const curb = (q, side, along, dots = true) => { // q = a point on the edge line { x, y, z, tx, tz }, side +1 left / -1 right
     const lx = -q.tz * side, lz = q.tx * side, yaw = Math.atan2(q.tx, q.tz);
-    const cx = q.x + lx * C.out, cz = q.z + lz * C.out, y0 = q.y - C.under, y1 = q.y + C.top;
+    const cx = q.x + lx * C.out, cz = q.z + lz * C.out, y1 = q.y + C.top;
+    // T142: the foot reaches the drawn ground under all four bottom corners (beside a raised path, a side niche or a bank it hung in the air)
+    let y0 = q.y - C.under;
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) y0 = Math.min(y0, ground(cx + lx * u * C.depth / 2 + q.tx * v * along / 2, cz + lz * u * C.depth / 2 + q.tz * v * along / 2) - 0.1);
     add(cx, cz, "curb", (g) => {
       box(g, cx, (y0 + y1) / 2, cz, C.depth, y1 - y0, along, yaw, col("toasted"), { top: col("biscuit"), noBottom: true }); // toasted sides, a biscuit top
       if (dots) for (const f of [-0.45, 0.4]) { // crust dots on the path side
@@ -341,8 +345,9 @@ function planItems(plan) {
         const y0 = q.y - 0.02, y1 = q.y - 0.42, y2 = RB.bedY;
         quad(g, [A[0], y0, A[2]], [B[0], y0, B[2]], [B[0], y1, B[2]], [A[0], y1, A[2]], col(k % 2 ? "wafer" : "waferL"), nrm);
         quad(g, [A[0], y1, A[2]], [B[0], y1, B[2]], [B[0], y2, B[2]], [A[0], y2, A[2]], col(k % 2 ? "waferL" : "waferTan"), nrm);
-        const C = at(t0, 0.32), D = at(t1, 0.32), y = q.y + 0.01;
-        quad(g, [A[0], y, A[2]], [B[0], y, B[2]], [D[0], y, D[2]], [C[0], y, C[2]], col(k % 2 ? "waferL" : "wafer"), UP);
+        // T142: the strip follows the path's own height at each corner (the cut runs at an angle across a sloping path)
+        const C = at(t0, 0.32), D = at(t1, 0.32), yy = (t, inset) => ribbonElevation(rb, s0 + K * t - out * inset) + 0.01;
+        quad(g, [A[0], yy(t0, -0.02), A[2]], [B[0], yy(t1, -0.02), B[2]], [D[0], yy(t1, 0.32), D[2]], [C[0], yy(t0, 0.32), C[2]], col(k % 2 ? "waferL" : "wafer"), UP);
       }
     });
   };
@@ -353,10 +358,15 @@ function planItems(plan) {
         for (let s = C.step / 2; s < rb.length; s += C.step) {
           const q = ribbonPointAt(rb, s);
           if (plan.zoneAt(plan.samples.length ? closestOnRail(plan.rail, q).t : 0) === "grotto") continue;
-          if (ribbonEdgeOpen(rb, s, side)) continue;
-          const ex = q.x - q.tz * side * (rb.hw + 0.35), ez = q.z + q.tx * side * (rb.hw + 0.35);
-          if (walk(ex, ez, q.y)) continue; // another path carries on beyond this edge
-          curb({ x: q.x - q.tz * side * rb.hw, y: q.y, z: q.z + q.tx * side * rb.hw, tx: q.tx, tz: q.tz }, side, C.len);
+          // T142: the whole curb (both ends, 0.3 m past them) along a closed edge with no path beyond it (a curb reaching into a side niche's
+          // mouth or over an open edge stood in her way)
+          const ends = [s - C.len / 2 - 0.3, s, s + C.len / 2 + 0.3];
+          if (ends.some((u) => ribbonEdgeOpen(rb, u, side))) continue;
+          if (ends.some((u) => { const qq = ribbonPointAt(rb, u); return walk(qq.x - qq.tz * side * (rb.hw + 0.35), qq.z + qq.tx * side * (rb.hw + 0.35), q.y) || walk(qq.x - qq.tz * side * (rb.hw + C.out), qq.z + qq.tx * side * (rb.hw + C.out), q.y) && Math.abs(u - s) > 0.1; })) continue; // another path carries on beyond this edge
+          // T142: on the inside of a bend the straight curb's ends cut into the curved edge: push it out until both inner corners clear it
+          let push = 0;
+          for (const v of [-1, 1]) { const ix = q.x - q.tz * side * (rb.hw + C.out - C.depth / 2) + q.tx * v * C.len / 2, iz = q.z + q.tx * side * (rb.hw + C.out - C.depth / 2) + q.tz * v * C.len / 2, L = ribbonLocal(rb, ix, iz); if (L) push = Math.max(push, rb.hw + 0.035 - Math.abs(L.t)); }
+          curb({ x: q.x - q.tz * side * (rb.hw + push), y: q.y, z: q.z + q.tx * side * (rb.hw + push), tx: q.tx, tz: q.tz }, side, C.len);
         }
       }
     }
@@ -385,7 +395,7 @@ function planItems(plan) {
       const fx = q.x + q.tx * out * 0.12, fz = q.z + q.tz * out * 0.12;
       add(fx, fz, "jetty", (g) => {
         box(g, fx, (q.y - 0.05 + RB.bedY) / 2, fz, 0.24, q.y - 0.05 - RB.bedY, 2 * rb.hw + 0.3, yaw, col("biscuit"), { noBottom: true });
-        box(g, fx + q.tx * out * 0.02, q.y - 0.02, fz + q.tz * out * 0.02, 0.32, 0.1, 2 * rb.hw + 0.34, yaw, col("toasted"), { noBottom: true });
+        box(g, fx, q.y - 0.02, fz, 0.28, 0.1, 2 * rb.hw + 0.34, yaw, col("toasted"), { noBottom: true }); // (T142: a 2 cm lip over the face, not 6 cm out over the water)
         for (const f of [-1, 1]) {
           const px = q.x + lx * f * (rb.hw + 0.05) + q.tx * out * 0.2, pz = q.z + lz * f * (rb.hw + 0.05) + q.tz * out * 0.2;
           frustum(g, px, pz, 0.26, 0.24, RB.waterY - 0.6, q.y + 0.35, 7, col("biscuit"), { top: col("caramelL") });
@@ -397,21 +407,31 @@ function planItems(plan) {
   // -- floor bits: sprinkles and crumbs on the paths, rock-candy chips in the grotto, wafer tiles on the landing --
   const SPR = ["straw", "mint", "cherry", "lemon", "stick"], CRUMB = ["crust", "toasted", "biscuit"];
   const flatBit = (g, x, y, z, a, w, l, colour) => { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + u * c + v * s, y, z - u * s + v * c]; quad(g, P(-w, -l), P(w, -l), P(w, l), P(-w, l), col(colour), UP); };
+  // T142: two floor bits never overlap (they lie in one plane over the path: an overlap of two colours z-fights) and none lies on a canal
+  // break's wafer lip
+  const taken = new Map(), bitKey = (x, z) => `${Math.floor(x)},${Math.floor(z)}`;
+  const plateSpots = (() => { const damR = ribbons.find((r) => r.list.some((q) => q.zone === "dam" && q.y > 0.9)); if (!damR) return []; const on = damR.list.filter((q) => q.zone === "dam" && q.y > 0.95); return [0.33, 0.7].map((f) => on[Math.floor(on.length * f)]); })(); // (the pressure plates below)
+  const bitFree = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of taken.get(bitKey(x + i, z + j)) || []) if (Math.hypot(b.x - x, b.z - z) < b.r + r + 0.03) return false; return true; };
+  const take = (x, z, r) => { const k = bitKey(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k).push({ x, z, r }); };
   for (const { piece, rb } of ribbons) {
     for (let s = 0.5; s < rb.length - 0.3; s += 1) {
       const q = ribbonPointAt(rb, s), zone = plan.zoneAt(closestOnRail(plan.rail, q).t);
       const bits = [];
       for (let k = 0; k < (zone === "grotto" ? 2 : 4); k++) {
         const lat = (rnd() * 2 - 1) * (rb.hw - 0.45), fwd = rnd() - 0.5;
-        bits.push({ x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < (zone === "grotto" ? 0.5 : 0.18), c: rnd() });
+        const b = { x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < (zone === "grotto" ? 0.5 : 0.18), c: rnd(), y: ribbonPointAt(rb, s + fwd).y }; // (T142: its own height: the path slopes)
+        const cut = Math.abs(lat) * Math.max(Math.abs(rb.startK || 0), Math.abs(rb.endK || 0)), lip = (stage.brooks || []).length && (s + fwd < 0.6 + cut || s + fwd > rb.length - 0.6 - cut);
+        const br = b.crumb ? 0.19 : 0.13;
+        if (lip || !bitFree(b.x, b.z, br) || plateSpots.some((pq) => Math.hypot(pq.x - b.x, pq.z - b.z) < 1.05)) continue;
+        take(b.x, b.z, br); bits.push(b);
       }
       add(q.x, q.z, "bits", (g) => {
         for (const b of bits) {
           if (b.crumb) {
             const cc = zone === "grotto" ? ["lavB", "meadow", "cyan"][Math.floor(b.c * 3)] : CRUMB[Math.floor(b.c * 3)];
             const w = 0.07 + 0.06 * b.c;
-            prism(g, [[b.x - w, b.z - w * 0.7], [b.x + w * 0.9, b.z - w * 0.5], [b.x + w * 0.7, b.z + w], [b.x - w * 0.8, b.z + w * 0.8]], q.y - 0.02, q.y + 0.05, col(cc), col(cc));
-          } else flatBit(g, b.x, q.y + 0.014, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
+            prism(g, [[b.x - w, b.z - w * 0.7], [b.x + w * 0.9, b.z - w * 0.5], [b.x + w * 0.7, b.z + w], [b.x - w * 0.8, b.z + w * 0.8]], b.y - 0.03, b.y + 0.05, col(cc), col(cc));
+          } else flatBit(g, b.x, b.y + 0.014, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
         }
       });
     }
@@ -434,16 +454,16 @@ function planItems(plan) {
     const P = (lx, lz, y) => [b.x + lx * c + lz * s, y, b.z - lx * s + lz * c], hw = b.w / 2 - 0.02, z0 = -b.d / 2;
     add(b.x - fx * b.d / 2, b.z - fz * b.d / 2, "nosing", (g) => {
       quad(g, P(-hw, z0 - 0.012, top - 0.16), P(hw, z0 - 0.012, top - 0.16), P(hw, z0 - 0.012, top + 0.004), P(-hw, z0 - 0.012, top + 0.004), col("marsh"), [-fx, 0, -fz]);
-      quad(g, P(-hw, z0 - 0.012, top + 0.006), P(hw, z0 - 0.012, top + 0.006), P(hw, z0 + 0.22, top + 0.006), P(-hw, z0 + 0.22, top + 0.006), col("marsh"), UP);
+      quad(g, P(-hw, z0, top + 0.006), P(hw, z0, top + 0.006), P(hw, z0 + 0.22, top + 0.006), P(-hw, z0 + 0.22, top + 0.006), col("marsh"), UP); // (T142: not 1 cm out over the step below)
     });
   }
   for (const b of stairs) { // rock-candy chips on the ledge tops
     const c = Math.cos(b.yaw), s = Math.sin(b.yaw), top = b.y + b.h / 2, n = Math.round(b.d * 1.5), pts = [];
-    for (let k = 0; k < n; k++) pts.push([(rnd() * 2 - 1) * (b.w / 2 - 0.4), (rnd() * 2 - 1) * (b.d / 2 - 0.3), rnd()]);
+    for (let k = 0; k < n; k++) { const q = [(rnd() * 2 - 1) * (b.w / 2 - 0.4), (rnd() * 2 - 1) * (b.d / 2 - 0.3), rnd()], x = b.x + q[0] * c + q[1] * s, z = b.z - q[0] * s + q[1] * c; if (!bitFree(x, z, 0.13)) continue; take(x, z, 0.13); pts.push(q); } // (T142: no two overlap)
     add(b.x, b.z, "bits", (g) => {
       for (const [lx, lz, r] of pts) {
         const x = b.x + lx * c + lz * s, z = b.z - lx * s + lz * c, w = 0.06 + 0.06 * r, cc = ["lavB", "meadow", "cyan", "marsh"][Math.floor(r * 4)];
-        prism(g, [[x - w, z - w * 0.7], [x + w * 0.9, z - w * 0.5], [x + w * 0.7, z + w], [x - w * 0.8, z + w * 0.8]], top - 0.02, top + 0.05, col(cc), col(cc));
+        prism(g, [[x - w, z - w * 0.7], [x + w * 0.9, z - w * 0.5], [x + w * 0.7, z + w], [x - w * 0.8, z + w * 0.8]], top - 0.02, top + 0.028, col(cc), col(cc)); // (T142: <= 0.03 m proud: she stands on them)
       }
     });
   }
@@ -459,7 +479,7 @@ function planItems(plan) {
       frustum(g, p.x, p.z, r * 0.97, r * 0.9, top - 0.3, top + 0.02, 12, col(shells[0]), { top: col(shells[1]) }); // wraps the stone (its rim reaches ~1.1 r + 0.1)
       frustum(g, p.x, p.z, r * 0.84, r * 0.84, top - 0.48, top - 0.3, 12, col("van"));
       frustum(g, p.x, p.z, r * 0.86, r * 0.97, top - 0.82, top - 0.48, 12, col(shells[0]));
-      frustum(g, p.x, p.z, r * 0.97, r * 0.97, RB.bedY, top - 0.82, 8, col(shells[0]));
+      frustum(g, p.x, p.z, r * 0.97, r * 0.97, RB.bedY, top - 0.82, 8, col(shells[0]), { top: col(shells[0]) }); // (T142: capped: the shell above stands on it)
       const lip = glazeOf(col(shells[1]), 0.6), bandA = glazeOf(col(shells[1]), 0.16), bandB = glazeOf(col(shells[1]), 0.3), n = 12;
       frustum(g, p.x, p.z, r * 0.938, r * 0.912, top - 0.1, top + 0.02, n, lip); // the pale glaze lip round the top edge
       for (let k = 0; k < n; k++) { // a wet-glaze band: a slightly lighter ring on the top, broken into facets
@@ -477,10 +497,9 @@ function planItems(plan) {
   // catch floor to the top, lighter facets, a white sugar rim round the top (the edge reads; receiving), crystal points round the foot --
   discs.filter((p) => p.pillar).forEach((p, i) => {
     const top = p.y + p.h / 2, bot = p.y - p.h / 2, rc = p.r * 1.1 + 0.14, cc = CRYSTAL_COLS[(i * 2 + 1) % CRYSTAL_COLS.length], rot = i * 17;
-    const r0 = rng(900 + i), feet = [];
-    for (let k = 0; k < 4; k++) { const a = r0() * Math.PI * 2; feet.push([p.x + Math.cos(a) * (rc + 0.15), p.z + Math.sin(a) * (rc + 0.15), 0.22 + r0() * 0.2, 0.5 + r0() * 0.7, CRYSTAL_COLS[Math.floor(r0() * CRYSTAL_COLS.length)], r0() * 60]); }
+    const feet = []; // T142: no crystal points round the foot any more (they stood on the catch floor where she walks, with no collider)
     add(p.x, p.z, "pillar", (g, gl, gR) => {
-      frustum(g, p.x, p.z, rc * 1.06, rc, bot, top - 0.05, 9, col(cc[0]), { rot, alt: [col(cc[0]), col(cc[1]), col(cc[0])] });
+      frustum(g, p.x, p.z, rc, rc, bot, top - 0.05, 9, col(cc[0]), { rot, alt: [col(cc[0]), col(cc[1]), col(cc[0])] }); // (T142: straight: no flare past the stone's rim at the foot)
       frustum(g, p.x, p.z, rc, rc * 0.995, top - 0.05, top - 0.002, 9, col("marsh"), { rot });
       for (let k = 0; k < 9; k++) { // the sugar rim on top (she stands on it: in the receiving mesh)
         const a0 = (rot + (k * 360) / 9) * DEG, a1 = (rot + ((k + 1) * 360) / 9) * DEG, Q = (r, a) => [p.x + Math.cos(a) * r, top + 0.012, p.z + Math.sin(a) * r];
@@ -556,7 +575,7 @@ function planItems(plan) {
     for (let k = 0; k < 3 + Math.floor(r() * 3); k++) list.push([x + (r() - 0.5) * 1.2, z + (r() - 0.5) * 1.2, 0.8 + r() * 0.9, r()]);
     add(x, z, "reeds", (g) => {
       for (const [rx, rz, h, c] of list) {
-        const y0 = groundAt(plan, rx, rz).y;
+        const y0 = ground(rx, rz) - 0.06; // T142: on the drawn facet (the smooth groundAt is up to 2 m off between the grid points)
         stick(g, [rx, y0, rz], [rx + 0.06, y0 + h, rz + 0.04], 0.05, col("pista"), 3);
         frustum(g, rx + 0.06, rz + 0.04, 0.08, 0.05, y0 + h - 0.05, y0 + h + 0.32, 4, col(c < 0.5 ? "toasted" : "caramel"));
       }
@@ -611,7 +630,7 @@ function planItems(plan) {
         frustum(g, tx, tz, 0.55, 0.1, top, top + 0.7, 6, col("toasted"));
       }
       const yaw = Math.atan2(side.x, side.z);
-      box(g, g0.x, top - 0.3, g0.z, 0.6, 0.6, 2 * RB.channel.hw + 2.6, yaw, col("toasted"), { top: col("caramel") });
+      box(g, g0.x, top - 0.31, g0.z, 0.6, 0.58, 2 * RB.channel.hw + 2.5, yaw, col("toasted"), { top: col("caramel") }); // (T142: 2 cm under the towers' tops and 5 cm short of their outer faces: no shared planes)
       box(g, g0.x - across.x * 0.1, top - 1.1, g0.z - across.z * 0.1, 0.22, 1.0, 2 * RB.channel.hw + 0.4, yaw, col("choc")); // the gate, raised
       for (let k = -2; k <= 2; k++) stick(g, [g0.x + side.x * k * 1.4, top - 1.6, g0.z + side.z * k * 1.4], [g0.x + side.x * k * 1.4, top - 0.6, g0.z + side.z * k * 1.4], 0.08, col("crust"));
       // caramel pouring through the open gate into the channel (a short sloped glaze sheet)
@@ -643,7 +662,7 @@ function planItems(plan) {
     if (lean) { // its low end on the ground outside, its high end resting on the curb top (never over the walkway)
       const lo = q.hw + 2.6 + rnd(), hi = q.hw + C.out + 0.05, sh = (rnd() - 0.5) * 1.2, r = 0.28 + rnd() * 0.1;
       const a = [q.x - q.tz * side * lo + q.tx * sh, 0, q.z + q.tx * side * lo + q.tz * sh], b = [q.x - q.tz * side * hi, q.y + C.top + r, q.z + q.tx * side * hi];
-      a[1] = groundAt(plan, a[0], a[2]).y + r;
+      a[1] = ground(a[0], a[2]) + r * 0.85; // T142: its low end on the drawn ground
       if (busyNear(a[0], a[2], 0.6)) continue;
       const hollow = rnd() < 0.5;
       add(a[0], a[2], "log", (g) => log(g, a, b, r, 7, col(hollow ? "biscuit" : "toasted"), hollow ? { hollow: true } : { segs: 3, ends: "caramelL" }));
@@ -652,42 +671,54 @@ function planItems(plan) {
     const off = q.hw + 1.1 + rnd() * 1.6, x = q.x - q.tz * side * off, z = q.z + q.tx * side * off;
     if (busyNear(x, z, 0.9)) continue;
     const a = Math.atan2(q.tx, q.tz) + (rnd() - 0.5) * 1.2, L = 1.8 + rnd() * 1.2, r = 0.32 + rnd() * 0.16, hollow = rnd() < 0.5;
-    logItem(x, z, a, L, r, hollow, groundAt(plan, x, z).y);
+    logItem(x, z, a, L, r, hollow);
   }
   for (let s = 10; s < river.pts[river.pts.length - 1].s; s += 23) {
     const p = river.pts[nearestIdx(river.pts, s)], side = rnd() < 0.5 ? 1 : -1, off = p.hw + 2.6 + rnd() * 2;
     const x = p.x - p.tz * side * off, z = p.z + p.tx * side * off;
     if (busyNear(x, z, 1.5) || inAnyWater(plan, x, z, 1)) continue;
-    logItem(x, z, Math.atan2(p.tx, p.tz) + (rnd() - 0.5) * 0.8, 2 + rnd(), 0.4 + rnd() * 0.12, rnd() < 0.5, groundAt(plan, x, z).y);
+    logItem(x, z, Math.atan2(p.tx, p.tz) + (rnd() - 0.5) * 0.8, 2 + rnd(), 0.4 + rnd() * 0.12, rnd() < 0.5);
   }
-  function logItem(x, z, a, L, r, hollow, y0) {
+  function logItem(x, z, a, L, r, hollow) {
+    // T142: the log lies along the drawn ground (each end on the facet under it, both lowered when the ground bulges under its middle)
     const dx = Math.sin(a) * L / 2, dz = Math.cos(a) * L / 2;
-    add(x, z, "log", (g) => log(g, [x - dx, y0 + r * 0.9, z - dz], [x + dx, y0 + r * 0.9, z + dz], r, hollow ? 8 : 7, col(hollow ? "biscuit" : "toasted"),
+    const ga = ground(x - dx, z - dz), gb = ground(x + dx, z + dz), gm = Math.max(ground(x, z), ground(x - dx / 2, z - dz / 2) - (gb - ga) * 0.25, ground(x + dx / 2, z + dz / 2) + (gb - ga) * 0.25);
+    const bulge = Math.max(0, gm - (ga + gb) / 2), ya = ga + r * 0.8 + bulge * 0.5, yb = gb + r * 0.8 + bulge * 0.5;
+    add(x, z, "log", (g) => log(g, [x - dx, ya, z - dz], [x + dx, yb, z + dz], r, hollow ? 8 : 7, col(hollow ? "biscuit" : "toasted"),
       hollow ? { hollow: true, ends: "biscuit" } : { segs: 3, ends: "caramelL" }));
   }
   { const nook = ribbons.find((r) => r.piece.side && !r.piece.niche); // (T136d: the side nook, not a lane niche)
     if (nook) {
       const a = nook.rb.pts[0], b = nook.rb.pts[nook.rb.pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), tx = dx / L, tz = dz / L;
-      const y = nook.rb.segs[0].ya, end = { x: b.x + tx * 0.9, z: b.z + tz * 0.9 }, lat = { x: -tz, z: tx };
+      const y = nook.rb.segs[0].ya, end = { x: b.x + tx * 1.25, z: b.z + tz * 1.25 }, lat = { x: -tz, z: tx }; // (T142: 0.35 m further out: its ends reached into the lane)
       add(end.x, end.z, "log", (g) => {
         log(g, [end.x - lat.x * 2.2, y + 0.42, end.z - lat.z * 2.2], [end.x + lat.x * 2.2, y + 0.42, end.z + lat.z * 2.2], 0.42, 8, col("biscuit"), { hollow: true });
-        log(g, [end.x - lat.x * 1.5 + tx * 0.2, y + 1.18, end.z - lat.z * 1.5 + tz * 0.2], [end.x + lat.x * 1.6 + tx * 0.2, y + 1.18, end.z + lat.z * 1.6 + tz * 0.2], 0.36, 7, col("toasted"), { segs: 3, ends: "caramelL" });
+        log(g, [end.x - lat.x * 1.5 + tx * 0.2, y + 1.08, end.z - lat.z * 1.5 + tz * 0.2], [end.x + lat.x * 1.6 + tx * 0.2, y + 1.08, end.z + lat.z * 1.6 + tz * 0.2], 0.36, 7, col("toasted"), { segs: 3, ends: "caramelL" }); // (T142: sunk into the lower log: it rests on it)
       });
     } }
 
   // -- the grotto: rock-candy crystal walls along both sides (low over the overlook's outer side), clusters on top --
   const overlook = (q) => { const d = plan.mapOf(closestOnRail(plan.rail, q).t); return d >= 338 && d <= 354; };
+  const wallCaps = [];
   const wallAt = (x, z, yPath, tall, seed) => {
+    if (wallCaps.some((w) => Math.hypot(w.x - x, w.z - z) < 0.6)) return; // (T142: one wall per spot: the ledge rows met the path rows on the same spots)
     const r0 = rng(seed), cc = CRYSTAL_COLS[Math.floor(r0() * CRYSTAL_COLS.length)];
-    const h = tall ? 0.7 + r0() * 1.1 : 0.4 + r0() * 0.3, rot = r0() * 60, r = RB.crystal.r * (0.9 + r0() * 0.25);
+    // T142: never wider than its distance to the nearest walkable edge (the hexagon's corners reached 0.3 m into the path)
+    const h = tall ? 0.7 + r0() * 1.1 : 0.4 + r0() * 0.3, rot = r0() * 60, r = Math.min(RB.crystal.r * (0.9 + r0() * 0.25), plan.edgeDist(x, z, 6) - 0.06);
+    let capY = 0; // (neighbouring skirts' caps at different heights: no shared plane)
+    while (wallCaps.some((w) => Math.hypot(w.x - x, w.z - z) < (w.r + r) * 1.1 && Math.abs(w.y - (Math.max(RB.plainY + 0.4, yPath - 0.7) + capY)) < 0.008)) capY += 0.009;
+    wallCaps.push({ x, z, r, y: Math.max(RB.plainY + 0.4, yPath - 0.7) + capY });
     const tips = [];
-    for (let k = 0; k < (tall ? 2 : 1); k++) tips.push([x + (r0() - 0.5) * r * 1.1, z + (r0() - 0.5) * r * 1.1, tall ? 0.28 + r0() * 0.34 : 0.2 + r0() * 0.15, tall ? 0.9 + r0() * (k ? 1.4 : 2.6) : 0.4 + r0() * 0.4, CRYSTAL_COLS[Math.floor(r0() * CRYSTAL_COLS.length)], r0() * 60, [(r0() - 0.5) * 0.5, (r0() - 0.5) * 0.5]]);
+    for (let k = 0; k < (tall ? 2 : 1); k++) tips.push([x + (r0() - 0.5) * r * 0.6, z + (r0() - 0.5) * r * 0.6, tall ? 0.28 + r0() * 0.34 : 0.2 + r0() * 0.15, tall ? 0.9 + r0() * (k ? 1.4 : 2.6) : 0.4 + r0() * 0.4, CRYSTAL_COLS[Math.floor(r0() * CRYSTAL_COLS.length)], r0() * 60, [(r0() - 0.5) * 0.5, (r0() - 0.5) * 0.5]]);
     const rock = ["lavB", "stone", "lavB", "meadow"][Math.floor(r0() * 4)];
     add(x, z, "crystalWall", (g) => {
       // the rock-candy ridge: a broad pale skirt from the plain up to just under the path, then the crystal body (so from outside it reads as
       // a rocky ridge with crystals on top, not a palisade)
-      const skirtTop = Math.max(RB.plainY + 0.4, yPath - 0.7);
-      frustum(g, x, z, r * 1.75, r * 1.02, RB.plainY - 0.4, skirtTop, 6, col(rock), { rot: rot + 30 });
+      const skirtTop = Math.max(RB.plainY + 0.4, yPath - 0.7) + capY;
+      // T142: the skirt is the body's own hexagon (it was turned 30 degrees: the body's corners hung out over it) and capped; its foot reaches
+      // the drawn ground under its wide base
+      const foot = Math.min(RB.plainY - 0.4, facetLow(ground, x, z, r * 1.75) - 0.15);
+      frustum(g, x, z, r * 1.75, r * 1.06, foot, skirtTop, 6, col(rock), { rot, top: col(rock) });
       frustum(g, x, z, r, r * 0.94, skirtTop - 0.05, yPath + h, 6, col(cc[0]), { top: col(cc[1]), rot });
       for (const [tx, tz, tr, th, tc, trot, lean] of tips) crystal(g, tx, tz, tr, yPath + h - 0.1, yPath + h + th, tc[0], tc[1], trot, lean, 5);
     });
@@ -740,7 +771,7 @@ function planItems(plan) {
         const bands = [[RB.plainY - 0.5, top * 0.32, "crust"], [top * 0.32, top * 0.32 + 0.6, "caramelL"], [top * 0.32 + 0.6, top * 0.68, "toasted"], [top * 0.68, top * 0.68 + 0.6, "caramelL"], [top * 0.68 + 0.6, top, "crust"]];
         for (const [y0, y1, cc] of bands) box(g, cx, (y0 + y1) / 2, cz, w, y1 - y0, 4, F.yaw + turn, col(cc), { top: col("biscuit"), noBottom: true });
         const c = Math.cos(F.yaw + turn), sn = Math.sin(F.yaw + turn), fr = [Math.sin(F.yaw + turn), 0, Math.cos(F.yaw + turn)];
-        const e0 = [cx - c * (w / 2) + fr[0] * 2.01, cz + sn * (w / 2) + fr[2] * 2.01], e1 = [cx + c * (w / 2) + fr[0] * 2.01, cz - sn * (w / 2) + fr[2] * 2.01];
+        const e0 = [cx - c * (w / 2) + fr[0] * 1.98, cz + sn * (w / 2) + fr[2] * 1.98], e1 = [cx + c * (w / 2) + fr[0] * 1.98, cz - sn * (w / 2) + fr[2] * 1.98]; // (T142: the drips on the face, not 4 cm in front of it)
         if (f) drips(g, e0, e1, top, 4, 0.9, col("caramel"), fr);
         for (let k = 0; k < 2; k++) crystal(g, cx + c * (k - 0.5) * w * 0.5, cz - sn * (k - 0.5) * w * 0.5, 0.45, top - 0.2, top + 1.1 + k * 0.6, CRYSTAL_COLS[(f + k + 9) % 6][0], "marsh", f * 25 + k * 40);
       }
@@ -791,22 +822,35 @@ function inBlock(b, x, z, pad) { const dx = x - b.x, dz = z - b.z, c = Math.cos(
 function inAnyWater(plan, x, z, pad) { return plan.waters.some((w) => { const n = nearestOnLine(w, x, z); return n.d < n.hw + pad; }); }
 function otherWaterCovers(plan, w, x, z) { return plan.waters.some((o) => o !== w && (() => { const n = nearestOnLine(o, x, z); return n.d < n.hw + 0.4; })()); }
 
+// ---- T142: the drawn ground (the cell's facets: what the player sees; props stand on it, not on the smooth groundAt) ----
+// facet size by how near the cell comes to the path or the water: ~4 m near (banks, curbs), 7.5 m in the middle distance, 15 m far out
+function groundGrid(plan, key) {
+  if (!plan.grids) plan.grids = new Map();
+  let gr = plan.grids.get(key);
+  if (gr) return gr;
+  const [ci, cj] = key.split(",").map(Number), x0 = ci * RB.cell, z0 = cj * RB.cell;
+  let near = Infinity;
+  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const h = groundAt(plan, x0 + (a * RB.cell) / 4, z0 + (b * RB.cell) / 4); near = Math.min(near, h.e, h.u); }
+  const n = near < 12 ? RB.grid[0] : near < 45 ? RB.grid[1] : RB.grid[2], G = RB.cell / n;
+  const H = [];
+  for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(groundAt(plan, x0 + i * G, z0 + j * G)); }
+  gr = { x0, z0, n, G, H, h: (i, j) => H[i][j].y };
+  plan.grids.set(key, gr);
+  return gr;
+}
+/** T142: the height of the drawn ground facet at (x, z). */
+export function drawnGroundAt(plan, x, z) { return facetY(groundGrid(plan, cellKey(x, z)), x, z); }
+
 // ---- one cell: its ground facets and its items ----
 export function buildRiverbankCell(plan, key) {
   const cell = plan.cells.get(key);
   const counts = {};
   const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts); // T136c: recv = opaque tiles that receive Mikoy's shadow; sugar = the glossy island / stones
   if (!cell) return { opaque, glaze, recv, sugar, tris: 0 };
-  const [ci, cj] = key.split(",").map(Number), x0 = ci * RB.cell, z0 = cj * RB.cell;
   // the ground (heights shared along cell borders: the same function on the same grid). A cell far from the path and the water gets
   // 2x coarser facets (its corners and centre are > 24 m from both).
   opaque.part = "ground";
-  // facet size by how near the cell comes to the path or the water: 3 m near (banks, curbs), 6 m in the middle distance, 12 m far out
-  let near = Infinity;
-  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const h = groundAt(plan, x0 + (a * RB.cell) / 4, z0 + (b * RB.cell) / 4); near = Math.min(near, h.e, h.u); }
-  const n = near < 12 ? RB.grid[0] : near < 45 ? RB.grid[1] : RB.grid[2], G = RB.cell / n;
-  const H = [];
-  for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(groundAt(plan, x0 + i * G, z0 + j * G)); }
+  const { x0, z0, n, G, H } = groundGrid(plan, key); // T142: shared with drawnGroundAt (props stand on these facets)
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const P = (a, b) => [x0 + (i + a) * G, H[i + a][j + b].y, z0 + (j + b) * G];
     const hs = [H[i][j], H[i + 1][j], H[i][j + 1], H[i + 1][j + 1]];

@@ -92,7 +92,7 @@ export function sealMedallionGeo(o = {}) {
 
 /** The static pedestal (see the header): biscuit parts into gB, icing / knobs into gS. */
 export function drawSealPedestal(gB, gS, s) {
-  const G = SEAL_GEO, n = G.nPed, R = s.r, rim = s.rim, y0 = rim - G.plate, rr = R / Math.cos(Math.PI / n), rin = G.rMed * 0.92;
+  const G = SEAL_GEO, n = G.nPed, R = s.r, rim = s.rim, y0 = rim - G.plate, rr = R * 0.985, rin = G.rMed * 0.92; // (T142: its corners inside the collider (they reached 4-6 cm past it, into her way); the faces 1.5-3.5 cm in: the T138b standing rule holds)
   const [bandR, bandH] = G.band, yb = y0 - bandH;
   // the plate: its top ring (the walkable rim, flat at `rim`), its side, the underside of its overhang
   for (let k = 0; k < n; k++) {

@@ -23,8 +23,8 @@
 //   - beat C: the ice-cream spire (soft-serve tiers with drips and a cherry), the 3 ice-cream pillars (wafer columns, scoop tops), the gumdrop
 //     steps, the turntable's pivot post, the wafer cone under the cone-top deck, the key's pedestal;
 //   - all over the meadow: tall candy canes (with hooks), marshmallow stacks, jelly cubes, mini mallows.
-import { col, newGeo, tri, quad, UP, prism, frustum, box, ball, drips } from "./kit.js";
-import { createRibbon, ribbonPointAt, ribbonEdgeOpen } from "../ribbon.js";
+import { col, newGeo, tri, quad, UP, prism, frustum, box, ball, drips, facetY, facetLow } from "./kit.js";
+import { createRibbon, ribbonPointAt, ribbonEdgeOpen, ribbonLocal } from "../ribbon.js";
 import { createWalkTest } from "../decor/edging.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
@@ -37,7 +37,7 @@ export const MB = {
   zones: [[0, "lawn"], [88, "court"], [132, "shore"], [148, "pond"], [255.8, "shore"], [269.8, "meadow"], [315.3, "climb"], [365.3, "top"]],
   pond: { hw: 13, shore: 5 },    // the pond: half width round its rail (the islands' line), the bank's width
   puddle: { hw: 6.5, shore: 4 }, // the melted-cream puddle round the climb
-  curb: { step: 0.78, r: 0.31, h: 0.34, out: 0.24 },
+  curb: { step: 0.78, r: 0.31, h: 0.34, out: 0.36 }, // T142: out 0.36 (was 0.24: the mini mallows reached 7 cm into her walking strip)
   grid: [22, 12, 6],
   // flow: the texture scrolls `rate` tiles a second; a surface maps u = -(metres along its flow) * k: the syrup drifts 0.3 m/s, the cream 0.2
   flow: { rate: 0.06, k: { pond: 0.2, cream: 0.06 }, across: 1 / 9 },
@@ -209,7 +209,7 @@ function cane(g, x, y0, z, h, t, yaw, a = "caneR", b = "pepW") {
   let prev = [x, top, z];
   for (let k = 1; k <= seg; k++) { // the hook: a half circle over and down
     const th = (k / seg) * Math.PI, p = [x + fx * R * (1 - Math.cos(th)), top + R * Math.sin(th), z + fz * R * (1 - Math.cos(th))];
-    beam(g, prev, p, t, k % 2 ? a : b); prev = p;
+    beam(g, prev, p, t * (k % 2 ? 1 : 0.94), k % 2 ? a : b); prev = p; // (T142: alternate thickness: the joints' side faces never share a plane)
   }
 }
 // A rounded rectangle outline (convex, [[x, z]...]) round (cx, cz) turned by yaw: half sizes a (local x) / b (local z), corner radius rr.
@@ -222,10 +222,12 @@ function roundRect(cx, cz, yaw, a, b, rr, seg = 3) {
 // A puffy marshmallow block exactly over an obox collider (p): sides from `bottom` to the top, a soft inset upper edge, a pink top (sugar).
 const MALLOW_TOP = { wall: "meadow", plinth: "lavB", bigWall: "meadow", ledge: "straw" };
 function mallowBlock(g, p, bottom) {
-  const top = p.y + p.h / 2, a = p.w / 2, b = p.d / 2, rr = Math.min(0.55, a * 0.3, b * 0.3), topCol = MALLOW_TOP[p.mallow] || "meadow";
-  prism(g, roundRect(p.x, p.z, p.yaw, a - 0.02, b - 0.02, rr), bottom, top - 0.2, col("marsh"), col("marsh"), col("marsh"));
-  prism(g, roundRect(p.x, p.z, p.yaw, a - 0.1, b - 0.1, Math.max(0.1, rr - 0.08)), top - 0.2, top - 0.07, col("marsh"), toward(col(topCol), 0.55), col("marsh"));
-  prism(g, roundRect(p.x, p.z, p.yaw, a - 0.16, b - 0.16, Math.max(0.1, rr - 0.14)), top - 0.07, top, col(topCol), toward(col(topCol), 0.3), col(topCol));
+  // T142: a narrow soft edge (2-4 cm, corners rounded 0.12 m): the drawn top covers the collision top out to its edge (her feet were up to
+  // 0.2 m over the old wide bevel and its rounded corners)
+  const top = p.y + p.h / 2, a = p.w / 2, b = p.d / 2, rr = Math.min(0.12, a * 0.3, b * 0.3), topCol = MALLOW_TOP[p.mallow] || "meadow";
+  prism(g, roundRect(p.x, p.z, p.yaw, a, b, rr), bottom, top - 0.045, col("marsh"), col("marsh"), col("marsh"));
+  prism(g, roundRect(p.x, p.z, p.yaw, a - 0.02, b - 0.02, Math.max(0.06, rr - 0.02)), top - 0.045, top - 0.02, col("marsh"), toward(col(topCol), 0.55), col("marsh"));
+  prism(g, roundRect(p.x, p.z, p.yaw, a - 0.035, b - 0.035, Math.max(0.05, rr - 0.035)), top - 0.02, top, col(topCol), toward(col(topCol), 0.3), col(topCol));
   // soft seams down the sides (stacked marshmallows): thin lighter bands, a little proud of the faces
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), W = (lx, y, lz) => [p.x + lx * c + lz * s, y, p.z - lx * s + lz * c];
   for (let y = top - 0.75; y > bottom + 0.4; y -= 0.8) {
@@ -251,7 +253,7 @@ const JELLY = [["limeB", "lime"], ["magB", "mag"], ["lemon", "lampY"], ["lav", "
 function jellyCube(g, x, y0, z, s, yaw, k) {
   const [a, b] = JELLY[k % JELLY.length];
   box(g, x, y0 + s / 2 - 0.02, z, s, s, s, yaw, col(a), { top: col(b) });
-  const c = Math.cos(yaw), sn = Math.sin(yaw), W = (lx, y, lz) => [x + lx * c + lz * sn, y, z - lx * sn + lz * c], h = s / 2 + 0.004;
+  const c = Math.cos(yaw), sn = Math.sin(yaw), W = (lx, y, lz) => [x + lx * c + lz * sn, y, z - lx * sn + lz * c], h = s / 2 + 0.008; // (T142: 8 mm off the face)
   quad(g, W(-s * 0.32, y0 + s * 0.55, -h), W(-s * 0.08, y0 + s * 0.55, -h), W(-s * 0.08, y0 + s * 0.85, -h), W(-s * 0.32, y0 + s * 0.85, -h), col("frost"), [-sn, 0, -c]);
 }
 
@@ -264,18 +266,26 @@ function planItems(plan) {
   const C = MB.curb;
   const busyNear = (x, z, r) => plan.edgeDist(x, z, r + 6) < r;
   const wet = (x, z, pad = 0) => { const w = waterAt(plan, x, z); return Math.min(w.pond, w.puddle) < pad; };
+  const ground = (x, z) => drawnGroundAt(plan, x, z); // T142: the drawn ground facets (props stand on what is drawn)
 
   // -- mini marshmallow curbs along every closed path edge (and rows across closed ends) --
   const MCOL = ["marsh", "meadow", "marsh", "lavB"];
-  const curbAt = (x, y, z, k) => add(x, z, "curb", (g) => frustum(g, x, z, C.r, C.r * 0.92, y - 0.32, y + C.h, 5, col(MCOL[k % 4]), { top: col(k % 4 === 1 ? "straw" : "marsh"), rot: k * 13 })); // (no bottom: it stands in the ground)
+  // T142: each a little taller or shorter than its neighbours (on the inside of a bend they overlap: no shared top plane), its foot down to
+  // the drawn ground beside a raised path
+  const curbAt = (x, y, z, k) => { const y0 = Math.min(y - 0.6, ground(x, z) - 0.1); add(x, z, "curb", (g) => frustum(g, x, z, C.r, C.r * 0.92, y0, y + C.h + (k % 3) * 0.025, 5, col(MCOL[k % 4]), { top: col(k % 4 === 1 ? "straw" : "marsh"), rot: k * 13 })); }; // (no bottom: it stands in the ground)
+  const clearOf = (rb, x, z, r) => { const L = ribbonLocal(rb, x, z); return L ? Math.max(0, rb.hw + 0.035 + r - Math.abs(L.t)) : 0; }; // how far a round curb reaches into the ribbon's strip
   let ck = 0;
   for (const { rb } of ribbons) {
     for (const side of [1, -1]) {
       for (let s = C.step / 2; s < rb.length; s += C.step) {
         if (ribbonEdgeOpen(rb, s, side)) continue;
-        const q = ribbonPointAt(rb, s), off = rb.hw + C.out, ex = q.x - q.tz * side * (rb.hw + 0.4), ez = q.z + q.tx * side * (rb.hw + 0.4);
+        if ((rb.openStart && s < 0.9) || (rb.openEnd && s > rb.length - 0.9)) continue; // (T142: the pier's corner post stands there)
+        const q = ribbonPointAt(rb, s), ex = q.x - q.tz * side * (rb.hw + 0.4), ez = q.z + q.tx * side * (rb.hw + 0.4);
         if (walk(ex, ez, q.y)) continue;
-        curbAt(q.x - q.tz * side * off, q.y, q.z + q.tx * side * off, ck++);
+        let off = rb.hw + C.out; off += clearOf(rb, q.x - q.tz * side * off, q.z + q.tx * side * off, C.r); // (pushed out on the inside of a bend)
+        const cx = q.x - q.tz * side * off, cz = q.z + q.tx * side * off;
+        if ([0, 1, 2, 3].some((k) => walk(cx + Math.cos(k * Math.PI / 2) * (C.r + 0.035), cz + Math.sin(k * Math.PI / 2) * (C.r + 0.035), q.y))) continue; // (T142: never in another path's strip)
+        curbAt(cx, q.y, cz, ck++);
       }
     }
     for (const end of [0, 1]) {
@@ -284,31 +294,40 @@ function planItems(plan) {
         const cx = q.x + q.tx * out * 0.16, cz = q.z + q.tz * out * 0.16, y0 = high ? q.y - 0.9 : MB.bedY;
         add(cx, cz, "pier", (gO, gG, gR, gS) => {
           box(gS, cx, (y0 + q.y - 0.01) / 2, cz, 2 * rb.hw + (high ? 0.4 : 3.2), q.y - 0.01 - y0, 0.34, yaw, col(high ? "waferL" : "marsh"), { top: col(high ? "waferTan" : "meadow") });
-          for (const f of [-1, 1]) { const px = q.x - q.tz * f * (rb.hw + 0.25), pz = q.z + q.tx * f * (rb.hw + 0.25); mallowStack(gS, px, pz, q.y, 0.42, 1, 31 + f + Math.round(q.x)); }
+          // T142: the corner posts stand outside her walking strip (they reached 0.17 m into it) and rise from the pier's foot (they hung in the air);
+          // none at the high deck ends (they hung over the path below)
+          if (!high) for (const f of [-1, 1]) { const px = q.x - q.tz * f * (rb.hw + 0.47) + q.tx * out * 0.1, pz = q.z + q.tx * f * (rb.hw + 0.47) + q.tz * out * 0.1; frustum(gS, px, pz, 0.52, 0.52, y0, q.y + 0.02, 8, col("marsh"), { rot: 11, top: col("marsh") }); mallowStack(gS, px, pz, q.y + 0.02, 0.42, 1, 31 + f + Math.round(q.x)); }
         });
         continue;
       }
       const s = end ? rb.length : 0, q = ribbonPointAt(rb, s), out = end ? 1 : -1;
       if ([-0.6, 0, 0.6].some((f) => walk(q.x + q.tx * out * 0.5 - q.tz * f * rb.hw, q.z + q.tz * out * 0.5 + q.tx * f * rb.hw, q.y))) continue;
       const n = Math.max(2, Math.round((2 * rb.hw + 0.8) / C.step));
-      for (let k = 0; k < n; k++) { const f = -rb.hw - 0.4 + ((k + 0.5) * (2 * rb.hw + 0.8)) / n; curbAt(q.x - q.tz * f + q.tx * out * C.out, q.y, q.z + q.tx * f + q.tz * out * C.out, ck++); }
+      for (let k = 0; k < n; k++) { const f = -rb.hw - 0.4 + ((k + 0.5) * (2 * rb.hw + 0.8)) / n, cx = q.x - q.tz * f + q.tx * out * C.out, cz = q.z + q.tx * f + q.tz * out * C.out; if ([0, 1, 2, 3].some((j) => walk(cx + Math.cos(j * Math.PI / 2) * (C.r + 0.035), cz + Math.sin(j * Math.PI / 2) * (C.r + 0.035), q.y))) continue; curbAt(cx, q.y, cz, ck++); }
     }
   }
 
   // -- floor bits: sprinkles and sugar crumbs on the paths (in the receiving mesh: her shadow shows on them) --
   const SPR = ["straw", "mint", "lemon", "lav", "cherry", "limeB"];
   const flatBit = (g, x, y, z, a, w, l, colour) => { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + u * c + v * s, y, z - u * s + v * c]; quad(g, P(-w, -l), P(w, -l), P(w, l), P(-w, l), col(colour), UP); };
+  // T142: two bits never overlap (one plane over the path: an overlap of two colours z-fights); each at the path's height where it lies
+  const taken = new Map(), bitKey = (x, z) => `${Math.floor(x)},${Math.floor(z)}`;
+  const bitFree = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of taken.get(bitKey(x + i, z + j)) || []) if (Math.hypot(b.x - x, b.z - z) < b.r + r + 0.03) return false; return true; };
   for (const { rb } of ribbons) {
     for (let s = 0.5; s < rb.length - 0.3; s += 1) {
       const q = ribbonPointAt(rb, s), bits = [];
       for (let k = 0; k < 4; k++) {
         const lat = (rnd() * 2 - 1) * (rb.hw - 0.5), fwd = rnd() - 0.5;
-        bits.push({ x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.2, c: rnd() });
+        const b = { x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.2, c: rnd(), y: ribbonPointAt(rb, s + fwd).y };
+        const br = b.crumb ? 0.15 : 0.12;
+        if (!bitFree(b.x, b.z, br)) continue;
+        const kk = bitKey(b.x, b.z); if (!taken.has(kk)) taken.set(kk, []); taken.get(kk).push({ x: b.x, z: b.z, r: br });
+        bits.push(b);
       }
       add(q.x, q.z, "bits", (gO, gG, g) => {
         for (const b of bits) {
-          if (b.crumb) { const w = 0.05 + 0.05 * b.c; prism(g, [[b.x - w, b.z - w * 0.7], [b.x + w * 0.9, b.z - w * 0.5], [b.x + w * 0.7, b.z + w], [b.x - w * 0.8, b.z + w * 0.8]], q.y - 0.02, q.y + 0.04, col("marsh"), col("frost")); }
-          else flatBit(g, b.x, q.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
+          if (b.crumb) { const w = 0.05 + 0.05 * b.c; prism(g, [[b.x - w, b.z - w * 0.7], [b.x + w * 0.9, b.z - w * 0.5], [b.x + w * 0.7, b.z + w], [b.x - w * 0.8, b.z + w * 0.8]], b.y - 0.03, b.y + 0.04, col("marsh"), col("frost")); }
+          else flatBit(g, b.x, b.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
         }
       });
     }
@@ -325,10 +344,11 @@ function planItems(plan) {
       const top = p.y + p.h / 2;
       add(p.x, p.z, "island", (gO, gG, gR, gS) => {
         frustum(gS, p.x, p.z, p.r * 1.03, p.r * 1.0, MB.bedY, top - 0.22, 16, col("marsh"), { bottom: col("marsh") });
-        frustum(gS, p.x, p.z, p.r, p.r * 0.96, top - 0.22, top - 0.06, 16, toward(col("meadow"), 0.5), { bottom: col("marsh") });
-        frustum(gS, p.x, p.z, p.r * 0.96, p.r * 0.9, top - 0.06, top, 16, col("meadow"), { top: col("meadow"), bottom: col("marsh") });
+        // (T142: the top as wide as the tight collider: she stood up to 0.11 m over the old narrowed rim)
+        frustum(gS, p.x, p.z, p.r, p.r * 1.0, top - 0.22, top - 0.03, 16, toward(col("meadow"), 0.5), { bottom: col("marsh") });
+        frustum(gS, p.x, p.z, p.r * 1.0, p.r * 1.0 / Math.cos(Math.PI / 16) * 0.995, top - 0.03, top, 16, col("meadow"), { top: col("meadow"), bottom: col("marsh") });
         for (let k = 0; k < 16; k += 2) { // glossy drips of pink glaze over the rim
-          const a0 = (k / 16) * 2 * Math.PI, a1 = ((k + 1) / 16) * 2 * Math.PI, rr = p.r * 1.01;
+          const a0 = (k / 16) * 2 * Math.PI, a1 = ((k + 1) / 16) * 2 * Math.PI, rr = p.r * 0.955; // (T142: on the rim's face; at 1.01 r they hung 5 cm in front of it)
           drips(gS, [p.x + Math.sin(a0) * rr, p.z + Math.cos(a0) * rr], [p.x + Math.sin(a1) * rr, p.z + Math.cos(a1) * rr], top - 0.18, 2, 0.22, toward(col("meadow"), 0.3), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]);
         }
         for (let k = 0; k < 12; k++) { // a glossy band on the top
@@ -361,14 +381,14 @@ function planItems(plan) {
         frustum(gO, p.x, p.z, p.r * 0.86, p.r * 0.9, MB.creamY - 0.6, top - 0.95, 12, col("waferL"), { bottom: col("waferL"), alt: [col("waferL"), col("waferTan")] }); // the wafer column
         for (let y = MB.creamY + 0.2; y < top - 1.2; y += 1.1) frustum(gO, p.x, p.z, p.r * 0.905, p.r * 0.905, y, y + 0.12, 12, col("waferTan"), { top: col("waferTan"), bottom: col("waferTan") }); // wafer ridges
         frustum(gS, p.x, p.z, p.r * 0.92, p.r * 1.0, top - 0.95, top - 0.3, 14, col(scoop), { bottom: col(scoop) }); // the scoop
-        frustum(gS, p.x, p.z, p.r * 1.0, p.r * 0.95, top - 0.3, top, 14, col(scoop), { top: col(light), bottom: col(scoop) });
-        for (let k = 0; k < 14; k += 2) { const a0 = (k / 14) * 2 * Math.PI, a1 = ((k + 1) / 14) * 2 * Math.PI, rr = p.r * 1.005; drips(gS, [p.x + Math.sin(a0) * rr, p.z + Math.cos(a0) * rr], [p.x + Math.sin(a1) * rr, p.z + Math.cos(a1) * rr], top - 0.6, 2, 0.5, col(scoop), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
+        frustum(gS, p.x, p.z, p.r * 1.0, p.r, top - 0.3, top, 14, col(scoop), { top: col(light), bottom: col(scoop) }); // (T142: its top as wide as the collider: she stood 0.2 m over the narrowed rim)
+        for (let k = 0; k < 14; k += 2) { const a0 = (k / 14) * 2 * Math.PI, a1 = ((k + 1) / 14) * 2 * Math.PI, rr = p.r * 0.93; drips(gS, [p.x + Math.sin(a0) * rr, p.z + Math.cos(a0) * rr], [p.x + Math.sin(a1) * rr, p.z + Math.cos(a1) * rr], top - 0.6, 2, 0.5, col(scoop), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
         for (let k = 0; k < 10; k++) { const an = k * 0.63, rr = p.r * (0.3 + 0.06 * (k % 6)); flatBit(gS, p.x + Math.sin(an) * rr, top + 0.008, p.z + Math.cos(an) * rr, an, 0.035, 0.11, SPR[k % SPR.length]); } // sprinkles
       });
     } else if (p.lanternPost) { // a candy-stick post with a glowing jelly lantern on top
-      const y0 = p.y - p.h / 2, y1 = p.y + p.h / 2, lc = ["lampP", "lampY", "lampC"][(p.lanternPost - 1) % 3];
+      const y0 = p.y - p.h / 2, y1 = y0 + 2.2, lc = ["lampP", "lampY", "lampC"][(p.lanternPost - 1) % 3]; // (T142: a 2.2 m post; its collider now reaches up to the lantern's cherry)
       add(p.x, p.z, "lantern", (gO, gG, gR, gS, gL) => {
-        frustum(gS, p.x, p.z, p.r * 1.3, p.r * 1.1, y0 - 0.02, y0 + 0.18, 8, col("lavB"), { top: col("marsh"), bottom: col("lavB") });
+        frustum(gS, p.x, p.z, p.r * 1.0, p.r * 0.94, y0 - 0.02, y0 + 0.18, 8, col("lavB"), { top: col("marsh"), bottom: col("lavB") }); // (T142: inside its collider: she walked through the wider ring)
         for (let k = 0; k < 4; k++) beam(gS, [p.x, y0 + 0.15 + ((y1 - y0 - 0.5) * k) / 4, p.z], [p.x, y0 + 0.15 + ((y1 - y0 - 0.5) * (k + 1)) / 4, p.z], p.r * 1.1, k % 2 ? "pepW" : "magB");
         const ly = y1 - 0.35;
         frustum(gS, p.x, p.z, 0.32, 0.5, ly, ly + 0.12, 8, col("magB"), { bottom: col("magB"), top: col("magB") });
@@ -386,7 +406,7 @@ function planItems(plan) {
     const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), n = Math.round(p.d / 1.9);
     const side = court ? Math.sign((p.x - court.x) * Math.cos(court.yaw) - (p.z - court.z) * Math.sin(court.yaw)) || 1 : 1; // + = right of the court
     for (let k = 0; k < n; k++) {
-      const lz = -p.d / 2 + ((k + 0.5) * p.d) / n, x = p.x + lz * sn + c * side * 1.1, z = p.z + lz * c - sn * side * 1.1, seed = 400 + k + Math.round(p.x);
+      const lz = -p.d / 2 + ((k + 0.5) * p.d) / n, x = p.x + lz * sn + c * side * 1.3, z = p.z + lz * c - sn * side * 1.3, seed = 400 + k + Math.round(p.x); // (T142: 0.2 m further out: they reached into the court)
       add(x, z, "stack", (g) => mallowStack(g, x, z, p.y - p.h / 2, 0.95, 2 + (k % 2), seed));
     }
   }
@@ -396,7 +416,7 @@ function planItems(plan) {
   const canesAt = (q, side, off, h) => {
     const x = q.x - q.tz * side * off, z = q.z + q.tx * side * off;
     if (busyNear(x, z, 0.8) || wet(x, z, 1)) return;
-    const y = groundAt(plan, x, z).y, yaw = Math.atan2(q.tx, q.tz) + (side > 0 ? -Math.PI / 2 : Math.PI / 2); // the hooks curl over the path
+    const y = facetLow(ground, x, z, 0.2), yaw = Math.atan2(q.tx, q.tz) + (side > 0 ? -Math.PI / 2 : Math.PI / 2); // the hooks curl over the path (T142: on the drawn ground)
     add(x, z, "cane", (g) => cane(g, x, y, z, h, 0.26, yaw, rnd() < 0.5 ? "caneR" : "magB", "pepW"));
   };
   for (const q of dRange(30, 90)) if (Math.round(q.s) % 6 === 2) for (const side of [1, -1]) canesAt(q, side, q.hw + 1.2 + rnd() * 0.8, 4.4 + rnd() * 1.8); // station 2: between tall canes
@@ -405,20 +425,20 @@ function planItems(plan) {
     if (z0 === "pond" || z0 === "climb" || z0 === "top" || Math.round(q.s) % 5 !== 1) continue;
     const side = rnd() < 0.5 ? 1 : -1, off = q.hw + 2.2 + rnd() * 9, x = q.x - q.tz * side * off, z = q.z + q.tx * side * off;
     if (busyNear(x, z, 1.4) || wet(x, z, 1.5)) continue;
-    const y = groundAt(plan, x, z).y, pick = rnd();
+    const y = ground(x, z), pick = rnd(); // (T142: the drawn ground; each prop's foot reaches its lowest point below)
     if (pick < 0.12 && z0 !== "lawn") canesAt(q, side, off, 3.6 + rnd() * 2.4);
-    else if (pick < 0.5) { const seed = Math.floor(rnd() * 1e6); add(x, z, "stack", (g) => mallowStack(g, x, z, y, 0.6 + rnd() * 0.5, 1 + Math.floor(rnd() * 3), seed)); }
-    else if (pick < 0.72) { const s = 0.45 + rnd() * 0.45, yaw = rnd() * Math.PI, k = Math.floor(rnd() * 5); add(x, z, "jelly", (g) => jellyCube(g, x, y, z, s, yaw, k)); }
-    else { const list = []; for (let k = 0; k < 4; k++) list.push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd()]); add(x, z, "mini", (g) => { for (const [mx, mz, c] of list) { const my = groundAt(plan, mx, mz).y; frustum(g, mx, mz, 0.2, 0.19, my - 0.05, my + 0.26, 6, col(c < 0.5 ? "marsh" : c < 0.8 ? "meadow" : "lavB"), { top: col("marsh"), rot: c * 60 }); } }); }
+    else if (pick < 0.5) { const seed = Math.floor(rnd() * 1e6), r = 0.6 + rnd() * 0.5; add(x, z, "stack", (g) => mallowStack(g, x, z, facetLow(ground, x, z, r * 1.05), r, 1 + Math.floor(rnd() * 3), seed)); }
+    else if (pick < 0.72) { const s = 0.45 + rnd() * 0.45, yaw = rnd() * Math.PI, k = Math.floor(rnd() * 5); add(x, z, "jelly", (g) => jellyCube(g, x, facetLow(ground, x, z, s * 0.72), z, s, yaw, k)); }
+    else { const list = []; for (let k = 0; k < 4; k++) list.push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd()]); add(x, z, "mini", (g) => { for (const [mx, mz, c] of list) { const my = facetLow(ground, mx, mz, 0.2); frustum(g, mx, mz, 0.2, 0.19, my - 0.05, my + 0.26, 6, col(c < 0.5 ? "marsh" : c < 0.8 ? "meadow" : "lavB"), { top: col("marsh"), rot: c * 60 }); } }); }
   }
   // farther out: big marshmallow stacks and canes on the mounds (seen through the haze)
   for (let k = 0; k < 90; k++) {
     const q = samples[Math.floor(rnd() * samples.length)], side = rnd() < 0.5 ? 1 : -1, off = 14 + rnd() * 46;
     const x = q.x - q.tz * side * off, z = q.z + q.tx * side * off;
     if (busyNear(x, z, 4) || wet(x, z, 2)) continue;
-    const y = groundAt(plan, x, z).y, seed = 900 + k;
-    if (rnd() < 0.7) add(x, z, "stack", (g) => mallowStack(g, x, z, y, 1.2 + rnd() * 1.2, 2 + Math.floor(rnd() * 2), seed));
-    else { const h = 5 + rnd() * 3, yaw = rnd() * 6.28; add(x, z, "cane", (g) => cane(g, x, y, z, h, 0.34, yaw, rnd() < 0.5 ? "caneR" : "magB", "pepW")); }
+    const seed = 900 + k;
+    if (rnd() < 0.7) { const r = 1.2 + rnd() * 1.2; add(x, z, "stack", (g) => mallowStack(g, x, z, facetLow(ground, x, z, r * 1.05), r, 2 + Math.floor(rnd() * 2), seed)); }
+    else { const h = 5 + rnd() * 3, yaw = rnd() * 6.28, y = facetLow(ground, x, z, 0.25); add(x, z, "cane", (g) => cane(g, x, y, z, h, 0.34, yaw, rnd() < 0.5 ? "caneR" : "magB", "pepW")); }
   }
   // jelly cubes and mini mallows on the pond's shores
   for (let s = 0; s < plan.pondLine.length; s += 2) {
@@ -427,7 +447,7 @@ function planItems(plan) {
       const a = plan.pondLine[Math.min(plan.pondLine.length - 1, s + 1)], tx = a.x - p.x, tz = a.z - p.z, L = Math.hypot(tx, tz) || 1;
       const off = MB.pond.hw + 1.5 + rnd() * 3, x = p.x - (tz / L) * side * off, z = p.z + (tx / L) * side * off;
       if (busyNear(x, z, 1.2) || wet(x, z, 0.8)) continue;
-      const y = groundAt(plan, x, z).y, sz = 0.5 + rnd() * 0.5, yaw = rnd() * 3, k = Math.floor(rnd() * 5);
+      const sz = 0.5 + rnd() * 0.5, yaw = rnd() * 3, k = Math.floor(rnd() * 5), y = facetLow(ground, x, z, sz * 0.72);
       add(x, z, "jelly", (g) => jellyCube(g, x, y, z, sz, yaw, k));
     }
   }
@@ -446,7 +466,13 @@ function planItems(plan) {
       }
       ball(gS, S.x, y + 0.6, S.z, 0.9, 10, col("cherry"));
       beam(gS, [S.x, y + 1.3, S.z], [S.x + 0.3, y + 2.4, S.z + 0.2], 0.08, "toasted");
-      for (let k = 0; k < 18; k++) { const an = k * 2.1, yy = MB.creamY + 2 + (k * 1.25) % (H - 4), rr = S.r * (1 - 0.82 * ((yy - MB.creamY) / H)) * 1.02 + 0.05; beam(gS, [S.x + Math.cos(an) * rr, yy, S.z + Math.sin(an) * rr], [S.x + Math.cos(an + 0.08) * rr, yy + 0.22, S.z + Math.sin(an + 0.08) * rr], 0.07, SPR[k % SPR.length]); } // sprinkles
+      // sprinkles: T142: on the tiers' lower faces (their radius there; they hung up to 2.6 m off the spire)
+      { let yy = MB.creamY + 1.0, kk = 0;
+        for (let k = 0; k < tiers; k++) {
+          const f0 = k / tiers, f1 = (k + 1) / tiers, r0 = S.r * (1 - 0.82 * f0), r1 = S.r * (1 - 0.82 * f1), h = (H / tiers) * (1 - 0.2 * f0);
+          for (const u of [0.3, 0.62]) { const an = kk * 2.1, r = (r0 + (r1 * 1.08 - r0) * u) * Math.cos(Math.PI / 12) - 0.02, y1 = yy + h * 0.72 * u; beam(gS, [S.x + Math.cos(an) * r, y1, S.z + Math.sin(an) * r], [S.x + Math.cos(an + 0.08) * r, y1 + 0.22, S.z + Math.sin(an + 0.08) * r], 0.07, SPR[kk % SPR.length]); kk++; }
+          yy += h * 0.92;
+        } }
     }); }
   const T = stage.climb && stage.climb.turntable;
   if (T) add(T.x, T.z, "pivot", (g, gl, gR, gS) => {
@@ -457,8 +483,8 @@ function planItems(plan) {
   if (stage.goal) { // the wafer cone under the cone-top deck (the goal pad + station 14): a giant ice-cream cone, its rim under the deck's far half
     const g0 = stage.goal, fx = Math.sin(g0.yaw), fz = Math.cos(g0.yaw), cx = g0.x - fx * 3.5, cz = g0.z - fz * 3.5, top = g0.y;
     add(cx, cz, "cone", (g, gl, gR, gS) => {
-      frustum(g, cx, cz, 0.3, 4.4, MB.plainY + 0.2, top - 0.9, 12, col("waferL"), { bottom: col("waferTan"), alt: [col("waferL"), col("waferTan")] });
-      for (let y = 1.2; y < top - 1.6; y += 1.6) { const f = (y - MB.plainY) / (top - 0.9 - MB.plainY), r = 0.3 + (4.4 - 0.3) * f; frustum(g, cx, cz, r * 1.01, r * 1.01 + 0.03, y, y + 0.12, 12, col("waferTan"), { top: col("waferTan"), bottom: col("waferTan") }); }
+      frustum(g, cx, cz, 0.3, 4.7, MB.plainY + 0.2, top - 0.9, 12, col("waferL"), { bottom: col("waferTan"), alt: [col("waferL"), col("waferTan")] }); // (T142: its rim under the whole scoop)
+      for (let y = 1.2; y < top - 1.6; y += 1.6) { const f = (y - (MB.plainY + 0.2)) / (top - 0.9 - MB.plainY - 0.2), r = 0.3 + (4.7 - 0.3) * f; frustum(g, cx, cz, r * 1.01, r * 1.01 + 0.03, y, y + 0.12, 12, col("waferTan"), { top: col("waferTan"), bottom: col("waferTan") }); }
       frustum(gS, cx, cz, 4.5, 4.7, top - 0.9, top - 0.35, 14, col("straw"), { bottom: col("straw"), top: col("meadow") }); // the scoop rim under the deck
       for (let k = 0; k < 14; k += 2) { const a0 = (k / 14) * 2 * Math.PI, a1 = ((k + 1) / 14) * 2 * Math.PI; drips(gS, [cx + Math.sin(a0) * 4.72, cz + Math.cos(a0) * 4.72], [cx + Math.sin(a1) * 4.72, cz + Math.cos(a1) * 4.72], top - 0.4, 2, 0.6, col("straw"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
     });
@@ -484,18 +510,31 @@ function planItems(plan) {
 
 // ---- one cell: its ground facets, the syrup / cream over the carved parts, its items ----
 const RECV_KINDS = new Set(["bits", "pedestal"]);
-export function buildMeadowCell(plan, key) {
-  const cell = plan.cells.get(key);
-  const counts = {};
-  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts);
-  if (!cell) return { opaque, glaze, recv, sugar, glow, tris: 0 };
+// ---- T142: the drawn ground (the cell's facets; props stand on it, not on the smooth groundAt) ----
+function groundGrid(plan, key) {
+  if (!plan.grids) plan.grids = new Map();
+  let gr = plan.grids.get(key);
+  if (gr) return gr;
   const [ci, cj] = key.split(",").map(Number), x0 = ci * MB.cell, z0 = cj * MB.cell;
-  opaque.part = "ground";
   let near = Infinity;
   for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const h = groundAt(plan, x0 + (a * MB.cell) / 4, z0 + (b * MB.cell) / 4); near = Math.min(near, h.e, h.w); }
   const n = near < 12 ? MB.grid[0] : near < 45 ? MB.grid[1] : MB.grid[2], G = MB.cell / n;
   const H = [];
   for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(groundAt(plan, x0 + i * G, z0 + j * G)); }
+  gr = { x0, z0, n, G, H, h: (i, j) => H[i][j].y };
+  plan.grids.set(key, gr);
+  return gr;
+}
+/** T142: the height of the drawn ground facet at (x, z). */
+export function drawnGroundAt(plan, x, z) { return facetY(groundGrid(plan, cellKey(x, z)), x, z); }
+
+export function buildMeadowCell(plan, key) {
+  const cell = plan.cells.get(key);
+  const counts = {};
+  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts);
+  if (!cell) return { opaque, glaze, recv, sugar, glow, tris: 0 };
+  opaque.part = "ground";
+  const { x0, z0, n, G, H } = groundGrid(plan, key); // T142: shared with drawnGroundAt (props stand on these facets)
   glaze.part = "water";
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const P = (a, b) => [x0 + (i + a) * G, H[i + a][j + b].y, z0 + (j + b) * G];

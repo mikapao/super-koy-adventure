@@ -26,7 +26,7 @@
 //   - the valve ledge's open valve (stand-in), the drip tracks over the drip lanes;
 //   - the summit cupcake: its wrapper, the frosting plaza (the catch floor), the ledge columns, the cream swirl, the summit ridge, the giant
 //     cherry by the end gate, the key's pedestal.
-import { col, newGeo, tri, quad, UP, DOWN, prism, frustum, box, ball, drips, caneStick } from "./kit.js";
+import { col, newGeo, tri, quad, UP, DOWN, prism, frustum, box, ball, drips, caneStick, facetY, facetLow } from "./kit.js";
 import { createRibbon, ribbonPointAt } from "../ribbon.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
@@ -219,8 +219,17 @@ function planItems(plan) {
   const items = [];
   const add = (x, z, kind, build) => items.push({ x, z, kind, build });
   const rnd = rng(3138);
+  // T142: floor bits never overlap (one plane: two colours z-fight) and keep off the key's inlay
+  const taken = new Map(), bitKey = (x, z) => `${Math.floor(x)},${Math.floor(z)}`, keyAt = stage.goal && stage.key ? keySpot(stage.goal, stage.key) : null;
+  const bitFree = (x, z, r) => { if (keyAt && Math.hypot(x - keyAt.x, z - keyAt.z) < 1.0 + r) return false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of taken.get(bitKey(x + i, z + j)) || []) if (Math.hypot(b.x - x, b.z - z) < b.r + r + 0.03) return false; return true; };
+  const take = (x, z, r) => { const k = bitKey(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k).push({ x, z, r }); };
   const dOf = (x, z) => closestOnRail(plan.rail, { x, z }).t;
   const frostAt = (x, z) => FROST[plan.zoneAt(dOf(x, z))] || "straw";
+  // T142: the drawn plain's lowest point under a round footprint (a ring of 24 points and the centre): where a foot must reach down to
+  const ground = (x, z) => drawnGroundAt(plan, x, z);
+  const ringLow = (x, z, r) => { let y = ground(x, z); for (let k = 0; k < 24; k++) { const a = (k / 24) * 2 * Math.PI; y = Math.min(y, ground(x + Math.sin(a) * r, z + Math.cos(a) * r)); } return y; };
+  // T142: drips on a round n-sided face of radius R (its corners): the chord sits inside the face, so the drips (pushed 3 cm out) touch it
+  const onFace = (R, n) => R * Math.cos(Math.PI / n) - 0.035;
 
   // -- the cliff bodies under every path outside the tunnel (rim, cap, drips, layered walls, end walls; the cut's parapets) --
   for (const R of ribbons) {
@@ -296,11 +305,11 @@ function planItems(plan) {
     add((sl.a.x + sl.b.x) / 2, (sl.a.z + sl.b.z) / 2, "slot", (gO, gG, gR, gS) => {
       const yt = sl.y - 0.08, base = Math.min(baseAt(sl.a.x, sl.a.z), baseAt(sl.b.x, sl.b.z));
       for (const sd of [1, -1]) {
-        const a = P(-0.05, sd * w, 0), b = P(L + 0.05, sd * w, 0);
+        const a = P(0, sd * w, 0), b = P(L, sd * w, 0); // (T142: no 5 cm past its ends: there they lay on the legs' cliff faces, two colours in one plane)
         layeredWall(gO, [a[0], a[2]], [b[0], b[2]], sl.cream - 0.3, yt - CB.cap, [-lx * sd, 0, -lz * sd], 2); // inner face (into the slot)
         layeredWall(gO, [b[0], b[2]], [a[0], a[2]], base, yt - CB.cap, [lx * sd, 0, lz * sd], 2); // outer face
-        quad(gS, P(-0.05, sd * w, yt - CB.cap), P(L + 0.05, sd * w, yt - CB.cap), P(L + 0.05, sd * w, yt), P(-0.05, sd * w, yt), col("straw"), [lx * sd, 0, lz * sd]);
-        quad(gS, P(-0.05, sd * w, yt - CB.cap), P(L + 0.05, sd * w, yt - CB.cap), P(L + 0.05, sd * w, yt), P(-0.05, sd * w, yt), col("straw"), [-lx * sd, 0, -lz * sd]);
+        quad(gS, P(0, sd * w, yt - CB.cap), P(L, sd * w, yt - CB.cap), P(L, sd * w, yt), P(0, sd * w, yt), col("straw"), [lx * sd, 0, lz * sd]);
+        quad(gS, P(0, sd * w, yt - CB.cap), P(L, sd * w, yt - CB.cap), P(L, sd * w, yt), P(0, sd * w, yt), col("straw"), [-lx * sd, 0, -lz * sd]);
         drips(gS, [P(0, sd * w, 0)[0], P(0, sd * w, 0)[2]], [P(L, sd * w, 0)[0], P(L, sd * w, 0)[2]], yt - CB.cap, Math.max(1, Math.round(L / 0.8)), 0.45, col("straw"), [-lx * sd, 0, -lz * sd]);
       }
       gG.uvAt = (q) => [-(q[0] * tx + q[2] * tz) * CB.flow.k.cream, (q[0] * lx + q[2] * lz) * CB.flow.across];
@@ -376,6 +385,15 @@ function planItems(plan) {
         const m = Math.max(1, Math.round((rb - ra) / B.len));
         for (let k = 0; k < m; k++) {
           const sa = ra + ((rb - ra) * k) / m, sb = ra + ((rb - ra) * (k + 1)) / m, mid = tunAt((sa + sb) / 2, 0, 0), first = k === 0, last = k === m - 1;
+          // T142: a closed cocoa foot under the bar down into the trail's bank (beside the path the bank falls away: the bench hung over it)
+          add(mid[0], mid[2], "benchFoot", (gO) => {
+            for (const sd of [1, -1]) {
+              const l0 = sd * B.lat[0], l1 = sd * B.lat[B.lat.length - 1], y0 = base - 2.2, y1 = base - 0.01, C8 = [];
+              for (const sv of [sa, sb]) for (const l of [l0, l1]) for (const dy of [y0, y1]) C8.push(tunAt(sv, l, dy));
+              const ctr = tunAt((sa + sb) / 2, (l0 + l1) / 2, (y0 + y1) / 2), F = (i, j, k, m) => { const q = [C8[i], C8[j], C8[k], C8[m]], c = [(q[0][0] + q[2][0]) / 2 - ctr[0], (q[0][1] + q[2][1]) / 2 - ctr[1], (q[0][2] + q[2][2]) / 2 - ctr[2]]; quad(gO, ...q, col("cocoaD"), c); };
+              F(0, 1, 3, 2); F(4, 5, 7, 6); F(0, 1, 5, 4); F(2, 3, 7, 6); F(0, 2, 6, 4); F(1, 3, 7, 5);
+            }
+          });
           add(mid[0], mid[2], "bench", (gO, gG, gR, gS) => {
             for (const sd of [1, -1]) {
               const Pt = (iv, ia) => tunAt(sa + (sb - sa) * B.v[iv], sd * B.lat[ia], base + B.h[ia] * B.k[iv]);
@@ -435,7 +453,7 @@ function planItems(plan) {
     return false;
   };
   for (const c of cakes) {
-    const cols = WRAP[c.i % WRAP.length], N = 2 * Math.round(Math.max(24, (2 * Math.PI * c.r) / (c.plaza ? 2.0 : 1.6)) / 2), wTop = c.plaza ? plaza.y - 0.75 : c.top - 0.35, y0 = CB.plainY - 0.6;
+    const cols = WRAP[c.i % WRAP.length], N = 2 * Math.round(Math.max(24, (2 * Math.PI * c.r) / (c.plaza ? 2.0 : 1.6)) / 2), wTop = c.plaza ? plaza.y - 0.75 : c.top - 0.35, y0 = Math.min(CB.plainY - 0.6, ringLow(c.x, c.z, c.r * 1.02) - 0.2); // (T142: down to the drawn plain all round)
     const rows = []; for (let y = y0; y < wTop - 1e-6;) { const y1 = Math.min(wTop, y < 9 ? 10 : y + 3.2); rows.push([y, y1]); y = y1; } // (one tall row under the tunnel's floor)
     const rAt = (y) => c.r * (y < 10 ? 0.9 + 0.1 * clamp01((y - y0) / (10 - y0)) : 1);
     const rot = c.i * 0.37;
@@ -456,7 +474,7 @@ function planItems(plan) {
       frustum(gS, c.x, c.z, c.r * 1.0, c.r * 1.07, wTop + 0.12, capY - 0.25, NC, col(frost), { rot: rot / DEG });
       frustum(gS, c.x, c.z, c.r * 1.07, c.r * 1.04, capY - 0.25, capY, NC, col(light), { rot: rot / DEG, top: c.dome || c.plaza ? null : col(light) }); // (the plaza's top is drawn as the walkable frosting below)
       for (let k = 0; k < NC; k += 1) {
-        const a0 = rot + (k / NC) * 2 * Math.PI, a1 = rot + ((k + 1) / NC) * 2 * Math.PI, rr = c.r * 1.072;
+        const a0 = rot + (k / NC) * 2 * Math.PI, a1 = rot + ((k + 1) / NC) * 2 * Math.PI, rr = onFace(c.r * 1.068, NC); // (T142: on the cap's face; at 1.072 r they hung up to 0.2 m off it)
         drips(gS, [c.x + Math.sin(a0) * rr, c.z + Math.cos(a0) * rr], [c.x + Math.sin(a1) * rr, c.z + Math.cos(a1) * rr], capY - 0.3, 1, (k % 3 === 0 ? 1.4 : 0.7) + 0.35 * ((k * 5) % 3), col(frost), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]);
       }
       if (c.dome) {
@@ -481,10 +499,11 @@ function planItems(plan) {
       }
     });
     const rr = rng(77);
-    for (let k = 0; k < 260; k++) { const a = rr() * 2 * Math.PI, r = Math.sqrt(rr()) * P.r * 0.98, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, an = rr() * Math.PI, c = SPR[k % SPR.length]; add(x, z, "bits", (gO, gG, gR) => flatBit(gR, x, P.y - 0.015, z, an, 0.05, 0.16, c)); }
+    for (let k = 0; k < 260; k++) { const a = rr() * 2 * Math.PI, r = Math.sqrt(rr()) * P.r * 0.98, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, an = rr() * Math.PI, c = SPR[k % SPR.length]; if (!bitFree(x, z, 0.18)) continue; take(x, z, 0.18); add(x, z, "bits", (gO, gG, gR) => flatBit(gR, x, P.y - 0.015, z, an, 0.05, 0.16, c)); } // (T142: no two overlap)
     // the rim roll (a soft frosting roll on the edge; the invisible barrier ring stands over it), open where the rim walk comes in
     const rim = stage.pieces.filter((p) => p.plazaRim);
-    for (const [k, p] of rim.entries()) add(p.x, p.z, "rimRoll", (gO, gG, gR, gS) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), h = p.d / 2 + 0.05; beam(gS, [p.x - s * h, P.y + 0.2, p.z - c * h], [p.x + s * h, P.y + 0.2, p.z + c * h], 0.6, k % 2 ? "straw" : "meadow"); });
+    // (T142: as thick as its collider (0.6 reached 5-7 cm into her room) and every other one 2 cm thinner: the joints share no plane)
+    for (const [k, p] of rim.entries()) add(p.x, p.z, "rimRoll", (gO, gG, gR, gS) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), h = p.d / 2 - 0.05; beam(gS, [p.x - s * h, P.y + 0.2, p.z - c * h], [p.x + s * h, P.y + 0.2, p.z + c * h], k % 2 ? 0.44 : 0.46, k % 2 ? "straw" : "meadow"); });
   }
   if (C.swirl) { // the cream swirl: soft-serve tiers (vanilla / strawberry) with drips, sprinkles and a swirl tip
     const S = C.swirl, tiers = 6, H = S.top - S.y0;
@@ -494,11 +513,17 @@ function planItems(plan) {
         const f0 = k / tiers, f1 = (k + 1) / tiers, r0 = S.r * (1 - 0.55 * f0), r1 = S.r * (1 - 0.55 * f1), h = H / tiers, cc = k % 2 ? "straw" : "van";
         frustum(gS, S.x, S.z, r0, r1 * 1.1, y, y + h * 0.72, 14, col(cc), { rot: k * 17, bottom: k === 0 ? col(cc) : null });
         frustum(gS, S.x, S.z, r1 * 1.1, r1 * 0.95, y + h * 0.72, y + h, 14, col(cc), { rot: k * 17, top: col(cc) });
-        for (let j = 0; j < 14; j += 2) { const a0 = ((j * 360) / 14 + k * 17) * DEG, a1 = (((j + 1) * 360) / 14 + k * 17) * DEG, rr = r1 * 1.105; drips(gS, [S.x + Math.sin(a0) * rr, S.z + Math.cos(a0) * rr], [S.x + Math.sin(a1) * rr, S.z + Math.cos(a1) * rr], y + h * 0.72, 2, 0.7, col(k % 2 ? "van" : "straw"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
+        for (let j = 0; j < 14; j += 2) { const a0 = ((j * 360) / 14 + k * 17) * DEG, a1 = (((j + 1) * 360) / 14 + k * 17) * DEG, rr = onFace(r1 * 1.1, 14); /* (T142: on the tier's face) */ drips(gS, [S.x + Math.sin(a0) * rr, S.z + Math.cos(a0) * rr], [S.x + Math.sin(a1) * rr, S.z + Math.cos(a1) * rr], y + h * 0.72, 2, 0.7, col(k % 2 ? "van" : "straw"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
         y += h;
       }
       frustum(gS, S.x, S.z, S.r * 0.43, 0.04, y, y + 2.2, 10, col("straw"), { rot: 9 });
-      for (let k = 0; k < 30; k++) { const an = k * 2.1, yy = S.y0 + 1 + (k * 0.37) % (H - 1.5), rr = S.r * (1 - 0.55 * ((yy - S.y0) / H)) * 1.03 + 0.05; beam(gS, [S.x + Math.sin(an) * rr, yy, S.z + Math.cos(an) * rr], [S.x + Math.sin(an + 0.06) * rr, yy + 0.22, S.z + Math.cos(an + 0.06) * rr], 0.08, SPR[k % SPR.length]); }
+      // sprinkles: T142: on each tier's lower face (its radius at that height; they hung up to 1.1 m off the swirl)
+      { let yy = S.y0 - 0.05, kk = 0;
+        for (let k = 0; k < tiers; k++) {
+          const f0 = k / tiers, f1 = (k + 1) / tiers, r0 = S.r * (1 - 0.55 * f0), r1 = S.r * (1 - 0.55 * f1), h = H / tiers;
+          for (const u of [0.25, 0.5, 0.75]) { const an = kk * 2.1, r = onFace(r0 + (r1 * 1.1 - r0) * u, 14) + 0.01, y1 = yy + h * 0.72 * u; beam(gS, [S.x + Math.sin(an) * r, y1, S.z + Math.cos(an) * r], [S.x + Math.sin(an + 0.06) * r, y1 + 0.22, S.z + Math.cos(an + 0.06) * r], 0.08, SPR[kk % SPR.length]); kk++; }
+          yy += h;
+        } }
     });
   }
   // the beat pieces drawn over their colliders: the cave's step lights (tight discs), the climb's ledge columns and landing (tight oboxes)
@@ -530,7 +555,7 @@ function planItems(plan) {
     const cx = g0.x - fx * 3 + rx * 6.2, cz = g0.z - fz * 3 + rz * 6.2, y = g0.y;
     add(cx, cz, "cherry", (gO, gG, gR, gS) => {
       frustum(gS, cx, cz, 2.2, 1.6, y - 4, y + 0.3, 12, col("van"), { top: col("frost") }); // a cream dollop on the ridge's shoulder
-      for (let k = 0; k < 12; k += 2) { const a0 = (k / 12) * 2 * Math.PI, a1 = ((k + 1) / 12) * 2 * Math.PI; drips(gS, [cx + Math.sin(a0) * 2.15, cz + Math.cos(a0) * 2.15], [cx + Math.sin(a1) * 2.15, cz + Math.cos(a1) * 2.15], y - 0.6, 2, 0.8, col("frost"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
+      for (let k = 0; k < 12; k += 2) { const a0 = (k / 12) * 2 * Math.PI, a1 = ((k + 1) / 12) * 2 * Math.PI; drips(gS, [cx + Math.sin(a0) * onFace(1.72, 12), cz + Math.cos(a0) * onFace(1.72, 12)], [cx + Math.sin(a1) * onFace(1.72, 12), cz + Math.cos(a1) * onFace(1.72, 12)], y - 0.6, 2, 0.8, col("frost"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
       ball(gS, cx, y + 2.1, cz, 2.0, 12, col("cherry"));
       ball(gS, cx - 0.6, y + 2.9, cz - 0.6, 0.45, 6, toward(col("cherry"), 0.6)); // its shine
       let prev = [cx, y + 3.9, cz];
@@ -544,7 +569,7 @@ function planItems(plan) {
     const V = C.valve, fx = Math.sin(V.yaw), fz = Math.cos(V.yaw), lx = fz * V.side, lz = -fx * V.side; // lx / lz: from the path's centre toward the valve (side -1 = left)
     add(V.x, V.z, "valve", (gO, gG, gR, gS) => {
       const B = (lat, along = 0) => [V.x + lx * lat + fx * along, V.z + lz * lat + fz * along]; // lat: m from the path's centre line
-      const y = V.y + 1.7, wall = 2.75, spout = 2.5;
+      const y = V.y + 1.7, wall = 2.75, spout = 2.68; // (T142: the cup 0.18 m further out: it stood 0.11 m in her way)
       const p0 = B(wall + 0.6), p1 = B(spout);
       beam(gS, [p0[0], y, p0[1]], [p1[0], y, p1[1]], 0.42, "choc"); // the pipe out of the wall
       frustum(gS, p1[0], p1[1], 0.27, 0.27, y - 0.55, y - 0.15, 8, col("cocoaD"), { top: col("cocoaD"), bottom: col("cocoaD") }); // the spout
@@ -557,7 +582,7 @@ function planItems(plan) {
       const s0 = [p1[0], y - 0.55, p1[1]], s1 = [p1[0], V.y + 0.3, p1[1]];
       for (const sd of [1, -1]) quad(gG, [s0[0] + fx * 0.13, s0[1], s0[2] + fz * 0.13], [s0[0] - fx * 0.13, s0[1], s0[2] - fz * 0.13], [s1[0] - fx * 0.16, s1[1], s1[2] - fz * 0.16], [s1[0] + fx * 0.16, s1[1], s1[2] + fz * 0.16], col("straw"), [-lx * sd, 0, -lz * sd]);
       gG.uvAt = null;
-      frustum(gS, s1[0], s1[2], 0.3, 0.38, V.y - 0.1, V.y + 0.32, 10, col("waferB"), { top: col("straw"), bottom: col("waferB") });
+      frustum(gS, s1[0], s1[2], 0.26, 0.32, V.y - 0.1, V.y + 0.32, 10, col("waferB"), { top: col("straw"), bottom: col("waferB") });
     });
   }
   // -- the drip tracks over the drip lanes: a pink streak down the uphill tier's wall and a frosting spout where the drips form --
@@ -575,11 +600,11 @@ function planItems(plan) {
     const { rb } = R;
     for (let s = 0.5; s < rb.length - 0.3; s += 1) {
       const q = ribbonPointAt(rb, s), bits = [];
-      for (let k = 0; k < 2; k++) { const lat = (rnd() * 2 - 1) * (rb.hw - 0.4), fwd = rnd() - 0.5; bits.push({ x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.25, c: rnd() }); }
+      for (let k = 0; k < 2; k++) { const lat = (rnd() * 2 - 1) * (rb.hw - 0.4), fwd = rnd() - 0.5, b = { x: q.x - q.tz * lat + q.tx * fwd, z: q.z + q.tx * lat + q.tz * fwd, a: rnd() * Math.PI, crumb: rnd() < 0.25, c: rnd(), y: ribbonPointAt(rb, s + fwd).y }; if (!bitFree(b.x, b.z, 0.14)) continue; take(b.x, b.z, 0.14); bits.push(b); } // (T142: no overlaps; each at the path's own height)
       add(q.x, q.z, "bits", (gO, gG, g) => {
         for (const b of bits) {
-          if (b.crumb) { const w = 0.05 + 0.05 * b.c; prism(g, [[b.x - w, b.z - w * 0.7], [b.x + w * 0.9, b.z - w * 0.5], [b.x + w * 0.7, b.z + w], [b.x - w * 0.8, b.z + w * 0.8]], q.y - 0.02, q.y + 0.04, col("waferB"), col("waferTan")); }
-          else flatBit(g, b.x, q.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
+          if (b.crumb) { const w = 0.05 + 0.05 * b.c; prism(g, [[b.x - w, b.z - w * 0.7], [b.x + w * 0.9, b.z - w * 0.5], [b.x + w * 0.7, b.z + w], [b.x - w * 0.8, b.z + w * 0.8]], b.y - 0.03, b.y + 0.04, col("waferB"), col("waferTan")); }
+          else flatBit(g, b.x, b.y + 0.012, b.z, b.a, 0.035, 0.11, SPR[Math.floor(b.c * SPR.length)]);
         }
       });
     }
@@ -617,7 +642,7 @@ function planItems(plan) {
     marks.push({ x, z, r, kind, s: 0.75 + rnd() * 0.6, seed: k });
   }
   for (const m of marks) {
-    const y = plainAt(m.x, m.z) - 0.2, S = m.s, x = m.x, z = m.z, rr = rng(m.seed + 11);
+    const S = m.s, x = m.x, z = m.z, rr = rng(m.seed + 11), y = ringLow(x, z, ({ sundae: 1.6, cone: 2.6, cake: 4.2, cane: 0.7, lolly: 0.5 }[m.kind] || 1) * S) - 0.2; // (T142: on the drawn plain's lowest point under its foot)
     if (m.kind === "sundae") add(x, z, "sundae", (g) => { const gS = g; // a glass sundae cup on a stem: scoops, whipped cream, sauce, a cherry, a wafer
       frustum(g, x, z, 1.6 * S, 1.2 * S, y, y + 0.5 * S, 10, col("frost"), { top: col("frost") });
       frustum(g, x, z, 0.38 * S, 0.38 * S, y + 0.5 * S, y + 3.2 * S, 8, col("cyan"));
@@ -627,17 +652,18 @@ function planItems(plan) {
       for (let k = 0; k < 3; k++) { const a = k * 2.1, px = x + Math.sin(a) * 1.3 * S, pz = z + Math.cos(a) * 1.3 * S; ball(gS, px, y + 7.1 * S, pz, 1.45 * S, 10, col(sc[k])); }
       ball(gS, x, y + 8.5 * S, z, 1.35 * S, 10, col(sc[3]));
       frustum(gS, x, z, 1.1 * S, 0.05, y + 9.4 * S, y + 11.2 * S, 10, col("frost"), { bottom: col("frost"), rot: 15 }); // whipped cream
-      for (let k = 0; k < 10; k += 2) { const a0 = (k / 10) * 6.283, a1 = ((k + 1) / 10) * 6.283; drips(gS, [x + Math.sin(a0) * 1.4 * S, z + Math.cos(a0) * 1.4 * S], [x + Math.sin(a1) * 1.4 * S, z + Math.cos(a1) * 1.4 * S], y + 8.9 * S, 2, 1.0 * S, col("choc"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
+      for (let k = 0; k < 10; k += 2) { const a0 = (k / 10) * 6.283, a1 = ((k + 1) / 10) * 6.283; drips(gS, [x + Math.sin(a0) * 1.05 * S, z + Math.cos(a0) * 1.05 * S], [x + Math.sin(a1) * 1.05 * S, z + Math.cos(a1) * 1.05 * S], y + 8.9 * S, 2, 1.0 * S, col("choc"), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
       ball(gS, x, y + 11.6 * S, z, 0.6 * S, 8, col("cherry"));
       beam(gS, [x + 0.9 * S, y + 7.5 * S, z], [x + 2.2 * S, y + 11 * S, z + 0.4 * S], 0.5 * S, "waferL");
     });
     else if (m.kind === "cone") add(x, z, "cone", (g) => { const gS = g; // an ice-cream cone standing on its tip in a cream puddle: wafer cone, two scoops, drips
       frustum(g, x, z, 2.6 * S, 2.2 * S, y - 0.1, y + 0.25, 10, col("van"), { top: col("van") });
-      frustum(g, x, z, 0.15, 2.4 * S, y, y + 8 * S, 12, col("waferL"), { alt: [col("waferL"), col("waferTan")], top: col("waferTan") });
-      for (let yy = y + 1.5 * S; yy < y + 7.5 * S; yy += 1.3 * S) { const r = 0.15 + (2.4 * S - 0.15) * ((yy - y) / (8 * S)); frustum(g, x, z, r * 1.01, r * 1.01 + 0.04, yy, yy + 0.14, 12, col("waferTan"), { top: col("waferTan") }); }
+      frustum(g, x, z, 0.15, 2.4 * S, y + 0.05, y + 8 * S, 12, col("waferL"), { alt: [col("waferL"), col("waferTan")], top: col("waferTan"), rot: 7 }); // (T142: turned off the puddle's facets)
+      // (T142: no wafer ridge rings round the cone any more: they lay in (or a few mm off) the cone's own face planes and z-fought; the alternating
+      // wafer facets carry the pattern)
       const a = ["straw", "mint", "lav", "lemon", "choc"], c1 = a[Math.floor(rr() * a.length)], c2 = a[Math.floor(rr() * a.length)];
       ball(gS, x, y + 8.9 * S, z, 2.5 * S, 10, col(c1)); ball(gS, x + 0.3 * S, y + 11.6 * S, z - 0.2 * S, 1.9 * S, 10, col(c2));
-      for (let k = 0; k < 12; k += 2) { const a0 = (k / 12) * 6.283, a1 = ((k + 1) / 12) * 6.283; drips(gS, [x + Math.sin(a0) * 2.45 * S, z + Math.cos(a0) * 2.45 * S], [x + Math.sin(a1) * 2.45 * S, z + Math.cos(a1) * 2.45 * S], y + 8.4 * S, 1, 1.4 * S, col(c1), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
+      for (let k = 0; k < 12; k += 2) { const a0 = (k / 12) * 6.283, a1 = ((k + 1) / 12) * 6.283; drips(gS, [x + Math.sin(a0) * 2.15 * S, z + Math.cos(a0) * 2.15 * S], [x + Math.sin(a1) * 2.15 * S, z + Math.cos(a1) * 2.15 * S], y + 8.4 * S, 1, 1.4 * S, col(c1), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]); }
     });
     else if (m.kind === "cake") add(x, z, "cake", (g) => { const gS = g; // a small (house-sized) cupcake: pleated wrapper, frosting dome, a cherry
       const r = 3.6 * S, cc = [["straw", "van"], ["mint", "van"], ["lav", "frost"]][m.seed % 3];
@@ -672,19 +698,31 @@ function planItems(plan) {
 
 // ---- one cell: the plain under it, its items ----
 const RECV_KINDS = new Set(["bits", "pedestal", "tunnel"]);
-export function buildCliffsCell(plan, key) {
-  const cell = plan.cells.get(key);
-  const counts = {};
-  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts);
-  if (!cell) return { opaque, glaze, recv, sugar, glow, tris: 0 };
+// ---- T142: the drawn plain (the cell's facets; props and walls stand on it, not on the smooth plainAt) ----
+function groundGrid(plan, key) {
+  if (!plan.grids) plan.grids = new Map();
+  let gr = plan.grids.get(key);
+  if (gr) return gr;
   const [ci, cj] = key.split(",").map(Number), x0 = ci * CB.cell, z0 = cj * CB.cell;
-  opaque.part = "ground";
-  // the plain: finer near the cliffs
   let near = Infinity;
   for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const x = x0 + (a * CB.cell) / 4, z = z0 + (b * CB.cell) / 4; near = Math.min(near, lineDist(plan.rail2, x, z).d); }
   const n = near < 30 ? CB.grid[0] : near < 80 ? CB.grid[1] : CB.grid[2], G = CB.cell / n;
   const H = [];
   for (let i = 0; i <= n; i++) { H.push([]); for (let j = 0; j <= n; j++) H[i].push(plainAt(x0 + i * G, z0 + j * G)); }
+  gr = { x0, z0, n, G, H, h: (i, j) => H[i][j] };
+  plan.grids.set(key, gr);
+  return gr;
+}
+/** T142: the height of the drawn plain facet at (x, z). */
+export function drawnGroundAt(plan, x, z) { return facetY(groundGrid(plan, cellKey(x, z)), x, z); }
+
+export function buildCliffsCell(plan, key) {
+  const cell = plan.cells.get(key);
+  const counts = {};
+  const opaque = newGeo(counts), glaze = newGeo(counts, { uv: true }), recv = newGeo(counts), sugar = newGeo(counts), glow = newGeo(counts);
+  if (!cell) return { opaque, glaze, recv, sugar, glow, tris: 0 };
+  opaque.part = "ground";
+  const { x0, z0, n, G, H } = groundGrid(plan, key); // T142: shared with drawnGroundAt (props stand on these facets)
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const P = (a, b) => [x0 + (i + a) * G, H[i + a][j + b], z0 + (j + b) * G];
     const cx = x0 + (i + 0.5) * G, cz = z0 + (j + 0.5) * G, nz = noise2(cx / 40, cz / 40, 11), nb = noise2(cx / 13, cz / 13, 4);

@@ -74,6 +74,23 @@ export function landHeight(hub, x, z) {
   return y;
 }
 
+/** T142: the drawn terrain's height at (x, z): the polar facet under it (the rings staggered as hubLandGeometry draws them; between the ring
+ *  points the drawn facets and landHeight differ by up to a metre on the dunes, so props stand on this one). */
+export function landDrawnAt(hub, x, z) {
+  const R = LAND.rings, n = LAND.seg, r = Math.hypot(x, z), deg = ((Math.atan2(z, x) * 180) / Math.PI + 360) % 360;
+  const vert = (ri, k) => { const p = polar(R[ri], ((k + (ri % 2) * 0.5) * 360) / n); return [p.x, landHeight(hub, p.x, p.z), p.z]; };
+  const inTri = (A, B, C) => { const d = (B[0] - A[0]) * (C[2] - A[2]) - (C[0] - A[0]) * (B[2] - A[2]); if (Math.abs(d) < 1e-12) return null; const u = ((x - A[0]) * (C[2] - A[2]) - (C[0] - A[0]) * (z - A[2])) / d, v = ((B[0] - A[0]) * (z - A[2]) - (x - A[0]) * (B[2] - A[2])) / d; return u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6 ? A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * v : null; };
+  if (r < R[0]) { const k0 = Math.floor((deg * n) / 360); for (let k = k0 - 1; k <= k0 + 1; k++) { const y = inTri([0, hub.stream.y - 0.06, 0], vert(0, k), vert(0, k + 1)); if (y !== null) return y; } return landHeight(hub, x, z); }
+  let ri = 0; while (ri < R.length - 2 && R[ri + 1] <= r) ri++;
+  const k0 = Math.floor((deg * n) / 360);
+  for (let k = k0 - 2; k <= k0 + 1; k++) {
+    const a0 = vert(ri, k), a1 = vert(ri, k + 1), b0 = vert(ri + 1, k), b1 = vert(ri + 1, k + 1);
+    for (const [P, Q, S] of ri % 2 ? [[a0, a1, b1], [a0, b1, b0]] : [[a0, a1, b0], [a1, b1, b0]]) { const y = inTri(P, Q, S); if (y !== null) return y; }
+  }
+  return landHeight(hub, x, z);
+}
+const landLow = (hub, x, z, rr) => { let y = landDrawnAt(hub, x, z); for (let k = 0; k < 10; k++) { const a = (k / 10) * 2 * Math.PI; y = Math.min(y, landDrawnAt(hub, x + Math.cos(a) * rr, z + Math.sin(a) * rr)); } return y; };
+
 // The patch colour of a ground facet at (x, z).
 function groundColour(x, z) {
   const r = Math.hypot(x, z), b = Math.atan2(z, x) / DEG;
@@ -182,7 +199,7 @@ export function hubLandGeometry(hub) {
   // ---- the near swells and the mid hills (on the dunes) ----
   g.part = "hills";
   const mound = (c, Rb, Hh, cc, i, sx = 1, nn = 7) => {
-    const y0 = landHeight(hub, c.x, c.z) - 1.2;
+    const y0 = Math.min(landHeight(hub, c.x, c.z) - 1.2, landLow(hub, c.x, c.z, Rb * 1.1 * sx) - 0.3); // (T142: its base ring under the drawn ground all round)
     const ringAt = (rr, y, turn) => Array.from({ length: nn }, (_, k) => { const q = polar(rr * (0.9 + 0.2 * (((k + i) * 5) % 7) / 6), turn + (k * 360) / nn + i * 13); return [c.x + q.x * sx, y, c.z + q.z]; });
     const b0 = ringAt(Rb, y0, 0), mid = ringAt(Rb * 0.62, y0 + Hh * 0.55, 180 / nn), top = ringAt(Rb * 0.24, y0 + Hh, 0);
     const ctr = [c.x, y0 + Hh * 0.4, c.z], o = (p, q) => [(p[0] + q[0]) / 2 - ctr[0], (p[1] + q[1]) / 2 - ctr[1], (p[2] + q[2]) / 2 - ctr[2]];
@@ -216,7 +233,7 @@ export function hubLandGeometry(hub) {
     if (!propClear(hub, p.x, p.z, rr, tall)) continue;
     if (props.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + rr + 1.2)) continue;
     if (hills.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < h.r + rr)) continue;
-    const y = landHeight(hub, p.x, p.z);
+    const y = landLow(hub, p.x, p.z, rr * 0.85); // (T142: on the drawn facets' lowest point under its foot: on a slope its low side hung in the air)
     PROP[kind](g, p.x, y, p.z, s, rnd);
     props.push({ kind, x: p.x, z: p.z, y, r: rr, s, tall });
   }
@@ -532,7 +549,7 @@ export function hubRiverGeometry(hub) {
       for (let k = 0; k < 3; k++) {
         const ox = c.lat[0] * sd * (k - 1) * 0.35 + c.p.tx * (k - 1) * 0.5, oz = c.lat[1] * sd * (k - 1) * 0.35 + c.p.tz * (k - 1) * 0.5, h = 1.5 + 0.35 * ((k + 1) % 3);
         const x = c.x + ox, z = c.z + oz;
-        stick(g, [x, c.y - 0.15, z], [x, c.y + h, z], 0.07, C.pista, 3);
+        stick(g, [x, c.y - 0.6, z], [x, c.y + h, z], 0.07, C.pista, 3); // (T142: down into the bank's slope)
         stick(g, [x, c.y + h - 0.05, z], [x, c.y + h + 0.42, z], 0.18, k === 1 ? C.straw : C.toasted, 3);
       }
       props.push({ kind: "reeds", x: c.x, z: c.z });
@@ -542,7 +559,7 @@ export function hubRiverGeometry(hub) {
     for (const [dsB, sd, rr] of [[-9, -1, 0.75], [12, 1, 0.65], [26, -1, 0.9]]) {
       const c = onBank(dsB, sd, 1.1), poly = [];
       for (let k = 0; k < 5; k++) { const a = ((k * 72 + dsB * 7) * Math.PI) / 180, q = rr * (0.8 + 0.4 * ((k * 2 + 1) % 3) / 2); poly.push([c.x + Math.cos(a) * q, c.z + Math.sin(a) * q]); }
-      prism(g, poly, c.y - 0.2, c.y + rr * 0.55, C.boulderL, C.boulder);
+      prism(g, poly, c.y - 0.8, c.y + rr * 0.55, C.boulderL, C.boulder); // (T142: down into the bank's slope: its water side hung over it)
       props.push({ kind: "waferRock", x: c.x, z: c.z, r: rr * 1.2 });
     }
   }

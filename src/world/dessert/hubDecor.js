@@ -178,12 +178,12 @@ export function hubDecor(hub, { g, glaze, counts }) {
       lamps.push({ x, y: T3.top, z, colour: LC[i % 3], bearing: b });
     }
     g.part = "lamps"; glaze.part = "lamps";
+    // T142: flush rim lights set into the frosting (a cocoa ring and a low glowing glaze dome, <= 0.03 m proud): the old post lamps stood on
+    // the walkable top with no collider, she walked through their posts and globes
     for (const L of lamps) {
-      KIT.cylinder(g, { x: L.x, z: L.z, y0: T3.top, y1: T3.top + 0.12, r: 0.22, n: 6, side: "cocoaD", top: "frost" });
-      KIT.stick(g, { a: [L.x, T3.top + 0.12, L.z], b: [L.x, T3.top + LAMPS.post, L.z], t: 0.09, colour: "stick" });
-      KIT.frustum(g, { x: L.x, z: L.z, y0: T3.top + LAMPS.post + LAMPS.r * 1.7, y1: T3.top + LAMPS.post + LAMPS.r * 2.2, r0: LAMPS.r * 1.15, r1: 0.04, n: 6, side: "straw", bottom: "straw" });
+      KIT.cylinder(g, { x: L.x, z: L.z, y0: T3.top - 0.05, y1: T3.top + 0.012, r: LAMPS.r * 1.35, n: 8, side: "cocoaD", top: "cocoaD" });
       glaze.uvAt = null;
-      KIT.ball(glaze, { x: L.x, y: T3.top + LAMPS.post + LAMPS.r * 0.9, z: L.z, r: LAMPS.r, seg: 6, colour: L.colour });
+      KIT.ball(glaze, { x: L.x, y: T3.top + 0.012, z: L.z, r: LAMPS.r * 1.05, seg: 8, colour: L.colour, sy: 0.08, half: true });
       keepOff.push({ x: L.x, z: L.z, r: 0.5, y: T3.top });
     }
   }
@@ -226,8 +226,8 @@ export function hubDecor(hub, { g, glaze, counts }) {
     for (let tries = 0; placed < BITS.t3Mallows && tries < 600; tries++) {
       const x = (r() * 2 - 1) * T3.r, z = (r() * 2 - 1) * T3.r, q = r() * 60;
       if (!(polyEdgeDist(T3, x, z) < -0.8) || offZone(x, z, T3.top) || bitBlocked(pieces, x, T3.top, z, 0.35, 0.3, [])) continue;
-      KIT.cylinder(g, { x, z, y0: T3.top, y1: T3.top + 0.24, r: 0.18, n: 6, side: "marsh", top: "marsh", rot: q });
-      bits.push({ x, y: T3.top, z, r: 0.18, kind: "mallow", floor: "t3", colour: "marsh", top: T3.top + 0.24 });
+      KIT.cylinder(g, { x, z, y0: T3.top - 0.02, y1: T3.top + 0.025, r: 0.18, n: 6, side: "marsh", top: "marsh", rot: q }); // (T142: a flat mallow coin: <= 0.03 m proud, she walks over it)
+      bits.push({ x, y: T3.top, z, r: 0.18, kind: "mallow", floor: "t3", colour: "marsh", top: T3.top + 0.025 });
       placed++;
     }
   }
@@ -239,7 +239,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
       const b = r() * 360, d = 0.3 + r() * 1.3, u = polar(1, b);
       let best = -Infinity;
       for (let k = 0; k < T1.n; k++) { const nb = T1.rot + 180 / T1.n + (k * 360) / T1.n; best = Math.max(best, Math.cos((b - nb) * DEG)); }
-      const R = (a1 - d) / best, x = u.x * R, z = u.z * R, s = 0.2 + r() * 0.16, h = s * (0.35 + r() * 0.4);
+      const R = (a1 - d) / best, x = u.x * R, z = u.z * R, s = 0.2 + r() * 0.16, h = 0.016 + (placed % 3) * 0.006 + 0 * r(); // (T142: thin chips <= 0.03 m proud (she walked through 0.1-0.27 m crumbs), three heights: overlapping chips never share a top)
       if (offZone(x, z, 0) || bitBlocked(pieces, x, 0, z, s * 0.7 + 0.08, 0.3, [])) continue;
       KIT.crumb(g, { x, y: T1.top, z, s, h, a: r() * 1.6, colour: cols[placed % 3], top: cols[(placed + 1) % 3] });
       bits.push({ x, y: T1.top, z, r: s * 0.7, kind: "crumb", floor: "t1", colour: cols[placed % 3], top: T1.top + h, foot: T1.top });
@@ -252,7 +252,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
     const zLo = Math.min(B.z0, B.z1) + 0.6, zHi = Math.max(B.z0, B.z1) - 0.6;
     const yAt = (x, z) => bridgeY(hub, z);
     for (let i = 0; i < BITS.bridgeCrumbs; i++) {
-      const z = zLo + ((i + r()) / BITS.bridgeCrumbs) * (zHi - zLo), x = (i % 2 ? 1 : -1) * (1.25 + r() * 0.6), s = 0.18 + r() * 0.12, h = s * (0.35 + r() * 0.35);
+      const z = zLo + ((i + r()) / BITS.bridgeCrumbs) * (zHi - zLo), x = (i % 2 ? 1 : -1) * (1.25 + r() * 0.6), s = 0.18 + r() * 0.12, h = 0.045 + 0 * r(); // (T142: thin: <= 0.03 m proud over its 2 cm sunk foot)
       const y = bridgeY(hub, z);
       if (y === null || bitBlocked(pieces, x, y, z, s * 0.7, 0.3, ["bridge"])) continue;
       crumbOn(g, { x, z, s, h, a: r() * 1.6, colour: cols[i % 3], top: cols[(i + 1) % 3], yAt });
@@ -303,7 +303,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
     const discCols = [["straw", "pepW"], ["mint", "pepW"], ["straw", "van"], ["cherry", "pepW"], ["mint", "straw"], ["lemon", "pepW"], ["straw", "mint"]];
     props.trees.forEach((t, i) => {
       // T134b: the stick stands in a candy collar on the wafer foot (it starts inside the foot: no floating contact)
-      KIT.cylinder(g, { x: t.x, z: t.z, y0: top, y1: top + 0.3, r: 0.58, n: 6, side: "waferTan", top: "wafer", rot: i * 11 });
+      KIT.cylinder(g, { x: t.x, z: t.z, y0: top, y1: top + 0.3, r: Math.min(0.58, t.r || 0.4), n: 6, side: "waferTan", top: "wafer", rot: i * 11 }); // (T142: inside its trunk collider: the 0.58 m foot stood in her way)
       KIT.frustum(g, { x: t.x, z: t.z, y0: top + 0.28, y1: top + 0.5, r0: 0.26, r1: 0.17, n: 6, side: discCols[i % discCols.length][0], top: "frost", rot: i * 11 + 30 });
       KIT.stick(g, { a: [t.x, top + 0.1, t.z], b: [t.x, t.discY, t.z], t: 0.2, colour: "stick" });
       const geo = newGeo(counts); geo.part = "lollipops";
@@ -323,7 +323,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
     // T134b: the corner candy canes: even stripes, the strong cane red, a toasted-wafer plinth; the hook curls outward
     props.canes.forEach((c) => {
       const out = Math.hypot(c.x, c.z), ux = c.x / out, uz = c.z / out, hy = top + c.h, n = Math.round(c.h / CANE_BAND);
-      canePost(g, c.x, c.z, top, hy, 0.24, { band: c.h / n });
+      canePost(g, c.x, c.z, top, hy, 0.24, { band: c.h / n, plinth: false }); KIT.cylinder(g, { x: c.x, z: c.z, y0: top, y1: top + 0.12, r: Math.min(c.r, 0.2), n: 6, side: "toasted", top: "waffle", rot: 30 }); // (T142: the plinth inside its collider)
       let prev = [c.x, hy, c.z];
       for (let i = 1; i <= 5; i++) { const q = (i / 5) * Math.PI, p = [c.x + ux * 0.32 * (1 - Math.cos(q)), hy + 0.32 * Math.sin(q), c.z + uz * 0.32 * (1 - Math.cos(q))]; KIT.stick(g, { a: prev, b: p, t: 0.24, colour: (n + i) % 2 ? "pepW" : "caneR" }); prev = p; }
     });
@@ -332,7 +332,7 @@ export function hubDecor(hub, { g, glaze, counts }) {
     props.steps.forEach((st) => {
       KIT.slab(g, { x: st.x, y: T1.bottom, z: st.z, w: st.w, h: st.top - T1.bottom, d: st.d, yaw: st.yaw, side: "waferTan", top: "wafer" });
       const ex = st.x + st.nx * (st.d / 2 - 0.08), ez = st.z + st.nz * (st.d / 2 - 0.08);
-      KIT.plane(g, { x: ex, y: st.top + 0.004, z: ez, w: st.w, d: 0.14, yaw: st.yaw, colour: "straw" });
+      KIT.plane(g, { x: ex, y: st.top + 0.008, z: ez, w: st.w, d: 0.14, yaw: st.yaw, colour: "straw" }); // (T142: 8 mm over the top: at 4 mm it z-fought)
     });
   }
   return { lollies, bits, lamps };

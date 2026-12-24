@@ -1,0 +1,230 @@
+[
+ {
+  "id": "candy",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "hub slide (a ride)": {
+    "reason": "the Syrup Spiral Slide's thin candy-cane posts and the chute's lips at its run-out stand on Tier 1 without colliders by design (T134: the Tier 1 ring walk passes between the posts); colliders there would change the ride and the ring walk",
+    "n": 10
+   },
+   "stone gates": {
+    "reason": "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files",
+    "n": 48
+   },
+   "hub drum's macaron step (a ramp)": {
+    "reason": "the drum's step is a ramp collider (from the floor up to the drum top: the ride's way up) drawn as a flat 0.175 m macaron; at its outer edge her feet sit up to 0.175 m into it; reshaping the ramp changes the ride",
+    "n": 2
+   },
+   "actor-drawn colliders": {
+    "reason": "the bounce drums (S2) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the S2 / S4 actor tests",
+    "n": 1
+   }
+  },
+  "hover": {
+   "lollipopDisc": 7
+  },
+  "stats": {
+   "parts": 3310,
+   "subjects": 3099,
+   "tris": 32075,
+   "float": {
+    "parts": 3099,
+    "samples": 18900,
+    "held": 195
+   },
+   "sink": {
+    "samples": 4789
+   }
+  }
+ },
+ {
+  "id": "candy-s1",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "stone gates": {
+    "reason": "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files",
+    "n": 22
+   },
+   "S1 stepping stones and rock-candy pillars": {
+    "reason": "the stepping stones and the pillar hops' stones are the stage's disc pieces drawn by trail.js stoneGeometry (a raised centre 4 cm over the collider top, a rim 1.1 r + 0.1 past it); the look's crystal column only wraps them; outside T142's files",
+    "n": 14
+   },
+   "checkpoint totem": {
+    "reason": "main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay)",
+    "n": 2
+   }
+  },
+  "hover": {
+   "streak": 187,
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 4038,
+   "subjects": 3426,
+   "tris": 63808,
+   "float": {
+    "parts": 3426,
+    "samples": 25086,
+    "held": 52
+   },
+   "sink": {
+    "samples": 1752
+   }
+  }
+ },
+ {
+  "id": "candy-s2",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "stone gates": {
+    "reason": "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files",
+    "n": 21
+   },
+   "checkpoint totem": {
+    "reason": "main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay)",
+    "n": 2
+   },
+   "actor-drawn colliders": {
+    "reason": "the bounce drums (S2) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the S2 / S4 actor tests",
+    "n": 5
+   }
+  },
+  "hover": {
+   "ripple": 6,
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 2736,
+   "subjects": 2674,
+   "tris": 61507,
+   "float": {
+    "parts": 2674,
+    "samples": 17118,
+    "held": 223
+   },
+   "sink": {
+    "samples": 1225
+   }
+  }
+ },
+ {
+  "id": "candy-s3",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "S3 frosting over the tunnel's holes": {
+    "reason": "a giant cupcake's frosting ring is one continuous band; where the wrapper under it is cut away for the tunnel (the cave mouth / portal) it spans the hole like a lintel",
+    "n": 1
+   },
+   "stone gates": {
+    "reason": "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files",
+    "n": 21
+   },
+   "S3 summit ridge (tight walls)": {
+    "reason": "the summit ridge's colliders are tight slabs shrunk by collision.js TIGHT_PAD (0.12 m) so her feet match the drawn top; from the plaza her side can therefore brush up to 0.17 m into the drawn ridge; fixing it needs a collider split (gameplay)",
+    "n": 34
+   },
+   "checkpoint totem": {
+    "reason": "main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay)",
+    "n": 2
+   }
+  },
+  "hover": {
+   "lights": 180,
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 4037,
+   "subjects": 3703,
+   "tris": 53643,
+   "float": {
+    "parts": 3703,
+    "samples": 25580,
+    "held": 377
+   },
+   "sink": {
+    "samples": 1044
+   }
+  }
+ },
+ {
+  "id": "candy-s4",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "stone gates": {
+    "reason": "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files",
+    "n": 21
+   },
+   "checkpoint totem": {
+    "reason": "main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay)",
+    "n": 2
+   },
+   "actor-drawn colliders": {
+    "reason": "the bounce drums (S2) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the S2 / S4 actor tests",
+    "n": 3
+   }
+  },
+  "hover": {
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 2803,
+   "subjects": 2745,
+   "tris": 46362,
+   "float": {
+    "parts": 2745,
+    "samples": 17765,
+    "held": 237
+   },
+   "sink": {
+    "samples": 5229
+   }
+  }
+ },
+ {
+  "id": "candy-s5",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "stone gates": {
+    "reason": "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files",
+    "n": 15
+   },
+   "checkpoint totem": {
+    "reason": "main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay)",
+    "n": 9
+   }
+  },
+  "hover": {
+   "cloud": 20,
+   "floatCloud": 55,
+   "checkpointCrystal": 3,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 1139,
+   "subjects": 1029,
+   "tris": 45399,
+   "float": {
+    "parts": 1029,
+    "samples": 11388,
+    "held": 319
+   },
+   "sink": {
+    "samples": 1151
+   }
+  }
+ }
+]

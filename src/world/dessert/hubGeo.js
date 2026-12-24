@@ -59,6 +59,7 @@ function addGate(g, goal) {
     g.normals.push(nx * c + nz * s, ny, -nx * s + nz * c);
     g.colors.push(src.colors[i * 3], src.colors[i * 3 + 1], src.colors[i * 3 + 2], 1);
     if (i % 3 === 2) g.indices.push(k0 + i - 2, k0 + i, k0 + i - 1); // gateGeometry winds its triangles outward-CCW; Babylon (left-handed) wants a, c, b
+    if (i % 3 === 2 && g.trace) g.trace.push(g.part); // T142: the audit's part trace
   }
   g.counts[g.part] = (g.counts[g.part] || 0) + n / 3;
 }
@@ -97,10 +98,11 @@ function portalGeometry(P, g, wafer, counts) {
   // -- the wafer platform: the waffle top (inner disc + a toasted ring, both on the wafer material), wafer sheets with cream filling down the sides
   wafer.part = "portal";
   frustum(wafer, P.x, P.z, PA.pad.ring, PA.pad.ring, P.top, P.top, 12, null, { top: C.waffle, rot: 15 });
-  { const a = regularPoly(PA.pad.ring, 12, 15), b = regularPoly(P.r, 12, 15);
+  const PR = P.r / Math.cos(Math.PI / 12); // T142: the 12-gon round the round pad collider (its flat sides were 0.15 m inside it: she stood on nothing drawn)
+  { const a = regularPoly(PA.pad.ring, 12, 15), b = regularPoly(PR, 12, 15);
     for (let i = 0; i < 12; i++) { const j = (i + 1) % 12; quad(wafer, [P.x + a[i][0], P.top, P.z + a[i][1]], [P.x + a[j][0], P.top, P.z + a[j][1]], [P.x + b[j][0], P.top, P.z + b[j][1]], [P.x + b[i][0], P.top, P.z + b[i][1]], C.waffle2, UP); } }
   { let y = P.top;
-    for (const [h, cn] of PA.pad.layers) { const y1 = h === null ? P.bottom : Math.max(P.bottom, y - h); frustum(g, P.x, P.z, P.r, P.r, y1, y, 12, C[cn], { rot: 15 }); y = y1; } }
+    for (const [h, cn] of PA.pad.layers) { const y1 = h === null ? P.bottom : Math.max(P.bottom, y - h); frustum(g, P.x, P.z, PR, PR, y1, y, 12, C[cn], { rot: 15 }); y = y1; } }
   // -- the stone gate: the arch plane frame (u = x, v = y, w toward the camera side, -z)
   const F = { o: [0, 0, P.archZ], U: [1, 0, 0], V: [0, 1, 0], W: [0, 0, -1] }, H = PA.half; // Q corners are world (x, y)
   const E = (r, q) => [r[0] * Math.cos(q), PA.springY + r[1] * Math.sin(q)];
@@ -268,7 +270,7 @@ export function hubGeometry(hub) {
   const BR = hub.bridge, hw = BR.w / 2, X = { x: 1, z: 0 };
   BR.segs.forEach((s, i) => slab(g, { x: 0, y: s.ya, z: s.za }, { x: 0, y: s.yb, z: s.zb }, X, BR.w, 0.5, i % 2 ? C.waffle : C.waffle2, C.choc, wafer)); // T134c: the deck top is embossed
   // T134d: the two landings (the portal pad -> first plank, last plank -> the courtyard rim): flat deck, 4 mm under the plank / floor tops (no z-fight)
-  BR.landings.forEach((l, i) => slab(g, { x: 0, y: -0.004, z: l.za }, { x: 0, y: -0.004, z: l.zb }, X, BR.w, 0.5, i % 2 ? C.waffle : C.waffle2, C.choc, wafer));
+  BR.landings.forEach((l, i) => slab(g, { x: 0, y: -0.009, z: l.za }, { x: 0, y: -0.009, z: l.zb }, X, BR.w, 0.5, i % 2 ? C.waffle : C.waffle2, C.choc, wafer)); // (T142: 9 mm under: at 4 mm they z-fought with the pad / the floor)
   // T134: the waffle grid: two toasted grooves along the deck and one across each plank (1 cm proud of the top)
   BR.segs.forEach((s) => {
     const yz = (z) => s.ya + ((s.yb - s.ya) * (z - s.za)) / (s.zb - s.za) + 0.01;
@@ -300,7 +302,7 @@ export function hubGeometry(hub) {
   g.part = "macaron";
   { const sA = D.stepA, sB = D.stepB, cx = (sA.x + sB.x) / 2, cz = (sA.z + sB.z) / 2, rot = Math.atan2(D.stepDir.z, D.stepDir.x) * 180 / Math.PI;
     const sx = D.step.depth / 2, sz = D.step.w / 2; // an oval macaron: a little wider than deep
-    const ov = (r0, r1, y0, y1, col, top) => frustumOval(g, cx, cz, r0, r1, y0, y1, 12, col, rot, sx, sz, top);
+    const ov = (r0, r1, y0, y1, col, top) => frustumOval(g, cx, cz, r0 * 0.92, r1 * 0.92, y0, y1, 12, col, rot, sx, sz, top); // (T142: inside the step's ramp: its rim lay over the floor beside it)
     ov(0.95, 1.0, 0, 0.07, C.straw); ov(0.9, 0.9, 0.07, 0.11, C.frost); ov(1.0, 0.85, 0.11, 0.175, C.straw, C.straw); }
 
   // the Chocolate-Bar Drawbridge: a segmented chocolate bar deck, gumdrop towers with cherry finials, licorice chains, wafer-stick rails
@@ -339,7 +341,8 @@ export function hubGeometry(hub) {
   // the Sundae Lift: candy-cane corner posts, crossed wafer-stick lattice, the gangplank, the opening's pink frame
   g.part = "lift";
   const L = hub.lift, sh = L.shaft;
-  const corners = [[sh.x0, sh.z0], [sh.x1, sh.z0], [sh.x1, sh.z1], [sh.x0, sh.z1]];
+  const cin = 0.1; // T142: the corner canes and the lattice 0.1 m in from the shaft's outer corners (they reached 0.11-0.13 m out past the wall colliders)
+  const corners = [[sh.x0 + cin, sh.z0 + cin], [sh.x1 - cin, sh.z0 + cin], [sh.x1 - cin, sh.z1 - cin], [sh.x0 + cin, sh.z1 - cin]];
   corners.forEach(([x, z]) => caneStick(g, [x, L.y0, z], [x, L.wallTop, z], 0.16, CANE.cols.map((c) => C[c]), 1.5)); // T134b: the strong cane red
   const faces = [ // [corner a, corner b, y from, y to]
     [corners[2], corners[3], L.y0, L.wallTop], [corners[1], corners[2], L.y0, L.wallTop], [corners[3], corners[0], L.y0, L.topTop], [corners[0], corners[1], L.y0 + L.openH, L.wallTop],
@@ -353,9 +356,9 @@ export function hubGeometry(hub) {
     }
   }
   for (const y of [L.y0 + L.openH, (L.y0 + L.wallTop) / 2 + 1, L.wallTop]) for (let i = 0; i < 4; i++) { const a = corners[i], b = corners[(i + 1) % 4]; stick(g, [a[0], y, a[1]], [b[0], y, b[1]], 0.12, C.waferTan); }
-  { const pl = L.gangplank; box(g, (pl.x0 + pl.x1) / 2, pl.y - 0.1, pl.z, pl.x1 - pl.x0, 0.2, pl.w, 0, C.waferB, { top: C.wafer });
-    for (const sd of [-1, 1]) stick(g, [pl.x0, pl.y, pl.z + sd * pl.w / 2], [pl.x1, pl.y, pl.z + sd * pl.w / 2], 0.08, C.straw); }
-  { const y = L.y0 + L.openH, z = sh.z0 - 0.06; stick(g, [sh.x0 + 0.1, L.y0, z], [sh.x0 + 0.1, y, z], 0.14, C.straw); stick(g, [sh.x1 - 0.1, L.y0, z], [sh.x1 - 0.1, y, z], 0.14, C.straw); stick(g, [sh.x0 + 0.1, y, z], [sh.x1 - 0.1, y, z], 0.18, C.straw); }
+  { const pl = L.gangplank; box(g, (pl.x0 + pl.x1) / 2, pl.y - 0.106, pl.z, pl.x1 - pl.x0, 0.2, pl.w, 0, C.waferB, { top: C.wafer }); // (T142: 6 mm under the Tier 3 top it overlaps: no shared plane)
+    for (const sd of [-1, 1]) stick(g, [pl.x0, pl.y - 0.012, pl.z + sd * pl.w / 2], [pl.x1, pl.y - 0.012, pl.z + sd * pl.w / 2], 0.06, C.straw); } // (T142: <= 0.03 m proud of the gangplank)
+  { const y = L.y0 + L.openH, z = sh.z0 + 0.08; stick(g, [sh.x0 + 0.08, L.y0, z], [sh.x0 + 0.08, y, z], 0.14, C.straw); stick(g, [sh.x1 - 0.08, L.y0, z], [sh.x1 - 0.08, y, z], 0.14, C.straw); stick(g, [sh.x0 + 0.08, y, z], [sh.x1 - 0.08, y, z], 0.18, C.straw); } // (T142: on the shaft's line, in from the corners: it stood 0.13 m in her way)
   // T134: the candy-cane spiral rail round the shaft (its own mesh, local to the shaft axis: it turns with the cogs, so its stripes scroll)
   const helix = newGeo(counts); helix.part = "lift";
   { const y0 = L.y0 + L.openH + 0.6, y1 = L.topTop - 0.8, turns = (y1 - y0) / HELIX.pitch, n = Math.round(turns * HELIX.seg);
