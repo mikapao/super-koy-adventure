@@ -1,0 +1,79 @@
+OK   candy-s1: 8 walkers drawn
+candy-s1: templates [{"name":"enemy-gummy-body","tris":540,"instances":5,"enabled":false},{"name":"enemy-candycorn-body","tris":444,"instances":3,"enabled":false}]
+candy-s1 walker 0 gummy (rail 14 m): walker draws 3 (camera 2 + shadow 1); frame 101.0 shown / 99.0 hidden (median of 3)
+candy-s1 walker 1 gummy (rail 28 m): walker draws 3 (camera 2 + shadow 1); frame 97.0 shown / 93.8 hidden (median of 3)
+candy-s1 walker 2 gummy (rail 42 m): walker draws 3 (camera 2 + shadow 1); frame 94.2 shown / 92.0 hidden (median of 3)
+candy-s1 walker 3 gummy (rail 56 m): walker draws 3 (camera 2 + shadow 1); frame 97.0 shown / 94.0 hidden (median of 3)
+candy-s1 walker 4 gummy (rail 70 m): walker draws 3 (camera 2 + shadow 1); frame 97.4 shown / 92.6 hidden (median of 3)
+candy-s1 walker 5 candycorn (rail 192 m): walker draws 2 (camera 1 + shadow 1); frame 92.4 shown / 91.0 hidden (median of 3)
+candy-s1 walker 6 candycorn (rail 206 m): walker draws 2 (camera 1 + shadow 1); frame 89.0 shown / 87.0 hidden (median of 3)
+candy-s1 walker 7 candycorn (rail 264 m): walker draws 2 (camera 1 + shadow 1); frame 79.0 shown / 76.8 hidden (median of 3)
+OK   candy-s1: walkers add at most +3 draw calls in every walker view (worst +3)
+OK   candy-s1: the shown gummy poofed after its 4 shots (8 -> 7 walkers)
+OK   candy-s1: 0 shader links during play (35 in all)
+OK   candy-s1: no exceptions 
+OK   candy-s2: 8 walkers drawn
+candy-s2: templates [{"name":"enemy-cupcake-body","tris":596,"instances":5,"enabled":false},{"name":"enemy-gummy-body","tris":540,"instances":3,"enabled":false}]
+candy-s2 walker 0 cupcake (rail 14 m): walker draws 2 (camera 1 + shadow 1); frame 114.0 shown / 112.0 hidden (median of 3)
+candy-s2 walker 1 cupcake (rail 28 m): walker draws 3 (camera 2 + shadow 1); frame 118.0 shown / 115.0 hidden (median of 3)
+candy-s2 walker 2 cupcake (rail 42 m): walker draws 3 (camera 2 + shadow 1); frame 117.0 shown / 114.0 hidden (median of 3)
+candy-s2 walker 3 cupcake (rail 56 m): walker draws 3 (camera 2 + shadow 1); frame 116.0 shown / 114.0 hidden (median of 3)
+candy-s2 walker 4 cupcake (rail 70 m): walker draws 3 (camera 2 + shadow 1); frame 123.0 shown / 120.0 hidden (median of 3)
+candy-s2 walker 5 gummy (rail 270 m): walker draws 2 (camera 1 + shadow 1); frame 90.0 shown / 88.0 hidden (median of 3)
+candy-s2 walker 6 gummy (rail 284 m): walker draws 2 (camera 1 + shadow 1); frame 88.0 shown / 86.0 hidden (median of 3)
+candy-s2 walker 7 gummy (rail 298 m): walker draws 2 (camera 1 + shadow 1); frame 85.6 shown / 83.0 hidden (median of 3)
+OK   candy-s2: walkers add at most +3 draw calls in every walker view (worst +3)
+OK   candy-s2: the shown cupcake poofed after its 4 shots (8 -> 7 walkers)
+OK   candy-s2: 0 shader links during play (31 in all)
+OK   candy-s2: no exceptions 
+OK   candy-s3: 13 walkers drawn
+candy-s3: templates [{"name":"enemy-cupcake-body","tris":596,"instances":11,"enabled":false},{"name":"enemy-candycorn-body","tris":444,"instances":2,"enabled":false}]
+candy-s3 walker 0 cupcake (rail 354 m): walker draws 2 (camera 1 + shadow 1); frame 85.0 shown / 83.0 hidden (median of 3)
+candy-s3 walker 1 cupcake (rail 352 m): walker draws 2 (camera 1 + shadow 1); frame 85.0 shown / 83.0 hidden (median of 3)
+candy-s3 walker 2 cupcake (rail 13 m): walker draws 3 (camera 2 + shadow 1); frame 108.0 shown / 102.0 hidden (median of 3)
+candy-s3 walker 3 cupcake (rail 28 m): walker draws 3 (camera 2 + shadow 1); frame 102.0 shown / 99.4 hidden (median of 3)
+candy-s3 walker 4 cupcake (rail 42 m): walker draws 3 (camera 2 + shadow 1); frame 99.0 shown / 96.0 hidden (median of 3)
+candy-s3 walker 5 cupcake (rail 56 m): walker draws 3 (camera 2 + shadow 1); frame 105.2 shown / 99.0 hidden (median of 3)
+candy-s3 walker 6 cupcake (rail 70 m): walker draws 2 (camera 1 + shadow 1); frame 92.0 shown / 90.0 hidden (median of 3)
+candy-s3 walker 7 cupcake (rail 84 m): walker draws 3 (camera 2 + shadow 1); frame 99.0 shown / 98.2 hidden (median of 3)
+candy-s3 walker 8 cupcake (rail 98 m): walker draws 3 (camera 2 + shadow 1); frame 104.0 shown / 103.4 hidden (median of 3)
+candy-s3 walker 9 candycorn (rail 190 m): walker draws 2 (camera 1 + shadow 1); frame 87.0 shown / 86.4 hidden (median of 3)
+candy-s3 walker 10 candycorn (rail 266 m): walker draws 3 (camera 2 + shadow 1); frame 100.6 shown / 98.6 hidden (median of 3)
+candy-s3 walker 11 cupcake (rail 330 m): walker draws 2 (camera 1 + shadow 1); frame 100.0 shown / 97.0 hidden (median of 3)
+candy-s3 walker 12 cupcake (rail 344 m): walker draws 2 (camera 1 + shadow 1); frame 82.0 shown / 80.0 hidden (median of 3)
+OK   candy-s3: walkers add at most +3 draw calls in every walker view (worst +3)
+OK   candy-s3: the shown cupcake poofed after its 4 shots (13 -> 12 walkers)
+OK   candy-s3: 0 shader links during play (31 in all)
+OK   candy-s3: no exceptions 
+OK   candy-s4: 9 walkers drawn
+candy-s4: templates [{"name":"enemy-gummy-body","tris":540,"instances":3,"enabled":false},{"name":"enemy-candycorn-body","tris":444,"instances":6,"enabled":false}]
+candy-s4 walker 0 gummy (rail 191 m): walker draws 2 (camera 1 + shadow 1); frame 92.6 shown / 91.0 hidden (median of 3)
+candy-s4 walker 1 gummy (rail 196 m): walker draws 2 (camera 1 + shadow 1); frame 91.0 shown / 89.0 hidden (median of 3)
+candy-s4 walker 2 candycorn (rail 13 m): walker draws 3 (camera 2 + shadow 1); frame 142.0 shown / 139.0 hidden (median of 3)
+candy-s4 walker 3 candycorn (rail 28 m): walker draws 3 (camera 2 + shadow 1); frame 121.0 shown / 118.0 hidden (median of 3)
+candy-s4 walker 4 candycorn (rail 42 m): walker draws 3 (camera 2 + shadow 1); frame 119.0 shown / 116.0 hidden (median of 3)
+candy-s4 walker 5 candycorn (rail 56 m): walker draws 3 (camera 2 + shadow 1); frame 140.0 shown / 137.0 hidden (median of 3)
+candy-s4 walker 6 candycorn (rail 70 m): walker draws 3 (camera 2 + shadow 1); frame 113.0 shown / 110.0 hidden (median of 3)
+candy-s4 walker 7 candycorn (rail 84 m): walker draws 3 (camera 2 + shadow 1); frame 139.0 shown / 136.0 hidden (median of 3)
+candy-s4 walker 8 gummy (rail 174 m): walker draws 2 (camera 1 + shadow 1); frame 102.8 shown / 102.0 hidden (median of 3)
+OK   candy-s4: walkers add at most +3 draw calls in every walker view (worst +3)
+OK   candy-s4: the shown candycorn poofed after its 4 shots (9 -> 8 walkers)
+OK   candy-s4: 0 shader links during play (33 in all)
+OK   candy-s4: no exceptions 
+OK   candy-s5: 5 walkers drawn
+candy-s5: templates [{"name":"enemy-cupcake-body","tris":596,"instances":3,"enabled":false},{"name":"enemy-gummy-body","tris":540,"instances":2,"enabled":false}]
+candy-s5 walker 0 cupcake (rail 284 m): walker draws 2 (camera 1 + shadow 1); frame 78.0 shown / 76.0 hidden (median of 3)
+candy-s5 walker 1 cupcake (rail 283 m): walker draws 2 (camera 1 + shadow 1); frame 78.0 shown / 76.0 hidden (median of 3)
+candy-s5 walker 2 cupcake (rail 281 m): walker draws 2 (camera 1 + shadow 1); frame 79.0 shown / 77.0 hidden (median of 3)
+candy-s5 walker 3 gummy (rail 14 m): walker draws 3 (camera 2 + shadow 1); frame 104.2 shown / 101.0 hidden (median of 3)
+candy-s5 walker 4 gummy (rail 28 m): walker draws 2 (camera 1 + shadow 1); frame 99.0 shown / 100.4 hidden (median of 3)
+OK   candy-s5: walkers add at most +3 draw calls in every walker view (worst +3)
+OK   candy-s5: the shown cupcake poofed after its 4 shots (5 -> 4 walkers)
+OK   candy-s5: 0 shader links during play (35 in all)
+OK   candy-s5: no exceptions 
+candy-s1: worst +3 draw calls (walker looks in view + in the shadow map) at a walker view
+candy-s2: worst +3 draw calls (walker looks in view + in the shadow map) at a walker view
+candy-s3: worst +3 draw calls (walker looks in view + in the shadow map) at a walker view
+candy-s4: worst +3 draw calls (walker looks in view + in the shadow map) at a walker view
+candy-s5: worst +3 draw calls (walker looks in view + in the shadow map) at a walker view
+ALL CHECKS PASSED

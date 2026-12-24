@@ -111,12 +111,14 @@ function hopPairs() {
 }
 
 // ---- the file and the path ----
-test("S5 file: spoke 5 of Dessert Town, the sky look, no enemies, no key, falls cost a heart (T131), back to gate S5 with its own banner", () => {
+test("S5 file: spoke 5 of Dessert Town, the sky look, dessert walkers (T149), no key, falls cost a heart (T131), back to gate S5 with its own banner", () => {
   assert.equal(json.id, "candy-s5");
   assert.equal(json.name, "Candy Cane Sky-Bridge");
   assert.equal(json.spokeLook, "sky");
-  assert.equal(json.enemyDensity, 0);
-  assert.equal(stage.enemies.length, 0);
+  assert.equal(json.enemyDensity, 0, "no forest roadside patrols");
+  // T149: dessert walkers (raw enemies) on the plain stretches (the rules: tests/dessert-enemies.test.mjs); was 0 before T149
+  assert.equal(stage.enemies.length, 5);
+  assert.deepEqual([...new Set(stage.enemies.map((e) => e.kind))].sort(), ["cupcake", "gummy"].sort());
   assert.equal(json.key, undefined, "no key in Spoke 5");
   assert.equal(json.fallCostsHeart, undefined, "T131: every fall costs a heart");
   assert.deepEqual(json.returnTo, { stage: "candy", spawn: "gate5", banner: "Sky-Bridge done!" });

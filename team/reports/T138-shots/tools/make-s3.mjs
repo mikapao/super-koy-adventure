@@ -27,6 +27,7 @@ import { SETPIECES_V2 } from "../../../../src/world/setpieces/index.js";
 import { frame2 } from "../../../../src/world/setpieces/path.js";
 import { createRibbon, ribbonPointAt } from "../../../../src/world/ribbon.js";
 import { placeSigns, railDist } from "./signSpots.mjs";
+import { addWalkers, sectionSpans, stationWindow } from "../../T149-shots/tools/walkers.mjs"; // T149
 import { CB } from "../../../../src/world/dessert/cliffs.js"; // T138b: the drawn frosting rim width (the summit ridge's collision follows it)
 
 const DEG = Math.PI / 180;
@@ -494,6 +495,16 @@ json.gems = gems;
   json.signs = res.signs;
   json.pieces = [...json.pieces, ...res.pieces];
   for (const sg of res.signs) console.log(`sign ${sg.id}: (${sg.x}, ${sg.y}, ${sg.z}) ${(R.dist(sg.at) - R.dist(sg)).toFixed(1)} m before ${sg.challenge}`);
+}
+// ---- T149: dessert walkers on the plain stretches (rules: team/reports/T149-shots/tools/walkers.mjs): cupcakes on the cliff road (stations 1-3) and
+// the rim (stations 11-18), candy corns in the tunnel halls and on the switchback landings (stations 4-10), a cupcake pair on the plaza by the
+// summit climb; nothing in the pits, on the cracks, drips, liners, ledges or the lift ----
+{
+  const spans = sectionSpans(json), climb = spans.find((q) => q.sec.station === 14);
+  addWalkers(json, {
+    windows: [stationWindow(spans, 1, 3, "cupcake", { gap: 14 }), stationWindow(spans, 4, 10, "candycorn", { gap: 14 }), stationWindow(spans, 11, 18, "cupcake", { gap: 14 })],
+    groups: [{ id: "plaza", nearRail: climb.from, y: json.cliffs.plaza.y, kind: "cupcake", n: 2, search: 12 }],
+  });
 }
 writeFileSync("public/stages/candy-s3.json", JSON.stringify(json, null, 1) + "\n");
 console.log(`wrote candy-s3.json: rail ${total.toFixed(1)} m (map ${MAP_LEN} m), ${gems.length} drops, ${pieces.length} raw pieces, ${movers.length} movers, ${rollers.length} rollers, pit 1 ${PIT1_DEG.toFixed(2)} deg, climb gap ${json.cliffs.climb.gap} m, plaza r ${json.cliffs.plaza.r}, ${json.cliffs.cupcakes.length} cupcakes, top y ${Math.max(...rail.map((p) => p.y)).toFixed(2)}`);

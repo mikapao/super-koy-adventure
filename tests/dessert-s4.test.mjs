@@ -272,13 +272,15 @@ test("S4 bot (T139b): spawn -> crumble tiles, the pinwheel, CP4 -> the courtyard
 });
 
 // ---- the file and the path ----
-test("S4 file: spoke 4 of Dessert Town, the ruins look, no enemies, falls cost a heart (T131), key 4, back to gate S4", () => {
+test("S4 file: spoke 4 of Dessert Town, the ruins look, dessert walkers (T149), falls cost a heart (T131), key 4, back to gate S4", () => {
   assert.equal(json.id, "candy-s4");
   assert.equal(json.name, "Crumbly Biscuit Ruins");
   assert.equal(json.theme, "dessert");
   assert.equal(json.spokeLook, "ruins");
-  assert.equal(json.enemyDensity, 0);
-  assert.equal(stage.enemies.length, 0);
+  assert.equal(json.enemyDensity, 0, "no forest roadside patrols");
+  // T149: dessert walkers (raw enemies) on the plain stretches (the rules: tests/dessert-enemies.test.mjs); was 0 before T149
+  assert.equal(stage.enemies.length, 9);
+  assert.deepEqual([...new Set(stage.enemies.map((e) => e.kind))].sort(), ["candycorn", "gummy"].sort());
   assert.equal(json.fallCostsHeart, undefined, "falls as on every stage (T131 owner rule)");
   assert.equal(json.start.y, 12, "it starts on Tier 2 (Y 12)");
   assert.ok(json.killY < 5.4 - 1.5 && json.killY > 0, "killY under the courtyard's crumbs");

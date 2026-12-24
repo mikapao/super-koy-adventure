@@ -23,6 +23,7 @@ import { createWorld } from "../../../../src/world/collision.js";
 import { SETPIECES_V2 } from "../../../../src/world/setpieces/index.js";
 import { createRibbon, ribbonPointAt } from "../../../../src/world/ribbon.js";
 import { placeSigns, railDist } from "./signSpots.mjs";
+import { addWalkers, sectionSpans, stationWindow } from "../../T149-shots/tools/walkers.mjs"; // T149
 import { RU } from "../../../../src/world/dessert/ruins.js"; // the drawn icing rim beyond a path edge (the ruin piers start just outside it)
 
 const DEG = Math.PI / 180;
@@ -539,6 +540,17 @@ if (process.env.GEM_DEBUG) { const rs = pieces.find((p) => p.ruin === "rest"); c
 // T139b: the look's zones in rail metres (ruins.js zoneAt: the block bridge's deck); the courtyard stations 5-8 are "court"
 // T147: a section's own `zone` (the CP4b block bridge: "bridge") comes first; a station's zone starts again after it
 { const names = { 1: "terrace", 2: "road", 3: "tiles", 4: "bridge", 5: "court", 9: "turn", 10: "collapse", 11: "choc", 12: "top" }; let d = 0, lastName = null, prevOwn = false; R.zones = []; for (const q of secs) { const n = q.sec.zone || names[q.sec.station]; if (n && n !== lastName && (q.sec.zone || prevOwn || !R.zones.some((z) => z[1] === n))) { R.zones.push([r3(d), n]); lastName = n; } prevOwn = !!q.sec.zone; d += chain([q.out.rail]).len; } }
+// ---- T149: dessert walkers on the plain stretches (rules: team/reports/T149-shots/tools/walkers.mjs): candy corns on the terrace and the biscuit
+// road (stations 1-2), gummies on the courtyard floor (a pair in the middle, inside the camera zone, away from its edges and the seal challenges);
+// nothing on the tiles, the pinwheel, the bridges, the steps, the collapse run or the chocolate bar ----
+{
+  const spans = sectionSpans(json), poly = json.ruins.court.polyW;
+  const near = { x: poly.reduce((a, p) => a + p[0], 0) / poly.length, z: poly.reduce((a, p) => a + p[1], 0) / poly.length };
+  addWalkers(json, {
+    windows: [stationWindow(spans, 1, 2, "candycorn", { gap: 14 }), stationWindow(spans, 5, 8, "gummy", { gap: 14 })],
+    groups: [{ id: "court", near, y: json.ruins.court.floorY, kind: "gummy", n: 2, search: 12 }],
+  });
+}
 writeFileSync("public/stages/candy-s4.json", JSON.stringify(json, null, 1) + "\n");
 const stLen = {}; for (const q of secs) stLen[q.sec.station] = (stLen[q.sec.station] || 0) + chain([q.out.rail]).len;
 console.log("stations", Object.entries(stLen).map(([k, v]) => `${k}:${v.toFixed(1)}`).join(" "));

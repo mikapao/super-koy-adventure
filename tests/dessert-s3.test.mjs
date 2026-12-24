@@ -64,13 +64,15 @@ function stations() {
   return st;
 }
 
-test("S3 file: spoke 3 of Dessert Town, the cliffs look, no enemies, falls cost a heart (T131), key 3, back to gate S3", () => {
+test("S3 file: spoke 3 of Dessert Town, the cliffs look, dessert walkers (T149), falls cost a heart (T131), key 3, back to gate S3", () => {
   assert.equal(json.id, "candy-s3");
   assert.equal(json.name, "Cupcake Cliffs");
   assert.equal(json.theme, "dessert");
   assert.equal(json.spokeLook, "cliffs");
-  assert.equal(json.enemyDensity, 0);
-  assert.equal(stage.enemies.length, 0);
+  assert.equal(json.enemyDensity, 0, "no forest roadside patrols");
+  // T149: dessert walkers (raw enemies) on the plain stretches (the rules: tests/dessert-enemies.test.mjs); was 0 before T149
+  assert.equal(stage.enemies.length, 13);
+  assert.deepEqual([...new Set(stage.enemies.map((e) => e.kind))].sort(), ["candycorn", "cupcake"].sort());
   assert.equal(json.fallCostsHeart, undefined, "falls as on every stage (T131 owner rule)");
   assert.equal(json.start.y, 12, "it starts on Tier 2 (Y 12)");
   assert.ok(json.killY > 7 && json.killY < 11, "killY under the cave's cream pits");

@@ -147,6 +147,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "npc") return npcViewer(); // T95 dev viewer (the village NPCs)
   if (new URLSearchParams(location.search).get("model") === "mikoy") return mikoyViewer(); // T123 dev viewer (dress / winter outfit)
   if (new URLSearchParams(location.search).get("model") === "wolf") return wolfViewer(); // T124 dev viewer (the Ice Wolf Guardian)
+  if (new URLSearchParams(location.search).get("model") === "enemy") return enemyViewer(); // T149 dev viewer (the walker looks)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -2351,6 +2352,55 @@ async function bearViewer() {
   fit();
   window.addEventListener("resize", fit);
   window.skaBear = { tris: bear.tris, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T149 dev option ?model=enemy[&kind=gummy|cupcake|candycorn|mushroom|...][&view=front|q45|side|back|top|sheet]: one walker look alone
+// (actors/enemies/models.js buildKind, the enemy material's numbers, feet / leaf placed as in play) on a plain light background, orthographic.
+// view=sheet: the three dessert looks (rows gummy, cupcake, candycorn) in front, q45, side, back and top views (team/art/dessert-enemies-sheet.jpg).
+// window.skaEnemy = { tris: { kind: n }, ready }.
+async function enemyViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "front", kindQ = q.get("kind") || "gummy";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { VertexData } = await import("@babylonjs/core/Meshes/mesh.vertexData");
+  const { buildKind, triangleCount, DESSERT_LOOKS } = await import("./actors/enemies/models.js");
+  const { LOOK } = await import("./actors/enemies/index.js");
+  scene.clearColor = new Color4(0.93, 0.91, 0.94, 1);
+  buildLight(scene, config.world);
+  const theme = resolveTheme("dessert");
+  applyTheme(theme, scene);
+  const mat = new StandardMaterial("viewer-enemy", scene); // the numbers of actors/enemies/index.js enemy-mat
+  mat.diffuseColor = Color3.White(); mat.emissiveColor = new Color3(0.72, 0.72, 0.72); mat.specularColor = Color3.Black();
+  const mesh = (name, g, parent) => { const me = new Mesh(name, scene), vd = new VertexData(); vd.positions = g.p; vd.normals = g.n; vd.colors = g.c; vd.indices = Array.from({ length: g.p.length / 3 }, (_, i) => i); vd.applyToMesh(me); me.material = mat; me.parent = parent; return me; };
+  const PI = Math.PI;
+  const V = { front: [0, 0.08], q45: [-PI / 4, 0.42], side: [-PI / 2, 0.08], back: [PI, 0.08], top: [0, PI / 2] }; // [turn about y, camera tilt]
+  const kinds = view === "sheet" ? DESSERT_LOOKS : [kindQ];
+  const views = view === "sheet" ? ["front", "q45", "side", "back", "top"] : [V[view] ? view : "front"];
+  const tris = {};
+  kinds.forEach((kind, row) => {
+    const k = buildKind(kind, theme), look = LOOK[kind] || LOOK.mushroom;
+    tris[kind] = triangleCount(kind, theme);
+    views.forEach((v, col) => {
+      const tilt = new TransformNode(`enemy-tilt-${kind}-${v}`, scene);
+      tilt.position.set(((views.length - 1) / 2 - col) * 1.75, ((kinds.length - 1) / 2 - row) * 1.8, 0); // +x shows on the left (camera on +z)
+      tilt.rotation.x = V[v][1];
+      const spin = new TransformNode(`enemy-spin-${kind}-${v}`, scene);
+      spin.parent = tilt; spin.position.y = -0.6; spin.rotation.y = V[v][0];
+      mesh("v-body", k.body, spin);
+      if (k.feet) for (const side of [-1, 1]) mesh("v-foot", k.feet, spin).position.set(side * look.feetX, 0.07, look.feetZ);
+      if (k.leaf) mesh("v-leaf", k.leaf, spin).position.y = look.leafY ?? 0.66;
+    });
+  });
+  const cam = new UniversalCamera("cam", new Vector3(0, 0, 30), scene);
+  cam.setTarget(new Vector3(0, 0, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.minZ = 0.1; cam.maxZ = 80;
+  const halfH = view === "sheet" ? 2.85 : 0.9;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  window.skaEnemy = { tris, ready: true };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }

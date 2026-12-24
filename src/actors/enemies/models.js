@@ -5,6 +5,8 @@
 //   body  the body with the face, root at the feet, facing +Z
 //   feet  ONE foot centred on its origin (the actor places two)
 //   leaf  (sprout only) the leaf sprout, origin at its base (it sways)
+// T149 dessert looks (gummy, cupcake, candycorn): body only (feet, arms and wrapper are part of the body: one mesh per walker, so the
+// actor can draw every walker of a look with one instanced draw call); every part is a closed shell (the face too: no flat decals).
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
 
@@ -19,6 +21,13 @@ const C = {
   puffTop: "#f6f9ff", puffBottom: "#cfd8f4", puffFoot: "#a9bdea", tuft: "#ffffff", hat: "#8ec5f2", hatDark: "#6fa9e0", hatBand: "#b79cf0", cuff: "#f6f9ff",
   pom: "#ffffff", pomBottom: "#dfe6fb", puffEye: "#33305a", puffBlush: "#f6b6d6",
   iceTop: "#eafcff", iceMid: "#c3f1fb", iceLow: "#a6e2f0", iceDark: "#86cde0", iceShard: "#f4feff", iceFoot: "#5fb0c8",
+  // T149 dessert looks: a raspberry gummy bear (glossy light core), a mint-striped cupcake with pink frosting and a cherry, a candy corn
+  gumTop: "#ff7f9f", gumMid: "#f75f84", gumLow: "#e2456b", gumCore: "#ff9db6", gumShine: "#fff0f4", gumFoot: "#d63d62",
+  wrapA: "#8fdcc6", wrapB: "#e9fbf5", wrapRim: "#6fcab0", sponge: "#c98a5a", spongeDark: "#b2734a",
+  frost: "#ff9fcf", frostDark: "#f27cb6", frostTip: "#ffc2e0", cherry: "#e5304f", cherryShine: "#ffd0d8", stem: "#6b8a3a",
+  sprinkle: ["#ffe066", "#7fd3ff", "#ffffff", "#b9f27c"],
+  cornTip: "#fff8ec", cornMid: "#ff9a3c", cornMidDark: "#f2832a", cornBase: "#ffd44f", cornBaseDark: "#f2bd36", cornFoot: "#e9a628",
+  candyEye: "#3b2440", candyBrow: "#6a3b48",
 };
 
 function geo() { return { p: [], n: [], c: [] }; }
@@ -68,8 +77,10 @@ function lathe(g, rings, sides, rot = 0) {
   });
   const rad = (v) => Math.hypot(v[0], v[2]);
   for (let i = 0; i < pts.length - 1; i++) {
-    const col = rgb(rings[i].c);
+    const cf = typeof rings[i].c === "function" ? rings[i].c : null; // T149: c may be fn(j) -> hex (per-facet stripes)
+    const col0 = cf ? null : rgb(rings[i].c);
     for (let j = 0; j < sides; j++) {
+      const col = cf ? rgb(cf(j)) : col0;
       const j2 = (j + 1) % sides;
       const A = pts[i][j], B = pts[i][j2], Cc = pts[i + 1][j2], D = pts[i + 1][j];
       const cx = (A[0] + B[0] + Cc[0] + D[0]) / 4, cz = (A[2] + B[2] + Cc[2] + D[2]) / 4;
@@ -309,17 +320,155 @@ function frost() {
   return { body: shade(g), feet: shade(feet) };
 }
 
-const BUILDERS = { mushroom, sprout, stump };
-const SNOW_BUILDERS = { puff, frost };
-export const ENEMY_LOOKS = Object.keys(BUILDERS);
-export const SNOW_LOOKS = Object.keys(SNOW_BUILDERS); // T119
-
-export function buildKind(kind, theme) {
-  return (BUILDERS[kind] || SNOW_BUILDERS[kind] || mushroom)(theme);
+// ---- T149 dessert looks: closed parts only ----
+// The candy face: two big eyes with a shine, grumpy brows (inner ends lower), round blush and a small pouty frown, every bit a closed
+// little solid (ellipsoids / boxes), sunk a touch into the surface. Placed like face(): f = { y, r (surface radius at y), eye (half spacing,
+// radians), size, browTilt, mouthY, mouthR, rz? (front radius when the body is not round: an ellipse rx = r, rz), slope? (dr / dy of the
+// body near the face: the brows, blush and mouth above / below the eyes follow it; slopeUp? the same above the eyes, where it differs) }.
+function candyFace(g, f) {
+  const s = f.size;
+  const surf = (th, y) => (f.rz ? 1 / Math.hypot(Math.sin(th) / f.r, Math.cos(th) / f.rz) : f.r) * (1 + (((y > f.y && f.slopeUp !== undefined ? f.slopeUp : f.slope) || 0) * (y - f.y)) / f.r);
+  const onSurface = (build, th, y, out = 0) => {
+    const m = mark(g);
+    build();
+    const r = surf(th, y) + out;
+    place(g, m, { yaw: th, at: [Math.sin(th) * r, y, Math.cos(th) * r] });
+  };
+  for (const side of [-1, 1]) {
+    const th = side * f.eye;
+    onSurface(() => {
+      ellipsoid(g, 0.075 * s, 0.095 * s, 0.045 * s, 8, 3, C.candyEye);
+      const m = mark(g);
+      ellipsoid(g, 0.028 * s, 0.032 * s, 0.014 * s, 5, 2, C.shine);
+      place(g, m, { at: [-0.022 * s, 0.034 * s, 0.038 * s] });
+    }, th, f.y, -0.012);
+    onSurface(() => {
+      const m = mark(g);
+      box(g, 0.11 * s, 0.026 * s, 0.03 * s, C.candyBrow);
+      place(g, m, { roll: side * f.browTilt });
+    }, th * 1.05, f.y + 0.135 * s, 0.002);
+    onSurface(() => ellipsoid(g, 0.058 * s, 0.032 * s, 0.014 * s, 6, 2, C.blush), side * f.eye * 1.75, f.y - 0.09 * s, -0.004);
+  }
+  // the pout: three short bars along an arch (upside-down U), centre on top
+  onSurface(() => {
+    const r = f.mouthR, w = 0.022 * s;
+    for (const a of [-0.75, 0, 0.75]) {
+      const m = mark(g);
+      box(g, r * 0.95, w, 0.024 * s, C.mouth);
+      place(g, m, { roll: -a * 0.9, at: [Math.sin(a) * r, Math.cos(a) * r - r, 0] });
+    }
+  }, 0, f.mouthY, -0.004);
 }
 
-// Triangle count of one enemy of this kind (body + 2 feet + leaf).
+// ---- 6. Gummy bear (small, bouncy): a glossy raspberry gummy with round ears, stubby arms and feet, a light jelly core and a shine ----
+function gummy() {
+  const g = geo();
+  lathe(g, [
+    { y: 0.97, r: 0, c: C.gumTop }, { y: 0.95, r: 0.15, c: C.gumTop }, { y: 0.88, r: 0.28, c: C.gumTop }, { y: 0.76, r: 0.35, c: C.gumTop },
+    { y: 0.63, r: 0.33, c: C.gumMid }, { y: 0.52, r: 0.37, c: C.gumMid }, { y: 0.33, r: 0.42, c: C.gumMid }, { y: 0.15, r: 0.39, c: C.gumLow },
+    { y: 0.05, r: 0.27, c: C.gumLow }, { y: 0.04, r: 0 },
+  ], 10);
+  let m;
+  for (const side of [-1, 1]) {
+    m = mark(g); // ears
+    ellipsoid(g, 0.11, 0.105, 0.075, 7, 3, C.gumTop, 0, C.gumMid);
+    place(g, m, { roll: -side * 0.35, at: [side * 0.25, 0.93, -0.03] });
+    m = mark(g); // stubby arms
+    ellipsoid(g, 0.1, 0.15, 0.1, 6, 3, C.gumMid, 0, C.gumLow);
+    place(g, m, { roll: side * 0.55, pitch: 0.25, at: [side * 0.41, 0.36, 0.06] });
+    m = mark(g); // feet
+    ellipsoid(g, 0.13, 0.07, 0.16, 7, 3, C.gumFoot);
+    place(g, m, { at: [side * 0.17, 0.07, 0.08] });
+  }
+  // the light jelly core on the belly and two glossy shine streaks (the "see-through" gummy look)
+  m = mark(g);
+  ellipsoid(g, 0.2, 0.16, 0.05, 8, 3, C.gumCore);
+  place(g, m, { pitch: 0.12, at: [0, 0.31, 0.385] });
+  m = mark(g);
+  ellipsoid(g, 0.04, 0.11, 0.02, 5, 2, C.gumShine);
+  place(g, m, { yaw: -0.75, pitch: -0.25, roll: 0.35, at: [Math.sin(-0.75) * 0.33, 0.82, Math.cos(-0.75) * 0.33] });
+  m = mark(g);
+  ellipsoid(g, 0.03, 0.07, 0.016, 5, 2, C.gumShine);
+  place(g, m, { yaw: -0.9, roll: 0.2, at: [Math.sin(-0.9) * 0.41, 0.37, Math.cos(-0.9) * 0.41] });
+  candyFace(g, { y: 0.72, r: 0.345, slopeUp: -0.42, eye: 0.36, size: 0.95, browTilt: 0.3, mouthY: 0.6, mouthR: 0.045 });
+  return { body: shade(g), feet: null };
+}
+
+// ---- 7. Cupcake (medium, slow waddle): a pleated mint-striped paper cup (the skirt is its feet), a muffin top, a pink frosting swirl,
+// a cherry with a stem and a few sprinkles; the grumpy face is on the cup ----
+function cupcake() {
+  const g = geo();
+  const pleat = (r) => (th, j) => r * (j % 2 ? 0.95 : 1.0);
+  const stripe = (j) => (j % 2 ? C.wrapB : C.wrapA);
+  lathe(g, [
+    { y: 0.56, r: 0, c: C.sponge }, { y: 0.56, r: pleat(0.46), c: C.wrapRim }, { y: 0.53, r: pleat(0.48), c: stripe },
+    { y: 0.05, r: pleat(0.36), c: C.wrapRim }, { y: 0.02, r: pleat(0.33), c: C.wrapRim }, { y: 0.02, r: 0 },
+  ], 12);
+  // the muffin top (overflows the cup a little) and the frosting swirl in tiers
+  lathe(g, [
+    { y: 0.7, r: 0, c: C.sponge }, { y: 0.7, r: 0.42, c: C.sponge }, { y: 0.64, r: 0.52, c: C.sponge }, { y: 0.56, r: 0.5, c: C.spongeDark },
+    { y: 0.53, r: 0.44, c: C.spongeDark }, { y: 0.53, r: 0 },
+  ], 10);
+  lathe(g, [
+    { y: 1.04, r: 0, c: C.frostTip }, { y: 0.97, r: 0.13, c: C.frost }, { y: 0.91, r: 0.22, c: C.frostDark },
+    { y: 0.88, r: 0.3, c: C.frost }, { y: 0.81, r: 0.33, c: C.frostDark }, { y: 0.77, r: 0.4, c: C.frost }, { y: 0.69, r: 0.46, c: C.frostDark },
+    { y: 0.66, r: 0.4, c: C.frostDark }, { y: 0.66, r: 0 },
+  ], 10, 0.26);
+  // the cherry with a shine and a bent stem
+  let m = mark(g);
+  ellipsoid(g, 0.11, 0.1, 0.11, 7, 4, C.cherry);
+  place(g, m, { at: [0.02, 1.11, 0] });
+  m = mark(g);
+  ellipsoid(g, 0.03, 0.035, 0.015, 5, 2, C.cherryShine);
+  place(g, m, { yaw: -0.5, at: [-0.04, 1.15, 0.1] });
+  m = mark(g);
+  box(g, 0.025, 0.16, 0.025, C.stem);
+  place(g, m, { roll: -0.45, at: [0.06, 1.25, 0] });
+  // sprinkles lying on the frosting
+  [[0.7, 0.86, 0.31, 0.6], [2.2, 0.8, 0.36, -0.5], [-1.1, 0.8, 0.36, 1.1], [-2.6, 0.9, 0.26, -0.9]].forEach(([th, y, r, rot], k) => {
+    const q = mark(g);
+    box(g, 0.075, 0.022, 0.022, C.sprinkle[k % C.sprinkle.length]);
+    place(g, q, { yaw: th + rot, pitch: -0.5, at: [Math.sin(th) * r, y, Math.cos(th) * r] });
+  });
+  candyFace(g, { y: 0.32, r: 0.43, slope: 0.25, eye: 0.33, size: 1.05, browTilt: 0.3, mouthY: 0.18, mouthR: 0.05 });
+  return { body: shade(g), feet: null };
+}
+
+// ---- 8. Candy corn (small hopper): a white-tipped, orange-and-yellow candy-corn kernel (flattened front to back) with tiny arms and feet ----
+function candycorn() {
+  const g = geo();
+  const k = 0.78; // front-back depth vs width
+  const ring = (y, r, c) => ({ y, rx: r, rz: r * k, c });
+  lathe(g, [
+    ring(1.0, 0, C.cornTip), ring(0.98, 0.07, C.cornTip), ring(0.88, 0.15, C.cornTip), ring(0.75, 0.215, C.cornMid),
+    ring(0.55, 0.3, C.cornMid), ring(0.4, 0.345, C.cornMidDark), ring(0.38, 0.35, C.cornBase), ring(0.2, 0.38, C.cornBase),
+    ring(0.09, 0.35, C.cornBaseDark), ring(0.04, 0.24, C.cornBaseDark), ring(0.03, 0, C.cornBaseDark),
+  ], 10);
+  for (const side of [-1, 1]) {
+    let m = mark(g); // nub arms
+    ellipsoid(g, 0.07, 0.11, 0.07, 6, 3, C.cornMid, 0, C.cornMidDark);
+    place(g, m, { roll: side * 0.7, at: [side * 0.34, 0.45, 0.02] });
+    m = mark(g); // tiny feet
+    ellipsoid(g, 0.1, 0.06, 0.13, 6, 3, C.cornFoot);
+    place(g, m, { at: [side * 0.15, 0.05, 0.07] });
+  }
+  candyFace(g, { y: 0.57, r: 0.295, rz: 0.295 * k, slope: -0.3, eye: 0.38, size: 0.88, browTilt: 0.34, mouthY: 0.46, mouthR: 0.042 });
+  return { body: shade(g), feet: null };
+}
+
+const BUILDERS = { mushroom, sprout, stump };
+const SNOW_BUILDERS = { puff, frost };
+const DESSERT_BUILDERS = { gummy, cupcake, candycorn }; // T149
+export const ENEMY_LOOKS = Object.keys(BUILDERS);
+export const SNOW_LOOKS = Object.keys(SNOW_BUILDERS); // T119
+export const DESSERT_LOOKS = Object.keys(DESSERT_BUILDERS); // T149: Dessert Town spokes 1-5
+
+export function buildKind(kind, theme) {
+  return (BUILDERS[kind] || SNOW_BUILDERS[kind] || DESSERT_BUILDERS[kind] || mushroom)(theme);
+}
+
+// Triangle count of one enemy of this kind (body + 2 feet + leaf; the dessert looks are one body).
 export function triangleCount(kind, theme) {
   const k = buildKind(kind, theme);
-  return (k.body.p.length + 2 * k.feet.p.length + (k.leaf ? k.leaf.p.length : 0)) / 9;
+  return (k.body.p.length + (k.feet ? 2 * k.feet.p.length : 0) + (k.leaf ? k.leaf.p.length : 0)) / 9;
 }

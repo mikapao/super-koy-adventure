@@ -60,13 +60,15 @@ function stations() {
   return st;
 }
 
-test("S2 file: spoke 2 of Dessert Town, the meadow look, no enemies, falls cost a heart (T131), key 2, back to gate S2", () => {
+test("S2 file: spoke 2 of Dessert Town, the meadow look, dessert walkers (T149), falls cost a heart (T131), key 2, back to gate S2", () => {
   assert.equal(json.id, "candy-s2");
   assert.equal(json.name, "Marshmallow Meadow");
   assert.equal(json.theme, "dessert");
   assert.equal(json.spokeLook, "meadow");
-  assert.equal(json.enemyDensity, 0);
-  assert.equal(stage.enemies.length, 0);
+  assert.equal(json.enemyDensity, 0, "no forest roadside patrols");
+  // T149: dessert walkers (raw enemies) on the plain stretches (the rules: tests/dessert-enemies.test.mjs); was 0 before T149
+  assert.equal(stage.enemies.length, 8);
+  assert.deepEqual([...new Set(stage.enemies.map((e) => e.kind))].sort(), ["cupcake", "gummy"].sort());
   assert.equal(json.fallCostsHeart, undefined, "falls as on every stage (T131 owner rule)");
   assert.ok(json.killY > -3 && json.killY < -1.5, "a fall into the syrup respawns at once (killY just under it)");
   assert.deepEqual(json.returnTo, { stage: "candy", spawn: "gate2" });

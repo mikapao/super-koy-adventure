@@ -26,6 +26,7 @@ import { assembleStage } from "../../../../src/world/assemble.js";
 import { createWorld } from "../../../../src/world/collision.js";
 import { readFileSync } from "node:fs";
 import { placeSigns, railDist } from "./signSpots.mjs"; // T137e
+import { addWalkers, sectionSpans, stationWindow } from "../../T149-shots/tools/walkers.mjs"; // T149
 
 const W = 6, G = 5; // the main path width; the grotto (ledges, shelf, overlook, top)
 const sections = [
@@ -233,6 +234,12 @@ json.gems = gems;
   json.signs = r.signs;
   json.pieces = [...json.pieces, ...r.pieces];
   for (const sg of r.signs) console.log(`sign ${sg.id}: (${sg.x}, ${sg.y}, ${sg.z}) ${(R.dist(sg.at) - R.dist(sg)).toFixed(1)} m before ${sg.challenge}`);
+}
+// ---- T149: dessert walkers on the plain stretches (rules: team/reports/T149-shots/tools/walkers.mjs): gummies on the bank path (stations 1-2),
+// candy corns from the canal path to the grotto mouth (stations 7-10); nothing on the rafts, stones, rolling lane, ledges, pillars or the lift ----
+{
+  const spans = sectionSpans(json);
+  addWalkers(json, { windows: [stationWindow(spans, 1, 2, "gummy", { gap: 14 }), stationWindow(spans, 7, 10, "candycorn", { gap: 14 })] });
 }
 writeFileSync("public/stages/candy-s1.json", JSON.stringify(json, null, 1) + "\n");
 console.log(`wrote candy-s1.json: rail ${total.toFixed(1)} m (map ${MAP_LEN} m), ${gems.length} drops, top y ${Math.max(...rail.map((p) => p.y)).toFixed(2)}`);

@@ -201,7 +201,7 @@ for (const sp of SPOKES) {
     assert.equal(j.name, sp.name);
     assert.equal(j.version, 2);
     assert.equal(j.theme, "dessert");
-    assert.equal(j.enemyDensity, 0, "no enemies in this milestone");
+    assert.equal(j.enemyDensity, 0, "no forest roadside patrols (T149: the dessert walkers are raw enemies)");
     assert.equal(j.fallCostsHeart, undefined);
     assert.deepEqual(j.fog, hubJson.fog, "the hub's pastel fog");
     assert.deepEqual(j.sky, hubJson.sky);
@@ -214,7 +214,9 @@ for (const sp of SPOKES) {
     else if (sp.n === 4) assert.ok(L >= 330 && L <= 453, `run length ${L.toFixed(1)} m`); // T139b: rail about 351 m; the courtyard seal detours make up the map walk (~409 m, checked in dessert-s4)
     else assert.ok(L >= 279 && L <= 341, `run length ${L.toFixed(1)} m`); // T140: spoke 5 is the real run (about 310 m)
     assert.equal(a.checkpoints.length, sp.n === 5 ? 4 : 2); // T140: spoke 5 has CP5-A, CP5-B and CP BOSS; T147: + one after each spoke's hardest challenge
-    assert.equal(a.enemies.length, 0);
+    // T149: dessert walkers only (was 0 before T149: no enemies in that milestone); counts and rules in tests/dessert-enemies.test.mjs
+    assert.ok(a.enemies.length >= 5 && a.enemies.length <= 25, `walkers ${a.enemies.length}`);
+    assert.ok(a.enemies.every((e) => ["gummy", "cupcake", "candycorn"].includes(e.kind)), "dessert looks only");
     assert.ok(a.gems.length >= 3, "a few sugar drops");
     assert.ok(a.goal && Number.isFinite(a.goal.yaw), "the stone gate at the end");
     if (sp.n === 5) assert.equal(j.key, undefined, "spoke 5 has no key");

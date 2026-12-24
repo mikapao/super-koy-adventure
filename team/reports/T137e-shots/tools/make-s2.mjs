@@ -24,6 +24,7 @@ import { createWorld } from "../../../../src/world/collision.js";
 import { SETPIECES_V2 } from "../../../../src/world/setpieces/index.js";
 import { frame2 } from "../../../../src/world/setpieces/path.js";
 import { placeSigns, railDist } from "./signSpots.mjs"; // T137e
+import { addWalkers, sectionSpans, stationWindow } from "../../T149-shots/tools/walkers.mjs"; // T149
 
 const W = 7, WC = 8, G = 6; // the meadow path; the drum court (stations 3-4); the wafer-cone top
 const DEG = Math.PI / 180;
@@ -402,6 +403,12 @@ json.gems = gems;
   json.signs = r.signs;
   json.pieces = [...json.pieces, ...r.pieces];
   for (const sg of r.signs) console.log(`sign ${sg.id}: (${sg.x}, ${sg.y}, ${sg.z}) ${(R.dist(sg.at) - R.dist(sg)).toFixed(1)} m before ${sg.challenge}`);
+}
+// ---- T149: dessert walkers on the plain stretches (rules: team/reports/T149-shots/tools/walkers.mjs): cupcakes on the meadow road (stations 1-2),
+// gummies on the path from the far shore to the spire (stations 8-9); nothing on the drums, the court, the pond or the climb ----
+{
+  const spans = sectionSpans(json);
+  addWalkers(json, { windows: [stationWindow(spans, 1, 2, "cupcake", { gap: 14 }), stationWindow(spans, 8, 9, "gummy", { gap: 14 })] });
 }
 writeFileSync("public/stages/candy-s2.json", JSON.stringify(json, null, 1) + "\n");
 console.log(`wrote candy-s2.json: rail ${total.toFixed(1)} m (map ${MAP_LEN} m), ${gems.length} drops, ${pieces.length} raw pieces, ${movers.length} movers, pond ${json.pond.length} m, climb gap ${json.climb.gap} m, top y ${Math.max(...rail.map((p) => p.y)).toFixed(2)}`);

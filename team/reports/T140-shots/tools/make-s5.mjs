@@ -23,6 +23,7 @@ import { createWorld } from "../../../../src/world/collision.js";
 import { SETPIECES_V2 } from "../../../../src/world/setpieces/index.js";
 import { onWindDeck } from "../../../../src/logic/wind.js";
 import { placeSigns, railDist } from "./signSpots.mjs";
+import { addWalkers, sectionSpans, stationWindow } from "../../T149-shots/tools/walkers.mjs"; // T149
 
 const DEG = Math.PI / 180;
 const PLAYER = JSON.parse(readFileSync("src/config.json", "utf8")).player;
@@ -368,6 +369,16 @@ json.gems = gems;
 }
 // the look's zones in rail metres (skybridge.js zoneAt: the deck style of each station)
 { let d = 0; SK.zones = []; for (const q of secs) { const n = q.sec.station; if (!SK.zones.some((z) => z[1] === n)) SK.zones.push([r3(d), n]); d += chain([q.out.rail]).len; } }
+// ---- T149: dessert walkers on the plain stretches (rules: team/reports/T149-shots/tools/walkers.mjs): gummies on the summit landing and deck A
+// (stations 1-2), candy corns on deck C (station 7), a cupcake group on the arena deck (station 9, away from CP BOSS and the end gate);
+// nothing on the clouds, the gumball lanes, the wind bridges, the island planks, the pinwheel, the ferry or the stairs ----
+{
+  const spans = sectionSpans(json), A = json.skybridge.arena;
+  addWalkers(json, {
+    windows: [stationWindow(spans, 1, 2, "gummy", { gap: 14 }), stationWindow(spans, 7, 7, "candycorn", { gap: 14 }), stationWindow(spans, 9, 9, "cupcake", { gap: 14 })],
+    groups: [{ id: "arena", near: { x: A.x, z: A.z }, y: A.y, kind: "cupcake", n: 3, search: 10 }],
+  });
+}
 writeFileSync("public/stages/candy-s5.json", JSON.stringify(json, null, 1) + "\n");
 const stLen = {}; for (const q of secs) stLen[q.sec.station] = (stLen[q.sec.station] || 0) + chain([q.out.rail]).len;
 stLen[9] += json.goalPad.length;
