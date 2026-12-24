@@ -241,3 +241,15 @@ export function setDessertRiverClean(p, on) {
   save(p);
   return d.riverClean;
 }
+/** T147: Dessert Town from scratch (the Stages panel's big Dessert Town button): no spoke done, no keys, the intro story again, the river
+ *  polluted, and a saved checkpoint in Dessert Town (the hub or a spoke) forgotten. Other stages, unlocks, quests and every best gem count
+ *  are kept. Saves; returns true when there was Dessert Town progress to clear. */
+export function resetDessert(p) {
+  const d = dessertOf(p);
+  const cpHere = !!p.checkpoint && (p.checkpoint.stage === "candy" || SUBSTAGES.includes(p.checkpoint.stage));
+  const had = cpHere || d.keys.some(Boolean) || d.done.some(Boolean) || d.introSeen || d.riverClean === true;
+  p.dessert = validDessert(null);
+  if (cpHere) p.checkpoint = null;
+  save(p);
+  return had;
+}

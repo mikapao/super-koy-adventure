@@ -1,0 +1,19 @@
+ok   candy-s1: starts at checkpoint 2 (-82.2, 10.0, 269.2), she is at (-82.2, 10.0, 269.2)
+ok   candy-s1: saved for Continue {"stage":"candy-s1","index":1}
+ok   candy-s1: standing on the pad (y 10.00 vs 10)
+shot s1-cp1b-after-pillars-lift-play
+shot s1-cp1b-after-pillars-lift
+shot s1-cp1b-after-pillars-lift-wide
+ok   candy-s1: walked the rail (80 of 80 teleports landed)
+ok   candy-s1: 0 shader links during play (rail walk, 33 in all)
+ok   candy-s1: no exceptions
+ok   candy-s3: starts at checkpoint 2 (-160.6, 30.7, 81.0), she is at (-160.6, 30.7, 81.0)
+ok   candy-s3: saved for Continue {"stage":"candy-s3","index":1}
+ok   candy-s3: standing on the pad (y 30.70 vs 30.7)
+shot s3-cp3b-after-summit-climb-play
+shot s3-cp3b-after-summit-climb
+shot s3-cp3b-after-summit-climb-wide
+ok   candy-s3: walked the rail (128 of 128 teleports landed)
+ok   candy-s3: 0 shader links during play (rail walk, 29 in all)
+ok   candy-s3: no exceptions
+ALL CHECKS PASSED

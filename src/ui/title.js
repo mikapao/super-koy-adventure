@@ -14,7 +14,9 @@ export const STAGE_INFO = [
 // getCheckpointCount(id) -> Promise<number>); a checkpoint button calls onPlayAt(stageId, index0).
 // T66: getContinue() returns the saved checkpoint { stage, index } or null; when there is one a big gold Continue button
 // (with a small place line) shows above Start. onDev (only given on ?dev) adds a small gold Dev button top-right.
-export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null, hasSnowMap = () => false }) {
+// T147: onPlayFresh(stageId) (optional) = the big Dessert Town stage button: Dessert Town from scratch (main.js resets its progress first);
+// its Hub / Spoke / checkpoint buttons keep calling onPlay / onPlayAt (progress kept). Without it the big button calls onPlay as before.
+export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFresh = null, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null, hasSnowMap = () => false }) {
   const screen = el("div", "screen title");
   const art = el("img", "keyart");
   art.alt = "";
@@ -52,7 +54,7 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, getCheckp
     const b = el("button", "btn gold stage");
     b.dataset.stage = s.id;
     b.append(el("span", "emoji", s.emoji), el("span", null, s.name));
-    b.addEventListener("click", () => onPlay(s.id));
+    b.addEventListener("click", () => (s.id === "candy" && onPlayFresh ? onPlayFresh(s.id) : onPlay(s.id))); // T147
     stageButtons.push(b);
     const row = el("div", "cp-row");
     rows[s.id] = { row, buttons: [], filled: false };

@@ -113,6 +113,23 @@ test("S3 path: the 19 map stations in order, lengths within 10 %, the turns, the
   assert.ok(C.valve && C.valve.open === true, "the valve (static, open: stand-in)");
 });
 
+// T147 (owner 2026-12-25): one extra checkpoint right after the hardest challenge. S3's hardest is the summit climb (beat C): 8 tight wafer
+// ledges rising 0.8 m a hop over 1.62 m gaps round the cream swirl (the steepest, longest hop chain of the spoke) with the timed cream lift in
+// the middle; a miss drops her to the plaza and the climb starts again. CP3 already sits right after the cracks and drips.
+test("S3 path (T147): CP3b at the start of the summit top, right after the last upper ledge, on flat static ground, before the key", () => {
+  const st = stations(), cp = stage.checkpoints[1], dCp = dOf(cp);
+  assert.deepEqual(st[18].types, ["checkpointPad", "rampUp"], "station 18: the pad where the last ledge's hop lands, then the ramp to the summit top");
+  assert.ok(Math.hypot(st[18].out[0].checkpoints[0].x - cp.x, st[18].out[0].checkpoints[0].z - cp.z) < 1e-6, "CP3b is that pad's checkpoint");
+  const climbEnd = Math.max(...stage.pieces.filter((p) => p.cliff === "ledge").map((p) => dOf(p)));
+  assert.ok(dCp > climbEnd && dCp < climbEnd + 6, `CP3b ${(dCp - climbEnd).toFixed(1)} m after the last upper ledge`);
+  assert.ok(Math.abs(cp.y - 30.7) < 0.01, "at the summit's foot (Y 30.7)");
+  assert.ok(dCp < dOf(keySpot(stage.goal, json.key)) - 8, "before the key");
+  const world = createWorld({ player: P, pieces: stage.pieces, movers: [] });
+  const [a, b] = st[18].out[0].path[0].points, hw = st[18].out[0].path[0].width / 2 - 0.4, L = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / L, nz = -(b.x - a.x) / L;
+  for (let f = 0.05; f < 0.96; f += 0.1) for (const s of [-hw, 0, hw]) assert.ok(Math.abs(world.groundHeight(a.x + (b.x - a.x) * f + nx * s, a.z + (b.z - a.z) * f + nz * s, 31.5) - 30.7) < 0.01, "flat static ground under the pad");
+  for (const m of stage.movers) assert.ok(Math.hypot(m.from.x - cp.x, m.from.z - cp.z) > 6, "no mover near the pad (the lift is behind the ledges)");
+});
+
 test("S3 path: gentle S-bends on the runs of 20 m or more outside the beats (stations 1, 2, 13)", () => {
   const st = stations();
   for (const n of [1, 2, 13]) {
@@ -132,7 +149,7 @@ test("S3 path: gentle S-bends on the runs of 20 m or more outside the beats (sta
 });
 
 test("S3 path: CP3 on the valve ledge, the key 6 m before the end on the summit top, the gate 3 m before the end; the rails never lie over each other", () => {
-  assert.equal(stage.checkpoints.length, 1);
+  assert.equal(stage.checkpoints.length, 2, "T147: CP3 + CP3b after the summit climb");
   const cp = stage.checkpoints[0], st = stations(), d0 = MAP.slice(0, 9).reduce((s, m) => s + m[0], 0), d1 = d0 + 18;
   const dCp = dOf(cp);
   assert.ok(dCp > d0 - 2 && dCp < d1 + 2, `CP3 at ${dCp.toFixed(1)} m (station 10: ${d0}-${d1} m)`);
@@ -446,6 +463,7 @@ function runBot(t0 = 0) {
   const centre = (o, t) => (o.from ? platformAt(o, t) : { x: o.x, y: o.y + o.h / 2, z: o.z });
   const halfOf = (o) => (o.type === "disc" ? o.r : Math.min(o.w, o.d) / 2);
   const onObj = (o, t) => Math.abs(pos.y - topOf(o, t)) < 0.08 && inside(o, pos.x, pos.z, t);
+  const cps = stage.checkpoints.map(() => null); // T147
   let simT = t0, outcome = "timeout", note = "", cp = null, key = null, done = -1, rides = { liner: 0, wafer: 0, lift: 0 }, jumps = 0, bestT = -Infinity, bestAt = t0, riding = null, touches = 0, touching = false, waits = 0;
   const myLeg = () => dOf(pos);
   while (simT - t0 < 900) {
@@ -513,25 +531,26 @@ function runBot(t0 = 0) {
     if (riding && !onObj(riding, simT) && world.groundedAt(pos)) { rides[riding.look === "liner" ? "liner" : riding.wafer ? "wafer" : "lift"]++; riding = null; }
     const t = drips.some((q) => rollerTouches(q.r, q.d, pos, P)); if (t && !touching) touches++; touching = t;
     if (pos.y < stage.killY || pos.y < groundAt(pos.x, pos.z) - 1.5) { outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}) after hop ${done} (${tgt ? tgt.cliff || tgt.look || "end" : "rail"}) t ${(simT - t0).toFixed(1)}`; break; }
-    const c = stage.checkpoints[0];
-    if (cp === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 2.5 && Math.abs(pos.y - c.y) < 1) cp = simT - t0;
+    stage.checkpoints.forEach((c, i) => { if (cps[i] === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 2.5 && Math.abs(pos.y - c.y) < 1) cps[i] = simT - t0; }); // T147: every checkpoint, in order
+    cp = cps[0];
     if (key === null && touchesKey(spot, pos, P.radius)) key = simT - t0;
     if (myT > bestT + 0.5) { bestT = myT; bestAt = simT; }
     if (simT - bestAt > 40) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), rail ${bestT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, hop ${done}`; break; }
     if (nearGate(pos, stage.goal) && world.groundedAt(pos)) { outcome = "gate"; break; }
   }
-  return { outcome, note, simT: simT - t0, cp, key, done, hopsTotal: H.length, rides, jumps, touches, waits };
+  return { outcome, note, simT: simT - t0, cp, cps, key, done, hopsTotal: H.length, rides, jumps, touches, waits };
 }
 
 test("S3 bot: spawn -> the wrapper cave (step lights, liners) -> the switchbacks (cracks, drips, CP3, the wafer) -> the summit (ledges, the cream lift) -> key -> end gate; no fall, no drip touch", () => {
   for (const t0 of [0, 2.9, 5.3, 9.7, 13.1]) {
     const r = runBot(t0);
-    console.log(`# S3 bot (start t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, hops ${r.done + 1}/${r.hopsTotal}, rides ${JSON.stringify(r.rides)}, jumps ${r.jumps}, drip waits ${r.waits} frames, drip touches ${r.touches}, CP3 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
+    console.log(`# S3 bot (start t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, hops ${r.done + 1}/${r.hopsTotal}, rides ${JSON.stringify(r.rides)}, jumps ${r.jumps}, drip waits ${r.waits} frames, drip touches ${r.touches}, CP3 at ${r.cp && r.cp.toFixed(1)} s, CP3b at ${r.cps[1] && r.cps[1].toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
     assert.equal(r.outcome, "gate", r.note);
     assert.equal(r.done + 1, r.hopsTotal, "every stepping surface in order");
     assert.ok(r.rides.liner >= 1 && r.rides.wafer >= 1 && r.rides.lift >= 1, "rode a liner pad, the wafer platform and the cream lift");
     assert.equal(r.touches, 0, "no drip touched her");
     assert.ok(r.cp !== null && r.key !== null && r.cp < r.key, "CP3, then the key");
+    assert.ok(r.cps.every((c) => c !== null) && r.cps[0] < r.cps[1] && r.cps[1] < r.key, "T147: CP3, CP3b, then the key (every checkpoint in order)");
   }
 });
 

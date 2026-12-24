@@ -1,0 +1,41 @@
+ok   candy-s1: starts at checkpoint 2 (-82.2, 10.0, 269.2), she is at (-82.2, 10.0, 269.2)
+ok   candy-s1: saved for Continue {"stage":"candy-s1","index":1}
+ok   candy-s1: standing on the pad (y 10.00 vs 10)
+shot s1-cp1b-after-pillars-lift-play
+shot s1-cp1b-after-pillars-lift
+ok   candy-s1: walked the rail (80 of 80 teleports landed)
+ok   candy-s1: 0 shader links during play (rail walk, 33 in all)
+ok   candy-s1: no exceptions
+ok   candy-s2: starts at checkpoint 2 (57.3, -0.4, 237.8), she is at (57.3, -0.4, 237.8)
+ok   candy-s2: saved for Continue {"stage":"candy-s2","index":1}
+ok   candy-s2: standing on the pad (y -0.40 vs -0.4)
+shot s2-cp2b-after-pond-play
+shot s2-cp2b-after-pond
+ok   candy-s2: walked the rail (110 of 110 teleports landed)
+ok   candy-s2: 0 shader links during play (rail walk, 29 in all)
+ok   candy-s2: no exceptions
+ok   candy-s3: starts at checkpoint 2 (-160.6, 30.7, 81.0), she is at (-160.6, 30.7, 81.0)
+ok   candy-s3: saved for Continue {"stage":"candy-s3","index":1}
+ok   candy-s3: standing on the pad (y 30.70 vs 30.7)
+shot s3-cp3b-after-summit-climb-play
+shot s3-cp3b-after-summit-climb
+ok   candy-s3: walked the rail (128 of 128 teleports landed)
+ok   candy-s3: 0 shader links during play (rail walk, 29 in all)
+ok   candy-s3: no exceptions
+ok   candy-s4: starts at checkpoint 2 (172.7, 12.0, -14.6), she is at (172.7, 12.0, -14.6)
+ok   candy-s4: saved for Continue {"stage":"candy-s4","index":1}
+ok   candy-s4: standing on the pad (y 12.00 vs 12)
+shot s4-cp4b-after-collapse-run-play
+shot s4-cp4b-after-collapse-run
+ok   candy-s4: walked the rail (98 of 98 teleports landed)
+ok   candy-s4: 0 shader links during play (rail walk, 31 in all)
+ok   candy-s4: no exceptions
+ok   candy-s5: starts at checkpoint 3 (-32.6, 31.0, 177.9), she is at (-32.6, 31.0, 177.9)
+ok   candy-s5: saved for Continue {"stage":"candy-s5","index":2}
+ok   candy-s5: standing on the pad (y 31.00 vs 31)
+shot s5-cp5c-after-wind-bridge-2-play
+shot s5-cp5c-after-wind-bridge-2
+ok   candy-s5: walked the rail (65 of 65 teleports landed)
+ok   candy-s5: 0 shader links during play (rail walk, 33 in all)
+ok   candy-s5: no exceptions
+ALL CHECKS PASSED

@@ -173,10 +173,10 @@ test("S5 path: S-bends on the runs of 20 m and more outside the wind bridges and
 });
 
 test("S5 path: CP5-A on the patrol deck, CP5-B before crosswind bridge 2, CP BOSS on the arena deck; the gate 3 m before the end; rails never lie close", () => {
-  assert.equal(stage.checkpoints.length, 3);
+  assert.equal(stage.checkpoints.length, 4, "T147: CP5-A, CP5-B, CP5-C after bridge 2, CP BOSS (the raw one, last)");
   const bounds = []; let d = 0; for (const [len] of MAP) { bounds.push([d, d + len]); d += len; }
   const sc = railLen(stage.rail) / MAP_TOTAL;
-  const [cA, cB, cBoss] = stage.checkpoints;
+  const [cA, cB, , cBoss] = stage.checkpoints;
   assert.ok(dOf(cA) > bounds[2][0] * sc - 1 && dOf(cA) < bounds[2][0] * sc + 8, `CP5-A at ${dOf(cA).toFixed(1)} m (station 3 starts ${(bounds[2][0] * sc).toFixed(1)})`);
   assert.ok(dOf(cB) > bounds[5][0] * sc - 3 && dOf(cB) < bounds[5][0] * sc + 8, `CP5-B at ${dOf(cB).toFixed(1)} m (station 6)`);
   assert.ok(dOf(cB) < dOf({ x: stage.wind[1].x, z: stage.wind[1].z }), "CP5-B before bridge 2");
@@ -189,6 +189,27 @@ test("S5 path: CP5-A on the patrol deck, CP5-B before crosswind bridge 2, CP BOS
     if (cum[k] - cum[i] < 25) continue;
     assert.ok(Math.hypot(RAIL[i][0] - RAIL[k][0], RAIL[i][2] - RAIL[k][2]) > 12, `rail at ${cum[i].toFixed(0)} m and ${cum[k].toFixed(0)} m lie close in x / z`);
   }
+});
+
+// T147 (owner 2026-12-25): one extra checkpoint right after the hardest challenge. S5's hardest is crosswind bridge 2: the strongest gust
+// (2.0 m/s) on the longest open-edged deck (12 m, no rails), wait for the calm and hold against the wind; a fall costs a heart. CP5-A sits
+// right after the cloud hops and CP5-B right after bridge 1 and the island; the pinwheel and the ferry already have CP BOSS right after them
+// (only the walked frosting stairs between), so the new pad goes right after bridge 2, at the start of deck C.
+test("S5 path (T147): CP5-C at the start of deck C right after crosswind bridge 2, on flat static ground, off the wind deck, before the pinwheel", () => {
+  const st = stations(), cC = stage.checkpoints[2], dC = dOf(cC);
+  assert.deepEqual(st[7].types.slice(0, 2), ["checkpointPad", "curve"], "station 7 (deck C) starts with the pad");
+  assert.ok(Math.hypot(st[7].out[0].checkpoints[0].x - cC.x, st[7].out[0].checkpoints[0].z - cC.z) < 1e-6, "CP5-C is that pad's checkpoint");
+  assert.ok(json.checkpoints.length === 1 && json.checkpoints[0].boss && stage.checkpoints[3].boss, "CP BOSS (raw) stays the last checkpoint");
+  const w2 = stage.wind[1], dW = dOf({ x: w2.x, z: w2.z });
+  assert.ok(dC > dW + 6 && dC < dW + 20, `CP5-C ${(dC - dW).toFixed(1)} m after bridge 2's middle`);
+  const wheel = stage.movers.filter((m) => m.look === "pinwheel");
+  assert.ok(dC < Math.min(...wheel.map((m) => dOf(m.orbit))) - 6, "before the pinwheel");
+  assert.ok(Math.abs(cC.y - 31) < 0.01, "on deck C (Y 31)");
+  for (let r = 0; r <= 4; r += 1) for (let k = 0; k < 12; k++) assert.ok(!onWindDeck(stage.wind, { x: cC.x + Math.sin(k * Math.PI / 6) * r, y: cC.y, z: cC.z + Math.cos(k * Math.PI / 6) * r }), "no wind on or near the pad");
+  const world = createWorld({ player: cfg.player, pieces: stage.pieces, movers: [] });
+  const [a, b] = st[7].out[0].path[0].points, hw = st[7].out[0].path[0].width / 2 - 0.4, L = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / L, nz = -(b.x - a.x) / L;
+  for (let f = 0.05; f < 0.96; f += 0.1) for (const s2 of [-hw, 0, hw]) assert.ok(Math.abs(world.groundHeight(a.x + (b.x - a.x) * f + nx * s2, a.z + (b.z - a.z) * f + nz * s2, 32) - 31) < 0.01, "flat static ground under the pad");
+  for (const m of stage.movers) assert.ok(Math.hypot(m.from.x - cC.x, m.from.z - cC.z) > 6, "no mover near the pad");
 });
 
 test("S5 camera: the rail follow camera keeps her near the middle of the view along the whole run and on the arena's 3 phase pads (<= 30 degrees)", async () => {
@@ -561,7 +582,7 @@ test("S5 bot: spawn -> deck A, the cloud hops, CP5-A, the gumball lanes -> wind 
     assert.ok(r.rides.pinwheel >= 1 && r.rides.ferry >= 1, "rode a pinwheel pad and the cloud ferry");
     assert.equal(r.touches, 0, "no gumball touched her");
     assert.equal(r.pushed, 0, "she crossed both wind decks in a calm");
-    assert.ok(r.cps.every((c) => c !== null) && r.cps[0] < r.cps[1] && r.cps[1] < r.cps[2], "CP5-A, CP5-B, CP BOSS in order");
+    assert.ok(r.cps.every((c) => c !== null) && r.cps[0] < r.cps[1] && r.cps[1] < r.cps[2] && r.cps[2] < r.cps[3], "CP5-A, CP5-B, CP5-C (T147), CP BOSS in order");
   }
 });
 

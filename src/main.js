@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert } from "./logic/progress.js";
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -340,6 +340,9 @@ async function boot() {
     onPlay: (id) => { if (busy) return; clearCheckpoint(progress, id); startStage(id); },
     // T79: Stages panel checkpoint jump: no intro story, saved for Continue, gems before the checkpoint already collected.
     onPlayAt: (id, cp) => { if (busy) return; startStage(id, { skipStory: true, checkpoint: cp, preCollect: true }); },
+    // T147: the big Dessert Town stage button starts Dessert Town from scratch (no spoke done, no keys, the intro again, the river polluted, its
+    // saved checkpoint gone), at the hub portal; the Hub / Spoke / checkpoint buttons keep the progress (onPlay / onPlayAt)
+    onPlayFresh: (id) => { if (busy) return; resetDessert(progress); startStage(id); },
     getCheckpointCount: async (id) => {
       if (!cpCounts[id]) cpCounts[id] = (assembleStage(await fetchStage(id)).checkpoints || []).length;
       return cpCounts[id];

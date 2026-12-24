@@ -213,7 +213,7 @@ for (const sp of SPOKES) {
     else if (sp.n === 3) assert.ok(L >= 387 && L <= 473, `run length ${L.toFixed(1)} m`); // T138: spoke 3 is the real run (about 430 m)
     else if (sp.n === 4) assert.ok(L >= 330 && L <= 453, `run length ${L.toFixed(1)} m`); // T139b: rail about 351 m; the courtyard seal detours make up the map walk (~409 m, checked in dessert-s4)
     else assert.ok(L >= 279 && L <= 341, `run length ${L.toFixed(1)} m`); // T140: spoke 5 is the real run (about 310 m)
-    assert.equal(a.checkpoints.length, sp.n === 5 ? 3 : 1); // T140: spoke 5 has CP5-A, CP5-B and CP BOSS
+    assert.equal(a.checkpoints.length, sp.n === 5 ? 4 : 2); // T140: spoke 5 has CP5-A, CP5-B and CP BOSS; T147: + one after each spoke's hardest challenge
     assert.equal(a.enemies.length, 0);
     assert.ok(a.gems.length >= 3, "a few sugar drops");
     assert.ok(a.goal && Number.isFinite(a.goal.yaw), "the stone gate at the end");
@@ -608,4 +608,27 @@ test("T137f hub signs: the name board quad (uv inside the atlas cell of its spok
   assert.ok(NAME_ATLAS.cols * NAME_ATLAS.rows >= 5);
   const named = dessertSignGeometry(hub.hub.signs.slice(0, 1)), plain = dessertSignGeometry([{ ...hub.hub.signs[0], name: "" }]);
   assert.ok(plain.tris > named.tris, `the three writing bars are left out of a named sign (${plain.tris} vs ${named.tris})`);
+});
+
+// ---- T147: one extra checkpoint per spoke, right after its hardest challenge ----
+import { gemsBeforeCheckpoint } from "../src/logic/gems.js";
+const T147_NEW = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 2 }; // the index of the new checkpoint in each spoke (S5: CP5-A, CP5-B, CP5-C, CP BOSS)
+test("T147: every spoke has its extra checkpoint on a flat static pad (a checkpointPad section), the checkpoints lie in walking order, each Stages-panel jump pre-collects more drops than the one before", () => {
+  for (const sp of SPOKES) {
+    const j = spokeJson(sp.n), a = assembleStage(j), rail = a.rail.map((p) => [p.x, p.y || 0, p.z]);
+    const pads = j.sections.filter((s) => s.type === "checkpointPad");
+    assert.equal(pads.length, sp.n === 5 ? 3 : 2, `${sp.id}: one more checkpoint pad`);
+    const d = a.checkpoints.map((c) => closestOnRail(rail, c).t);
+    for (let i = 1; i < d.length; i++) assert.ok(d[i] > d[i - 1] + 20, `${sp.id}: checkpoint ${i} ${d[i].toFixed(1)} m comes after checkpoint ${i - 1} (${d[i - 1].toFixed(1)} m)`);
+    const cp = a.checkpoints[T147_NEW[sp.n]];
+    assert.ok(!cp.boss, `${sp.id}: the new one is a pad checkpoint`);
+    // static: the world without movers holds her at the checkpoint, and no mover (raft, crumble tile, span, plank, lift, pad) is under it
+    const world = createWorld({ player: cfg.player, pieces: a.pieces.filter((p) => !p.catch), movers: [] });
+    assert.ok(Math.abs(world.groundHeight(cp.x, cp.z, cp.y + 1) - cp.y) < 0.01, `${sp.id}: static ground at the new checkpoint`);
+    for (const m of a.movers || []) for (const q of [m.from, m.to]) assert.ok(Math.hypot(q.x - cp.x, q.z - cp.z) > 4, `${sp.id}: no mover at the new checkpoint`);
+    for (const w of a.wind || []) assert.ok(Math.hypot(w.x - cp.x, w.z - cp.z) > 10, `${sp.id}: not on a wind deck`);
+    const pre = a.checkpoints.map((c) => gemsBeforeCheckpoint(a.gems, rail, c).length);
+    for (let i = 1; i < pre.length; i++) assert.ok(pre[i] >= pre[i - 1], `${sp.id}: drops before checkpoint ${i} (${pre[i]}) >= before ${i - 1} (${pre[i - 1]})`);
+    assert.ok(pre[T147_NEW[sp.n]] > pre[T147_NEW[sp.n] - 1], `${sp.id}: the drops along the hardest challenge count as collected from the new checkpoint`);
+  }
 });

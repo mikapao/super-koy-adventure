@@ -1,0 +1,27 @@
+ok   title: Continue line "Dessert Town - Cupcake Cliffs - checkpoint 2"
+stages rows: forest:Start forest:1 forest:2 forest:3 forest:4 forest:5 forest:6 || village:Village snow:Start snow:1 snow:2 snow:3 snow:4 snow:5 snow:6 || candy:Hub candy-s1:Spoke 1 candy-s1:1 candy-s1:2 candy-s2:Spoke 2 candy-s2:1 candy-s2:2 candy-s3:Spoke 3 candy-s3:1 candy-s3:2 candy-s4:Spoke 4 candy-s4:1 candy-s4:2 candy-s5:Spoke 5 candy-s5:1 candy-s5:2 candy-s5:3 candy-s5:4
+ok   Stages panel checkpoint buttons per spoke [2,2,2,2,4]
+shot stages-panel-dessert-row
+ok   the big Dessert Town button plays the intro story
+ok   save during the intro: no dessert block, no checkpoint {}
+ok   other progress kept (unlocks, cleared, snow map, gems)
+shot fresh-1-intro-first-line
+  story 0: Mikha melewati gerbang batu yang berhias krim mera
+  story 25: Penyihir Akamin terbang di atas kota dan menuangka
+  story 50: Tunggu aku, Kota Permen. Petualangan dimulai!
+ok   the hub loads after the intro
+ok   at the hub portal (0.00 m from its spawn)
+ok   no spoke done, no keys {"done":[false,false,false,false,false],"keys":[false,false,false,false,false]}
+ok   no gate glowing []
+ok   the intro counted as seen once it played
+ok   the river is polluted again false
+shot fresh-2-hub-portal-no-glow
+ok   hub after the fresh start: 0 shader links in play
+ok   Hub button: the hub loads (no intro: it was seen)
+ok   Hub button keeps the progress {"done":[true,true,true,false,false],"keys":[true,true,false,false,false]}
+ok   3 gates glow ["S1","S2","S3"]
+ok   Spoke 3 checkpoint 2 loads
+ok   Spoke 3 / 2 keeps the progress, saved there {"done":[true,true,true,false,false],"cp":{"stage":"candy-s3","index":1,"gems":[0,1,2,3,4,5,6,7,8,9,10,11],"gemTotal":12}}
+shot spoke3-cp2-button-play
+ok   title flow: no exceptions
+ALL CHECKS PASSED

@@ -151,8 +151,14 @@
   },
   {
    "station": 8,
+   "type": "checkpointPad",
+   "length": 6,
+   "width": 7
+  },
+  {
+   "station": 8,
    "type": "rampUp",
-   "length": 14,
+   "length": 8,
    "rise": 0.4,
    "width": 7
   },
@@ -1379,7 +1385,7 @@
   },
   {
    "x": 54.675,
-   "y": -0.178,
+   "y": -0.362,
    "z": 242.086
   },
   {

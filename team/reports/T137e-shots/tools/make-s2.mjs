@@ -16,7 +16,8 @@
 // The beat pieces are raw: drums are `drum` discs (logic/hubRides.js padBounce), the marshmallow walls / plinth / ledge / islands / gumdrops /
 // pillars are barrier oboxes / discs (collision only; src/world/dessert/meadow.js draws them), the bobbing / drifting islands and the turntable
 // pads are movers (logic/movers.js bob / orbit; actors/hazards.js draws them). The pond and the climb are `air` sections (rail only).
-// Run from the repo root: node team/reports/T137d-shots/tools/make-s2.mjs
+// T147: station 8 = a 6 m checkpoint pad (CP2b, after the pond) + an 8 m ramp.
+// Run from the repo root: node team/reports/T137e-shots/tools/make-s2.mjs
 import { writeFileSync, readFileSync } from "node:fs";
 import { assembleStage } from "../../../../src/world/assemble.js";
 import { createWorld } from "../../../../src/world/collision.js";
@@ -49,8 +50,11 @@ const sections = [
   { station: 5, type: "rampDown", length: 16, rise: 0.4, width: W },
   // 6 islands 1 and 2 (60 m over the syrup, turning 40 deg right) and 7 island 3 (40 m, turning 50 deg left): rail only, the islands are raw
   pondA, pondB,
-  // 8 the far shore (14 m, +0.4)
-  { station: 8, type: "rampUp", length: 14, rise: 0.4, width: W },
+  // 8 the far shore (14 m, +0.4). T147: an extra checkpoint (CP2b) right after the pond island chains: a 6 m pad where the last hop lands,
+  // then the ramp up (8 m); the same straight line, so the rail, the look's map metres and everything after it are unchanged (a pad on the
+  // ramp's top made the ramp too steep at the pier end for the shore bank under it)
+  { station: 8, type: "checkpointPad", length: 6, width: W },
+  { station: 8, type: "rampUp", length: 8, rise: 0.4, width: W },
   // 9 the spire meadow (50 m, turns 30 deg right; S-bend right first)
   { station: 9, type: "curve", length: 35.5, dir: "right", amplitude: 38, waves: 1, width: W },
   { station: 9, type: "bend", dir: "right", angle: 30, radius: arcR(10, 30), width: W },

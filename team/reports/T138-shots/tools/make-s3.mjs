@@ -18,6 +18,7 @@
 // liner pads / wafer / lift = movers (actors/hazards.js looks "liner" / "wafer" / "creamLift"), drips = rollers (look "drip"). The pits, the
 // liner crossing, the crevasse and the climb are `air` sections (rail only). json.cliffs lists what the look needs (tunnel, cupcakes, pits,
 // slots, plaza, swirl, valve, drips) and the fall floors (the cream in the pits and cracks: stage.groundAt, a fall into it costs a heart).
+// T147: station 18 = a 5 m checkpoint pad (CP3b, after the summit climb) + a 7 m ramp.
 // Run from the repo root: node team/reports/T138-shots/tools/make-s3.mjs
 import { writeFileSync, readFileSync } from "node:fs";
 import { assembleStage } from "../../../../src/world/assemble.js";
@@ -101,8 +102,11 @@ const sections = [
   { station: 15, type: "bend", air: true, dir: "left", angle: 90, radius: arcR(10, 90), rise: 2.2, width: 4, beat: "climb" },
   { station: 16, type: "straight", air: true, length: 14, rise: 2.4, width: 4, beat: "climb" },
   { station: 17, type: "bend", air: true, dir: "left", angle: 90, radius: arcR(10, 90), rise: 2.4, width: 4, beat: "climb" },
-  // 18 the summit cream top (12 m, +1.2)
-  { station: 18, type: "rampUp", length: 12, rise: 1.2, width: WG, beat: "summit" },
+  // 18 the summit cream top (12 m, +1.2). T147: an extra checkpoint (CP3b) right after the summit climb (the wafer ledges round the cream
+  // swirl + the cream lift): a 5 m pad where the last hop lands, then the ramp (7 m, +1.2); the same straight line, so the rail and the
+  // look's map metres are unchanged (the summit ridge follows the ribbons)
+  { station: 18, type: "checkpointPad", length: 5, width: WG, beat: "summit" },
+  { station: 18, type: "rampUp", length: 7, rise: 1.2, width: WG, beat: "summit" },
   // 19 key 3 by the cherry, the end gate (14 m = 4 m + the 10 m goal pad; the key 3 m before the gate = 6 m before the end)
   { station: 19, type: "straight", length: 4, width: WG, beat: "top" },
 ];

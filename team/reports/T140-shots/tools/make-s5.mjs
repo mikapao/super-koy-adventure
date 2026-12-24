@@ -15,6 +15,7 @@
 // chunk meshes for a look with `ownDecks`). The clouds, the island, the steps, the arena and the posts are raw barrier pieces (collision only;
 // the look draws them); the crumble planks, the pinwheel pads and the cloud ferry are movers (actors/hazards.js looks "graham", "pinwheel",
 // "mallow"); the gumballs are rollers (look "gumball"). json.skybridge lists what the look needs.
+// T147: station 7 starts with a 4 m checkpoint pad (CP5-C, after crosswind bridge 2), then a 10 m S-bend.
 // Run from the repo root: node team/reports/T140-shots/tools/make-s5.mjs
 import { writeFileSync, readFileSync } from "node:fs";
 import { assembleStage } from "../../../../src/world/assemble.js";
@@ -68,7 +69,11 @@ S({ station: 6, type: "checkpointPad", length: 6, width: WL, beat: "cpB" });
 S({ station: 6, type: "bend", dir: "left", angle: 30, radius: arcR(9, 30), rise: 0.9, width: WL, beat: "up2" });
 S({ station: 6, type: "windBridge", length: 12, width: 4.0, blow: "left", strength: 2.0, phase: 0, gems: false, beat: "wind2" });
 // 7 deck C (60 m, 15 deg right): S-bend, the pinwheel carousel, the bend, the cloud ferry, S-bend
-S({ station: 7, type: "curve", length: 14, dir: "right", amplitude: 25, waves: 1, width: WC, beat: "deckC" });
+// T147: an extra checkpoint (CP5-C) right after crosswind bridge 2 (S5's hardest: the strongest gust on the longest open deck): a 4 m pad
+// past the bridge's far landing, then the S-bend over the remaining 10 m (station 7 and the rail keep their length). CP BOSS already sits
+// right after the pinwheel and the ferry (only the walked frosting stairs between).
+S({ station: 7, type: "checkpointPad", length: 4, width: WC, beat: "cpC" });
+S({ station: 7, type: "curve", length: 10, dir: "right", amplitude: 25, waves: 1, width: WC, beat: "deckC" });
 const PW = S({ station: 7, type: "straight", air: true, length: 2 * WHEEL.dock + WHEEL.pad + 2 * WHEEL.r, width: WC, beat: "wheel" });
 S({ station: 7, type: "bend", dir: "right", angle: 15, radius: arcR(13, 15), width: WC, beat: "deckC" });
 const FY = S({ station: 7, type: "straight", air: true, length: FERRY.pit, width: WC, beat: "ferry" });

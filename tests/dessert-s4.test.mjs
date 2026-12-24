@@ -176,6 +176,7 @@ function runBot(t0 = 0, opts = {}) {
   const halfOf = (o) => (o.type === "disc" ? o.r : Math.min(o.w, o.d) / 2);
   const onObj = (o, t) => (o.sealBase !== undefined ? pos.y - topOf(o, t) > -0.08 && pos.y - topOf(o, t) < 0.25 : Math.abs(pos.y - topOf(o, t)) < 0.08) && inside(o, pos.x, pos.z, t); // (a seal's rim: its medallion counts too)
   const idleAhead = (k) => { for (let j = k; j < seq.length && seq[j].type === "hop" && seq[j].o.sog; j++) if (seq[j].o.sog.phase !== "idle") return false; return true; };
+  const cps = stage.checkpoints.map(() => null); // T147
   let simT = t0, outcome = "timeout", note = "", cp = null, key = null, idx = 0, prevObj = null, rides = { pinwheel: 0, slab: 0 }, jumps = 0, riding = null, falls = 0, lastProg = t0, bestT = -Infinity, hops = 0;
   const lit = [], events = { dropped: 0, opened: null };
   while (simT - t0 < 900) {
@@ -244,8 +245,8 @@ function runBot(t0 = 0, opts = {}) {
     }
     if (riding && !onObj(riding, simT) && world.groundedAt(pos)) { rides[riding.ferry ? "slab" : "pinwheel"]++; riding = null; }
     if (pos.y < stage.killY || pos.y + P.height / 2 < groundAt(pos.x, pos.z) - 1.5) { falls++; outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}) at plan item ${idx} (${e ? e.type + " " + (e.o ? e.o.ruin || e.o.look : "") : "-"}) t ${(simT - t0).toFixed(1)}`; break; }
-    const c = stage.checkpoints[0];
-    if (cp === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 2.5 && Math.abs(pos.y - c.y) < 1) cp = simT - t0;
+    stage.checkpoints.forEach((c, i) => { if (cps[i] === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 2.5 && Math.abs(pos.y - c.y) < 1) cps[i] = simT - t0; }); // T147: every checkpoint, in order
+    cp = cps[0];
     if (key === null && touchesKey(spot, pos, P.radius)) key = simT - t0;
     if (myT > bestT + 0.5 && idx >= seq.length - 20) { bestT = myT; lastProg = simT; }
     if (simT - lastProg > 40) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), plan item ${idx} of ${seq.length} (${e ? e.type + " " + (e.o ? e.o.ruin || e.o.look : "") : "-"}), rail ${myT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, seals ${lit}`; break; }
@@ -253,19 +254,20 @@ function runBot(t0 = 0, opts = {}) {
     if (opts.until && opts.until(pos, seals)) { outcome = "until"; break; }
   }
   void travelTime; void platformProgress;
-  return { outcome, note, simT: simT - t0, cp, key, idx, planned: seq.length, hops, rides, jumps, lit, events, falls };
+  return { outcome, note, simT: simT - t0, cp, cps, key, idx, planned: seq.length, hops, rides, jumps, lit, events, falls };
 }
 
 test("S4 bot (T139b): spawn -> crumble tiles, the pinwheel, CP4 -> the courtyard: a detour to each seal in any order (pillars, crumble tiles, the moving slab and the terrace) and back -> the gate opens -> the collapse run -> key -> end gate; no fall", () => {
   for (const [t0, order] of [[0, [0, 1, 2]], [2.9, [2, 1, 0]], [5.3, [1, 0, 2]], [9.7, [0, 2, 1]], [13.1, [2, 0, 1]]]) {
     const r = runBot(t0, { order });
-    console.log(`# S4 bot (start t ${t0} s, seals ${order}): ${r.outcome} in ${r.simT.toFixed(1)} s, plan ${r.idx}/${r.planned}, hops ${r.hops}, rides ${JSON.stringify(r.rides)}, jumps ${r.jumps}, seals lit ${r.lit.join(",")}, gate open at ${r.events.opened && r.events.opened.toFixed(1)} s, tiles dropped ${r.events.dropped}, CP4 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
+    console.log(`# S4 bot (start t ${t0} s, seals ${order}): ${r.outcome} in ${r.simT.toFixed(1)} s, plan ${r.idx}/${r.planned}, hops ${r.hops}, rides ${JSON.stringify(r.rides)}, jumps ${r.jumps}, seals lit ${r.lit.join(",")}, gate open at ${r.events.opened && r.events.opened.toFixed(1)} s, tiles dropped ${r.events.dropped}, CP4 at ${r.cp && r.cp.toFixed(1)} s, CP4b at ${r.cps[1] && r.cps[1].toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
     assert.equal(r.outcome, "gate", r.note);
     assert.equal(r.idx, r.planned, "every planned step in order");
     assert.ok(r.rides.pinwheel >= 1 && r.rides.slab >= 2, "rode a pinwheel pad, and the biscuit slab there and back");
     assert.deepEqual(r.lit, order, "lit the 3 seals in the order it chose");
     assert.ok(r.events.opened !== null, "the arch gate opened");
     assert.ok(r.cp !== null && r.key !== null && r.cp < r.key, "CP4, then the key");
+    assert.ok(r.cps.every((c) => c !== null) && r.cps[0] < r.cps[1] && r.cps[1] < r.key, "T147: CP4, CP4b, then the key (every checkpoint in order)");
   }
 });
 
@@ -328,6 +330,27 @@ test("S4 path: the 12 map stations in order, lengths within 10 % (T139b: the cou
   assert.ok(stage.pieces.some((p) => p.type === "ribbon" && p.choc), "the chocolate-bar bridge");
 });
 
+// T147 (owner 2026-12-25): one extra checkpoint right after the hardest challenge. S4's hardest is the collapse run (beat C): 14 crumbling spans
+// and 2 column tops over the ravine (84 m), every span drops 1.3 s after she steps on it, so she must keep hopping; a fall costs a heart and
+// running out of hearts later sent her back to CP4 before the whole courtyard.
+test("S4 path (T147): CP4b on a short block bridge right where the collapse run's last hop lands, flat static ground, before the chocolate-bar bridge", () => {
+  const st = stations(), cp = stage.checkpoints[1], dCp = dOf(cp);
+  assert.deepEqual(st[11].types, ["checkpointPad", "bend"], "station 11: the CP4b pad, then the chocolate bar");
+  assert.equal(st[11].secs[0].zone, "bridge", "drawn as a block bridge like CP4's");
+  assert.ok(json.ruins.zones.filter((z) => z[1] === "bridge").length === 2, "two block-bridge zones (CP4, CP4b)");
+  assert.ok(Math.hypot(st[11].out[0].checkpoints[0].x - cp.x, st[11].out[0].checkpoints[0].z - cp.z) < 1e-6, "CP4b is that pad's checkpoint");
+  const spans = stage.movers.filter((m) => m.look === "span"), lastSpan = Math.max(...spans.map((m) => dOf(m.from)));
+  assert.ok(dCp > lastSpan + 2 && dCp < lastSpan + 8, `CP4b ${(dCp - lastSpan).toFixed(1)} m after the last span`);
+  const choc = stage.pieces.find((p) => p.type === "ribbon" && p.choc);
+  assert.ok(dCp < dOf(choc.points[0]), "before the chocolate-bar bridge");
+  assert.ok(Math.abs(cp.y - 12) < 0.01, "at Y 12");
+  const world = createWorld({ player: P, pieces: stage.pieces, movers: [] });
+  const [a, b] = st[11].out[0].path[0].points, hw = st[11].out[0].path[0].width / 2 - 0.4, L = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / L, nz = -(b.x - a.x) / L;
+  for (let f = 0.05; f < 0.96; f += 0.1) for (const s2 of [-hw, 0, hw]) assert.ok(Math.abs(world.groundHeight(a.x + (b.x - a.x) * f + nx * s2, a.z + (b.z - a.z) * f + nz * s2, 13) - 12) < 0.01, "flat static ground under the pad (not a crumbling span)");
+  for (const m of stage.movers) assert.ok(Math.hypot(m.from.x - cp.x, m.from.z - cp.z) > 4.5, "no mover on the pad");
+  for (let r = 0; r <= 10; r += 2.5) for (let k = 0; k < 16; k++) assert.equal(cameraZoneAt(json.cameraZones, { x: cp.x + Math.sin(k * Math.PI / 8) * r, y: cp.y, z: cp.z + Math.cos(k * Math.PI / 8) * r }), null, "nowhere near a camera zone (no hand-over at the pad)");
+});
+
 test("S4 path: S-bends on the runs of 20 m or more (stations 1, 2, 3, 10; T139b: the courtyard is an open square, its challenges lie on curves)", () => {
   const st = stations();
   for (const n of [1, 2, 3, 10]) {
@@ -346,7 +369,7 @@ test("S4 path: S-bends on the runs of 20 m or more (stations 1, 2, 3, 10; T139b:
 });
 
 test("S4 path: CP4 on the block bridge, the key 8 m before the end, the gate 3 m before the end; rails at different heights never lie close", () => {
-  assert.equal(stage.checkpoints.length, 1);
+  assert.equal(stage.checkpoints.length, 2, "T147: CP4 + CP4b after the collapse run");
   const cp = stage.checkpoints[0], d0 = MAP.slice(0, 3).reduce((s, m) => s + m[0], 0), dCp = dOf(cp);
   assert.ok(dCp > d0 - 2 && dCp < d0 + 16 + 4, `CP4 at ${dCp.toFixed(1)} m (station 4)`);
   const total = railLen(stage.rail), spot = keySpot(stage.goal, json.key);

@@ -19,7 +19,8 @@
 //   station 13  the second ledge flight is 5 rock-candy pillars (6 hops of 1/3 m, gaps 1.7 m) over a catch floor 0.6 m under the shelf;
 //   station 14  a crystal lift (3.4 m: a 0.4 m step on, 3.0 m of travel, 9 s loop) up to the waterfall overlook, which turns on the top;
 //   station 15  the last ledges are 3 low steps (0.2 m) to the grotto top (still 10.6).
-// Run from the repo root: node team/reports/T137c-shots/tools/make-s1.mjs
+// T147: + a checkpoint pad at the start of station 15 (after the crystal lift and the overlook).
+// Run from the repo root: node team/reports/T137e-shots/tools/make-s1.mjs
 import { writeFileSync } from "node:fs";
 import { assembleStage } from "../../../../src/world/assemble.js";
 import { createWorld } from "../../../../src/world/collision.js";
@@ -68,7 +69,10 @@ const sections = [
   { station: 14, type: "movingPlatform", lift: 3.4, lead: 2.5, platform: 3, platformWidth: 3.2, liftGap: 0.6, tail: 1.5, period: 9, pause: 1.5, phase: 0, look: "crystalLift", width: G },
   { station: 14, type: "bend", dir: "left", angle: 70, radius: 6.9, width: G },
   // 15 the last ledges to the grotto top (20 m, +0.6: 3 low steps of 0.2 m)
-  { station: 15, type: "stepsUp", stairs: true, steps: 3, rise: 0.2, run: 20 / 3, sway: 20, waves: 1, dir: "right", width: G, color: "#DDF0F6" },
+  // T147: an extra checkpoint (CP1b) right after beat C (the pillar hops + the crystal lift): a 6.5 m pad on the overlook ledge, then the
+  // 3 steps over the remaining 13.5 m (the station stays 20 m, so the rail length and the look's map metres are unchanged)
+  { station: 15, type: "checkpointPad", length: 6.5, width: G },
+  { station: 15, type: "stepsUp", stairs: true, steps: 3, rise: 0.2, run: 13.5 / 3, sway: 20, waves: 1, dir: "right", width: G, color: "#DDF0F6" },
   // 16 key 1 on its pedestal, then the stone end gate (18 m = 8 m + the 10 m goal pad; the key floats 5 m before the gate = 8 m before the end)
   { station: 16, type: "straight", length: 8, width: G },
 ];

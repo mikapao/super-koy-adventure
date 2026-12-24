@@ -87,7 +87,10 @@ const C1 = S({ station: 10, type: "bend", air: true, dir: "left", angle: 18, rad
 const C2 = S({ station: 10, type: "bend", air: true, dir: "right", angle: 36, radius: 60, width: WK, beat: "collapse" });
 const C3 = S({ station: 10, type: "bend", air: true, dir: "left", angle: 18, radius: 60, width: WK, beat: "collapse" });
 // 11 the chocolate-bar bridge (20 m, 20 deg left; rail only, the bar is a raw barrier ribbon drawn by ruins.js)
-const CH = S({ station: 11, type: "bend", air: true, dir: "left", angle: 20, radius: arcR(20, 20), width: 4.4, beat: "choc" });
+// T147: an extra checkpoint (CP4b) right after the collapse run: a 6 m biscuit block bridge with the pad (drawn like CP4's: zone "bridge")
+// where the last span's hop lands, then the bar over the remaining 14 m (still 20 deg; station 11 stays 20 m, the rail length is unchanged)
+const CP4B = S({ station: 11, type: "checkpointPad", length: 6, width: WK, beat: "cp4b", zone: "bridge" });
+const CH = S({ station: 11, type: "bend", air: true, dir: "left", angle: 20, radius: arcR(14, 20), width: 4.4, beat: "choc" });
 // 12 key 4 on the ruin platform, the end gate (18 m = 8 m + the 10 m goal pad; the key 5 m before the gate = 8 m before the end)
 S({ station: 12, type: "straight", length: 8, width: WP, beat: "top" });
 
@@ -434,7 +437,7 @@ const bez = (p0, p1, p2, n = 48) => Array.from({ length: n + 1 }, (_, i) => { co
 // the ruin piers at the pit ends beside the paths (beats A and C): from the path's icing rim out over the pit wall's end, 2.6 m along, from the
 // plain up past the walls (ruins.js draws them; their solid colliders keep her from jumping into them)
 {
-  const ends = [[A1, true, WR], [A3, false, WB], [C1, true, WK], [CH, false, WP]];
+  const ends = [[A1, true, WR], [A3, false, WB], [C1, true, WK], [C3, false, WK], [CH, true, WK], [CH, false, WP]]; // T147: + both ends of the CP4b bridge
   R.piers = [];
   for (const [sec, atStart, wPath] of ends) {
     const p = R.pits.find((q) => q.pts.some((v) => Math.hypot(v[0] - (atStart ? secOf(sec).cur.x : secOf(sec).out.exit.x), v[2] - (atStart ? secOf(sec).cur.z : secOf(sec).out.exit.z)) < 0.01));
@@ -534,7 +537,8 @@ if (process.env.GEM_DEBUG) { const rs = pieces.find((p) => p.ruin === "rest"); c
   json.pieces = [...json.pieces, ...res.pieces, ...cPieces];
 }
 // T139b: the look's zones in rail metres (ruins.js zoneAt: the block bridge's deck); the courtyard stations 5-8 are "court"
-{ const names = { 1: "terrace", 2: "road", 3: "tiles", 4: "bridge", 5: "court", 9: "turn", 10: "collapse", 11: "choc", 12: "top" }; let d = 0; R.zones = []; for (const q of secs) { const n = names[q.sec.station]; if (n && !R.zones.some((z) => z[1] === n)) R.zones.push([r3(d), n]); d += chain([q.out.rail]).len; } }
+// T147: a section's own `zone` (the CP4b block bridge: "bridge") comes first; a station's zone starts again after it
+{ const names = { 1: "terrace", 2: "road", 3: "tiles", 4: "bridge", 5: "court", 9: "turn", 10: "collapse", 11: "choc", 12: "top" }; let d = 0, lastName = null, prevOwn = false; R.zones = []; for (const q of secs) { const n = q.sec.zone || names[q.sec.station]; if (n && n !== lastName && (q.sec.zone || prevOwn || !R.zones.some((z) => z[1] === n))) { R.zones.push([r3(d), n]); lastName = n; } prevOwn = !!q.sec.zone; d += chain([q.out.rail]).len; } }
 writeFileSync("public/stages/candy-s4.json", JSON.stringify(json, null, 1) + "\n");
 const stLen = {}; for (const q of secs) stLen[q.sec.station] = (stLen[q.sec.station] || 0) + chain([q.out.rail]).len;
 console.log("stations", Object.entries(stLen).map(([k, v]) => `${k}:${v.toFixed(1)}`).join(" "));

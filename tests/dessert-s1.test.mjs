@@ -132,7 +132,7 @@ test("S1 path: gentle S-bends on every run of 20 m or more (except the raft and 
 });
 
 test("S1 path: CP1 after the far bank, the key 8 m before the end, the stone gate at the end", () => {
-  assert.equal(stage.checkpoints.length, 1, "one checkpoint");
+  assert.equal(stage.checkpoints.length, 2, "two checkpoints (T147: CP1 + CP1b after the crystal lift)");
   const cp = stage.checkpoints[0];
   const cum = [0];
   for (let i = 1; i < stage.rail.length; i++) cum.push(cum[i - 1] + Math.hypot(stage.rail[i].x - stage.rail[i - 1].x, stage.rail[i].z - stage.rail[i - 1].z));
@@ -147,6 +147,28 @@ test("S1 path: CP1 after the far bank, the key 8 m before the end, the stone gat
   assert.ok(Math.abs(total - dKey - 8) < 0.6, `the key ${(total - dKey).toFixed(2)} m before the end`);
   assert.ok(Math.abs(spot.floor - 10.6) < 0.01, "on the grotto top");
   assert.ok(Math.abs(total - dOf(stage.goal) - 3) < 0.6, "the gate 3 m before the end of the pad");
+});
+
+// T147 (owner 2026-12-25): one extra checkpoint right after the hardest challenge. S1's hardest is beat C, the rock-candy pillar hops
+// (6 hops of 1.64-1.70 m onto 2.8 m tops) straight into the timed crystal lift; the raft relay already has CP1 right after it.
+test("S1 path (T147): CP1b on the overlook ledge right after the pillar hops and the crystal lift, on flat static ground, before the last ledges", () => {
+  const cp = stage.checkpoints[1], rr = stage.rail.map((q) => [q.x, q.y, q.z]), dOf = (p) => closestOnRail(rr, p).t;
+  const lift = liftDef(), dLift = dOf(lift.from);
+  const st = stations(), padOut = st[15].out[0];
+  assert.equal(json.sections.find((s) => s.station === 15).type, "checkpointPad", "station 15 starts with the pad");
+  assert.equal(padOut.checkpoints.length, 1);
+  assert.ok(Math.hypot(padOut.checkpoints[0].x - cp.x, padOut.checkpoints[0].z - cp.z) < 1e-6, "CP1b is that pad's checkpoint");
+  const dCp = dOf(cp), dStep = dOf(stage.pieces.filter((p) => p.stair && Math.abs(p.y + p.h / 2 - 10.2) < 0.01)[0]);
+  assert.ok(dCp > dLift + 8 && dCp < dLift + 25, `CP1b ${(dCp - dLift).toFixed(1)} m after the lift`);
+  assert.ok(dCp < dStep, "before the last ledges");
+  assert.ok(Math.abs(cp.y - 10) < 0.01, "on the overlook ledge (10.0, the lift's top)");
+  const world = createWorld({ player: cfg.player, pieces: solidPieces(), movers: [] });
+  const [a, b] = padOut.path[0].points, hw = padOut.path[0].width / 2 - 0.4, L = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / L, nz = -(b.x - a.x) / L;
+  for (let f = 0.05; f < 0.7; f += 0.1) for (const s of [-hw, 0, hw]) { // (the first swayed step block and its side wall reach back over the pad's last ~1.5 m, as over any ribbon before a flight)
+    const x = a.x + (b.x - a.x) * f + nx * s, z = a.z + (b.z - a.z) * f + nz * s;
+    assert.ok(Math.abs(world.groundHeight(x, z, 11) - 10) < 0.01, "flat static ground under the whole pad (no mover, no step)");
+  }
+  for (const m of stage.movers) assert.ok(Math.hypot((m.from.x + m.to.x) / 2 - cp.x, (m.from.z + m.to.z) / 2 - cp.z) > 6, "no mover near the pad");
 });
 
 test("S1 path: every step is at most 1.0 m; every slope is gentle", () => {
@@ -290,6 +312,7 @@ function runBot(t0 = 0) {
   const cycle = (d, t) => (((t + d.phase) % d.period) + d.period) % d.period;
   const onDef = (d, t) => { const p = platformAt(d, t), q = toF(pos), c = toF(p); return Math.abs(q.f - c.f) <= d.d / 2 + 0.05 && Math.abs(q.r - c.r) <= d.w / 2 + 0.05 && Math.abs(pos.y - p.y) < 0.1; };
   const sg = createSafeGround();
+  const cps = stage.checkpoints.map(() => null); // T147
   let simT = t0, outcome = "timeout", note = "", cp = null, key = null, rides = 0, wasOn = false, bestT = -Infinity, bestAt = t0, jumps = 0;
   let relay = "off", logJumps = 0, safeOnIsland = false;
   const legs = [];
@@ -389,21 +412,21 @@ function runBot(t0 = 0) {
     if (world.groundedAt(pos) && pits.some((p) => Math.abs(pos.y - p.elev[0]) < 0.02) && pillarsAll.some((p) => Math.hypot(pos.x - p.x, pos.z - p.z) < 6)) pitFrames++; // T136d: a missed pillar hop
     if (world.groundedAt(pos) && noteGrounded(sg, pos, world.distanceToEdge(pos), world.onMover(pos), simT) && Math.hypot(pos.x - I.x, pos.z - I.z) < I.r) safeOnIsland = true;
     if (pos.y < stage.killY) { outcome = "fell"; note = `fell at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), relay ${relay}`; break; }
-    const c = stage.checkpoints[0];
-    if (cp === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 3 && Math.abs(pos.y - c.y) < 2) cp = simT - t0;
+    stage.checkpoints.forEach((c, i) => { if (cps[i] === null && Math.hypot(pos.x - c.x, pos.z - c.z) < 3 && Math.abs(pos.y - c.y) < 2) cps[i] = simT - t0; }); // T147: every checkpoint, in order
+    cp = cps[0];
     if (key === null && touchesKey(spot, pos, cfg.player.radius)) key = simT - t0;
     const near = closestOnRail(RAIL, pos);
     if (near.t > bestT + 0.5) { bestT = near.t; bestAt = simT; }
     if (simT - bestAt > 30) { outcome = "stuck"; note = `stuck at (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}), rail ${bestT.toFixed(1)} of ${RAIL_LEN.toFixed(1)} m, relay ${relay}`; break; }
     if (nearGate(pos, stage.goal) && grounded) { outcome = "gate"; break; }
   }
-  return { outcome, note, simT: simT - t0, cp, key, rides, jumps, legs, logJumps, safeOnIsland, liftRides, hits, rollJumps, pitFrames };
+  return { outcome, note, simT: simT - t0, cp, cps, key, rides, jumps, legs, logJumps, safeOnIsland, liftRides, hits, rollJumps, pitFrames };
 }
 
 test("S1 bot: spawn -> raft relay (leg 1 raft, island, rafts A + B, soggy raft) -> stones -> CP1 -> floodgate -> grotto climb -> key -> end gate, no fall", () => {
   for (const t0 of [0, 2.5, 7.1, 11.3]) { // four different start times (the rafts, logs and the lift at other points of their loops)
     const r = runBot(t0);
-    console.log(`# S1 bot (start at t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, legs ${r.legs.join(" > ")}, leg 1 rides ${r.rides}, jumps ${r.jumps} (${r.logJumps} over candy logs, ${r.rollJumps} frames jumping biscuit logs), lift rides ${r.liftRides}, log touches ${r.hits}, CP1 at ${r.cp && r.cp.toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
+    console.log(`# S1 bot (start at t ${t0} s): ${r.outcome} in ${r.simT.toFixed(1)} s, legs ${r.legs.join(" > ")}, leg 1 rides ${r.rides}, jumps ${r.jumps} (${r.logJumps} over candy logs, ${r.rollJumps} frames jumping biscuit logs), lift rides ${r.liftRides}, log touches ${r.hits}, CP1 at ${r.cp && r.cp.toFixed(1)} s, CP1b at ${r.cps[1] && r.cps[1].toFixed(1)} s, key at ${r.key && r.key.toFixed(1)} s ${r.note}`);
     assert.equal(r.outcome, "gate", r.note);
     assert.equal(r.hits, 0, "no rolling log touched her (T136d)");
     assert.equal(r.liftRides, 1, "rode the crystal lift once (T136d)");
@@ -412,6 +435,7 @@ test("S1 bot: spawn -> raft relay (leg 1 raft, island, rafts A + B, soggy raft) 
     assert.ok(r.rides >= 1, "rode the leg 1 raft");
     assert.ok(r.safeOnIsland, "the island is safe ground (a fall in legs 2 + 3 comes back there)");
     assert.ok(r.cp !== null && r.key !== null && r.cp < r.key, "CP1, then the key");
+    assert.ok(r.cps.every((c) => c !== null) && r.cps[0] < r.cps[1] && r.cps[1] < r.key, "T147: CP1, CP1b, then the key (every checkpoint in order)");
   }
 });
 
