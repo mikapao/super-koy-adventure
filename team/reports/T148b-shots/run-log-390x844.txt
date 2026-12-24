@@ -1,0 +1,19 @@
+Stage: 🌲 Magical Forest | ⛄ Snow Mountain | 🍭 Dessert Town | value candy
+Where: Dessert Town - start fresh | Hub | Caramel Riverbank | Marshmallow Meadow | Cupcake Cliffs | Crumbly Biscuit Ruins | Candy Cane Sky-Bridge | value play:candy
+ok   default: Dessert Town / Hub
+ok   Stage has the focus first
+ok   390x844 dessert: panel on screen (12,528)-(378,828) of 390x844
+ok   390x844 dessert: no page scroll
+     .stage-select 332x56, .btn.play 186x64, .btn.back 132x64
+shot panel-390x844-dessert
+ok   up on Stage: Snow Mountain / Village
+ok   up again: Magical Forest / Start
+Where: Start | Checkpoint 1 | Checkpoint 2 | Checkpoint 3 | Checkpoint 4 | Checkpoint 5 | Checkpoint 6
+ok   Enter on Stage -> Where has the focus
+ok   Enter on Where -> Play has the focus
+ok   390x844 forest: panel on screen (12,528)-(378,828) of 390x844
+ok   390x844 forest: no page scroll
+     .stage-select 332x56, .btn.play 186x64, .btn.back 132x64
+shot panel-390x844-forest-play-focus
+ok   no exceptions
+ALL CHECKS PASSED

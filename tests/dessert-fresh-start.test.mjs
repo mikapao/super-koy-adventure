@@ -92,7 +92,7 @@ test("T147 resetDessert: a checkpoint in the hub or any spoke is cleared, one in
 });
 
 // ---- title.js: which entry does what (a tiny fake DOM: elements, a <select>, events, focus) ----
-// T148: the Stages panel is a dropdown + Play now (tests/stages-dropdown.test.mjs has the full panel tests); the T147 rule stays:
+// T148: the Stages panel is two dropdowns (Stage, Where) + Play now (tests/stages-dropdown.test.mjs has the full panel tests); the T147 rule stays:
 // "Dessert Town - start fresh" calls onPlayFresh, Hub and the spokes keep the progress (onPlay).
 function fakeDom() {
   class El {
@@ -140,8 +140,10 @@ test("T147 title: \"Dessert Town - start fresh\" starts Dessert Town fresh (onPl
   const btn = (txt) => root.all().filter((e) => e.tag === "button" && e.text() === txt).pop();
   btn("Stages").click();
   await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0)); // the checkpoint counts arrive
-  const pick = root.all().find((e) => e.tag === "select");
-  const playAs = (value) => { pick.value = value; assert.equal(pick.value, value, `${value} is listed`); btn("Play").click(); return calls.pop(); };
+  const [stagePick, pick] = root.all().filter((e) => e.tag === "select"); // T148b: Stage, Where
+  const { stageEntries } = await import("../src/ui/title.js");
+  const stageOf = (value) => stageEntries({ isUnlocked: () => true, hasSnowMap: () => true, counts: { forest: 3, snow: 3 } }).find((g) => g.entries.some((e) => e.value === value)).id;
+  const playAs = (value) => { stagePick.value = stageOf(value); stagePick.dispatchEvent({ type: "change" }); pick.value = value; assert.equal(pick.value, value, `${value} is listed`); btn("Play").click(); return calls.pop(); };
   assert.deepEqual(playAs("fresh:candy"), ["fresh", "candy"], "Dessert Town - start fresh: from scratch");
   assert.deepEqual(playAs("play:candy"), ["play", "candy"], "Hub keeps the progress");
   for (let n = 1; n <= 5; n++) assert.deepEqual(playAs(`play:candy-s${n}`), ["play", `candy-s${n}`], `Spoke ${n} keeps the progress`);
@@ -154,7 +156,8 @@ test("T147 title: \"Dessert Town - start fresh\" starts Dessert Town fresh (onPl
   const t2 = createTitle({ isUnlocked: () => true, base: "/", onPlay: (id) => calls2.push(["play", id]) });
   t2.show();
   root2.all().find((e) => e.tag === "button" && e.text() === "Stages").click();
-  const pick2 = root2.all().find((e) => e.tag === "select");
+  const [stagePick2, pick2] = root2.all().filter((e) => e.tag === "select");
+  stagePick2.value = "candy"; stagePick2.dispatchEvent({ type: "change" });
   pick2.value = "fresh:candy";
   root2.all().find((e) => e.tag === "button" && e.text() === "Play").click();
   assert.deepEqual(calls2.pop(), ["play", "candy"]);

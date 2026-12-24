@@ -51,7 +51,7 @@ export function defaultEntry(groups, cont = null) {
 
 // Title screen (T57): full-screen key art with a gold Start button and a Stages button in the bottom-right corner.
 // opts: { isUnlocked(id), onPlay(stageId), base, getContinue(), onContinue(), onDev() }. Start plays the furthest unlocked stage.
-// T148: Stages opens a small gold panel with one dropdown (stageEntries above), a Play button and Back. Play calls onPlay(stageId)
+// T148: Stages opens a small gold panel with two dropdowns, Stage and Where (stageEntries above), a Play button and Back. Play calls onPlay(stageId)
 // (a stage / Village / Hub / spoke start), onPlayAt(stageId, index0) (a checkpoint, T79) or onPlayFresh(stageId) (T147: Dessert Town
 // from scratch; main.js resets its progress first; without onPlayFresh it calls onPlay). getCheckpointCount(id) -> Promise<number>.
 // Keyboard / gamepad: the dropdown, Play and Back take focus in turn (createMenu); up / down on the dropdown change the entry.
@@ -86,54 +86,57 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFre
   const stagesBtn = el("button", "btn gold", "Stages");
   main.append(contWrap, start, stagesBtn);
 
-  // T148: the Stages panel = one dropdown (a native <select>: the phone opens its own picker, which always scrolls) + Play + Back.
-  // The dropdown lists stageEntries() grouped by stage (<optgroup>); a line above it names the chosen entry's stage.
+  // T148b: the Stages panel = two dropdowns (native <select>s: the phone opens its own picker) + Play + Back.
+  // "Stage" lists every unlocked stage; "Where" lists the chosen stage's entries only (stageEntries). Changing Stage refills Where.
   const panel = el("div", "stage-panel");
   panel.style.display = "none";
-  const pickLine = el("p", "stage-pick-line");
-  const pick = el("select", "stage-select");
-  pick.setAttribute("aria-label", "Where to play");
-  const pickWrap = el("div", "stage-select-wrap");
-  pickWrap.append(pick, el("span", "stage-select-arrow", "\u25BC"));
+  const mkPick = (labelText, aria) => {
+    const sel = el("select", "stage-select");
+    sel.setAttribute("aria-label", aria);
+    const wrap = el("div", "stage-select-wrap");
+    wrap.append(sel, el("span", "stage-select-arrow", "\u25BC"));
+    const row = el("div", "stage-field");
+    row.append(el("span", "stage-label", labelText), wrap);
+    return { sel, row };
+  };
+  const stageP = mkPick("Stage", "Stage");
+  const whereP = mkPick("Where", "Where to play");
+  const stagePick = stageP.sel, pick = whereP.sel;
   const playBtn = el("button", "btn gold play", "Play");
   const back = el("button", "btn gold back", "Back");
   const btnRow = el("div", "stage-panel-buttons");
   btnRow.append(playBtn, back);
-  panel.append(pickLine, pickWrap, btnRow);
+  panel.append(stageP.row, whereP.row, btnRow);
   const counts = {}; // stage id -> checkpoint count (filled once, async: from the stage data)
   let groups = [];
   let chosen = null; // the last entry picked (kept while the game runs)
   const entryOf = (value) => { for (const g of groups) for (const e of g.entries) if (e.value === value) return { g, e }; return null; };
-  function showLine() {
-    const f = entryOf(pick.value);
-    pickLine.textContent = f ? `${f.g.emoji} ${f.g.name}` : "";
+  const firstOf = (g) => (g.entries.find((e) => e.kind !== "fresh") || g.entries[0] || {}).value || null; // Dessert Town -> Hub
+  // Refills Where with the entries of the stage chosen in Stage; `want` = the entry to select (else the stage's first non-fresh one).
+  function fillWhere(want) {
+    const g = groups.find((x) => x.id === stagePick.value);
+    pick.replaceChildren(...(g ? g.entries : []).map((e) => { const o = el("option", null, e.label); o.value = e.value; return o; }));
+    const v = want && g && g.entries.some((e) => e.value === want) ? want : g ? firstOf(g) : null;
+    if (v) pick.value = v;
   }
-  // (Re)builds the dropdown from the unlocked stages; keeps the remembered choice when it is still listed, else the default.
+  // (Re)builds both dropdowns from the unlocked stages; keeps the remembered choice when it is still listed, else the default.
   function fill() {
     groups = stageEntries({ isUnlocked, hasSnowMap, counts });
-    const kids = groups.map((g) => {
-      const og = el("optgroup");
-      og.label = `${g.emoji} ${g.name}`;
-      for (const e of g.entries) {
-        const o = el("option", null, e.label);
-        o.value = e.value;
-        og.append(o);
-      }
-      return og;
-    });
-    pick.replaceChildren(...kids);
+    stagePick.replaceChildren(...groups.map((g) => { const o = el("option", null, `${g.emoji} ${g.name}`); o.value = g.id; return o; }));
     const want = chosen && entryOf(chosen) ? chosen : defaultEntry(groups, getContinue());
-    if (want) pick.value = want;
-    showLine();
+    const f = want && entryOf(want);
+    if (f) stagePick.value = f.g.id;
+    fillWhere(f ? want : null);
   }
-  // Checkpoint counts for the unlocked stages that list checkpoints (the forest, the real snow map); the dropdown refills when they arrive.
+  // Checkpoint counts for the unlocked stages that list checkpoints (the forest, the real snow map); the dropdowns refill when they arrive.
   async function loadCounts() {
     const ids = groups.filter((g) => g.id !== "candy").map((g) => g.id).filter((id) => (id !== "snow" || hasSnowMap()) && counts[id] === undefined);
     if (!ids.length) return;
     await Promise.all(ids.map(async (id) => { try { counts[id] = await getCheckpointCount(id); } catch (e) { counts[id] = 0; } }));
     if (panelOpen) fill();
   }
-  pick.addEventListener("change", () => { chosen = pick.value; showLine(); });
+  stagePick.addEventListener("change", () => { fillWhere(null); chosen = pick.value; });
+  pick.addEventListener("change", () => { chosen = pick.value; });
   playBtn.addEventListener("click", () => {
     const f = entryOf(pick.value);
     if (!f) return;
@@ -158,7 +161,7 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFre
   let panelOpen = false;
   const menu = createMenu(
     screen,
-    () => (panelOpen ? [pick, playBtn, back] : [...(hasContinue ? [cont] : []), start, stagesBtn, ...(devBtn ? [devBtn] : [])]),
+    () => (panelOpen ? [stagePick, pick, playBtn, back] : [...(hasContinue ? [cont] : []), start, stagesBtn, ...(devBtn ? [devBtn] : [])]),
     () => { if (panelOpen) setPanel(false); },
   );
   function setPanel(open) {

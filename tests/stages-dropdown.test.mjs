@@ -1,4 +1,4 @@
-// T148: the Stages panel is one dropdown (a native <select> grouped by stage) + Play + Back (owner 2026-12-25: the rows of buttons
+// T148 / T148b: the Stages panel is two dropdowns (Stage, then Where: native <selects>) + Play + Back (owner 2026-12-25: the rows of buttons
 // ran off the phone screen and could not be scrolled).
 //   - stageEntries(): Magical Forest Start + Checkpoint 1..n; Snow Mountain Village (+ Start + checkpoints once the snow map is
 //     ready); Dessert Town "start fresh", Hub, the 5 spokes by name, no Dessert Town checkpoints; locked stages hidden;
@@ -73,10 +73,12 @@ async function makeTitle(opts = {}) {
   t.show();
   const all = () => dom.root.all();
   const btn = (txt) => all().find((e) => e.tag === "button" && e.text() === txt);
-  const select = () => all().find((e) => e.tag === "select");
+  const stageSel = () => all().filter((e) => e.tag === "select")[0]; // T148b: Stage
+  const select = () => all().filter((e) => e.tag === "select")[1]; // Where
+  const pickStage = (id) => { stageSel().value = id; stageSel().dispatchEvent({ type: "change" }); };
   btn("Stages").click();
   await flush(); // the checkpoint counts arrive
-  return { ...dom, t, calls, btn, select, all };
+  return { ...dom, t, calls, btn, select, stageSel, pickStage, all };
 }
 
 // ---- the pure list ----
@@ -125,96 +127,126 @@ test("T148 defaultEntry: the Continue place's stage, else the newest unlocked st
 });
 
 // ---- the panel ----
-test("T148 title: the Stages panel is one dropdown + Play + Back; the dropdown lists the groups; no old button rows", async () => {
-  const { all, select, btn } = await makeTitle();
-  const s = select();
-  assert.ok(s, "a <select>");
-  const groups = s.children.filter((c) => c.tag === "optgroup");
-  assert.deepEqual(groups.map((g) => g.label), ["🌲 Magical Forest", "⛄ Snow Mountain", "🍭 Dessert Town"]);
-  assert.deepEqual(groups.map((g) => g.children.length), [6, 8, 7], "forest Start + 5, snow Village + Start + 6, Dessert Town 7");
+test("T148b title: the Stages panel = Stage dropdown + Where dropdown + Play + Back; Stage lists every unlocked stage; no old button rows", async () => {
+  const { all, stageSel, select, btn } = await makeTitle();
+  assert.equal(all().filter((e) => e.tag === "select").length, 2, "two dropdowns");
+  assert.deepEqual(stageSel().options.map((o) => o.textContent), ["🌲 Magical Forest", "⛄ Snow Mountain", "🍭 Dessert Town"]);
+  assert.deepEqual(stageSel().options.map((o) => o.value), ["forest", "snow", "candy"]);
+  assert.deepEqual(all().filter((e) => e.className === "stage-label").map((e) => e.textContent), ["Stage", "Where"], "small labels");
   assert.ok(btn("Play") && btn("Back"));
   const panelButtons = all().filter((e) => e.tag === "button" && !["Continue", "Start", "Stages", "Play", "Back"].includes(e.text()));
   assert.deepEqual(panelButtons.map((b) => b.text()), [], "no per-stage buttons left");
-  assert.equal(s.value, "play:candy", "default: Hub of the newest stage (no Continue)");
-  assert.equal(all().find((e) => e.className === "stage-pick-line").textContent, "🍭 Dessert Town");
+  assert.equal(stageSel().value, "candy", "default: the newest stage (no Continue)");
+  assert.equal(select().value, "play:candy", "Where: Hub, never the fresh start");
+  assert.deepEqual(select().options.map((o) => o.textContent), ["Dessert Town - start fresh", "Hub", ...SPOKES.map((sp) => sp.name)], "only Dessert Town's entries");
 });
 
-test("T148 title: Play calls the right handler with the right arguments for every entry", async () => {
-  const { select, btn, calls } = await makeTitle();
-  const s = select();
+test("T148b title: Where follows Stage (only the chosen stage's entries); changing Stage picks that stage's first non-fresh entry", async () => {
+  const { stageSel, select, pickStage } = await makeTitle();
+  pickStage("forest");
+  assert.deepEqual(select().options.map((o) => o.textContent), ["Start", "Checkpoint 1", "Checkpoint 2", "Checkpoint 3", "Checkpoint 4", "Checkpoint 5"]);
+  assert.equal(select().value, "play:forest");
+  pickStage("snow");
+  assert.deepEqual(select().options.map((o) => o.textContent), ["Village", "Start", ...[1, 2, 3, 4, 5, 6].map((n) => `Checkpoint ${n}`)]);
+  assert.equal(select().value, "play:village");
+  select().value = "at:snow:2"; select().dispatchEvent({ type: "change" });
+  pickStage("candy");
+  assert.equal(select().value, "play:candy", "Dessert Town -> Hub");
+  assert.equal(stageSel().value, "candy");
+});
+
+test("T148b title: Play calls the right handler with the right arguments for every entry", async () => {
+  const { select, btn, calls, pickStage } = await makeTitle();
   const want = {
     "play:forest": ["play", "forest"], "at:forest:0": ["at", "forest", 0], "at:forest:4": ["at", "forest", 4],
     "play:village": ["play", "village"], "play:snow": ["play", "snow"], "at:snow:5": ["at", "snow", 5],
     "fresh:candy": ["fresh", "candy"], "play:candy": ["play", "candy"],
   };
   for (const sp of SPOKES) want[`play:${sp.id}`] = ["play", sp.id];
+  let total = 0;
   for (const [v, call] of Object.entries(want)) {
-    s.value = v;
-    assert.equal(s.value, v, `${v} is listed`);
-    s.dispatchEvent({ type: "change" });
+    pickStage(v.includes("forest") ? "forest" : v.includes("village") || v.includes("snow") ? "snow" : "candy");
+    select().value = v;
+    assert.equal(select().value, v, `${v} is listed`);
+    select().dispatchEvent({ type: "change" });
     btn("Play").click();
     assert.deepEqual(calls.pop(), call, v);
   }
-  assert.equal(s.options.length, 6 + 8 + 7, "nothing else listed");
+  for (const id of ["forest", "snow", "candy"]) { pickStage(id); total += select().options.length; }
+  assert.equal(total, 6 + 8 + 7, "nothing else listed");
 });
 
-test("T148 title: without onPlayFresh the fresh entry plays Dessert Town as before; locked stages are not listed", async () => {
-  const { select, btn, calls } = await makeTitle({ onPlayFresh: null, isUnlocked: (id) => id !== "snow" });
-  const s = select();
-  assert.deepEqual(s.children.map((g) => g.label), ["🌲 Magical Forest", "🍭 Dessert Town"]);
-  s.value = "fresh:candy";
+test("T148b title: without onPlayFresh the fresh entry plays Dessert Town as before; locked stages are not in Stage", async () => {
+  const { stageSel, select, btn, calls, pickStage } = await makeTitle({ onPlayFresh: null, isUnlocked: (id) => id !== "snow" });
+  assert.deepEqual(stageSel().options.map((o) => o.textContent), ["🌲 Magical Forest", "🍭 Dessert Town"]);
+  pickStage("candy");
+  select().value = "fresh:candy";
   btn("Play").click();
   assert.deepEqual(calls.pop(), ["play", "candy"]);
+  const one = await makeTitle({ isUnlocked: (id) => id === "forest" });
+  assert.deepEqual(one.stageSel().options.map((o) => o.value), ["forest"]);
+  assert.equal(one.select().value, "play:forest");
 });
 
-test("T148 title: the dropdown remembers the last choice while the game runs (Back, title again, refresh)", async () => {
-  const { t, select, btn, calls } = await makeTitle();
-  const s = select();
-  s.value = "play:candy-s3"; s.dispatchEvent({ type: "change" });
+test("T148b title: both dropdowns remember the last choice while the game runs (Back, title again, refresh)", async () => {
+  const { t, stageSel, select, btn, calls, pickStage } = await makeTitle();
+  pickStage("candy");
+  select().value = "play:candy-s3"; select().dispatchEvent({ type: "change" });
   btn("Back").click();
   btn("Stages").click(); await flush();
-  assert.equal(s.value, "play:candy-s3", "after Back");
+  assert.equal(stageSel().value, "candy", "Stage after Back");
+  assert.equal(select().value, "play:candy-s3", "Where after Back");
   btn("Play").click();
   assert.deepEqual(calls.pop(), ["play", "candy-s3"]);
   t.hide(); t.show(); btn("Stages").click(); await flush();
-  assert.equal(s.value, "play:candy-s3", "after the game came back to the title");
+  assert.equal(select().value, "play:candy-s3", "after the game came back to the title");
   t.refresh();
-  assert.equal(s.value, "play:candy-s3", "after a refresh");
+  assert.equal(stageSel().value, "candy");
+  assert.equal(select().value, "play:candy-s3", "after a refresh");
+  pickStage("forest"); select().value = "at:forest:1"; select().dispatchEvent({ type: "change" });
+  btn("Back").click(); btn("Stages").click(); await flush();
+  assert.equal(stageSel().value, "forest");
+  assert.equal(select().value, "at:forest:1");
 });
 
-test("T148 title: the default follows the saved Continue place", async () => {
-  const { select } = await makeTitle({ getContinue: () => ({ stage: "candy-s4", index: 1 }) });
-  assert.equal(select().value, "play:candy-s4");
+test("T148b title: the default follows the saved Continue place (both dropdowns)", async () => {
+  const a = await makeTitle({ getContinue: () => ({ stage: "candy-s4", index: 1 }) });
+  assert.equal(a.stageSel().value, "candy"); assert.equal(a.select().value, "play:candy-s4");
   const f = await makeTitle({ getContinue: () => ({ stage: "forest", index: 3 }) });
-  assert.equal(f.select().value, "play:forest");
+  assert.equal(f.stageSel().value, "forest"); assert.equal(f.select().value, "play:forest");
+  const v = await makeTitle({ getContinue: () => ({ stage: "village", index: 0 }) });
+  assert.equal(v.stageSel().value, "snow"); assert.equal(v.select().value, "play:village");
 });
 
-test("T148 keyboard: focus starts on the dropdown; up / down change the entry, left / right move the focus, Enter on the dropdown -> Play, Enter on Play plays", async () => {
-  const { key, select, btn, calls, all } = await makeTitle();
-  const s = select();
+test("T148b keyboard: focus order Stage, Where, Play, Back; up / down change a dropdown, left / right move the focus, Enter on a dropdown moves on, Enter on Play plays", async () => {
+  const { key, stageSel, select, btn, calls, all } = await makeTitle();
+  const s = select(), st = stageSel();
   const focused = () => all().find((e) => e.focused);
-  assert.equal(focused(), s, "the dropdown has the focus");
-  let changes = 0;
-  s.addEventListener("change", () => changes++);
-  const at = s.selectedIndex; // Hub
-  assert.equal(key("ArrowDown").prevented, true, "the key is used (no native change on top)");
-  assert.equal(s.value, "play:candy-s1"); assert.equal(focused(), s);
-  key("ArrowDown"); assert.equal(s.value, "play:candy-s2");
-  for (let i = 0; i < 4; i++) key("ArrowUp");
-  assert.equal(s.selectedIndex, at - 2, "up goes back past the fresh start into the snow group");
-  assert.equal(s.value, "at:snow:5");
-  assert.equal(changes, 6, "each step fires change");
-  assert.equal(all().find((e) => e.className === "stage-pick-line").textContent, "⛄ Snow Mountain", "the line follows the entry");
+  assert.equal(focused(), st, "the Stage dropdown has the focus first");
+  assert.equal(key("ArrowUp").prevented, true, "the key is used (no native change on top)");
+  assert.equal(st.value, "snow", "up on Stage: the previous stage"); assert.equal(s.value, "play:village", "Where followed");
+  key("ArrowUp"); assert.equal(st.value, "forest"); assert.equal(s.value, "play:forest");
+  key("ArrowUp"); assert.equal(st.value, "forest", "stops at the first stage");
+  for (let i = 0; i < 5; i++) key("ArrowDown");
+  assert.equal(st.value, "candy", "stops at the last stage"); assert.equal(s.value, "play:candy");
+  key("Enter"); assert.equal(focused(), s, "Enter on Stage moves on to Where");
+  assert.equal(calls.length, 0);
+  key("ArrowDown"); assert.equal(s.value, "play:candy-s1");
+  key("ArrowDown"); key("ArrowDown"); assert.equal(s.value, "play:candy-s3");
+  for (let i = 0; i < 40; i++) key("ArrowUp");
+  assert.equal(s.value, "fresh:candy", "stops at the first entry of the stage");
   for (let i = 0; i < 40; i++) key("ArrowDown");
   assert.equal(s.value, "play:candy-s5", "stops at the last entry");
-  for (let i = 0; i < 40; i++) key("ArrowUp");
-  assert.equal(s.value, "play:forest", "stops at the first entry");
+  assert.equal(st.value, "candy", "Where never changes Stage");
   key("ArrowRight"); assert.equal(focused(), btn("Play"));
   key("ArrowRight"); assert.equal(focused(), btn("Back"));
   key("ArrowLeft"); key("ArrowLeft"); assert.equal(focused(), s);
+  key("ArrowLeft"); assert.equal(focused(), st);
+  key("ArrowUp"); key("ArrowUp"); assert.equal(st.value, "forest");
+  key("Enter"); assert.equal(focused(), s);
   key("ArrowDown"); key("ArrowDown"); // Checkpoint 2
   key("Enter");
-  assert.equal(focused(), btn("Play"), "Enter on the dropdown moves on to Play");
+  assert.equal(focused(), btn("Play"), "Enter on Where moves on to Play");
   assert.equal(calls.length, 0, "nothing played yet");
   key("ArrowDown"); assert.equal(focused(), btn("Back"), "down on a button moves the focus as before");
   key("ArrowUp"); assert.equal(focused(), btn("Play"));
@@ -224,16 +256,18 @@ test("T148 keyboard: focus starts on the dropdown; up / down change the entry, l
   assert.ok(btn("Start").focused, "Back -> the title buttons (Start focused)");
 });
 
-test("T148 gamepad: d-pad / stick up-down change the entry on the dropdown, left-right move the focus, A on the dropdown -> Play, A plays", async () => {
-  const { padPress, select, btn, calls, all } = await makeTitle();
-  const s = select();
+test("T148b gamepad: d-pad up-down change a dropdown, left-right move the focus, A on a dropdown moves on, A on Play plays", async () => {
+  const { padPress, stageSel, select, btn, calls, all } = await makeTitle();
+  const s = select(), st = stageSel();
   const focused = () => all().find((e) => e.focused);
-  padPress(13); assert.equal(s.value, "play:candy-s1", "d-pad down");
-  padPress(13); padPress(13); assert.equal(s.value, "play:candy-s3", "Cupcake Cliffs");
+  padPress(12); assert.equal(st.value, "snow", "d-pad up on Stage"); assert.equal(s.value, "play:village");
+  padPress(13); assert.equal(st.value, "candy"); assert.equal(s.value, "play:candy");
+  padPress(0); assert.equal(focused(), s, "A on Stage");
+  padPress(13); padPress(13); padPress(13); assert.equal(s.value, "play:candy-s3", "Cupcake Cliffs");
   padPress(12); padPress(13); assert.equal(s.value, "play:candy-s3", "d-pad up / down");
   padPress(15); assert.equal(focused(), btn("Play"), "d-pad right");
   padPress(14); assert.equal(focused(), s, "d-pad left");
-  padPress(0); assert.equal(focused(), btn("Play"), "A on the dropdown");
+  padPress(0); assert.equal(focused(), btn("Play"), "A on Where");
   assert.equal(calls.length, 0);
   padPress(0); assert.deepEqual(calls.pop(), ["play", "candy-s3"], "A on Play");
 });
