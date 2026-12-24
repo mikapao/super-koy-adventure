@@ -12,19 +12,21 @@ import { biscuitImage, BISCUIT } from "./biscuitTex.js";
 import { crumbImage, CRUMB } from "./crumbTex.js";
 import { creamImage, CREAM } from "./creamTex.js";
 import { cloudImage, CLOUD } from "./cloudTex.js";
+import { spongeImage } from "./spongeTex.js"; // T144
 
-/** A tangent-space normal map of a seamless S x S height field (Float32Array, row y = v). k scales the slopes (height units per texel). */
-export function normalFromHeight(height, S, k = 1) {
-  const data = new Uint8Array(S * S * 4), at = (x, y) => height[(((y % S) + S) % S) * S + (((x % S) + S) % S)];
+/** A tangent-space normal map of a seamless S x S height field (Float32Array, row y = v). k scales the slopes (height units per texel).
+ *  T144: H rows (default S: square) and clampV (the rows do not wrap: a tile that spans a whole wall, like the sponge; u still wraps). */
+export function normalFromHeight(height, S, k = 1, H = S, clampV = false) {
+  const data = new Uint8Array(S * H * 4), at = (x, y) => height[(clampV ? Math.max(0, Math.min(H - 1, y)) : ((y % H) + H) % H) * S + (((x % S) + S) % S)];
   let sx = 0, sy = 0, sz = 0;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+  for (let y = 0; y < H; y++) for (let x = 0; x < S; x++) {
     const dx = ((at(x + 1, y) - at(x - 1, y)) / 2) * k, dy = ((at(x, y + 1) - at(x, y - 1)) / 2) * k;
     const l = Math.hypot(dx, dy, 1), nx = -dx / l, ny = -dy / l, nz = 1 / l, i = (y * S + x) * 4;
     data[i] = Math.round((nx * 0.5 + 0.5) * 255); data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255); data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255); data[i + 3] = 255;
     sx += nx; sy += ny; sz += nz;
   }
-  const n = S * S;
-  return { w: S, h: S, data, mean: [sx / n, sy / n, sz / n] };
+  const n = S * H;
+  return { w: S, h: H, data, mean: [sx / n, sy / n, sz / n] };
 }
 
 // slope scales (per texel of the colour map's own size) and material strengths, tuned on the shots (team/reports/T143-shots)
@@ -35,8 +37,9 @@ export const BUMP = {
   crumb: { k: 1.2, level: 1 },     // the crumb lumps
   cream: { k: 2, level: 0.8 },     // soft folds of the marbled cream
   cloud: { k: 2.5, level: 0.8 },   // fluffy billows
+  sponge: { k: 2.2, level: 0.9, clampV: true },  // T144: the chocolate sponge's pores and crumb (the cream stripes a hair proud)
 };
-const make = (img, b) => ({ ...normalFromHeight(img.height, img.w, b.k), level: b.level });
+const make = (img, b) => ({ ...normalFromHeight(img.height, img.w, b.k, img.h, !!b.clampV), level: b.level });
 /** The normal map of an already made colour image (its `height`) under the BUMP entry `name` (no second texture build at load). */
 export const bumpFrom = (img, name) => make(img, BUMP[name]);
 export const BUMPS = {
@@ -46,4 +49,5 @@ export const BUMPS = {
   crumb: (size = CRUMB.px) => make(crumbImage(size), BUMP.crumb),
   cream: (size = CREAM.px) => make(creamImage(size), BUMP.cream),
   cloud: (size = CLOUD.px) => make(cloudImage(size), BUMP.cloud),
+  sponge: (layers) => make(spongeImage(layers), BUMP.sponge), // T144 (the default hub's layers; a W x H tile, seamless in u)
 };

@@ -1,0 +1,39 @@
+shot hub-1-courtyard
+candy hub-1-courtyard {"dc":80,"tris":52299,"casters":32,"receivers":4,"map":"high 1024"}
+shot hub-2-plaza
+candy hub-2-plaza {"dc":82,"tris":53425,"casters":34,"receivers":6,"map":"high 1024"}
+shot hub-3-tier2
+candy hub-3-tier2 {"dc":80,"tris":53193,"casters":33,"receivers":7,"map":"high 1024"}
+shot hub-4-tier3
+candy hub-4-tier3 {"dc":80,"tris":53057,"casters":34,"receivers":7,"map":"high 1024"}
+shot hub-5-gate1
+candy hub-5-gate1 {"dc":74,"tris":52493,"casters":34,"receivers":6,"map":"high 1024"}
+shot hub-6-corner
+candy hub-6-corner {"dc":76,"tris":51489,"casters":32,"receivers":4,"map":"high 1024"}
+shot hub-7-wafer-close
+candy hub-7-wafer-close {"dc":78,"tris":53109,"casters":34,"receivers":6,"map":"high 1024"}
+shot hub-8-overview
+candy hub-8-overview {"dc":82,"tris":52447,"casters":32,"receivers":4,"map":"high 1024"}
+shot t144-1-wall-courtyard
+candy t144-1-wall-courtyard {"dc":71,"tris":52347,"casters":34,"receivers":6,"map":"high 1024"}
+shot t144-2-wall-close
+candy t144-2-wall-close {"dc":77,"tris":52617,"casters":33,"receivers":7,"map":"high 1024"}
+shot t144-3-column-close
+candy t144-3-column-close {"dc":77,"tris":56231,"casters":34,"receivers":6,"map":"high 1024"}
+shot t144-4-slide-top-above
+candy t144-4-slide-top-above {"dc":77,"tris":51599,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-5-slide-top-side
+candy t144-5-slide-top-side {"dc":78,"tris":51791,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-6-slide-top-tier1
+candy t144-6-slide-top-tier1 {"dc":49,"tris":46266,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-7-slide-start-koy
+candy t144-7-slide-start-koy {"dc":75,"tris":51185,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-8-slide-mid-above
+candy t144-8-slide-mid-above {"dc":47,"tris":45458,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-11-slide-top-close
+candy t144-11-slide-top-close {"dc":78,"tris":51791,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-9-slide-mid-side
+candy t144-9-slide-mid-side {"dc":50,"tris":46064,"casters":34,"receivers":7,"map":"high 1024"}
+shot t144-10-runout
+candy t144-10-runout {"dc":49,"tris":47730,"casters":33,"receivers":5,"map":"high 1024"}
+candy links {"total":26,"inPlay":0,"sample":[]} 

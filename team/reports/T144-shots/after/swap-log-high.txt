@@ -1,0 +1,51 @@
+OK   the hub loads
+OK   hub gate 1: the interact button shows
+OK   gate 1 -> candy-s1
+OK   spoke 1: the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   hub gate 3: the interact button shows
+OK   gate 3 -> candy-s3
+OK   spoke 3: the end gate button shows
+OK   spoke 3 end gate -> the hub
+play segment candy frames 38..105: 0 shader links 
+play segment candy-s1 frames 129..352: 0 shader links 
+play segment candy frames 366..454: 0 shader links 
+play segment candy-s3 frames 474..729: 0 shader links 
+play segment candy frames 743..now: 0 shader links 
+OK   0 shader links during play over 5 play segments (47 links in all, all at loads)
+exceptions: none
+all OK
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [17:39:41]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=879ms start: loading
+log: [Super Koy] shaders warmed: 464 checks in 1688 ms
+log: [Super Koy] t=3947ms start: ready
+log: [Super Koy] t=4678ms start: fade in done
+log: [hub] gate S1 -> candy-s1
+log: [Super Koy] t=8730ms start: fade out
+log: [Super Koy] t=9460ms start: loading
+log: [Super Koy] shaders warmed: 479 checks in 929 ms
+log: [Super Koy] t=11475ms start: ready
+log: [Super Koy] t=12207ms start: fade in done
+log: [spoke] candy-s1 -> candy @ gate1 (Back to Dessert Town)
+log: [Super Koy] t=25091ms start: fade out
+log: [Super Koy] t=25822ms start: loading
+log: [Super Koy] shaders warmed: 464 checks in 148 ms
+log: [Super Koy] t=27047ms start: ready
+log: [Super Koy] t=27777ms start: fade in done
+log: [hub] gate S1 lights up
+log: [hub] gate S3 -> candy-s3
+log: [Super Koy] t=32807ms start: fade out
+log: [Super Koy] t=33538ms start: loading
+log: [Super Koy] shaders warmed: 462 checks in 417 ms
+log: [Super Koy] t=34925ms start: ready
+log: [Super Koy] t=35656ms start: fade in done
+log: [spoke] candy-s3 -> candy @ gate3 (Back to Dessert Town)
+log: [Super Koy] t=53230ms start: fade out
+log: [Super Koy] t=53960ms start: loading
+log: [Super Koy] shaders warmed: 464 checks in 343 ms
+log: [Super Koy] t=55587ms start: ready
+log: [Super Koy] t=56321ms start: fade in done
+log: [hub] gate S3 lights up

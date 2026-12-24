@@ -1,0 +1,145 @@
+{
+ "candy": {
+  "views": {
+   "hub-1-courtyard": {
+    "dc": 50,
+    "tris": 45092,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   },
+   "hub-2-plaza": {
+    "dc": 50,
+    "tris": 44766,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "hub-3-tier2": {
+    "dc": 49,
+    "tris": 44602,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "hub-4-tier3": {
+    "dc": 47,
+    "tris": 44304,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "hub-5-gate1": {
+    "dc": 42,
+    "tris": 44342,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "hub-6-corner": {
+    "dc": 47,
+    "tris": 44328,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   },
+   "hub-7-wafer-close": {
+    "dc": 46,
+    "tris": 44958,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "hub-8-overview": {
+    "dc": 52,
+    "tris": 45240,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   },
+   "t144-1-wall-courtyard": {
+    "dc": 39,
+    "tris": 44204,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "t144-2-wall-close": {
+    "dc": 46,
+    "tris": 45370,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-3-column-close": {
+    "dc": 45,
+    "tris": 45328,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "t144-4-slide-top-above": {
+    "dc": 45,
+    "tris": 44186,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-5-slide-top-side": {
+    "dc": 46,
+    "tris": 44378,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-6-slide-top-tier1": {
+    "dc": 17,
+    "tris": 38223,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-7-slide-start-koy": {
+    "dc": 43,
+    "tris": 43772,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-8-slide-mid-above": {
+    "dc": 15,
+    "tris": 38045,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-11-slide-top-close": {
+    "dc": 46,
+    "tris": 44378,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-9-slide-mid-side": {
+    "dc": 19,
+    "tris": 38855,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "t144-10-runout": {
+    "dc": 17,
+    "tris": 38787,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 26,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ }
+}

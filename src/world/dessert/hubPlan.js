@@ -70,6 +70,11 @@ export const HUB_DEFAULTS = {
 };
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
+// T144: the slide's joins to the cake (the canopy deck and the bank against the drum): degrees of deck behind the chute's top (it runs down
+// the chute until the bank's top comes down to the Tier 2 top: the bank starts there, flush), the bank's top over the chute, its boxes'
+// length (degrees) and their tops under the drawn top, the walk-on ramps' edge in from the chute's inner edge (her centre over the chute's
+// edge is on the chute: the T134d surface rule), the narrowest top that gets a walk-on ramp, the deck's slab, the canopy posts
+export const SLIDE_JOIN = { deckBack: 4, bankTop: 0.45, boxStep: 0.5, boxUnder: 0.05, rampIn: 0.25, minW: 0.12, deckIn: 0.3, deckSink: 0.009, deckH: 0.6, postOff: 0.9, postR: 0.14, plinth: 1.55, postH: 2.4 }; // (the posts' collider covers their plinth: kit.js canePost, t x 1.55)
 
 /** Vertices [[x, z], ...] of a regular n-gon of circumradius r, the first vertex at bearing rot (degrees), counter-clockwise. */
 export function regularPoly(r, n, rot) {
@@ -88,6 +93,13 @@ export function polyBoxes(t, y0, y1, tag) {
     out.push({ type: "obox", x: 0, z: 0, y: (y0 + y1) / 2, h: y1 - y0, w: 2 * a, d: side, yaw: -b, tag });
   }
   return out;
+}
+
+/** T144: the radius of the regular polygon's edge along bearing b (degrees): its inradius over the cosine of the angle to the nearest face normal. */
+export function tierEdgeR(t, b) {
+  const step = 360 / t.n, off = t.rot + step / 2;
+  const d = (((b - off) % step) + step + step / 2) % step - step / 2;
+  return inradius(t) / Math.cos(d * DEG);
 }
 
 /** Signed distance from (x, z) to the regular polygon's edge (negative inside). */
@@ -248,16 +260,59 @@ export function assembleHub(json) {
     const dx = c.x - a.x, dz = c.z - a.z, len = Math.hypot(dx, dz), ex = 0.05, k = (yb - ya) / len;
     push({ type: "ramp", from: { x: a.x - (dx / len) * ex, y: ya - k * ex, z: a.z - (dz / len) * ex }, to: { x: c.x + (dx / len) * ex, y: yb + k * ex, z: c.z + (dz / len) * ex }, w: S.w, tag: bb > troughTo ? "slide-runout" : "slide-chute" });
   }
-  for (let b = S.b0 + 2; b < troughTo - 1e-9; b += 4) { // the rails (from 2 degrees down the chute: the ride enters through the open top): 0.45 m over the chute, 15 cm thick, on both edges
+  for (let b = S.b0 + 2; b < troughTo - 1e-9; b += 4) { // the rails (from 2 degrees down the chute: the ride enters through the open top): 0.45 m over the chute, 15 cm thick
     const bb = Math.min(troughTo, b + 4), m = (b + bb) / 2, lo = slideY(S, bb), hi = slideY(S, b);
     const chord = 2 * S.r * Math.sin(((bb - b) / 2) * DEG) + 0.1;
-    for (const sd of [-1, 1]) { const c = polar(S.r + sd * (S.w / 2 + 0.075), m); obox(c.x, c.z, lo - 0.6, hi + 0.45, 0.15, chord, -m * DEG, "slide-rail"); }
+    const c = polar(S.r + S.w / 2 + 0.075, m); obox(c.x, c.z, lo - 0.6, hi + 0.45, 0.15, chord, -m * DEG, "slide-rail"); // (T144: the outer edge; the inner edge is the bank)
   }
+  // T144: the chute was 0.15 - 0.83 m off the drum wall (a 12-gon round a round chute: widest at the faces' middles) and its top began 0.83 m
+  // past the Tier 2 rim: a slot she could see the sky / the floor through and fall into at the canopy. Two pieces close it (hubGeo.js draws
+  // them, SLIDE_JOIN has the numbers):
+  //   the canopy deck: a flat frosting deck from the rim (under its edge) out to the chute's inner edge, SLIDE_JOIN.deckBack degrees behind
+  //     the chute's top down to where the bank's top meets the Tier 2 top (about 5.6 degrees: the ride drops in at the top), flat walk-on
+  //     ramps at the Tier 2 top;
+  //   the bank: a strawberry bank against the drum along the rest of the chute (to the run-out's end), its top SLIDE_JOIN.bankTop over the
+  //     chute (flush with the deck where they meet): solid half-degree boxes from the wall to the chute's inner edge (they replace the inner
+  //     rail: the chute-side face is the old rail's; their tops 0.27 - 0.4 m over the chute (a wall from it, also as far as her radius
+  //     reaches past a box's end) and 0.05 - 0.09 m under the drawn top (the downhill box) or at most 0.04 m over it (the uphill one, within
+  //     her radius past its end)), and walk-on ramps on the drawn top where it is wider than SLIDE_JOIN.minW (her centre can stand there);
+  //     where the drum's corners come close she can only stand at the chute's edge (it slips).
+  const SJ = SLIDE_JOIN, rIn = S.r - S.w / 2, wallR = (b) => tierEdgeR(T2, b), bEnd2 = S.b1 + S.runout;
+  const wallMax = (b, bb) => { let w = Math.max(wallR(b), wallR(bb)); for (let k = Math.ceil((b - T2.rot) / (360 / T2.n)); T2.rot + k * (360 / T2.n) < bb; k++) w = Math.max(w, T2.r); return w; };
+  const bankFrom = Math.max(S.b0 + 2, S.b0 + ((S.y0 + SJ.bankTop - T2.top) * (S.b1 - S.b0)) / (S.y0 - S.y1)); // (the bank's top at the Tier 2 top)
+  const deck = { b0: S.b0 - SJ.deckBack, b1: bankFrom, y: T2.top, rIn, colR: rIn - SJ.rampIn };
+  for (let b = deck.b0; b < deck.b1 - 1e-9; b += 2) {
+    const bb = Math.min(deck.b1, b + 2), r0 = wallMax(b, bb) - 0.05, r1 = deck.colR, a = polar((r0 + r1) / 2, b), c = polar((r0 + r1) / 2, bb);
+    const dx = c.x - a.x, dz = c.z - a.z, len = Math.hypot(dx, dz), ex = 0.03;
+    push({ type: "ramp", from: { x: a.x - (dx / len) * ex, y: T2.top, z: a.z - (dz / len) * ex }, to: { x: c.x + (dx / len) * ex, y: T2.top, z: c.z + (dz / len) * ex }, w: r1 - r0, tag: "slide-deck" });
+  }
+  const bank = { b0: deck.b1, b1: bEnd2, top: SJ.bankTop, rIn };
+  for (let b = bank.b0; b < bank.b1 - 1e-9; b += SJ.boxStep) { // the solid bank: the top SJ.boxUnder under the drawn top at the box's lower end
+    const bb = Math.min(bank.b1, b + SJ.boxStep), m = (b + bb) / 2, r0 = wallMax(b, bb) - 0.02, lo = Math.min(slideY(S, b), slideY(S, bb));
+    const c = polar((r0 + rIn) / 2, m), chord = 2 * rIn * Math.sin(((bb - b) / 2) * DEG) + 0.04;
+    obox(c.x, c.z, lo - 0.6, Math.min(lo + SJ.bankTop - SJ.boxUnder, T2.top), rIn - r0, chord, -m * DEG, "slide-bank"); // (never over the Tier 2 top)
+  }
+  const topAt = [];
+  for (let b = bank.b0; b < bank.b1 - 1e-9; b += 2) topAt.push(b);
+  if (!topAt.some((b) => Math.abs(b - S.b1) < 1e-9) && S.b1 > bank.b0 && S.b1 < bank.b1) topAt.push(S.b1); // (a break at the run-out's knee: the top follows it)
+  topAt.sort((p, q) => p - q).push(bank.b1);
+  for (let j = 0; j < topAt.length - 1; j++) { // the walk-on top (about 2-degree ramps on the drawn top, each 3 cm into the next)
+    const b = topAt[j], bb = topAt[j + 1], r0 = wallMax(b, bb) - 0.02, r1 = rIn - SJ.rampIn;
+    if (r1 - r0 < SJ.minW) continue;
+    const a = polar((r0 + r1) / 2, b), c = polar((r0 + r1) / 2, bb), ya = slideY(S, b) + SJ.bankTop, yb = slideY(S, bb) + SJ.bankTop;
+    const dx = c.x - a.x, dz = c.z - a.z, len = Math.hypot(dx, dz), ex = 0.03, k = (yb - ya) / len;
+    push({ type: "ramp", from: { x: a.x - (dx / len) * ex, y: ya - k * ex, z: a.z - (dz / len) * ex }, to: { x: c.x + (dx / len) * ex, y: yb + k * ex, z: c.z + (dz / len) * ex }, w: r1 - r0, tag: "slide-bank-top" });
+  }
+  // T144: the canopy's two candy-cane posts stand on the deck (they stood in the slot), solid: she walks round them
+  const postC = polar((wallR(S.b0) + rIn) / 2, S.b0), postSide = polar(1, S.b0 + 90);
+  const canopyPosts = [-1, 1].map((sd) => ({ x: postC.x + postSide.x * sd * SJ.postOff, z: postC.z + postSide.z * sd * SJ.postOff, r: SJ.postR * SJ.plinth, t: SJ.postR }));
+  canopyPosts.forEach((q) => push({ type: "disc", x: q.x, z: q.z, r: q.r, y: T2.top + SJ.postH / 2, h: SJ.postH, tag: "canopy-post" }));
   const endP = polar(S.r, S.b1 + S.runout);
   const slide = {
     ...S, pts, cum, length: cum[cum.length - 1], start: { x: sp.x, y: S.y0, z: sp.z },
     end: { x: endP.x, y: 0, z: endP.z }, canopy: { ...polar((inradius(T2) + S.r) / 2, S.b0), y: S.y0 },
     trough: { from: troughFrom, to: troughTo }, yAt: (b) => slideY(S, b),
+    deck, bank, wallR, canopyPosts, // T144: the canopy deck and the bank against the drum (hubGeo.js draws them; wallR(b) = the drum wall's radius at bearing b)
   };
 
   // -- the 5 spoke gates (stone-gate arches, sunk; no trigger yet) and their spawn spots --

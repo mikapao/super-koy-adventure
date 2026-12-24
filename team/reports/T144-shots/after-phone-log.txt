@@ -1,0 +1,39 @@
+shot hub-1-courtyard
+candy hub-1-courtyard {"dc":51,"tris":45392,"casters":3,"receivers":4,"map":"high 512"}
+shot hub-2-plaza
+candy hub-2-plaza {"dc":51,"tris":45066,"casters":3,"receivers":6,"map":"high 512"}
+shot hub-3-tier2
+candy hub-3-tier2 {"dc":50,"tris":44902,"casters":3,"receivers":7,"map":"high 512"}
+shot hub-4-tier3
+candy hub-4-tier3 {"dc":48,"tris":44604,"casters":3,"receivers":7,"map":"high 512"}
+shot hub-5-gate1
+candy hub-5-gate1 {"dc":43,"tris":44642,"casters":3,"receivers":6,"map":"high 512"}
+shot hub-6-corner
+candy hub-6-corner {"dc":48,"tris":44628,"casters":3,"receivers":4,"map":"high 512"}
+shot hub-7-wafer-close
+candy hub-7-wafer-close {"dc":47,"tris":45258,"casters":3,"receivers":6,"map":"high 512"}
+shot hub-8-overview
+candy hub-8-overview {"dc":53,"tris":45540,"casters":3,"receivers":4,"map":"high 512"}
+shot t144-1-wall-courtyard
+candy t144-1-wall-courtyard {"dc":41,"tris":44516,"casters":3,"receivers":6,"map":"high 512"}
+shot t144-2-wall-close
+candy t144-2-wall-close {"dc":47,"tris":45670,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-3-column-close
+candy t144-3-column-close {"dc":46,"tris":45628,"casters":3,"receivers":6,"map":"high 512"}
+shot t144-4-slide-top-above
+candy t144-4-slide-top-above {"dc":46,"tris":44486,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-5-slide-top-side
+candy t144-5-slide-top-side {"dc":47,"tris":44678,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-6-slide-top-tier1
+candy t144-6-slide-top-tier1 {"dc":18,"tris":38523,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-7-slide-start-koy
+candy t144-7-slide-start-koy {"dc":44,"tris":44072,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-8-slide-mid-above
+candy t144-8-slide-mid-above {"dc":16,"tris":38345,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-11-slide-top-close
+candy t144-11-slide-top-close {"dc":47,"tris":44678,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-9-slide-mid-side
+candy t144-9-slide-mid-side {"dc":19,"tris":38951,"casters":3,"receivers":7,"map":"high 512"}
+shot t144-10-runout
+candy t144-10-runout {"dc":19,"tris":39291,"casters":3,"receivers":5,"map":"high 512"}
+candy links {"total":26,"inPlay":0,"sample":[]} 

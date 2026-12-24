@@ -17,13 +17,14 @@ import { TRACE } from "./kit.js"; // T143: the hub is built with its part names 
 import { aoField, bakeAO, castGeo, splitGeo } from "./ao.js"; // T143: baked AO and the shadow-only prop casters
 import { bumpFrom } from "./bump.js"; // T143: the wafer / rock bump maps
 import { LOOK_LIGHT } from "./lookLight.js";
-import { regularPoly, polar, bearingOf } from "./hubPlan.js";
+import { regularPoly, polar, bearingOf, SLIDE_JOIN } from "./hubPlan.js";
 import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, canePost, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT, CANE, insetPoly, extrude, tetra, bevelBlock } from "./kit.js";
 import { hubDecor, glazeImage, GLAZE } from "./hubDecor.js";
 import { hubLandGeometry, hubRiverGeometry, HILLS, BANK } from "./hubLand.js"; // T134c: the landscape to the horizon; T134e: the river
 import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, clouds and the far range
 import { waferImage, waferUV } from "./waferTex.js"; // T134c: the wafer emboss
 import { rockImage, ROCK } from "./rockTex.js"; // T134g: the painted bulging rock (river banks, the courtyard's side walls)
+import { spongeImage, spongeUV, SPONGE } from "./spongeTex.js"; // T144: the baked chocolate sponge (the cake drum, the column)
 export { newGeo, HILLS, BANK };
 
 // The palette and the flat-shaded builder live in kit.js (T134); DESSERT is the palette (names -> [r, g, b]).
@@ -192,6 +193,71 @@ function portalGeometry(P, g, wafer, counts) {
   return parts;
 }
 
+// ---- T144: the slide's joins to the cake (hubPlan.js SLIDE_JOIN: the canopy deck and the bank; their colliders are there) ----
+// The canopy deck: a frosting deck slab (straw sides) from SLIDE_JOIN.deckIn inside the Tier 2 rim (its top SLIDE_JOIN.deckSink under the
+// terrace: hidden there) out to the chute's inner edge. The bank: a strawberry bank against the drum along the whole chute, its top
+// SLIDE_JOIN.bankTop over the chute from the wall to the chute's inner edge, its chute-side face down to the chute's underside, its
+// underside, its drum-side face where it stands over the Tier 2 top and both end caps. Segments every 3 degrees plus the drum's corners and
+// the run-out's knee (the wall and the chute are straight lines between them). Part names "slideDeck" / "slideBank" (the structure audit
+// checks them; the chute itself is a ride). Returns { deck: { b, rIn, rOut, top }, bank: [{ b, wall, rIn, top, bottom }] } for the tests.
+function slideJoins(g, hub, T2) {
+  const SL = hub.slide, SJ = SLIDE_JOIN, D = SL.deck, B = SL.bank, rIn = SL.deck.rIn;
+  const P = (r, b, y) => { const p = polar(r, b); return [p.x, y, p.z]; };
+  const bearings = (b0, b1, step) => {
+    const out = new Set([b0, b1]);
+    for (let b = b0; b < b1; b += step) out.add(+b.toFixed(9));
+    const vs = 360 / T2.n; for (let k = Math.ceil((b0 - T2.rot) / vs); T2.rot + k * vs < b1; k++) out.add(T2.rot + k * vs);
+    if (SL.b1 > b0 && SL.b1 < b1) out.add(SL.b1);
+    return [...out].sort((a, b) => a - b);
+  };
+  // the deck
+  g.part = "slideDeck";
+  const yT = D.y - SJ.deckSink, yB = yT - SJ.deckH, db = bearings(D.b0, D.b1, 1);
+  for (let i = 0; i < db.length - 1; i++) {
+    const a = db[i], b = db[i + 1], wa = SL.wallR(a) - SJ.deckIn, wb = SL.wallR(b) - SJ.deckIn, out = polar(1, (a + b) / 2);
+    quad(g, P(wa, a, yT), P(rIn, a, yT), P(rIn, b, yT), P(wb, b, yT), C.frost, UP);
+    quad(g, P(wa, a, yB), P(rIn, a, yB), P(rIn, b, yB), P(wb, b, yB), C.straw, DOWN);
+    quad(g, P(rIn, a, yB), P(rIn, b, yB), P(rIn, b, yT), P(rIn, a, yT), C.straw, [out.x, 0, out.z]);
+  }
+  { const a = D.b0, back = polar(1, a - 90); quad(g, P(SL.wallR(a) - SJ.deckIn, a, yB), P(rIn, a, yB), P(rIn, a, yT), P(SL.wallR(a) - SJ.deckIn, a, yT), C.straw, [back.x, 0, back.z]); }
+  // the bank
+  g.part = "slideBank";
+  const bb = bearings(B.b0, B.b1, 3), bank = [];
+  const at = (b) => { const y = SL.yAt(b); return { b, wall: SL.wallR(b), rIn, top: y + B.top, bottom: y - 0.15 }; };
+  for (const b of bb) bank.push(at(b));
+  for (let i = 0; i < bank.length - 1; i++) {
+    const A = bank[i], Z = bank[i + 1], out = polar(1, (A.b + Z.b) / 2);
+    quad(g, P(A.wall, A.b, A.top), P(rIn, A.b, A.top), P(rIn, Z.b, Z.top), P(Z.wall, Z.b, Z.top), C.straw, UP);
+    quad(g, P(rIn, A.b, A.bottom), P(rIn, Z.b, Z.bottom), P(rIn, Z.b, Z.top), P(rIn, A.b, A.top), C.straw, [out.x, 0, out.z]);
+    quad(g, P(A.wall, A.b, A.bottom), P(rIn, A.b, A.bottom), P(rIn, Z.b, Z.bottom), P(Z.wall, Z.b, Z.bottom), C.straw, DOWN);
+    if (A.top > T2.top + 1e-6 || Z.top > T2.top + 1e-6) { // over the Tier 2 top: the bank's drum side shows (a little kerb at the rim)
+      const lo = T2.top, ta = Math.max(lo, A.top), tz = Math.max(lo, Z.top);
+      if (ta > lo + 1e-6 && tz > lo + 1e-6) quad(g, P(A.wall, A.b, lo), P(Z.wall, Z.b, lo), P(Z.wall, Z.b, tz), P(A.wall, A.b, ta), C.straw, [-out.x, 0, -out.z]);
+      else tri(g, P(A.wall, A.b, lo), P(Z.wall, Z.b, lo), ta > tz ? P(A.wall, A.b, ta) : P(Z.wall, Z.b, tz), C.straw, [-out.x, 0, -out.z]);
+    }
+  }
+  for (const [E, dir] of [[bank[0], -90], [bank[bank.length - 1], 90]]) { const n = polar(1, E.b + dir); quad(g, P(E.wall, E.b, E.bottom), P(rIn, E.b, E.bottom), P(rIn, E.b, E.top), P(E.wall, E.b, E.top), C.straw, [n.x, 0, n.z]); }
+  return { deck: { b0: D.b0, b1: D.b1, rIn, top: yT, bottom: yB }, bank };
+}
+
+// ---- T144: the sponge walls ----
+// The side faces of a regular polygon's bands (bands [[y0, y1, colour], ...]) on the sponge geo: u = metres round the polygon from its first
+// vertex (counter-clockwise, to the right as seen from outside) over a whole number of SPONGE.m repeats (no seam, the same texel size on
+// every face), v = y / SPONGE.h (spongeTex.js: one texture spans the whole cake, its layers at their own heights). Each band is recorded in
+// `layers` ({ y0, y1, kind: "cream" for the vanilla stripes, else "sponge" }) for spongeImage.
+function spongeWall(geo, poly, bands, layers) {
+  const n = poly.length, side = Math.hypot(poly[1][0] - poly[0][0], poly[1][1] - poly[0][1]), um = (n * side) / Math.max(1, Math.round((n * side) / SPONGE.m));
+  for (const [y0, y1, col] of bands) {
+    layers.push({ y0, y1, kind: col === C.van ? "cream" : "sponge" });
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n], ex = (b[0] - a[0]) / side, ez = (b[1] - a[1]) / side;
+      geo.uvAt = (q) => spongeUV(i * side + (q[0] - a[0]) * ex + (q[2] - a[1]) * ez, q[1], um);
+      quad(geo, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], col, [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]);
+    }
+  }
+  geo.uvAt = null;
+}
+
 // ---- the whole hub ----
 // hub = assembleHub(json).hub. Returns { static, glaze, wafer, rock (T134g: the courtyard's rock side walls, rock uvs), jelly, cabin, cogA, cogB, helix, lollies, bits, lamps, pivots, liftTop, portal (T134f: the
 // closed gate pieces, the tongue outlines, sprinkles, crumbs), counts, tris }. jelly is
@@ -205,6 +271,7 @@ export function hubGeometry(hub) {
   const wafer = newGeo(counts, { uv: true }); // T134c: the wafer-embossed tops (matDessertWafer): the Tier 1 checker, the bridge deck, the portal pad
   wafer.uvAt = waferUV;
   const rock = newGeo(counts, { uv: true }); // T134g: the painted rock (matDessertRock): the courtyard's side walls (+ the river's rock banks)
+  const sponge = newGeo(counts, { uv: true }); // T144: the chocolate sponge (matDessertSponge): the cake drum's and the column's layers
   const T1 = hub.tiers[1], T2 = hub.tiers[2], T3 = hub.tiers[3];
 
   // Tier 1: the Wafer Courtyard (checker wafer tiles, toasted sides, a strawberry trim band)
@@ -232,7 +299,12 @@ export function hubGeometry(hub) {
   // terrace top and a strawberry ring path)
   g.part = "tier2";
   const bands = [[T2.bottom, 3.8, C.cocoa], [3.8, 4.4, C.van], [4.4, 8, C.cocoa], [8, 8.6, C.van], [8.6, T2.top - 0.7, C.cocoa], [T2.top - 0.7, T2.top, C.straw]];
-  for (const [y0, y1, col] of bands) prism(g, dodeca, y0, y1, null, col);
+  // T144: the chocolate sponge layers and their cream stripes are on the sponge geo (matDessertSponge: spongeTex.js, uvs round the drum);
+  // the frosting band stays on the opaque mesh
+  const spongeLayers = [];
+  sponge.part = "tier2";
+  spongeWall(sponge, dodeca, bands.slice(0, -1), spongeLayers);
+  prism(g, dodeca, bands[bands.length - 1][0], bands[bands.length - 1][1], null, bands[bands.length - 1][2]);
   prism(g, dodeca, T2.top, T2.top, C.frost, null);
   dodeca.forEach((a, i) => { const b = dodeca[(i + 1) % dodeca.length], m = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]; drips(g, a, b, T2.top - 0.7, Math.round(1.5 * T2.r / 5), 1.1, C.straw, m); });
   { const n = 32, r0 = regularPoly(T2.r * 0.8, n, 0), r1 = regularPoly(T2.r * 0.83, n, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, [r0[i][0], T2.top + 0.01, r0[i][1]], [r0[j][0], T2.top + 0.01, r0[j][1]], [r1[j][0], T2.top + 0.01, r1[j][1]], [r1[i][0], T2.top + 0.01, r1[i][1]], C.straw, UP); } }
@@ -244,7 +316,8 @@ export function hubGeometry(hub) {
   // studs between them, under the frosting cap and its drips
   { const capY = T3.top - 1.5, bands = [[T3.bottom, COLUMN.stripes[0], C.cocoaD]];
     COLUMN.stripes.forEach((y, i) => { bands.push([y, y + COLUMN.stripeH, C.van]); bands.push([y + COLUMN.stripeH, i + 1 < COLUMN.stripes.length ? COLUMN.stripes[i + 1] : capY, C.cocoaD]); });
-    for (const [y0, y1, cc] of bands) prism(g, twelve, y0, y1, null, cc);
+    sponge.part = "tier3"; // T144: the column's sponge layers and cream stripes on the sponge geo too
+    spongeWall(sponge, twelve, bands, spongeLayers);
     const a3 = T3.r * Math.cos(Math.PI / T3.n);
     twelve.forEach((a, i) => {
       const b = twelve[(i + 1) % twelve.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ml = Math.hypot(mx, mz), nx = mx / ml, nz = mz / ml, yaw = Math.atan2(nx, nz);
@@ -405,16 +478,21 @@ export function hubGeometry(hub) {
     const mo = polar(1, (b0 + b1) / 2), outN = [mo.x, 0, mo.z], inN = [-mo.x, 0, -mo.z];
     quad(g, lift(o0, -0.15), lift(o1, -0.15), lift(o1, 0.3), lift(o0, 0.3), C.straw, outN);
     quad(g, lift(o0, 0), lift(o1, 0), lift(o1, 0.3), lift(o0, 0.3), C.straw, inN);
-    quad(g, lift(i0, -0.15), lift(i1, -0.15), lift(i1, 0.25), lift(i0, 0.25), C.straw, inN);
+    // (T144: the inner lip is the bank's chute-side face now: slideJoins below)
     const om = pin((b0 + b1) / 2, (y0 + y1) / 2, SL.r + sw);
     tri(g, lift(o0, 0.3), lift(o1, 0.3), lift(om, 0.48), C.frost, outN); // a frosting scallop on the outer lip
   }
   glaze.uvAt = null;
+  { // T144: the chute's top end is closed (the hollow between the syrup and its underside)
+    const b = SL.b0, y = SL.yAt(b), a = polar(SL.r - sw, b), c = polar(SL.r + sw, b), back = polar(1, b - 90);
+    quad(g, [a.x, y - 0.15, a.z], [c.x, y - 0.15, c.z], [c.x, y, c.z], [a.x, y, a.z], C.straw, [back.x, 0, back.z]);
+  }
+  const joins = slideJoins(g, hub, T2);
+  g.part = "slide";
   // T134b: the slide's candy-cane posts: even stripes, the strong cane red, a toasted-wafer plinth at the foot
   for (let b = SL.b0 + 15; b <= SL.b1 - 5; b += 15) { const p = polar(SL.r, b), y = SL.yAt(b) - 0.15; canePost(g, p.x, p.z, 0, y, 0.18, { band: SLIDE_CANE_BAND }); }
-  { const cp = SL.canopy, side = polar(1, SL.b0 + 90);
-    const posts = [-1, 1].map((sd) => [cp.x + side.x * sd * 0.95, cp.z + side.z * sd * 0.95]);
-    posts.forEach(([x, z]) => canePost(g, x, z, cp.y, cp.y + 2.4, 0.14));
+  { const cp = SL.canopy; // T144: the posts stand on the canopy deck (they stood in the slot) on their colliders (hubPlan.js canopyPosts)
+    SL.canopyPosts.forEach((q) => canePost(g, q.x, q.z, cp.y - 0.02, cp.y + SLIDE_JOIN.postH, q.t));
     frustum(g, cp.x, cp.z, 1.25, 0.05, cp.y + 2.35, cp.y + 3.4, 8, C.waferB, { bottom: C.waferTan, alt: [C.waferB, C.waferTan] });
     ball(g, cp.x, cp.y + 3.6, cp.z, 0.45, 8, C.straw);
     ball(g, cp.x, cp.y + 4.1, cp.z, 0.16, 6, C.cherry); }
@@ -463,8 +541,8 @@ export function hubGeometry(hub) {
 
   const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: liftTop.cogs[0].x, y: axleY, z: cogZ }, cogB: { x: liftTop.cogs[1].x, y: axleY, z: cogZ } };
 
-  const tris = [g, glaze, wafer, rock, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
-  return { static: g, glaze, wafer, rock, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
+  const tris = [g, glaze, wafer, rock, sponge, jelly, cabin, cogA, cogB, helix, ...decor.lollies.map((l) => l.geo)].reduce((n, b) => n + b.indices.length / 3, 0);
+  return { static: g, glaze, wafer, rock, sponge, spongeLayers, slideJoins: joins, jelly, cabin, cogA, cogB, helix, lollies: decor.lollies, bits: decor.bits, lamps: decor.lamps, pivots, liftTop, portal, counts, tris };
 }
 
 // ---- Babylon: the hub's meshes ----
@@ -558,7 +636,7 @@ export function buildHubLook(scene, stage) {
   const hubTris = geo.tris;
   appendGeo(geo.glaze, river.glaze); appendGeo(geo.rock, river.rock); appendGeo(land.geo, river.geo); // T134g: the rock banks join dessert-rock
   { // T143: baked AO (on copies of the colours: hubGeometry's own arrays are what the tests read) and the prop casters
-    const parts = [geo.static, geo.glaze, geo.wafer, geo.rock];
+    const parts = [geo.static, geo.glaze, geo.wafer, geo.rock, geo.sponge]; // (T144: the sponge walls keep their AO)
     for (const p of parts) p.colors = p.colors.slice();
     const field = aoField(parts), cache = new Map();
     for (const p of parts) bakeAO(p, field, cache);
@@ -609,6 +687,22 @@ export function buildHubLook(scene, stage) {
   const rockBump = bumpTex(scene, bumpFrom(rImg, "rock"), "dessertRockBump"); // T143: the bulging stones catch the light
   rockMat.bumpTexture = rockBump;
   seeThrough(rockMat); // the light plugin at creation (never cloned)
+  // T144: matDessertSponge = the opaque look with the baked chocolate sponge (spongeTex.js) as a multiplier on the vertex colours and its
+  // pores as a bump map: the cake drum's and the column's layers and cream stripes (u wraps round the drums, v spans the cake: clamped)
+  const sImg = spongeImage(geo.spongeLayers);
+  const spongeTex = RawTexture.CreateRGBATexture(sImg.data, sImg.w, sImg.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  spongeTex.name = "dessertSpongeTex";
+  spongeTex.wrapU = Texture.WRAP_ADDRESSMODE; spongeTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  spongeTex.anisotropicFilteringLevel = 8;
+  const spongeMat = new StandardMaterial("matDessertSponge", scene);
+  spongeMat.diffuseTexture = spongeTex;
+  spongeMat.diffuseColor = Color3.White();
+  spongeMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
+  spongeMat.specularColor = Color3.Black();
+  const spongeBump = bumpTex(scene, bumpFrom(sImg, "sponge"), "dessertSpongeBump"); // the pores catch the light
+  spongeBump.wrapV = Texture.CLAMP_ADDRESSMODE;
+  spongeMat.bumpTexture = spongeBump;
+  seeThrough(spongeMat); // the light plugin at creation (never cloned)
   const img = glazeImage();
   const glazeTex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   glazeTex.wrapU = glazeTex.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -635,12 +729,13 @@ export function buildHubLook(scene, stage) {
     if (frozen) { mesh.computeWorldMatrix(true); mesh.freezeWorldMatrix(); }
     return mesh;
   };
-  for (const m of [mat, waferMat, rockMat, glazeMat]) naturalMaterial(m); // T143: their self-light follows the stage's naturalLight block
+  for (const m of [mat, waferMat, rockMat, spongeMat, glazeMat]) naturalMaterial(m); // T143: their self-light follows the stage's naturalLight block
   const P = geo.pivots;
   const main = meshOf("dessert-hub", geo.static, true, true);
   const glaze = meshOf("dessert-glaze", geo.glaze, true, true, glazeMat);
   const wafer = meshOf("dessert-wafer", geo.wafer, true, true, waferMat); // T134c: the Tier 1 floor, the bridge deck, the portal pad top
   const rockMesh = meshOf("dessert-rock", geo.rock, true, true, rockMat); // T134g: the courtyard's side walls, the rock banks (camera / shadow rays as before)
+  const spongeMesh = meshOf("dessert-sponge", geo.sponge, true, true, spongeMat); // T144: the cake drum's and the column's sponge walls
   const landMesh = meshOf("dessert-land", land.geo, true, false); // T134c: the landscape (fogged)
   // T134c: the sky follows the camera (never clipped, the horizon never moves); always drawn, no fog
   const skyMeshes = [["dessert-sky", sky.dome], ["dessert-clouds", sky.drift]].map(([name, gb]) => {
@@ -668,6 +763,7 @@ export function buildHubLook(scene, stage) {
   });
   // T143: the hub's surfaces receive the near shadow; the props cast through shadow-only tiles, the moving parts as they are
   for (const m of [main, glaze, wafer, rockMesh, jelly, cabin]) shadowReceiver(m);
+  shadowReceiver(spongeMesh); // T144
   for (const m of [jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh)]) shadowDecorCaster(m); // (under the stage's decor-caster cap: a phone draws at most 2)
   const casters = castTiles.map((t, i) => {
     const m = meshOf(`dessert-cast-${i}`, { ...t.geo, colors: null }, true, false);
@@ -687,6 +783,9 @@ export function buildHubLook(scene, stage) {
   const warmR = meshOf("dessert-warm-rock", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], uvs: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5], indices: [0, 1, 2] }, false, false, rockMat);
   warmR.setEnabled(false);
   warmSample(warmR); // T134g
+  const warmSp = meshOf("dessert-warm-sponge", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], uvs: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5], indices: [0, 1, 2] }, false, false, spongeMat);
+  warmSp.setEnabled(false);
+  warmSample(warmSp); // T144
   const warmS = meshOf("dessert-warm-sky", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2] }, false, false, skyMat);
   warmS.applyFog = false;
   warmS.setEnabled(false);
@@ -732,9 +831,9 @@ export function buildHubLook(scene, stage) {
       for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
     }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters];
+  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters];
   return {
-    meshes, materials: [skyMat, mat, waferMat, rockMat, glazeMat, glowMat], casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat], casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
@@ -745,9 +844,10 @@ export function buildHubLook(scene, stage) {
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);
       meshes.forEach((m) => m.dispose());
-      for (const w of [warm, warmG, warmW, warmR, warmS]) if (!w.isDisposed()) w.dispose();
+      for (const w of [warm, warmG, warmW, warmR, warmSp, warmS]) if (!w.isDisposed()) w.dispose();
       mat.dispose(); glazeMat.dispose(); glowMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose(); rockMat.dispose(); rockTex.dispose();
       waferBump.dispose(); rockBump.dispose(); // T143
+      spongeMat.dispose(); spongeTex.dispose(); spongeBump.dispose(); // T144
     },
   };
 }

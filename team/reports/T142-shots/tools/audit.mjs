@@ -10,7 +10,10 @@
 //   - z-fighting: no two pieces share a plane (within 4 mm, facing the same way) with overlapping faces;
 //   - slivers: no closed piece is a knife-thin upright plate (< 0.03 m thick, > 0.3 m long);
 //   - walls: every wall kind is closed up its whole height at both ends of each face plane (no step, no wedge gap; the T138b rule);
-//   - hidden sinking: the drawn top over every collider top she can stand on is within 0.03 m (no drawing over her feet, nothing invisible).
+//   - hidden sinking: the drawn top over every collider top she can stand on is within 0.03 m (no drawing over her feet, nothing invisible);
+//   - T144 joins (the hub): where a ride or a ramp ends (JOIN.kinds) or the slide's chute runs beside the drum, the strip to the floor / wall
+//     it meets is drawn (joinGap: no slot to see the sky / the floor through) and in collision (joinFall: none to fall into); the slide's
+//     way in from its start spot is drawn and walkable at the top.
 // Pieces meant to hover (clouds, floating marshmallows, the cave's light strings, gems, the key) are tagged and skipped (listed).
 //   auditStage(id) -> { id, findings: [{ check, kind, x, y, z, err, note }], counts: { check: n }, hover: { kind: n }, stats }
 //   CLI: node team/reports/T142-shots/tools/audit.mjs [--save before|after] [--only candy-s4] [--list 40]
@@ -37,6 +40,8 @@ export const TOL = {
   sliver: 0.03,     // thinner upright plates are knife-thin slivers
   sink: 0.031,      // the T138b standing rule
 };
+// T144: the join check (check 7): the ramp kinds whose ends (and `sides`) must meet the floor / wall next to them without a slot
+export const JOIN = { kinds: ["slide-chute", "slide-runout", "slide-deck", "deck", "bridge", "bridge-landing"], sides: ["slide-chute", "slide-runout"], reach: 1.2, level: 0.4, below: 0.7 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // the triangle soup: every triangle with its owner part; parts = connected pieces of one item (or the ground / a stage piece)
@@ -307,7 +312,7 @@ async function loadHub(id, json) {
     }
   };
   const glazeName = (lab) => ({ slide: "slideSyrup", fountain: "fountainSyrup", river: "river", streaks: "streaks", rapids: "rapidsWater", falls: "fallsWater", foam: "foamWater", lamps: "lampGlobe" }[lab] || lab);
-  addGeo(geo.static, "opaque"); addGeo(geo.glaze, "glaze", glazeName); addGeo(geo.wafer, "wafer"); addGeo(geo.rock, "rock");
+  addGeo(geo.static, "opaque"); addGeo(geo.glaze, "glaze", glazeName); addGeo(geo.wafer, "wafer"); addGeo(geo.rock, "rock"); if (geo.sponge) addGeo(geo.sponge, "sponge"); // (T144: the cake walls' sponge)
   addGeo(land.geo, "land"); addGeo(river.geo, "land"); addGeo(river.glaze, "glaze", glazeName); addGeo(river.rock, "rock");
   // the moving parts at rest (the lift cup at the bottom, the jelly, the cogs) are colliders' looks: left out; the lollipop discs turn (hover)
   for (const l of geo.lollies) { hover.lollipopDisc = (hover.lollipopDisc || 0) + 1; }
@@ -708,6 +713,74 @@ export async function auditStage(id, S0 = null) {
     }
   }
 
+  // 7. T144 joins: where a ride or a ramp ends (or runs beside a wall), the strip between it and the floor or wall it meets is closed, drawn and
+  // in collision: no slot she can see the sky / the floor below through, none she can fall into (the hub's slide top was 0.83 m past the Tier 2
+  // rim; its chute 0.15 - 0.83 m off the drum it hugs). JOINS lists the ramp kinds: their ends (and for the slide chute, its sides too) are
+  // walked outward in 0.1 m steps up to JOIN.reach; the far side is the first drawn wall (a level ray at the edge height + 0.25 m) or the first
+  // drawn top within JOIN.level of the edge's height; every step before it must have something drawn within JOIN.below under the edge (else
+  // a "joinGap": see-through) and a collider under her (collision.js groundHeight with her radius, or a solid she cannot be in; else a
+  // "joinFall"). Plus the slide's ride entry (from the start spot out to the chute, her body's width): drawn and walkable at the top all the way.
+  const joinStats = { edges: 0, samples: 0 };
+  if (S.look === "hub" && S.hub) {
+    const { createWorld } = await mod("src/world/collision.js");
+    const world = createWorld({ player: cfg.player, pieces: S.pieces, movers: [] });
+    const solidAt = (x, y, z) => S.pieces.some((q) => q.type !== "ramp" && inPiece(q, x, y, z, 0));
+    const drawnNear = (x, z, y0, y1) => { for (const t of soup.cellTris(x, z)) { if (parts[soup.O[t]].tag === "hover") continue; const yy = soup.yAt(t, x, z); if (yy !== null && yy >= y0 && yy <= y1) return true; } return false; };
+    const topNear = (x, z, y, tol) => { for (const t of soup.cellTris(x, z)) { if (soup.ny(t) <= 0.3 || parts[soup.O[t]].tag === "hover") continue; const yy = soup.yAt(t, x, z); if (yy !== null && Math.abs(yy - y) <= tol) return true; } return false; };
+    const wallHit = (E, d, y) => { // the nearest drawn upright face the level segment from E outward (E + 2 cm .. E + reach) crosses: its distance, or null
+      const A = [E[0] + d[0] * 0.02, y, E[2] + d[2] * 0.02], B = [E[0] + d[0] * JOIN.reach, y, E[2] + d[2] * JOIN.reach], cand = new Set();
+      for (let k = 0; k <= 4; k++) for (const t of soup.cellTris(A[0] + (B[0] - A[0]) * k / 4, A[2] + (B[2] - A[2]) * k / 4)) cand.add(t);
+      let best = null;
+      for (const t of cand) {
+        if (Math.abs(soup.ny(t)) > 0.5 || parts[soup.O[t]].tag === "hover") continue;
+        const V = soup.tri(t);
+        if (!segTri(A, B, V)) continue;
+        // where along: the plane's crossing
+        const n = [F[t * 13 + 9], F[t * 13 + 10], F[t * 13 + 11]], den = n[0] * (B[0] - A[0]) + n[2] * (B[2] - A[2]);
+        if (Math.abs(den) < 1e-9) continue;
+        const u = (n[0] * (V[0][0] - A[0]) + n[1] * (V[0][1] - A[1]) + n[2] * (V[0][2] - A[2])) / den, dist = 0.02 + u * (JOIN.reach - 0.02);
+        if (best === null || dist < best) best = dist;
+      }
+      return best;
+    };
+    const edge = (kind, E, d, yE) => { // one edge sample: E [x, y, z] on the ramp's edge, d = the outward unit direction (level)
+      joinStats.edges++;
+      const steps = []; for (let s = 0.05; s <= JOIN.reach + 1e-9; s += 0.1) steps.push(s);
+      const wall = wallHit(E, d, yE + 0.25);
+      let far = wall;
+      for (const s of steps) { if (far !== null && s >= far) break; if (topNear(E[0] + d[0] * s, E[2] + d[2] * s, yE, JOIN.level)) { far = s; break; } }
+      if (far === null) return; // an open edge (a drop: the chute's outer side, the bridge's sides)
+      for (const s of steps) {
+        if (s >= far) break;
+        const x = E[0] + d[0] * s, z = E[2] + d[2] * s;
+        joinStats.samples++;
+        if (!drawnNear(x, z, yE - JOIN.below, yE + 0.5)) { add("joinGap", { kind: "join-" + kind }, x, yE, z, far, `a ${far.toFixed(2)} m wide open slot between the ${kind} and the ${wall !== null && far === wall ? "wall" : "floor"} it meets (nothing drawn within ${JOIN.below} m under the edge)`); return; }
+        if (solidAt(x, yE + 0.3, z)) continue; // (she cannot be here)
+        const g = world.groundHeight(x, z, yE + 0.3);
+        if (!(g >= yE - JOIN.below)) { add("joinFall", { kind: "join-" + kind }, x, yE, z, far, `she falls through at ${s.toFixed(2)} m past the ${kind}'s edge (drawn, but no collider under her)`); return; }
+      }
+    };
+    for (const p of S.pieces) {
+      if (p.type !== "ramp" || !JOIN.kinds.includes(p.tag)) continue;
+      const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux, hw = p.w / 2;
+      const yAt = (a) => p.from.y + ((p.to.y - p.from.y) * a) / L;
+      const nW = Math.max(1, Math.round((2 * hw - 0.1) / 0.25)), nL = Math.max(1, Math.round((L - 0.1) / 0.25));
+      for (const [a, dir] of [[0, -1], [L, 1]]) for (let i = 0; i <= nW; i++) { const t = -hw + 0.05 + ((2 * hw - 0.1) * i) / nW; edge(p.tag, [p.from.x + ux * a + nx * t, yAt(a), p.from.z + uz * a + nz * t], [ux * dir, 0, uz * dir], yAt(a)); }
+      if (JOIN.sides.includes(p.tag)) for (const sd of [-1, 1]) for (let i = 0; i <= nL; i++) { const a = 0.05 + ((L - 0.1) * i) / nL; edge(p.tag + "-side", [p.from.x + ux * a + nx * sd * hw, yAt(a), p.from.z + uz * a + nz * sd * hw], [nx * sd, 0, nz * sd], yAt(a)); }
+    }
+    { // the slide's ride entry: from the start spot out to the chute's middle, across her body's width
+      const SL = S.hub.slide, b0 = SL.b0 * Math.PI / 180, ux = Math.cos(b0), uz = Math.sin(b0), nx = -uz, nz = ux;
+      // (her body's width on the deck / the rim; on the chute its middle: the chute starts at its top bearing)
+      entry: for (let r = SL.startR; r <= SL.r + 1e-9; r += 0.1) for (const t of r <= SL.r - SL.w / 2 ? [-0.3, 0, 0.3] : [0]) {
+        const x = ux * r + nx * t, z = uz * r + nz * t;
+        joinStats.samples++;
+        if (!topNear(x, z, SL.y0, 0.05)) { add("joinGap", { kind: "join-slide-entry" }, x, SL.y0, z, r, `nothing drawn at the top (${SL.y0} m) ${r.toFixed(2)} m out on the ride's way from the start spot into the chute`); break entry; }
+        const g = world.groundHeight(x, z, SL.y0 + 0.02);
+        if (!(Math.abs(g - SL.y0) <= 0.05)) { add("joinFall", { kind: "join-slide-entry" }, x, SL.y0, z, r, `no walk-on top at ${SL.y0} m ${r.toFixed(2)} m out on the ride's way into the chute (ground ${Number.isFinite(g) ? g.toFixed(2) : "none"})`); break entry; }
+      }
+    }
+  }
+
   // the exceptions by design (listed in the report with their reason; the test prints them)
   const kept = [], exempt = {};
   for (const f of findings) {
@@ -715,7 +788,7 @@ export async function auditStage(id, S0 = null) {
     if (ex) { exempt[ex.id] = exempt[ex.id] || { reason: ex.reason, n: 0 }; exempt[ex.id].n++; } else kept.push(f);
   }
   const counts = {}; for (const f of kept) counts[f.check] = (counts[f.check] || 0) + 1;
-  return { id, findings: kept, counts, exempt, all: findings.length, hover: S.hover, stats: { parts: parts.length, subjects: subjects.length, tris: soup.O.length, float: floatStats, sink: sinkStats } };
+  return { id, findings: kept, counts, exempt, all: findings.length, hover: S.hover, stats: { parts: parts.length, subjects: subjects.length, tris: soup.O.length, float: floatStats, sink: sinkStats, join: joinStats } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
