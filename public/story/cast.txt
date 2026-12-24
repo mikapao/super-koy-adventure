@@ -23,3 +23,9 @@ child       = Little Villager | Anak Desa   | #ff8a80
 # T128: the Ice Wolf Guardian of the Snow Mountain summit (public/story/snow-boss.txt, snow-outro.txt)
 ice_wolf = Acicot | Raja Serigala Kutub | #8fd8ff
 puppupping = Magic Puppupping | Badut Sihir | #ff5a6e
+
+# Dessert Town intro (public/story/candy-intro.txt, owner key art dessert-town-intro01..07). Draft names: the owner may rename.
+baker       = Gingerbread Baker | Koki Kue Jahe   | #d9925a
+candy_girl  = Little Girl       | Anak Kota Permen | #ff8fb0
+mallow_guard = Marshmallow Guard | Penjaga Marshmallow | #a8e6c8
+candy_elder = Mayor of Dessert Town | Wali Kota Permen | #e0b24a

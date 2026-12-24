@@ -6,4 +6,45 @@
 #   [wait 2]                 pause 2 seconds      [shake]  small screen shake
 #   # ...                    a note that nobody sees
 # Keep each dialog line under 140 characters.
-# (empty for now: no scenes are shown here until you add lines)
+
+# ---- Owner's pictures (2026-12-25): dessert-town-intro01..07. ----
+# The dialog below is a DRAFT by the team so the scenes play; the owner may rewrite every line.
+# It plays once, the first time Mikoy enters Dessert Town.
+
+[scene dessert-town-intro01]
+narrator: Mikha melewati gerbang batu yang berhias krim merah muda.
+narrator: Di depannya berdiri kota yang semuanya terbuat dari kue, wafer, dan permen!
+mikha: Wah... ini Kota Permen? Ada kue raksasa di tengahnya!
+[wait 1]
+
+[scene dessert-town-intro02]
+narrator: Di halaman wafer ada air mancur es krim yang besar.
+narrator: Tapi cokelat yang mengalir dari air mancur itu berwarna gelap keunguan.
+mikha: Hmm... kok cokelatnya aneh, ya?
+
+[scene dessert-town-intro03]
+narrator: Di dekat meja kue, seorang koki kue jahe dan seorang anak kecil tampak sedih.
+baker: Kue-kue kami jadi tidak enak... semua bahannya dari sungai cokelat itu.
+candy_girl: Aku rindu kue cokelat yang manis...
+mikha: Jangan sedih. Ada apa sebenarnya?
+
+[scene dessert-town-intro04]
+mallow_guard: Sungai cokelat kami sudah diracuni oleh sihir ungu.
+mallow_guard: Penyihir Akamin terbang di atas kota dan menuangkan sihirnya dari istana terbangnya!
+mikha: Akamin lagi?! Aku harus menolong kalian!
+
+[scene dessert-town-intro05]
+mallow_guard: Ayo ikut aku ke puncak kota. Wali Kota sedang menunggu di sana.
+narrator: Di langit, awan ungu Akamin melayang di atas sungai cokelat.
+[wait 1]
+
+[scene dessert-town-intro06]
+candy_elder: Selamat datang, Super Koy! Lihatlah istana terbang di sana. Itulah sarang Akamin.
+candy_elder: Jalan ke sana tertutup gerbang yang hanya bisa dibuka dengan lima kunci permen.
+candy_elder: Kunci-kunci itu tersebar di lima jalan di sekitar kota. Maukah kamu mencarinya?
+mikha: Mau! Aku akan menemukan kelima kuncinya!
+
+[scene dessert-town-intro07]
+narrator: Mikha menatap sungai cokelat yang berkelok menuju istana Akamin.
+mikha: Tunggu aku, Kota Permen. Petualangan dimulai!
+[wait 1]
