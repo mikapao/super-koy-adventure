@@ -1,0 +1,33 @@
+shot hub-1-courtyard-clean
+candy hub-1-courtyard {"dc":80,"tris":52299,"casters":32,"receivers":4,"map":"high 1024"}
+shot hub-2-plaza-clean
+candy hub-2-plaza {"dc":82,"tris":53425,"casters":34,"receivers":6,"map":"high 1024"}
+shot hub-3-tier2-clean
+candy hub-3-tier2 {"dc":80,"tris":53193,"casters":33,"receivers":7,"map":"high 1024"}
+shot hub-4-tier3-clean
+candy hub-4-tier3 {"dc":79,"tris":52835,"casters":34,"receivers":7,"map":"high 1024"}
+shot hub-5-gate1-clean
+candy hub-5-gate1 {"dc":74,"tris":52493,"casters":34,"receivers":6,"map":"high 1024"}
+shot hub-6-corner-clean
+candy hub-6-corner {"dc":77,"tris":51693,"casters":32,"receivers":4,"map":"high 1024"}
+shot hub-7-wafer-close-clean
+candy hub-7-wafer-close {"dc":78,"tris":53109,"casters":34,"receivers":6,"map":"high 1024"}
+shot hub-8-overview-clean
+candy hub-8-overview {"dc":82,"tris":52447,"casters":32,"receivers":4,"map":"high 1024"}
+shot r1-bridge-west-clean
+candy r1-bridge-west {"dc":46,"tris":46442,"casters":34,"receivers":4,"map":"high 1024"}
+shot r2-bridge-east-clean
+candy r2-bridge-east {"dc":41,"tris":45182,"casters":34,"receivers":4,"map":"high 1024"}
+shot r3-courtyard-clean
+candy r3-courtyard {"dc":71,"tris":50079,"casters":32,"receivers":6,"map":"high 1024"}
+shot r4-tier2-clean
+candy r4-tier2 {"dc":72,"tris":51463,"casters":33,"receivers":7,"map":"high 1024"}
+shot r5-waterfall-clean
+candy r5-waterfall {"dc":37,"tris":20360,"casters":32,"receivers":6,"map":"high 1024"}
+shot r6-bank-close-clean
+candy r6-bank-close {"dc":39,"tris":43344,"casters":32,"receivers":6,"map":"high 1024"}
+shot r7-tier3-clean
+candy r7-tier3 {"dc":46,"tris":46232,"casters":34,"receivers":7,"map":"high 1024"}
+shot r8-portal-up-clean
+candy r8-portal-up {"dc":74,"tris":51105,"casters":32,"receivers":4,"map":"high 1024"}
+candy links {"total":27,"inPlay":0,"sample":[]} 

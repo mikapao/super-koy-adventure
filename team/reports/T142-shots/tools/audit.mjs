@@ -177,7 +177,7 @@ export const KINDS = {
   cliffs: { hover: ["lights"], surface: ["cream", "tunnel"], wall: ["body", "endwall", "slot", "pitwall", "ledge", "parapet"] },
   ruins: { hover: [], surface: ["crumbs"], wall: ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth"] },
   sky: { hover: ["cloud", "floatCloud"], surface: [], wall: [] },
-  hub: { hover: ["lollipopDisc"], surface: ["tier1", "tier2", "tier3", "terrain", "river", "streaks", "rapidsWater", "fallsWater", "foamWater", "slideSyrup", "fountainSyrup"], wall: [] },
+  hub: { hover: ["lollipopDisc", "riverMist"], surface: ["tier1", "tier2", "tier3", "terrain", "river", "streaks", "rapidsWater", "fallsWater", "foamWater", "slideSyrup", "fountainSyrup"], wall: [] },
 };
 // the geo channels of a look item's build(opaque, glaze, recv, sugar, glow, biscuit)
 const CHANNELS = ["opaque", "glaze", "recv", "sugar", "glow", "biscuit"];
@@ -314,6 +314,7 @@ async function loadHub(id, json) {
   const glazeName = (lab) => ({ slide: "slideSyrup", fountain: "fountainSyrup", river: "river", streaks: "streaks", rapids: "rapidsWater", falls: "fallsWater", foam: "foamWater", lamps: "lampGlobe" }[lab] || lab);
   addGeo(geo.static, "opaque"); addGeo(geo.glaze, "glaze", glazeName); addGeo(geo.wafer, "wafer"); addGeo(geo.rock, "rock"); if (geo.sponge) addGeo(geo.sponge, "sponge"); // (T144: the cake walls' sponge)
   addGeo(land.geo, "land"); addGeo(river.geo, "land"); addGeo(river.glaze, "glaze", glazeName); addGeo(river.rock, "rock");
+  { const { riverMistGeometry } = await mod("src/world/dessert/riverMist.js"); addGeo(riverMistGeometry(hub), "mist"); } // T145: the polluted river's mist + swirl tint (hover-tagged: it floats on / over the water on purpose)
   // the moving parts at rest (the lift cup at the bottom, the jelly, the cogs) are colliders' looks: left out; the lollipop discs turn (hover)
   for (const l of geo.lollies) { hover.lollipopDisc = (hover.lollipopDisc || 0) + 1; }
   // the cookie cogs at their axles (they turn in place: the axle caps sit on them)

@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean } from "./logic/progress.js";
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -171,6 +171,7 @@ async function boot() {
   function setGraphics(g, save) {
     graphics = g;
     nearShadows.setEnabled(g === "high");
+    if (stage && stage.kind === "hub" && stage.look && stage.look.setMistLow) stage.look.setMistLow(g === "low"); // T145: fewer river wisps on Low
     if (save) { saveGraphics(storage, g); autoLow = null; }
   }
   // T49: a lost WebGL context (mobile GPU reset, out of memory) drops to Low for this session (not saved); Babylon
@@ -277,6 +278,14 @@ async function boot() {
   let wasJumping = false, wasAir = 0; // for the jump / land sounds
   let state = "title"; // "title" | "playing" | "paused" | "clear"
   let stage = null;
+  // T145: the hub's chocolate river: polluted (green mist + the swirl tint) or clean (saved flag progress dessert.riverClean), with the
+  // mist's Graphics Low detail. Live (the mist mesh is only switched on / off: no shader compile). True when a hub look took it.
+  function applyRiverClean(clean) {
+    if (!stage || stage.kind !== "hub" || !stage.look || !stage.look.setRiverClean) return false;
+    stage.look.setMistLow(graphics === "low");
+    stage.look.setRiverClean(clean === true);
+    return true;
+  }
   let yaw = 0;
   let checkpoint = -1; // -1 = the stage spawn point
   let shootHeld = false;
@@ -304,7 +313,8 @@ async function boot() {
       },
       onUnlockAll: () => { unlockAll(progress); title.refresh(); },
       onQuest: (action) => devQuest(action), // T100
-      onSpokes: (action) => { setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
+      onSpokes: (action) => { if (action === "riverPolluted" || action === "riverClean") return applyRiverClean(setDessertRiverClean(progress, action === "riverClean")) ? (action === "riverClean" ? "River clean (saved)" : "River polluted (saved)") : "Saved: the hub shows it next time"; // T145
+        setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -547,7 +557,7 @@ async function boot() {
     camZones = stage.kind !== "area" && stage.kind !== "hub" && Array.isArray(data.cameraZones) && data.cameraZones.length ? data.cameraZones : null; // T139b
     zoneCam = null; zoneFocus = null;
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
-    if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
+    if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); applyRiverClean(getDessertRiverClean(progress)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
     if (stage.kind === "area") { // T101: the quest trees + bundles (2 meshes, hidden) are built here, before the shader warm-up
@@ -848,6 +858,7 @@ async function boot() {
       hub: () => (hubRun ? { ride: hubRun.ride ? { ...hubRun.ride } : null, lift: { phase: hubRun.lift.phase, k: hubRun.lift.k, y: liftHeight(hubRun.lift), rider: hubRun.lift.rider, armed: hubRun.lift.armed }, spawns: stage.spawns, drumT: hubRun.drumT, hold: hubRun.hold } : null), // T133
       hubRide: (kind) => (hubRun ? startHubRide(kind) : false), // T133 shots: start the bounce (she must stand on the drum) or the slide
       hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
+      riverClean: (on) => { if (on !== undefined) applyRiverClean(setDessertRiverClean(progress, on === true)); return { saved: getDessertRiverClean(progress), mist: stage && stage.look && stage.look.mistInfo ? stage.look.mistInfo() : null }; }, // T145: the hub river (shots / tests)
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
       dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
     };

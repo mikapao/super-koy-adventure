@@ -12,6 +12,8 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { BoundingInfo } from "@babylonjs/core/Culling/boundingInfo";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { seeThrough, warmSample, gateGeometry, shadowReceiver, shadowDecorCaster, naturalMaterial, HIDDEN_LAYER } from "../pieces.js";
 import { TRACE } from "./kit.js"; // T143: the hub is built with its part names (the caster parts)
 import { aoField, bakeAO, castGeo, splitGeo } from "./ao.js"; // T143: baked AO and the shadow-only prop casters
@@ -25,6 +27,8 @@ import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, cloud
 import { waferImage, waferUV } from "./waferTex.js"; // T134c: the wafer emboss
 import { rockImage, ROCK } from "./rockTex.js"; // T134g: the painted bulging rock (river banks, the courtyard's side walls)
 import { spongeImage, spongeUV, SPONGE } from "./spongeTex.js"; // T144: the baked chocolate sponge (the cake drum, the column)
+import { riverMistPlan, fillMist, mistBuffers, mistExtents } from "./riverMist.js"; // T145: the polluted river's mist and swirl tint
+import { mistImage } from "./mistTex.js";
 export { newGeo, HILLS, BANK };
 
 // The palette and the flat-shaded builder live in kit.js (T134); DESSERT is the palette (names -> [r, g, b]).
@@ -815,12 +819,58 @@ export function buildHubLook(scene, stage) {
     halo.setEnabled(false); motes.setEnabled(false);
     return { id: gt.id, halo, motes, on: false, spin: (gt.id.charCodeAt(1) % 3) * 1.3 };
   });
+  // T145: the polluted river (riverMist.js): ONE mesh (the swirl tint on the water, the low mist sheet, the rising wisps) with ONE shared
+  // material: alpha blended (texture alpha x vertex alpha), unlit vertex colours, fogged, no depth write, no shadows (neither casts nor
+  // receives), the light plugin at creation, never cloned. Built here before the shader warm-up (which compiles every scene mesh, enabled or
+  // not); "clean" only switches the mesh off (setRiverClean), so the river can change live without a shader compile. Polluted by default.
+  const mistImg = mistImage();
+  const mistTex = RawTexture.CreateRGBATexture(mistImg.data, mistImg.w, mistImg.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  mistTex.name = "dessertMistTex";
+  mistTex.wrapU = Texture.WRAP_ADDRESSMODE; mistTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  mistTex.hasAlpha = true;
+  const mistMat = new StandardMaterial("matDessertMist", scene);
+  mistMat.diffuseTexture = mistTex;
+  mistMat.useAlphaFromDiffuseTexture = true;
+  mistMat.diffuseColor = Color3.Black();
+  mistMat.emissiveColor = Color3.White(); // unlit: texture x vertex colour as they are
+  mistMat.specularColor = Color3.Black();
+  mistMat.disableLighting = true;
+  mistMat.backFaceCulling = false;
+  mistMat.disableDepthWrite = true;
+  mistMat.transparencyMode = 2; // alpha blend
+  seeThrough(mistMat); // the light plugin at creation (never cloned)
+  const mistPlan = riverMistPlan(stage.hub), mistBuf = mistBuffers(mistPlan);
+  let mistLow = false, mistClean = false, mistClock = 0;
+  const camRight = new Vector3(1, 0, 0), camUp = new Vector3(0, 1, 0), rightArr = [1, 0, 0], upArr = [0, 1, 0];
+  fillMist(mistPlan, 0, rightArr, upArr, mistBuf, mistLow);
+  const mist = new Mesh("dessert-river-mist", scene);
+  { const vd = new VertexData();
+    vd.positions = mistBuf.positions; vd.normals = mistBuf.normals; vd.colors = mistBuf.colors; vd.uvs = mistBuf.uvs; vd.indices = mistPlan.indices;
+    vd.applyToMesh(mist, true); }
+  mist.material = mistMat;
+  mist.hasVertexAlpha = true;
+  mist.isPickable = false;
+  { const ex = mistExtents(mistPlan); mist.setBoundingInfo(new BoundingInfo(new Vector3(...ex.min), new Vector3(...ex.max))); }
+  mist.computeWorldMatrix(true); mist.freezeWorldMatrix();
+  // the puffs face the camera as it is drawn: filled in onBeforeCameraRender (after every onBeforeRender observer has placed the camera)
+  const mistTick = (cam = scene.activeCamera) => {
+    if (!mist.isEnabled(false)) return;
+    if (cam) { cam.getDirectionToRef(Vector3.RightReadOnly, camRight); cam.getDirectionToRef(Vector3.UpReadOnly, camUp); }
+    rightArr[0] = camRight.x; rightArr[1] = camRight.y; rightArr[2] = camRight.z; upArr[0] = camUp.x; upArr[1] = camUp.y; upArr[2] = camUp.z;
+    fillMist(mistPlan, mistClock, rightArr, upArr, mistBuf, mistLow);
+    mist.updateVerticesData("position", mistBuf.positions, false, false);
+    mist.updateVerticesData("color", mistBuf.colors, false, false);
+    mist.updateVerticesData("uv", mistBuf.uvs, false, false);
+  };
+  const mistCam = scene.onBeforeCameraRenderObservable.add((cam) => { if (cam === scene.activeCamera) mistTick(cam); });
   let glowCount = 0;
   const lights = (list) => { glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; }); };
   // the loops: one u offset for every glaze surface, the lollipops' spin (7 s a turn, staggered)
   let clock = 0;
   const loop = scene.onBeforeRenderObservable.add(() => {
-    clock += Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
+    const dt = Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
+    clock += dt;
+    mistClock += dt; // T145 (the mist is filled per camera: mistCam)
     const u = (clock * GLAZE.rate) % 1;
     glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
     for (const l of lollies) l.mesh.rotation.z = (l.phase + clock / l.spin) * 2 * Math.PI;
@@ -831,23 +881,32 @@ export function buildHubLook(scene, stage) {
       for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
     }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters];
+  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters, mist];
   return {
-    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat], casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
     setGlow(list) { lights(Array.isArray(list) ? list : []); },
     /** T137e: which gates glow now (ids of the enabled halos), for tests and the debug hook. */
     glowing() { return gateGlows.filter((g) => g.on && g.halo.isEnabled(false)).map((g) => g.id); },
+    /** T145: the river clean (true: today's chocolate, no mist / tint) or polluted (false, the default); live, no shader compile. */
+    setRiverClean(on) { mistClean = on === true; mist.setEnabled(!mistClean); if (!mistClean) mistTick(); },
+    riverClean() { return mistClean; },
+    /** T145: Graphics Low = every other wisp left out. */
+    setMistLow(on) { mistLow = on === true; mistTick(); },
+    /** T145: the mist's numbers for tests / the debug hook. */
+    mistInfo() { return { on: mist.isEnabled(false), low: mistLow, tris: mistPlan.tris, wisps: mistPlan.wisps.length, verts: mistPlan.nVerts, material: mistMat.name, clock: mistClock }; },
     setCogs(a) { cogA.rotation.z = a; cogB.rotation.z = -a * (0.7 / 0.48); helix.rotation.y = -a * 0.6; },
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);
+      scene.onBeforeCameraRenderObservable.remove(mistCam); // T145
       meshes.forEach((m) => m.dispose());
       for (const w of [warm, warmG, warmW, warmR, warmSp, warmS]) if (!w.isDisposed()) w.dispose();
       mat.dispose(); glazeMat.dispose(); glowMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose(); rockMat.dispose(); rockTex.dispose();
       waferBump.dispose(); rockBump.dispose(); // T143
       spongeMat.dispose(); spongeTex.dispose(); spongeBump.dispose(); // T144
+      mistMat.dispose(); mistTex.dispose(); // T145 (the mist mesh is in meshes)
     },
   };
 }

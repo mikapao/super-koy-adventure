@@ -10,6 +10,7 @@ import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Desse
 //   onGo(stageId, { checkpoint?, endZone?, wolfRound?, spawn? }) -> false when busy (the panel then stays open)
 //   onUnlockAll(), onReset(), getFps(), onClose()
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
+//   onSpokes(action) -> status text  (T137e: "done" | "reset"; T145: "riverPolluted" | "riverClean", the hub's chocolate river)
 // }
 // Returns { open(), close(), isOpen() }.
 export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null }) {
@@ -137,7 +138,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
   if (onSpokes) {
     spokeSection.append(el("h3", null, "Dessert spokes"));
     const line = el("div", "dev-line");
-    for (const [action, text] of [["done", "All spokes done"], ["reset", "Spokes reset"]]) {
+    for (const [action, text] of [["done", "All spokes done"], ["reset", "Spokes reset"], ["riverPolluted", "River polluted"], ["riverClean", "River clean"]]) { // T145: the hub river (saved; applied live in the hub)
       const b = el("button", "btn gold dev-action", text);
       b.dataset.spokes = action;
       b.addEventListener("click", () => { spokeMsg.textContent = onSpokes(action) || ""; });

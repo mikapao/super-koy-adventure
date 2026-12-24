@@ -68,7 +68,10 @@ function save(p) {
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
-    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen)) data.dessert = { keys: p.dessert.keys.slice(), done: p.dessert.done.slice(), introSeen: p.dessert.introSeen }; // T135; T137e: done
+    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true)) { // T135; T137e: done; T145: riverClean (only when true)
+      data.dessert = { keys: p.dessert.keys.slice(), done: p.dessert.done.slice(), introSeen: p.dessert.introSeen };
+      if (p.dessert.riverClean === true) data.dessert.riverClean = true;
+    }
     if (p.checkpoint) {
       data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
       if (p.checkpoint.gems) { data.checkpoint.gems = p.checkpoint.gems; data.checkpoint.gemTotal = p.checkpoint.gemTotal; }
@@ -173,10 +176,12 @@ export function resetVillageQuests(p) {
 // ---- T135: Dessert Town (the spoke keys and the hub's first-visit story flag) ----
 // Saved as dessert: { keys: [bool x 5], introSeen } (only once something is set). keys[n - 1] = the key of spoke n (spoke 5 has none yet).
 // T137e: + done: [bool x 5], spoke n was left through its end gate at least once (the hub gate glows). A found key counts as done (old saves).
+// T145: + riverClean: the hub's chocolate river is clean again (false = polluted: green mist + a purple / green swirl tint; the default).
+// Nothing in the game sets it yet but the dev panel (the boss fight will).
 function validDessert(d) {
   const keys = Array.from({ length: DESSERT_KEYS }, (_, i) => !!d && Array.isArray(d.keys) && d.keys[i] === true);
   const done = Array.from({ length: DESSERT_KEYS }, (_, i) => keys[i] || (!!d && Array.isArray(d.done) && d.done[i] === true));
-  return { keys, done, introSeen: !!d && d.introSeen === true };
+  return { keys, done, introSeen: !!d && d.introSeen === true, riverClean: !!d && d.riverClean === true };
 }
 function dessertOf(p) {
   if (!p.dessert || !Array.isArray(p.dessert.keys) || p.dessert.keys.length !== DESSERT_KEYS || !Array.isArray(p.dessert.done) || p.dessert.done.length !== DESSERT_KEYS) p.dessert = validDessert(p.dessert);
@@ -224,4 +229,15 @@ export function markDessertIntroSeen(p) {
   if (d.introSeen) return;
   d.introSeen = true;
   save(p);
+}
+/** T145: is the hub's chocolate river clean (true) or still polluted (false, the default)? */
+export function getDessertRiverClean(p) {
+  return dessertOf(p).riverClean === true;
+}
+/** T145: sets the river clean (true) or polluted (false) and saves. Returns the new value. */
+export function setDessertRiverClean(p, on) {
+  const d = dessertOf(p);
+  d.riverClean = on === true;
+  save(p);
+  return d.riverClean;
 }

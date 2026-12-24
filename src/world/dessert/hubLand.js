@@ -396,6 +396,18 @@ export function facetOverWater(hub, A, B, Cc) {
   return false;
 }
 
+/** The arc positions (m) of the river ribbon's sections (T145: shared with riverMist.js, whose overlay follows the same chords). */
+export function riverStations(hub) {
+  const R = riverOf(hub), F = R.falls, s0 = F ? Math.max(0, R.sFace - 32) : 0, ss = [];
+  for (let s = s0; s < R.len - 0.5;) {
+    ss.push(s);
+    const p = R.at(s), dB = R.distB(p.x, p.z);
+    s += dB < 60 ? RIVER.step.near : F && Math.abs(s - R.sFace) < 24 ? RIVER.step.falls : RIVER.step.far;
+  }
+  ss.push(R.len);
+  return ss;
+}
+
 /** The river's geometry (see above). */
 export function hubRiverGeometry(hub) {
   const R = riverOf(hub), S = hub.stream, yW = S.y, base = S.y - 0.06, counts = {};
@@ -410,13 +422,7 @@ export function hubRiverGeometry(hub) {
   const vAcross = (f) => V.streamA + f * (V.streamB - V.streamA); // f 0 (left bank) .. 1 (right bank)
 
   // ---- the sections ----
-  const F = R.falls, s0 = F ? Math.max(0, R.sFace - 32) : 0, ss = [];
-  for (let s = s0; s < R.len - 0.5;) {
-    ss.push(s);
-    const p = R.at(s), dB = R.distB(p.x, p.z);
-    s += dB < 60 ? RIVER.step.near : F && Math.abs(s - R.sFace) < 24 ? RIVER.step.falls : RIVER.step.far;
-  }
-  ss.push(R.len);
+  const F = R.falls, ss = riverStations(hub);
   const BK = BANK, topRel = BK.top - (-2.5);
   const sections = ss.map((s, i) => {
     const p = R.at(s), hw = R.hwAt(s), dB = R.distB(p.x, p.z), lat = [-p.tz, p.tx];
