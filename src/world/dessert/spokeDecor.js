@@ -20,7 +20,11 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import "@babylonjs/core/Engines/Extensions/engine.rawTexture";
-import { seeThrough, warmSample, shadowReceiver } from "../pieces.js";
+import { seeThrough, warmSample, shadowReceiver, shadowDecorCaster, naturalMaterial, HIDDEN_LAYER } from "../pieces.js";
+import { TRACE } from "./kit.js"; // T143: the cells are built with their part names (caster kinds, the ground for the contact blobs)
+import { aoSteps, runSteps, castGeo, nearMask } from "./ao.js"; // T143: baked AO, contact blobs, shadow-only prop casters
+import { bumpFrom } from "./bump.js"; // T143: the bump maps of the glaze / biscuit textures
+import { LOOK_LIGHT, NEAR_PATH } from "./lookLight.js";
 import { hubSkyGeometry, SKY } from "./hubSky.js";
 import { riverbankPlan, buildRiverbankCell, flowImage, RB } from "./riverbank.js";
 import { meadowPlan, buildMeadowCell, MB } from "./meadow.js"; // T137: Spoke 2 Marshmallow Meadow
@@ -48,10 +52,19 @@ export const SPOKE_LOOKS = {
   sky: { plan: skyPlan, cell: buildSkyCell, size: SB.cell, flow: cloudImage, rate: SB.flow.rate, track: true, dull: true, spinners: true, biscuit: biscuitImage, ownDecks: true },
 };
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
+// T143: the natural light of a look (lookLight.js): every cell's colours get baked AO (ao.js; the look builders keep their palette colours: the
+// pass runs here, on the cell's fresh geometry) and contact blobs under the props of LOOK_LIGHT[look].blobs near the path; its opaque and glaze
+// meshes receive the near shadow (as recv / sugar / biscuit already did); the props of LOOK_LIGHT[look].cast near the path go into one
+// shadow-only mesh a cell (HIDDEN_LAYER, pieces.js shadowDecorCaster: drawn only into the shadow map, by the stage's decor-caster cap). A
+// cell built while she walks (130 m ahead, in the haze) is drawn at once and gets its AO a few milliseconds a frame (AO_MS) afterwards; the
+// first cells of a load, and those built after a jump (a checkpoint, a teleport), get it before they are drawn.
+const AO_MS = 3, JUMP = 25;
+const BLOB_GAP = 1.2, BLOBS_PER_CELL = 70;
 
 function meshOf(scene, name, g, mat, { uvs = false, frozen = true } = {}) {
   const m = new Mesh(name, scene), vd = new VertexData();
-  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  vd.positions = g.positions; vd.normals = g.normals; vd.indices = g.indices;
+  if (g.colors) vd.colors = g.colors; // (T143: a shadow-only caster has none)
   if (uvs && g.uvs) vd.uvs = g.uvs;
   vd.applyToMesh(m);
   m.material = mat;
@@ -59,6 +72,25 @@ function meshOf(scene, name, g, mat, { uvs = false, frozen = true } = {}) {
   m.checkCollisions = false;
   if (frozen) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
   return m;
+}
+// T143: a bump (normal) map texture of bump.js (seamless, wraps, mipmapped); one per material, made with it, never cloned
+function bumpTexture(scene, nm, name) {
+  const t = RawTexture.CreateRGBATexture(nm.data, nm.w, nm.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  t.name = name; t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 4; t.level = nm.level;
+  return t;
+}
+// T143: a cell mesh's vertex data again (its baked colours; the opaque one with its contact blobs): the same attributes, so the same shader
+function refill(m, g, uvs) {
+  const vd = new VertexData();
+  vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+  if (uvs && g.uvs) vd.uvs = g.uvs;
+  vd.applyToMesh(m);
+}
+// T143: the contact blobs join the opaque geometry (kit format, no uvs there)
+function appendBlobs(dst, src) {
+  const k0 = dst.positions.length / 3;
+  for (const key of ["positions", "normals", "colors"]) for (const v of src[key]) dst[key].push(v);
+  for (const i of src.indices) dst.indices.push(i + k0);
 }
 const tinyBuf = (uv) => ({ positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2], ...(uv ? { uvs: [0.5, 0.15, 0.5, 0.15, 0.5, 0.15] } : {}) });
 
@@ -78,6 +110,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   const mat = new StandardMaterial("matSpokeOpaque", scene); // like matDessertOpaque: white diffuse, vertex colours, emissive 0.4
   mat.diffuseColor = Color3.White(); mat.emissiveColor = new Color3(0.4, 0.4, 0.4); mat.specularColor = Color3.Black();
   seeThrough(mat);
+  const LL = LOOK_LIGHT[look] || {}; // T143
   // T136c: the sugar glaze of the island and the stones: the opaque look with a broad, soft sheen (low specular power, no hard white dot)
   const sugarMat = new StandardMaterial("matSpokeSugar", scene);
   sugarMat.diffuseColor = Color3.White(); sugarMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
@@ -93,6 +126,8 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   glazeMat.diffuseTexture = glazeTex; glazeMat.diffuseColor = Color3.White(); glazeMat.emissiveColor = new Color3(0.62, 0.62, 0.62);
   glazeMat.specularColor = new Color3(0.42, 0.4, 0.4); glazeMat.specularPower = 28;
   if (L.dull) { glazeMat.specularColor = new Color3(0.06, 0.05, 0.04); glazeMat.specularPower = 6; } // T139: crumbs are not glossy (set at creation)
+  const glazeBump = LL.glazeBump && img.height ? bumpTexture(scene, bumpFrom(img, LL.glazeBump), "spokeGlazeBump") : null; // T143: the cream folds / crumb lumps / cloud billows
+  if (glazeBump) { glazeBump.uOffset = 0.25; glazeMat.bumpTexture = glazeBump; } // (scrolls with the glaze texture: the same offset, never the identity)
   seeThrough(glazeMat);
 
   // T137: the jelly lanterns' glow (only for a look with `glow`): white diffuse + vertex colours, nearly all emissive (they read as lit at dusk)
@@ -100,7 +135,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   if (glowMat) { glowMat.diffuseColor = Color3.White(); glowMat.emissiveColor = new Color3(0.92, 0.92, 0.92); glowMat.specularColor = Color3.Black(); seeThrough(glowMat); }
   // T139b: the baked biscuit (only for a look with `biscuit`): white diffuse x the palette vertex colours x the biscuit multiplier texture, a
   // low baked sheen (no hard dot); the texture never moves (no offset change: one shader variant)
-  let biscuitMat = null, biscuitTex = null;
+  let biscuitMat = null, biscuitTex = null, biscuitBump = null;
   if (L.biscuit) {
     const bi = L.biscuit();
     biscuitTex = RawTexture.CreateRGBATexture(bi.data, bi.w, bi.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
@@ -109,6 +144,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     biscuitTex.anisotropicFilteringLevel = 4;
     biscuitMat = new StandardMaterial("matSpokeBiscuit", scene);
     biscuitMat.diffuseTexture = biscuitTex; biscuitMat.diffuseColor = Color3.White(); biscuitMat.emissiveColor = new Color3(0.46, 0.46, 0.46);
+    if (LL.biscuitBump && bi.height) { biscuitBump = bumpTexture(scene, bumpFrom(bi, LL.biscuitBump), "spokeBiscuitBump"); biscuitMat.bumpTexture = biscuitBump; } // T143: docker holes, crumbs
     biscuitMat.specularColor = new Color3(0.08, 0.07, 0.06); biscuitMat.specularPower = 8;
     seeThrough(biscuitMat);
   }
@@ -119,6 +155,12 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   if (glowMat) warm.push(meshOf(scene, "spoke-warm-glow", tinyBuf(false), glowMat, { frozen: false })); // T137
   if (biscuitMat) { const m = meshOf(scene, "spoke-warm-biscuit", tinyBuf(true), biscuitMat, { uvs: true, frozen: false }); shadowReceiver(m); warm.push(m); } // T139b
   warm[2].applyFog = false;
+  { // T143: the glaze as a receiver (the cream pits, the crumb pits, the cloud floor) and the shadow-only decor caster's depth shader
+    const m = meshOf(scene, "spoke-warm-glaze-recv", tinyBuf(true), glazeMat, { uvs: true, frozen: false }); shadowReceiver(m); warm.push(m);
+    const c = meshOf(scene, "spoke-warm-cast", tinyBuf(false), mat, { frozen: false }); c.layerMask = HIDDEN_LAYER; shadowDecorCaster(c); warm.push(c);
+  }
+  for (const m of [mat, sugarMat, biscuitMat]) if (m) naturalMaterial(m); // T143: their self-light follows the stage's naturalLight block
+  naturalMaterial(glazeMat, glazeBump ? 0.65 : 1); // (a bumped glaze: less self-light, so its folds / lumps / billows show)
   for (const m of warm) { m.setEnabled(false); warmSample(m); } // warmShaders compiles them, then disposes them
 
   // the sky: the hub's dome and drifting clouds, centred on the camera
@@ -131,13 +173,44 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
   });
 
   const built = new Map(); // cell key -> { meshes, tris }
-  const stats = { tris: 0 };
-  function ensure(key) {
+  const stats = { tris: 0, blobs: 0, cast: 0 };
+  const castKinds = new Set(LL.cast || []), blobKinds = new Set(LL.blobs || []), roofKinds = new Set(LL.roofs || []); // T143
+  const near = nearMask(stage.rail || [], NEAR_PATH);
+  const jobs = []; // T143: AO still to bake for cells drawn without it: { key, it, entry, parts: [[geo, mesh, uvs]] }
+  function ensure(key, sync = true) {
     if (built.has(key)) return;
     if (!plan.cells.has(key)) { built.set(key, { meshes: [], tris: 0 }); return; }
-    const g = L.cell(plan, key), meshes = [];
-    if (g.opaque.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-opaque`, g.opaque, mat));
-    if (g.glaze.indices.length) meshes.push(meshOf(scene, `spoke-decor-${key}-glaze`, g.glaze, glazeMat, { uvs: true }));
+    const traced = TRACE.on;
+    TRACE.on = true; // T143: the part name of every triangle (the caster kinds, the ground under the contact blobs)
+    let g;
+    try { g = L.cell(plan, key); } finally { TRACE.on = traced; }
+    const meshes = [];
+    // T143: the AO pass (field over every part, baked into all but the self-lit glow) and the contact blobs (into the opaque mesh)
+    const cellItems = plan.cells.get(key).items || [];
+    const spots = [];
+    for (const it of cellItems) {
+      if (!blobKinds.has(it.kind) || typeof it.x !== "number" || !near.has(it.x, it.z) || spots.length >= BLOBS_PER_CELL) continue;
+      if (spots.some((q) => Math.hypot(q.x - it.x, q.z - it.z) < BLOB_GAP)) continue;
+      spots.push({ x: it.x, z: it.z });
+    }
+    const blobGeo = { positions: [], normals: [], colors: [], indices: [], counts: {} };
+    const parts = [g.opaque, g.glaze, g.recv, g.sugar, g.biscuit].filter((p) => p && p.indices.length);
+    const job = aoSteps([...parts, ...(g.glow && g.glow.indices.length ? [g.glow] : [])], parts, { spots, blobDst: blobGeo });
+    const withBlobs = () => { if (blobGeo.indices.length) appendBlobs(g.opaque, blobGeo); stats.blobs += blobGeo.indices.length / 3; };
+    if (sync) { runSteps(job); withBlobs(); }
+    { // T143: the props near the path as one shadow-only caster mesh (drawn only into the near shadow map)
+      const cg = castGeo([g.opaque, g.sugar, g.recv, g.biscuit, g.glaze], castKinds, near, roofKinds);
+      if (cg.tris) {
+        const m = meshOf(scene, `spoke-decor-${key}-cast`, { ...cg, colors: null }, mat);
+        m.layerMask = HIDDEN_LAYER;
+        shadowDecorCaster(m);
+        meshes.push(m);
+        stats.cast += cg.tris;
+      }
+    }
+    let opaqueMesh = null, glazeMesh = null;
+    if (g.opaque.indices.length) { opaqueMesh = meshOf(scene, `spoke-decor-${key}-opaque`, g.opaque, mat); shadowReceiver(opaqueMesh); meshes.push(opaqueMesh); } // T143: receives (the walls and ground beside the path)
+    if (g.glaze.indices.length) { glazeMesh = meshOf(scene, `spoke-decor-${key}-glaze`, g.glaze, glazeMat, { uvs: true }); shadowReceiver(glazeMesh); meshes.push(glazeMesh); }
     for (const [part, gg, mm] of [["recv", g.recv, mat], ["sugar", g.sugar, sugarMat]]) { // T136c: they receive Mikoy's shadow (the blob fades out there, main.js updateShadow)
       if (!gg || !gg.indices.length) continue;
       const m = meshOf(scene, `spoke-decor-${key}-${part}`, gg, mm);
@@ -152,14 +225,38 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       if (L.track) m.metadata = { track: true };
       meshes.push(m);
     }
-    built.set(key, { meshes, tris: g.tris });
+    const entry = { meshes, tris: g.tris };
+    built.set(key, entry);
+    if (!sync) { // T143: drawn now, its AO a few steps a frame (then the meshes get the baked colours: same attributes, no new shader)
+      const byGeo = new Map(meshes.map((m) => [m.name.slice(m.name.lastIndexOf("-") + 1), m]));
+      jobs.push({ key, it: job, entry, done: () => {
+        withBlobs();
+        for (const [name, geo, uvs] of [["opaque", g.opaque, false], ["glaze", g.glaze, true], ["recv", g.recv, false], ["sugar", g.sugar, false], ["biscuit", g.biscuit, true]]) {
+          const m = byGeo.get(name);
+          if (m && !m.isDisposed() && geo) refill(m, geo, uvs);
+        }
+      } });
+    }
   }
+  function flushJobs(ms) { // T143: run the queued AO jobs (ms = the time budget; Infinity = all of them now)
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < ms) {
+      const j = jobs[0];
+      if (built.get(j.key) !== j.entry) { jobs.shift(); continue; } // the cell was dropped meanwhile
+      const r = j.it.next();
+      if (r.done) { jobs.shift(); j.done(); }
+    }
+  }
+  let lastX = null, lastZ = null;
   function update(x, z) {
     const C = L.size;
+    const jump = lastX === null || Math.hypot(x - lastX, z - lastZ) > JUMP; // T143: the first update of a load, a checkpoint, a teleport
+    lastX = x; lastZ = z;
+    if (jump) flushJobs(Infinity);
     const c0x = Math.floor((x - BUILD_R) / C), c1x = Math.floor((x + BUILD_R) / C), c0z = Math.floor((z - BUILD_R) / C), c1z = Math.floor((z + BUILD_R) / C);
     for (let i = c0x; i <= c1x; i++) for (let j = c0z; j <= c1z; j++) {
       const cx = (i + 0.5) * C, cz = (j + 0.5) * C;
-      if (Math.hypot(Math.max(0, Math.abs(cx - x) - C / 2), Math.max(0, Math.abs(cz - z) - C / 2)) <= BUILD_R) ensure(`${i},${j}`);
+      if (Math.hypot(Math.max(0, Math.abs(cx - x) - C / 2), Math.max(0, Math.abs(cz - z) - C / 2)) <= BUILD_R) ensure(`${i},${j}`, jump);
     }
     for (const [key, b] of built) {
       const [i, j] = key.split(",").map(Number), cx = (i + 0.5) * C, cz = (j + 0.5) * C;
@@ -180,6 +277,8 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     clock += Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
     const u = (clock * L.rate) % 1;
     glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
+    if (glazeBump) glazeBump.uOffset = glazeTex.uOffset; // T143: the bump scrolls with its texture
+    if (jobs.length) flushJobs(AO_MS); // T143: the AO of cells built ahead
     skyMeshes[1].rotation.y = clock * SKY.driftRate;
     for (const s of spinners) { if (s.sp.flat) s.m.rotation.y = clock * 0.9 * s.dir; else s.m.rotation.z = clock * 1.3 * s.dir; } // T139
   });
@@ -189,9 +288,10 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     groundAt: typeof plan.groundAt === "function" ? plan.groundAt : null, // T138: a look's fall floor (Cupcake Cliffs: the cream in the pits and cracks)
     ownsDecks: !!L.ownDecks, // T140: the look draws the stage's ribbons (stage.js leaves them out of the chunk meshes)
     update,
-    counts: () => ({ cells: built.size, triangles: stats.tris, skyTriangles: skyGeo.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
+    counts: () => ({ cells: built.size, triangles: stats.tris, skyTriangles: skyGeo.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0), blobTris: stats.blobs, castTris: stats.cast, aoJobs: jobs.length }),
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);
+      jobs.length = 0; // T143
       for (const b of built.values()) b.meshes.forEach((m) => m.dispose());
       built.clear();
       skyMeshes.forEach((m) => m.dispose());
@@ -200,6 +300,8 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
       skyMat.dispose(); mat.dispose(); sugarMat.dispose(); glazeMat.dispose(); glazeTex.dispose();
       if (glowMat) glowMat.dispose();
       if (biscuitMat) { biscuitMat.dispose(); biscuitTex.dispose(); } // T139b
+      if (biscuitBump) biscuitBump.dispose(); // T143
+      if (glazeBump) glazeBump.dispose();
     },
   };
 }

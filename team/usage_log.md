@@ -330,3 +330,5 @@
 | 2026-12-24 | T140 Commander review | - | - |
 | 2026-12-24 | T142 Commander review | - | - |
 | 2026-12-24 | T142b Commander review | - | - |
+| 2026-12-24 | T143 paused by owner at 99% 5-hour usage | 99 | - |
+| 2026-12-25 | T143 Commander review | - | - |

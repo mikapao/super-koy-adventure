@@ -42,6 +42,7 @@
   "rimColor": "#FFC9DE",
   "rimIntensity": 0.42
  },
+ "naturalLight": { "sunColor": "#FFE4C8", "sunIntensity": 0.52, "sky": "#F5ECFF", "ground": "#FAD3B6", "hemiIntensity": 0.42, "rimDir": [0.35, -0.45, 0.82], "rimColor": "#DCE3FF", "rimIntensity": 0.16, "selfLight": 0.78, "dapple": false, "shadow": { "darkness": 0.62, "quality": "high", "size": 18, "ahead": 3.5, "decorCasters": 6, "bias": 0.0015, "normalBias": 0.025 } },
  "sky": [
   "#F3A6C6",
   "#FFDCC0"

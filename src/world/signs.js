@@ -11,7 +11,7 @@ import { woodUVs } from "./village/woodTex.js";
 import { SIGN } from "./setpieces/wind.js";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { seeThrough } from "./pieces.js";
+import { seeThrough, shadowReceiver, naturalMaterial } from "./pieces.js";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { newGeo, box as kbox, canePost, ball } from "./dessert/kit.js"; // T137e: the dessert sign
@@ -177,6 +177,7 @@ export function buildSigns(scene, signs, mat, look = "wood") {
   mesh.isPickable = false;
   mesh.checkCollisions = false;
   mesh.freezeWorldMatrix();
+  if (dessert) { naturalMaterial(own); shadowReceiver(mesh); } // T143: the stage's self-light; the props' and her shadows fall on the sign (the name plate stays as bright as made)
   return {
     meshes: nameMesh ? [mesh, nameMesh] : [mesh], tris: g.tris + (ng ? ng.tris : 0),
     headPoint: (i) => ({ x: signs[i].x, y: signs[i].y + SIGN_VIEW.height + 0.9, z: signs[i].z }), // where the speech-bubble hint floats

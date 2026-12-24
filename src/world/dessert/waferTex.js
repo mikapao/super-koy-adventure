@@ -17,7 +17,7 @@ export const WAFER = {
 /** The wafer tile (size x size texels, RGBA bytes). Deterministic; seamless both ways. */
 export function waferImage(size = WAFER.px) {
   const S = size, cell = S / WAFER.cells, G = WAFER.groove * (S / WAFER.px), B = WAFER.bevel * (S / WAFER.px), T = WAFER.tone;
-  const data = new Uint8Array(S * S * 4);
+  const data = new Uint8Array(S * S * 4), height = new Float32Array(S * S); // T143: the height the emboss paints (bump.js)
   let seed = 4127;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const speck = new Float32Array(S * S);
@@ -34,12 +34,13 @@ export function waferImage(size = WAFER.px) {
     if (dMin <= G) v = T.groove;
     else if (dMin <= G + B) v = dMin === dr || dMin === dt ? T.light : T.dark; // mitred bevels: the nearest border decides the side
     else v = speck[y * S + x] ? T.speck : T.top;
+    height[y * S + x] = dMin <= G ? 0 : dMin <= G + B ? (dMin - G) / B : speck[y * S + x] ? 0.85 : 1; // T143: groove 0, bevel ramp, top 1
     const c = Math.round(v * 255), i = (y * S + x) * 4;
     data[i] = c; data[i + 1] = c; data[i + 2] = Math.round(c * 0.985); data[i + 3] = 255; // a hair warmer than grey
     sr += v;
   }
   const m = sr / (S * S);
-  return { w: S, h: S, data, mean: [m, m, m * 0.985] };
+  return { w: S, h: S, data, mean: [m, m, m * 0.985], height };
 }
 
 /** The wafer uv of a world point [x, y, z] (world-scale, one tile per WAFER.m metres). */

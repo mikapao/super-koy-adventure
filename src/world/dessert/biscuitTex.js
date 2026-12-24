@@ -35,27 +35,29 @@ function lattice(g, rnd) {
 export function biscuitImage(size = BISCUIT.px, o = {}) {
   const S = size, rnd = rng(BISCUIT.seed), [sx, sy] = o.shift || [0, 0], B = BISCUIT;
   const bake = [lattice(3, rnd), lattice(7, rnd), lattice(16, rnd)];
-  const col = new Float32Array(S * S * 3);
+  const col = new Float32Array(S * S * 3), height = new Float32Array(S * S); // T143: height = the mottling's rise, the holes' dents, the crumbs (bump.js)
   // the baked surface: soft mottling (darker, warmer dips)
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = (x + sx) / S, v = (y + sy) / S, n = 0.5 * bake[0](u, v) + 0.32 * bake[1](u, v) + 0.18 * bake[2](u, v);
     const k = Math.max(0, Math.min(1, (0.62 - n) * 2.4)); // 0 on the high spots, 1 in the deepest dips
+    height[y * S + x] = 0.6 * n;
     for (let c = 0; c < 3; c++) col[(y * S + x) * 3 + c] = B.base[c] + (B.dip[c] - B.base[c]) * k * 0.55;
   }
   // a dot on the torus (wraps at the edges): f(d, fx, fy) -> [tint, alpha] for d = distance / r in 0..1
-  const dot = (cx, cy, r, paint) => {
+  const dot = (cx, cy, r, paint, bump = null) => {
     for (let dy = -Math.ceil(r) - 1; dy <= Math.ceil(r) + 1; dy++) for (let dx = -Math.ceil(r) - 1; dx <= Math.ceil(r) + 1; dx++) {
       const px = Math.floor(cx) + dx, py = Math.floor(cy) + dy, fx = px + 0.5 - cx, fy = py + 0.5 - cy, d = Math.hypot(fx, fy) / r;
       if (d > 1) continue;
       const X = (((px - sx) % S) + S) % S, Y = (((py - sy) % S) + S) % S, i = (Y * S + X) * 3;
       const [tint, a] = paint(d, fx / r, fy / r, [col[i], col[i + 1], col[i + 2]]);
       for (let c = 0; c < 3; c++) col[i + c] = col[i + c] * (1 - a) + tint[c] * a;
+      if (bump) height[Y * S + X] += bump(d);
     }
   };
   // the crumb speckles first (under the holes)
   for (let k = 0; k < B.speck; k++) {
     const r = 0.7 + rnd() * 1.1, light = rnd() < 0.45, t = 0.7 + rnd() * 0.25;
-    dot(rnd() * S, rnd() * S, r, (d, fx, fy, under) => [light ? [1, 0.99, 0.95] : under.map((v) => v * t), d > 0.7 ? (1 - d) / 0.3 : 1]);
+    dot(rnd() * S, rnd() * S, r, (d, fx, fy, under) => [light ? [1, 0.99, 0.95] : under.map((v) => v * t), d > 0.7 ? (1 - d) / 0.3 : 1], (d) => 0.12 * (1 - d * d));
   }
   // the docker holes in neat rows: a round dent, dark at the bottom, lit on its lower-right rim (the light from the upper left falls in)
   const step = S / B.grid, holes = [];
@@ -67,7 +69,7 @@ export function biscuitImage(size = BISCUIT.px, o = {}) {
       if (d <= inner) { const k = d / inner, shade = 0.85 + 0.3 * (fx + fy) * k; return [B.holeIn.map((v) => Math.min(1, v * shade)), 1]; }
       const k = (d - inner) / rim, lit = fx + fy > 0; // the rim: lower-right lit, upper-left shaded, fading out
       return [under.map((v) => Math.min(1, v * (lit ? 1.06 : 0.8))), (1 - k) * 0.9];
-    });
+    }, (d) => -0.55 * Math.cos(Math.min(1, d) * Math.PI * 0.5) ** 2); // a round dent
   }
   // a few sugar sparkles
   for (let k = 0; k < 14; k++) dot(rnd() * S, rnd() * S, 0.8, (d) => [[1, 1, 1], 1 - d]);
@@ -76,7 +78,7 @@ export function biscuitImage(size = BISCUIT.px, o = {}) {
     for (let c = 0; c < 3; c++) { const v = Math.max(0, Math.min(255, Math.round(col[i * 3 + c] * 255))); data[i * 4 + c] = v; mean[c] += v; }
     data[i * 4 + 3] = 255;
   }
-  return { w: S, h: S, data, mean: mean.map((m) => m / (S * S) / 255), holes };
+  return { w: S, h: S, data, mean: mean.map((m) => m / (S * S) / 255), holes, height };
 }
 
 /**

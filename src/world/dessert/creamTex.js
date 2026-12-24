@@ -64,5 +64,6 @@ export function creamImage(size = CREAM.px, o = {}) {
     }
     data[i + 3] = 255;
   }
-  return { w: S, h: S, data, mean: sum.map((v) => v / (S * S)) };
+  const height = new Float32Array(S * S); for (let i = 0; i < S * S; i++) height[i] = 6 * M[i] + 0.6 * K[i]; // T143: the folds of the marble (bump.js)
+  return { w: S, h: S, data, mean: sum.map((v) => v / (S * S)), height };
 }

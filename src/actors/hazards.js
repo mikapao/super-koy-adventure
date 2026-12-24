@@ -7,7 +7,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { WOOD_U, WOOD_V, WOOD_NEUTRAL_UV } from "../world/textures/wood.js";
 import { geo, rgb, mix, frustum, capDisc } from "../world/decor/models.js";
 import { EDGING_COLORS } from "../world/decor/edging.js";
-import { flatMaterial, shadowCaster, shadowReceiver, seeThrough, woodTexture } from "../world/pieces.js";
+import { flatMaterial, shadowCaster, shadowReceiver, shadowDecorCaster, seeThrough, woodTexture, naturalMaterial, NATURAL } from "../world/pieces.js";
 import { platformAt, platformProgress, createRoller, stepRoller, hitRoller, rollerTouches, ROLL, orbitAngle } from "../logic/movers.js";
 import { newGeo as kitGeo, frustum as kitFrustum, prism as kitPrism, tri as kitTri, quad as kitQuad, col as kitCol, UP as KIT_UP } from "../world/dessert/kit.js"; // T137
 import { drumBreath, drumSquash } from "../logic/hubRides.js"; // T137: the spoke drums wobble like the hub's Jelly Bounce Drum
@@ -517,10 +517,11 @@ export function createMovingPlatforms(scene, defs, theme) {
       slab.parent = root;
       slab.material = liftMat;
       slab.metadata = { track: true }; // the blob shadow lands on it
+      naturalMaterial(liftMat); shadowDecorCaster(slab); shadowReceiver(slab); // T143: the stage's self-light, casts (under the stage's decor-caster cap) and receives the near shadow
       return { def, root, mat: null, meshes: [slab], nodes: [], glow: true };
     }
     const biscuitMat = BISCUIT_PADS[def.look] ? scene.getMaterialByName("matSpokeBiscuit") : null;
-    const mkPad = (name, g, mat) => { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals; if (g.uvs) vd.uvs = g.uvs; vd.applyToMesh(m); m.parent = root; m.material = mat; m.metadata = { track: true }; shadowCaster(m); return m; };
+    const mkPad = (name, g, mat) => { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals; if (g.uvs) vd.uvs = g.uvs; vd.applyToMesh(m); m.parent = root; m.material = mat; m.metadata = { track: true }; shadowCaster(m); shadowReceiver(m); naturalMaterial(mat); return m; }; // (T143: receives too)
     if (biscuitMat) { // T139b: a baked biscuit pad (+ the slab's cream on the pad material)
       const parts = BISCUIT_PADS[def.look](def), meshes = [mkPad(`mover-${i}-${def.look}`, parts.biscuit, biscuitMat)];
       if (parts.cream) {
@@ -545,6 +546,7 @@ export function createMovingPlatforms(scene, defs, theme) {
       pad.material = padMat;
       pad.metadata = { track: true }; // the blob shadow lands on it
       shadowCaster(pad);
+      shadowReceiver(pad); naturalMaterial(padMat); // T143: her shadow on the pad (the blob fades there), the stage's self-light
       return { def, root, mat: null, meshes: [pad], nodes: [], orbit: !!def.orbit && def.look === "coneCap" }; // (T138: a liner pad keeps its yaw, like its collision box)
     }
     if (def.look === "candyLog") {
@@ -566,6 +568,7 @@ export function createMovingPlatforms(scene, defs, theme) {
       log.parent = spin;
       log.material = logMat;
       log.isPickable = false;
+      shadowDecorCaster(log); shadowReceiver(log); naturalMaterial(logMat); // T143: a drifting candy log casts (under the stage's decor-caster cap) and receives
       return { def, root, spin, mat: null, meshes: [log], nodes: [spin] };
     }
     const mat = raftMaterial(scene, def.color);
@@ -577,7 +580,7 @@ export function createMovingPlatforms(scene, defs, theme) {
   });
 
   function update(t) {
-    if (liftMat) { const e = LIFT_GLOW.base + LIFT_GLOW.amp * (0.5 + 0.5 * Math.sin(t * LIFT_GLOW.rate)); liftMat.emissiveColor.set(e * 0.92, e * 0.95, e); } // T136d: a soft glow pulse
+    if (liftMat) { const e = (LIFT_GLOW.base + LIFT_GLOW.amp * (0.5 + 0.5 * Math.sin(t * LIFT_GLOW.rate))) * NATURAL.selfLight; liftMat.emissiveColor.set(e * 0.92, e * 0.95, e); } // T136d: a soft glow pulse (T143: x the stage's self-light)
     for (const it of items) {
       const p = platformAt(it.def, t);
       it.root.position.set(p.x, p.y, p.z);
@@ -634,6 +637,7 @@ export function createSealGlow(scene, defs, opts = {}) {
   const candy = new StandardMaterial("seal-candy-mat", scene); // boiled candy: a soft broad gloss, a little self-light so the purple reads at dusk
   candy.diffuseColor = Color3.White(); candy.emissiveColor = new Color3(0.42, 0.42, 0.42); candy.specularColor = new Color3(0.42, 0.38, 0.48); candy.specularPower = 16;
   seeThrough(candy);
+  naturalMaterial(candy); // T143: the stage's self-light (the glow stays lit)
   const all = [];
   const mk = (name, gd, parent, mat, recv = false) => { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = gd.positions; vd.colors = gd.colors; vd.indices = gd.indices; vd.normals = gd.normals; vd.applyToMesh(m); m.parent = parent; m.material = mat; m.isPickable = false; if (recv) { shadowReceiver(m); m.metadata = { track: true }; } all.push(m); return m; };
   const medDark = sealMedallionGeo({ lit: false }), medLit = sealMedallionGeo({ lit: true }), beamG = sealBeamGeo(), crysG = sealCrystalsGeo(1.7);
@@ -689,9 +693,10 @@ export function createDrums(scene, defs) {
     vd.positions = g.positions; vd.colors = g.colors; vd.indices = g.indices; vd.normals = g.normals;
     vd.applyToMesh(m);
     m.parent = parent; m.material = mat; m.metadata = { track: true }; m.isPickable = false;
-    if (!/-chev$/.test(name)) shadowCaster(m); // (the floating chevrons cast no shadow: their spiky shadow read as dirt)
+    if (!/-chev$/.test(name)) { shadowCaster(m); shadowReceiver(m); } // (the floating chevrons cast no shadow: their spiky shadow read as dirt; T143: the drum receives)
     return m;
   };
+  naturalMaterial(mat); // T143: the stage's self-light
   const items = defs.map((def, i) => {
     const top = def.y + def.h / 2, g = drumData(def.r, def.h, def.pad ? "pad" : def.super ? "super" : "plain");
     const root = new TransformNode(`drum-${i}`, scene);

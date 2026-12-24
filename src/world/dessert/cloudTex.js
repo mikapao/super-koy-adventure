@@ -31,7 +31,7 @@ function lattice(g, rnd) {
 export function cloudImage(size = CLOUD.px, o = {}) {
   const S = size, C = CLOUD, rnd = rng(C.seed), [sx, sy] = o.shift || [0, 0];
   const L = [lattice(3, rnd), lattice(6, rnd), lattice(13, rnd)];
-  const col = new Float32Array(S * S * 3);
+  const col = new Float32Array(S * S * 3), height = new Float32Array(S * S); // T143: the billows (bump.js)
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = (((x + sx) % S) + S) % S / S, v = (((y + sy) % S) + S) % S / S;
     // the billows: a soft sum of the three sizes, pushed toward bright tops (fluffy) with soft folds between them
@@ -39,6 +39,7 @@ export function cloudImage(size = CLOUD.px, o = {}) {
     const k = Math.max(0, Math.min(1, (n - 0.3) / 0.42)), b = k * k * (3 - 2 * k); // 0 = a fold, 1 = a billow top
     const i = (y * S + x) * 3;
     for (let c = 0; c < 3; c++) col[i + c] = C.fold[c] + (C.base[c] - C.fold[c]) * b;
+    height[y * S + x] = 3 * b;
   }
   // sugar sparkles: tiny bright dots (wrapped), on the billow tops only
   const r2 = rng(C.seed + 7);
@@ -52,5 +53,5 @@ export function cloudImage(size = CLOUD.px, o = {}) {
     for (let c = 0; c < 3; c++) { const v = Math.max(0, Math.min(1, col[p * 3 + c])); data[p * 4 + c] = Math.round(v * 255); mean[c] += v; }
     data[p * 4 + 3] = 255;
   }
-  return { w: S, h: S, data, mean: mean.map((m) => m / (S * S)) };
+  return { w: S, h: S, data, mean: mean.map((m) => m / (S * S)), height };
 }

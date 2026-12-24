@@ -12,7 +12,11 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { seeThrough, warmSample, gateGeometry } from "../pieces.js";
+import { seeThrough, warmSample, gateGeometry, shadowReceiver, shadowDecorCaster, naturalMaterial, HIDDEN_LAYER } from "../pieces.js";
+import { TRACE } from "./kit.js"; // T143: the hub is built with its part names (the caster parts)
+import { aoField, bakeAO, castGeo, splitGeo } from "./ao.js"; // T143: baked AO and the shadow-only prop casters
+import { bumpFrom } from "./bump.js"; // T143: the wafer / rock bump maps
+import { LOOK_LIGHT } from "./lookLight.js";
 import { regularPoly, polar, bearingOf } from "./hubPlan.js";
 import { PALETTE, shade, newGeo, tri, quad, UP, DOWN, prism, frustum, box, stick, caneStick, canePost, ball, slab, drips, clipPoly, fanTop, appendGeo, frustumOval, KIT, CANE, insetPoly, extrude, tetra, bevelBlock } from "./kit.js";
 import { hubDecor, glazeImage, GLAZE } from "./hubDecor.js";
@@ -533,12 +537,33 @@ export function gateGlowGeometry() {
   return { halo, motes, haloTris: halo.indices.length / 3, moteTris: motes.indices.length / 3 };
 }
 
+// T143 natural light: the hub's static, glaze, wafer and rock colours get baked AO (ao.js, over a height field of those four; the geometry
+// tests keep the palette colours: the pass runs here); those meshes and the moving rides receive the near shadow; the props of
+// LOOK_LIGHT.hub.cast go into shadow-only caster tiles (HIDDEN_LAYER, pieces.js shadowDecorCaster; the stage's decor-caster cap picks the
+// nearest), the moving parts (the drum's jelly, the lift cup, the cogs, the spiral rail, the lollipop discs) cast as they are; the wafer
+// and rock materials get bump maps of their own height data (bump.js). Every material's self-light follows the stage's naturalLight block.
+// T143: a bump (normal) map texture of bump.js (seamless, wraps, mipmapped); one per material, made with it, never cloned
+function bumpTex(scene, nm, name) {
+  const t = RawTexture.CreateRGBATexture(nm.data, nm.w, nm.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  t.name = name; t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; t.level = nm.level;
+  return t;
+}
 export function buildHubLook(scene, stage) {
-  const geo = hubGeometry(stage.hub);
+  const traced = TRACE.on;
+  TRACE.on = true; // T143
+  let geo;
+  try { geo = hubGeometry(stage.hub); } finally { TRACE.on = traced; }
   const land = hubLandGeometry(stage.hub); // T134c
   const river = hubRiverGeometry(stage.hub); // T134e: its water / falls join the glaze mesh, the bank tops the wafer mesh, the rest the land
   const hubTris = geo.tris;
   appendGeo(geo.glaze, river.glaze); appendGeo(geo.rock, river.rock); appendGeo(land.geo, river.geo); // T134g: the rock banks join dessert-rock
+  { // T143: baked AO (on copies of the colours: hubGeometry's own arrays are what the tests read) and the prop casters
+    const parts = [geo.static, geo.glaze, geo.wafer, geo.rock];
+    for (const p of parts) p.colors = p.colors.slice();
+    const field = aoField(parts), cache = new Map();
+    for (const p of parts) bakeAO(p, field, cache);
+  }
+  const castTiles = splitGeo(castGeo([geo.static, geo.glaze, geo.wafer, geo.rock], new Set(LOOK_LIGHT.hub.cast)), LOOK_LIGHT.hub.tile);
   const skyCols = Array.isArray(stage.sky) && stage.sky.length === 2 ? stage.sky : ["#F3A6C6", "#FFDCC0"];
   const sky = hubSkyGeometry({ top: skyCols[0], bottom: skyCols[1], haze: (stage.fog && stage.fog.color) || skyCols[1] }); // T134c
   // T134c: matDessertSky first (the lowest material id of the hub: the opaque queue is sorted by material, so the sky is painted before
@@ -567,6 +592,8 @@ export function buildHubLook(scene, stage) {
   waferMat.diffuseColor = Color3.White();
   waferMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
   waferMat.specularColor = Color3.Black();
+  const waferBump = bumpTex(scene, bumpFrom(wImg, "wafer"), "dessertWaferBump"); // T143: the grooves catch the light
+  waferMat.bumpTexture = waferBump;
   seeThrough(waferMat);
   // T134g: matDessertRock = the opaque look with the painted rock as a multiplier on the vertex colours (flat shading, no normal map)
   const rImg = rockImage();
@@ -579,6 +606,8 @@ export function buildHubLook(scene, stage) {
   rockMat.diffuseColor = Color3.White();
   rockMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
   rockMat.specularColor = Color3.Black();
+  const rockBump = bumpTex(scene, bumpFrom(rImg, "rock"), "dessertRockBump"); // T143: the bulging stones catch the light
+  rockMat.bumpTexture = rockBump;
   seeThrough(rockMat); // the light plugin at creation (never cloned)
   const img = glazeImage();
   const glazeTex = RawTexture.CreateRGBATexture(img.data, img.w, img.h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
@@ -595,7 +624,8 @@ export function buildHubLook(scene, stage) {
   const meshOf = (name, gb, frozen, track, material = mat) => {
     const mesh = new Mesh(name, scene);
     const vd = new VertexData();
-    vd.positions = gb.positions; vd.normals = gb.normals; vd.colors = gb.colors; vd.indices = gb.indices;
+    vd.positions = gb.positions; vd.normals = gb.normals; vd.indices = gb.indices;
+    if (gb.colors) vd.colors = gb.colors; // (T143: a shadow-only caster tile has none)
     if (gb.uvs) vd.uvs = gb.uvs;
     vd.applyToMesh(mesh, !frozen);
     mesh.material = material;
@@ -605,6 +635,7 @@ export function buildHubLook(scene, stage) {
     if (frozen) { mesh.computeWorldMatrix(true); mesh.freezeWorldMatrix(); }
     return mesh;
   };
+  for (const m of [mat, waferMat, rockMat, glazeMat]) naturalMaterial(m); // T143: their self-light follows the stage's naturalLight block
   const P = geo.pivots;
   const main = meshOf("dessert-hub", geo.static, true, true);
   const glaze = meshOf("dessert-glaze", geo.glaze, true, true, glazeMat);
@@ -634,6 +665,15 @@ export function buildHubLook(scene, stage) {
     m.position.set(l.pivot.x, l.pivot.y, l.pivot.z);
     m.rotation.set(0, l.yaw, l.phase * 2 * Math.PI);
     return { mesh: m, phase: l.phase, spin: l.spin };
+  });
+  // T143: the hub's surfaces receive the near shadow; the props cast through shadow-only tiles, the moving parts as they are
+  for (const m of [main, glaze, wafer, rockMesh, jelly, cabin]) shadowReceiver(m);
+  for (const m of [jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh)]) shadowDecorCaster(m); // (under the stage's decor-caster cap: a phone draws at most 2)
+  const casters = castTiles.map((t, i) => {
+    const m = meshOf(`dessert-cast-${i}`, { ...t.geo, colors: null }, true, false);
+    m.layerMask = HIDDEN_LAYER; // drawn only into the shadow map
+    shadowDecorCaster(m);
+    return m;
   });
   const warm = meshOf("dessert-warm", { positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normals: [0, 0, -1, 0, 0, -1, 0, 0, -1], colors: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], indices: [0, 1, 2] }, false, false);
   warm.setEnabled(false);
@@ -692,9 +732,9 @@ export function buildHubLook(scene, stage) {
       for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
     }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes])];
+  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters];
   return {
-    meshes, materials: [skyMat, mat, waferMat, rockMat, glazeMat, glowMat], glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, glazeMat, glowMat], casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
@@ -707,6 +747,7 @@ export function buildHubLook(scene, stage) {
       meshes.forEach((m) => m.dispose());
       for (const w of [warm, warmG, warmW, warmR, warmS]) if (!w.isDisposed()) w.dispose();
       mat.dispose(); glazeMat.dispose(); glowMat.dispose(); glazeTex.dispose(); skyMat.dispose(); waferMat.dispose(); waferTex.dispose(); rockMat.dispose(); rockTex.dispose();
+      waferBump.dispose(); rockBump.dispose(); // T143
     },
   };
 }

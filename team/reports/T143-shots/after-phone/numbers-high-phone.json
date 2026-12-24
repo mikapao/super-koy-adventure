@@ -1,0 +1,328 @@
+{
+ "candy": {
+  "views": {
+   "hub-1-courtyard": {
+    "dc": 50,
+    "tris": 45092,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   },
+   "hub-2-plaza": {
+    "dc": 50,
+    "tris": 44766,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "hub-3-tier2": {
+    "dc": 49,
+    "tris": 44602,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "hub-4-tier3": {
+    "dc": 48,
+    "tris": 44526,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "hub-5-gate1": {
+    "dc": 42,
+    "tris": 44342,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "hub-6-corner": {
+    "dc": 46,
+    "tris": 44124,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   },
+   "hub-7-wafer-close": {
+    "dc": 46,
+    "tris": 44958,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "hub-8-overview": {
+    "dc": 52,
+    "tris": 45240,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 26,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ },
+ "candy-s1": {
+  "views": {
+   "candy-s1-1-start": {
+    "dc": 66,
+    "tris": 33135,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "candy-s1-2-mid": {
+    "dc": 60,
+    "tris": 45274,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "candy-s1-3-late": {
+    "dc": 63,
+    "tris": 50449,
+    "casters": 3,
+    "receivers": 8,
+    "map": "high 512"
+   },
+   "candy-s1-4-shadow-close": {
+    "dc": 71,
+    "tris": 53130,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "candy-s1-5-side": {
+    "dc": 67,
+    "tris": 52076,
+    "casters": 5,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "candy-s1-6-wide": {
+    "dc": 55,
+    "tris": 44751,
+    "casters": 4,
+    "receivers": 10,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 33,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ },
+ "candy-s2": {
+  "views": {
+   "candy-s2-1-start": {
+    "dc": 84,
+    "tris": 54806,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "candy-s2-2-mid": {
+    "dc": 82,
+    "tris": 52300,
+    "casters": 8,
+    "receivers": 9,
+    "map": "high 512"
+   },
+   "candy-s2-3-late": {
+    "dc": 58,
+    "tris": 36637,
+    "casters": 3,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "candy-s2-4-shadow-close": {
+    "dc": 96,
+    "tris": 57074,
+    "casters": 10,
+    "receivers": 13,
+    "map": "high 512"
+   },
+   "candy-s2-5-side": {
+    "dc": 44,
+    "tris": 41683,
+    "casters": 12,
+    "receivers": 17,
+    "map": "high 512"
+   },
+   "candy-s2-6-wide": {
+    "dc": 59,
+    "tris": 39318,
+    "casters": 7,
+    "receivers": 10,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 29,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ },
+ "candy-s3": {
+  "views": {
+   "candy-s3-1-start": {
+    "dc": 72,
+    "tris": 53023,
+    "casters": 1,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "candy-s3-2-mid": {
+    "dc": 66,
+    "tris": 50329,
+    "casters": 3,
+    "receivers": 7,
+    "map": "high 512"
+   },
+   "candy-s3-3-late": {
+    "dc": 72,
+    "tris": 60010,
+    "casters": 7,
+    "receivers": 10,
+    "map": "high 512"
+   },
+   "candy-s3-4-shadow-close": {
+    "dc": 76,
+    "tris": 55421,
+    "casters": 3,
+    "receivers": 7,
+    "map": "high 512"
+   },
+   "candy-s3-5-side": {
+    "dc": 82,
+    "tris": 59184,
+    "casters": 7,
+    "receivers": 8,
+    "map": "high 512"
+   },
+   "candy-s3-6-wide": {
+    "dc": 55,
+    "tris": 44981,
+    "casters": 5,
+    "receivers": 10,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 29,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ },
+ "candy-s4": {
+  "views": {
+   "candy-s4-1-start": {
+    "dc": 102,
+    "tris": 52585,
+    "casters": 2,
+    "receivers": 5,
+    "map": "high 512"
+   },
+   "candy-s4-2-mid": {
+    "dc": 82,
+    "tris": 47024,
+    "casters": 3,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "candy-s4-3-late": {
+    "dc": 41,
+    "tris": 44535,
+    "casters": 5,
+    "receivers": 7,
+    "map": "high 512"
+   },
+   "candy-s4-4-shadow-close": {
+    "dc": 98,
+    "tris": 57936,
+    "casters": 8,
+    "receivers": 14,
+    "map": "high 512"
+   },
+   "candy-s4-5-side": {
+    "dc": 58,
+    "tris": 43000,
+    "casters": 6,
+    "receivers": 12,
+    "map": "high 512"
+   },
+   "candy-s4-6-wide": {
+    "dc": 30,
+    "tris": 38504,
+    "casters": 2,
+    "receivers": 7,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 31,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ },
+ "candy-s5": {
+  "views": {
+   "candy-s5-1-start": {
+    "dc": 74,
+    "tris": 40630,
+    "casters": 3,
+    "receivers": 8,
+    "map": "high 512"
+   },
+   "candy-s5-2-mid": {
+    "dc": 39,
+    "tris": 35320,
+    "casters": 5,
+    "receivers": 8,
+    "map": "high 512"
+   },
+   "candy-s5-3-late": {
+    "dc": 56,
+    "tris": 35333,
+    "casters": 4,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "candy-s5-4-shadow-close": {
+    "dc": 69,
+    "tris": 46526,
+    "casters": 4,
+    "receivers": 9,
+    "map": "high 512"
+   },
+   "candy-s5-5-side": {
+    "dc": 26,
+    "tris": 30658,
+    "casters": 4,
+    "receivers": 6,
+    "map": "high 512"
+   },
+   "candy-s5-6-wide": {
+    "dc": 50,
+    "tris": 29737,
+    "casters": 3,
+    "receivers": 4,
+    "map": "high 512"
+   }
+  },
+  "links": {
+   "total": 33,
+   "inPlay": 0,
+   "sample": []
+  },
+  "exceptions": []
+ }
+}

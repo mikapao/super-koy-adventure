@@ -103,7 +103,8 @@ export function rockImage(size = ROCK.px, o = {}) {
     sr += data[o]; sg += data[o + 1]; sb += data[o + 2];
   }
   const n = S * S * 255;
-  return { w: S, h: S, data, mean: [sr / n, sg / n, sb / n], stones: stones.map((s) => ({ x: s.x / S, y: s.y / S })) };
+  const height = new Float32Array(S * S); for (let i = 0; i < S * S; i++) height[i] = h[i] / B; // T143: the stones' pillows (rims 0..1, bump.js)
+  return { w: S, h: S, data, mean: [sr / n, sg / n, sb / n], stones: stones.map((s) => ({ x: s.x / S, y: s.y / S })), height };
 }
 
 /** World-scale uvs for a wall: u metres along it, v metres up (one repeat per ROCK.m). */

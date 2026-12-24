@@ -1,0 +1,352 @@
+{
+ "candy": {
+  "views": {
+   "hub-1-courtyard": {
+    "dc": 79,
+    "tris": 51999,
+    "casters": 32,
+    "receivers": 4,
+    "map": "high 1024"
+   },
+   "hub-2-plaza": {
+    "dc": 81,
+    "tris": 53125,
+    "casters": 34,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "hub-3-tier2": {
+    "dc": 79,
+    "tris": 52893,
+    "casters": 33,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "hub-4-tier3": {
+    "dc": 79,
+    "tris": 52757,
+    "casters": 34,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "hub-5-gate1": {
+    "dc": 73,
+    "tris": 52193,
+    "casters": 34,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "hub-6-corner": {
+    "dc": 76,
+    "tris": 51393,
+    "casters": 32,
+    "receivers": 4,
+    "map": "high 1024"
+   },
+   "hub-7-wafer-close": {
+    "dc": 77,
+    "tris": 52809,
+    "casters": 34,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "hub-8-overview": {
+    "dc": 81,
+    "tris": 52147,
+    "casters": 32,
+    "receivers": 4,
+    "map": "high 1024"
+   }
+  },
+  "links": {
+   "total": 26,
+   "inPlay": 0,
+   "sample": []
+  },
+  "walk": {
+   "maxDc": 79,
+   "maxCast": 34
+  },
+  "exceptions": []
+ },
+ "candy-s1": {
+  "views": {
+   "candy-s1-1-start": {
+    "dc": 92,
+    "tris": 38418,
+    "casters": 30,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "candy-s1-2-mid": {
+    "dc": 87,
+    "tris": 50821,
+    "casters": 30,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s1-3-late": {
+    "dc": 90,
+    "tris": 55996,
+    "casters": 30,
+    "receivers": 8,
+    "map": "high 1024"
+   },
+   "candy-s1-4-shadow-close": {
+    "dc": 43,
+    "tris": 47511,
+    "casters": 2,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s1-5-side": {
+    "dc": 89,
+    "tris": 56903,
+    "casters": 32,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "candy-s1-6-wide": {
+    "dc": 83,
+    "tris": 50964,
+    "casters": 32,
+    "receivers": 10,
+    "map": "high 1024"
+   }
+  },
+  "links": {
+   "total": 33,
+   "inPlay": 0,
+   "sample": []
+  },
+  "walk": {
+   "maxDc": 99,
+   "maxCast": 32
+  },
+  "exceptions": []
+ },
+ "candy-s2": {
+  "views": {
+   "candy-s2-1-start": {
+    "dc": 111,
+    "tris": 60353,
+    "casters": 30,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s2-2-mid": {
+    "dc": 109,
+    "tris": 57847,
+    "casters": 35,
+    "receivers": 9,
+    "map": "high 1024"
+   },
+   "candy-s2-3-late": {
+    "dc": 85,
+    "tris": 42184,
+    "casters": 30,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "candy-s2-4-shadow-close": {
+    "dc": 123,
+    "tris": 62621,
+    "casters": 37,
+    "receivers": 13,
+    "map": "high 1024"
+   },
+   "candy-s2-5-side": {
+    "dc": 73,
+    "tris": 51631,
+    "casters": 41,
+    "receivers": 17,
+    "map": "high 1024"
+   },
+   "candy-s2-6-wide": {
+    "dc": 86,
+    "tris": 44865,
+    "casters": 34,
+    "receivers": 10,
+    "map": "high 1024"
+   }
+  },
+  "links": {
+   "total": 29,
+   "inPlay": 0,
+   "sample": []
+  },
+  "walk": {
+   "maxDc": 115,
+   "maxCast": 32
+  },
+  "exceptions": []
+ },
+ "candy-s3": {
+  "views": {
+   "candy-s3-1-start": {
+    "dc": 99,
+    "tris": 58570,
+    "casters": 28,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "candy-s3-2-mid": {
+    "dc": 92,
+    "tris": 55776,
+    "casters": 30,
+    "receivers": 7,
+    "map": "high 1024"
+   },
+   "candy-s3-3-late": {
+    "dc": 99,
+    "tris": 65557,
+    "casters": 34,
+    "receivers": 10,
+    "map": "high 1024"
+   },
+   "candy-s3-4-shadow-close": {
+    "dc": 96,
+    "tris": 60004,
+    "casters": 30,
+    "receivers": 7,
+    "map": "high 1024"
+   },
+   "candy-s3-5-side": {
+    "dc": 101,
+    "tris": 63667,
+    "casters": 33,
+    "receivers": 8,
+    "map": "high 1024"
+   },
+   "candy-s3-6-wide": {
+    "dc": 82,
+    "tris": 50528,
+    "casters": 32,
+    "receivers": 10,
+    "map": "high 1024"
+   }
+  },
+  "links": {
+   "total": 29,
+   "inPlay": 0,
+   "sample": []
+  },
+  "walk": {
+   "maxDc": 108,
+   "maxCast": 30
+  },
+  "exceptions": []
+ },
+ "candy-s4": {
+  "views": {
+   "candy-s4-1-start": {
+    "dc": 129,
+    "tris": 58132,
+    "casters": 29,
+    "receivers": 5,
+    "map": "high 1024"
+   },
+   "candy-s4-2-mid": {
+    "dc": 109,
+    "tris": 52571,
+    "casters": 30,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s4-3-late": {
+    "dc": 68,
+    "tris": 50082,
+    "casters": 32,
+    "receivers": 7,
+    "map": "high 1024"
+   },
+   "candy-s4-4-shadow-close": {
+    "dc": 97,
+    "tris": 57768,
+    "casters": 2,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s4-5-side": {
+    "dc": 85,
+    "tris": 48547,
+    "casters": 33,
+    "receivers": 12,
+    "map": "high 1024"
+   },
+   "candy-s4-6-wide": {
+    "dc": 57,
+    "tris": 44051,
+    "casters": 29,
+    "receivers": 7,
+    "map": "high 1024"
+   }
+  },
+  "links": {
+   "total": 31,
+   "inPlay": 0,
+   "sample": []
+  },
+  "walk": {
+   "maxDc": 134,
+   "maxCast": 29
+  },
+  "exceptions": []
+ },
+ "candy-s5": {
+  "views": {
+   "candy-s5-1-start": {
+    "dc": 97,
+    "tris": 45625,
+    "casters": 30,
+    "receivers": 8,
+    "map": "high 1024"
+   },
+   "candy-s5-2-mid": {
+    "dc": 66,
+    "tris": 40867,
+    "casters": 32,
+    "receivers": 8,
+    "map": "high 1024"
+   },
+   "candy-s5-3-late": {
+    "dc": 83,
+    "tris": 40880,
+    "casters": 31,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s5-4-shadow-close": {
+    "dc": 96,
+    "tris": 52073,
+    "casters": 31,
+    "receivers": 9,
+    "map": "high 1024"
+   },
+   "candy-s5-5-side": {
+    "dc": 53,
+    "tris": 36645,
+    "casters": 30,
+    "receivers": 6,
+    "map": "high 1024"
+   },
+   "candy-s5-6-wide": {
+    "dc": 77,
+    "tris": 35284,
+    "casters": 30,
+    "receivers": 4,
+    "map": "high 1024"
+   }
+  },
+  "links": {
+   "total": 33,
+   "inPlay": 0,
+   "sample": []
+  },
+  "walk": {
+   "maxDc": 103,
+   "maxCast": 29
+  },
+  "exceptions": []
+ }
+}

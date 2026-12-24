@@ -49,3 +49,10 @@ export function shadowProfile(phone) {
     ? { phone: true, mapSize: 512, quality: "low", maxCasters: 10, mikoyProxy: true }
     : { phone: false, mapSize: 1024, quality: "medium", maxCasters: 40, mikoyProxy: false };
 }
+
+// T143: the most a stage's natural-light block (stage file light.shadow, pieces.js createNearShadows configure) may ask for on this
+// device. Desktop: the high PCF filter (softer, wider edges) and up to 6 decor casters (a look's props near the path, merged per area);
+// phones keep the one-lookup filter of shadowProfile and draw at most 2 decor casters (one or two merged prop meshes: a few draw calls).
+export function naturalShadowProfile(phone) {
+  return phone ? { quality: "low", decorCasters: 2 } : { quality: "high", decorCasters: 6 };
+}

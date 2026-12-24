@@ -36,11 +36,12 @@ function lattice(g, rnd) {
 export function crumbImage(size = CRUMB.px, o = {}) {
   const S = size, rnd = rng(CRUMB.seed), [sx, sy] = o.shift || [0, 0];
   const heap = [lattice(4, rnd), lattice(8, rnd), lattice(16, rnd)];
-  const col = new Float32Array(S * S * 3);
+  const col = new Float32Array(S * S * 3), height = new Float32Array(S * S); // T143: the heap's rise and each crumb's lump (bump.js)
   // the heap: soft light / shadow
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = (x + sx) / S, v = (y + sy) / S, h = 0.55 * heap[0](u, v) + 0.3 * heap[1](u, v) + 0.15 * heap[2](u, v), k = 0.86 + 0.28 * (h - 0.5);
     for (let c = 0; c < 3; c++) col[(y * S + x) * 3 + c] = CRUMB.base[c] * k;
+    height[y * S + x] = 2.5 * h;
   }
   // the crumbs (and the chips): blobs drawn on the torus (wrapping at the edges), lit top-left, shaded bottom-right
   const blob = (cx, cy, r, tint, edge) => {
@@ -50,6 +51,7 @@ export function crumbImage(size = CRUMB.px, o = {}) {
       const lit = 1 + edge * (-(fx + fy) / (r * 1.6)) * (0.6 + 0.4 * d), a = d > 0.8 ? (1 - d) / 0.2 : 1;
       const X = (((px - sx) % S) + S) % S, Y = (((py - sy) % S) + S) % S, i = (Y * S + X) * 3;
       for (let c = 0; c < 3; c++) col[i + c] = col[i + c] * (1 - a) + tint[c] * lit * a;
+      height[Y * S + X] = Math.max(height[Y * S + X], height[Y * S + X] * (1 - a) + (2.5 * 0.5 + r * 0.35 * Math.sqrt(Math.max(0, 1 - d * d))) * a);
     }
   };
   for (let k = 0; k < CRUMB.crumbs; k++) {
@@ -62,5 +64,5 @@ export function crumbImage(size = CRUMB.px, o = {}) {
     for (let c = 0; c < 3; c++) { const v = Math.max(0, Math.min(255, Math.round(col[i * 3 + c]))); data[i * 4 + c] = v; mean[c] += v; }
     data[i * 4 + 3] = 255;
   }
-  return { w: S, h: S, data, mean: mean.map((m) => m / (S * S) / 255) };
+  return { w: S, h: S, data, mean: mean.map((m) => m / (S * S) / 255), height };
 }

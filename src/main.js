@@ -75,9 +75,9 @@ import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges, requestFullscreenLandscape } from "./ui/util.js";
 import { createSplash } from "./ui/splash.js";
 import "./ui/ui.css";
-import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER, LIGHT_FX, totemSpot, totemPiece, TOTEM_DIST } from "./world/pieces.js";
+import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER, LIGHT_FX, totemSpot, totemPiece, TOTEM_DIST, applyStageLight } from "./world/pieces.js";
 import { chunkSamplePieces } from "./world/chunks.js";
-import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
+import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile, naturalShadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { assembleHub, onDrum, atSlideTop, inShaft } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub
 import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip, padBounce } from "./logic/hubRides.js"; // T133 (T137: padBounce, the spoke drums)
@@ -132,7 +132,7 @@ chunks ${c.active}/${c.chunks} (built ${c.built})` : "") +
 decor 3D ${d.triangles} / ground ${d.ground} tris
 billboards ${d.billboards}` : "") +
         (shadowRef ? (shadowRef.enabled() ? `
-shadows high ${shadowRef.counts().mapSize}: ${shadowRef.counts().casters} casters, ${shadowRef.counts().receivers} receivers` : `
+shadows high ${shadowRef.counts().mapSize}: ${shadowRef.counts().casters} casters, ${shadowRef.counts().receivers} receivers${shadowRef.counts().decor ? `, ${shadowRef.counts().decor} decor` : ""}` : `
 shadows low (blob)`) : "");
     },
   };
@@ -165,7 +165,7 @@ async function boot() {
     maxTextureSize: engine.getCaps().maxTextureSize,
   });
   const shadowOpts = shadowProfile(phone);
-  const nearShadows = createNearShadows(scene, sun, shadowOpts);
+  const nearShadows = createNearShadows(scene, sun, { ...shadowOpts, natural: naturalShadowProfile(phone) }); // T143: + what a stage light block may ask for
   nearShadows.setEnabled(graphics === "high");
   renderInfo.setShadows(nearShadows);
   function setGraphics(g, save) {
@@ -528,6 +528,7 @@ async function boot() {
     const areaCam = stage.kind === "area" || stage.kind === "hub"; // T133: the hub uses the area camera (HUB_CAMERA preset)
     cam.fov = (((areaCam && stage.camera && stage.camera.fov) || (stage.kind === "hub" ? HUB_CAMERA.fov : areaCam ? AREA_CAMERA.fov : config.camera.fov)) * Math.PI) / 180; // T81: area stages have their own field of view
     applyTheme(stage.theme, scene);
+    applyStageLight(scene, stage.theme.light, data.naturalLight || null, nearShadows); // T143: the stage file's naturalLight block (or today's values back)
     sparkles.setColor(stage.theme.gem);
     placeCheckpointPillars(stage);
     enemies = createEnemies(scene, stage.enemyDefs, sparkles, (x, z, y) => stage.world.groundHeight(x, z, y) > y - 0.5, stage.theme);

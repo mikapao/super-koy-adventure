@@ -53,7 +53,76 @@ export function buildLight(scene, world) {
   sky.groundColor = Color3.FromHexString("#b8c27a");
   sky.specular = Color3.Black();
   sky.intensity = 0.3;
+  // T143: what applyStageLight restores on a stage whose light block has no rim / shadow / natural keys
+  LIGHT_DEFAULTS.set(scene.uid, { rimDir: { x: rim.direction.x, y: rim.direction.y, z: rim.direction.z }, rimColor: { r: rim.diffuse.r, g: rim.diffuse.g, b: rim.diffuse.b }, rimIntensity: rim.intensity });
   return l;
+}
+
+// ---- T143: ambient natural light (opt-in per stage file) ----
+// A stage file may carry a "naturalLight" block next to its "light" block (the T42 light block of the Dessert Town files must stay equal to
+// the dessert theme's: tests/dessert-spokes + dessert-s1..s4). main.js passes it here after applyTheme; every key is optional:
+//   sunDir, sunColor, sunIntensity, sky, ground, hemiIntensity   the T42 keys again (they win over the light block): a warm key sun, the
+//                           sky colour from above and the warm bounce from below of the hemispheric light;
+//   rimDir: [x, y, z], rimColor, rimIntensity   the second directional light as a cool fill (default (0.2, -0.5, 1), white, 0.3);
+//   selfLight: k            the self-light (emissive) of every material registered with naturalMaterial() is its own level x k (0 < k <= 1).
+//                           Our flat look is mostly emissive, and the lighting sum is clamped at 1 before the vertex colour: with less
+//                           self-light the sky / ground bounce and the sun show which way a face points (shapes read round, bump maps show);
+//   shadow: { darkness, size, ahead, quality: "high" | "medium" | "low", decorCasters, bias, normalBias }   the near-shadow map's look
+//                           (createNearShadows configure; the phone profile caps the quality and the decor casters);
+//   dapple: false           no dappled leaf light on the receivers (a stage without trees; the forest's T45 effect).
+// A stage without the block gets today's values back (the lights outlive a stage): the rim as buildLight made it unless its theme light
+// sets one, self-light x 1, the T44 shadow numbers. Colours / intensities / uniforms only: no shader changes (but the shadow quality, which
+// is set while the stage loads, before the shader warm-up).
+const LIGHT_DEFAULTS = new Map(); // scene uid -> the rim light as buildLight made it
+const naturalMats = new Map(); // material -> its own emissive (as made)
+export const NATURAL = { selfLight: 1 };
+/**
+ * T143: registers a world material whose self-light a stage's naturalLight block may scale (selfLight). Applies the current level at once.
+ * extra (0..1): a further factor under natural light only (a bump-mapped glossy glaze needs less self-light than the plain look for its
+ * bumps to show; 1 = the same as every other material).
+ */
+export function naturalMaterial(m, extra = 1) {
+  if (!m || naturalMats.has(m) || !m.emissiveColor) return m;
+  naturalMats.set(m, new Color3(m.emissiveColor.r, m.emissiveColor.g, m.emissiveColor.b));
+  if (extra !== 1) naturalExtra.set(m, extra);
+  if (m.onDisposeObservable) m.onDisposeObservable.addOnce(() => naturalMats.delete(m));
+  scaleEmissive(m);
+  return m;
+}
+const naturalExtra = new WeakMap();
+function scaleEmissive(m) {
+  const e = naturalMats.get(m), k = NATURAL.selfLight * (NATURAL.selfLight < 1 && naturalExtra.has(m) ? naturalExtra.get(m) : 1);
+  if (e) m.emissiveColor.set(e.r * k, e.g * k, e.b * k);
+}
+/** T143: a material's own (unscaled) self-light, or null (not registered). For pulses that set the emissive each frame. */
+export const naturalBase = (m) => naturalMats.get(m) || null;
+/** T143: the stage's natural light (after applyTheme): themeLight = the stage's merged light block, natural = its naturalLight block or null. */
+export function applyStageLight(scene, themeLight = null, natural = null, shadows = null) {
+  const T = themeLight || {}, N = natural || {}, d = LIGHT_DEFAULTS.get(scene.uid);
+  const sun = scene.getLightByName("sun"), rim = scene.getLightByName("rim"), sky = scene.getLightByName("sky");
+  if (sun) {
+    if (Array.isArray(N.sunDir)) sun.direction = new Vector3(...N.sunDir).normalize();
+    if (N.sunColor) sun.diffuse = Color3.FromHexString(N.sunColor);
+    if (typeof N.sunIntensity === "number") sun.intensity = N.sunIntensity;
+  }
+  if (sky) {
+    if (N.sky) sky.diffuse = Color3.FromHexString(N.sky);
+    if (N.ground) sky.groundColor = Color3.FromHexString(N.ground);
+    if (typeof N.hemiIntensity === "number") sky.intensity = N.hemiIntensity;
+  }
+  if (rim && d) {
+    const dir = Array.isArray(N.rimDir) ? N.rimDir : null;
+    rim.direction = dir ? new Vector3(...dir).normalize() : new Vector3(d.rimDir.x, d.rimDir.y, d.rimDir.z);
+    const c = N.rimColor || T.rimColor;
+    rim.diffuse = c ? Color3.FromHexString(c) : new Color3(d.rimColor.r, d.rimColor.g, d.rimColor.b);
+    rim.intensity = typeof N.rimIntensity === "number" ? N.rimIntensity : typeof T.rimIntensity === "number" ? T.rimIntensity : d.rimIntensity;
+  }
+  if (N.dapple === false) LIGHT_FX.dapple = false; // (no leaf light without trees; main.js set it from the stage file just before)
+  LIGHT_FX.face = natural ? 1 : 0; // the shadow follows the face's turn to the sun (see LIGHT_FX)
+  if (sun) { const d = sun.direction, l = Math.hypot(d.x, d.y, d.z) || 1; LIGHT_FX.sun = [d.x / l, d.y / l, d.z / l]; }
+  NATURAL.selfLight = typeof N.selfLight === "number" && N.selfLight > 0 ? Math.min(1, N.selfLight) : 1;
+  for (const m of naturalMats.keys()) scaleEmissive(m);
+  if (shadows && shadows.configure) shadows.configure(N.shadow || null);
 }
 
 // ---- Near real-time shadows (T44), dappled light (T45), see-through (T47): one shader plugin since T49 ----
@@ -70,6 +139,10 @@ export const HIDDEN_LAYER = 0x10000000; // shadow-only caster meshes: in no came
 const shadowCasters = new Set(), shadowReceivers = new Set();
 const track = (set, mesh) => { if (!mesh || set.has(mesh)) return; set.add(mesh); mesh.onDisposeObservable.addOnce(() => set.delete(mesh)); };
 export const shadowCaster = (mesh) => track(shadowCasters, mesh);
+// T143: decor casters (a look's props near the path, merged per area; usually shadow-only meshes on HIDDEN_LAYER). They fill the map after
+// the regular casters, up to the stage's own cap (shadow.decorCasters; 0 = none: stages that do not opt in never draw them).
+const decorCasters = new Set();
+export const shadowDecorCaster = (mesh) => track(decorCasters, mesh);
 export const shadowReceiver = (mesh) => {
   if (!mesh) return;
   seeThrough(mesh.material); // the shadow / dapple code lives in the light plugin (already there on our materials)
@@ -78,7 +151,9 @@ export const shadowReceiver = (mesh) => {
 };
 
 // T45: shared state of the light effects (dappled leaf light, decor light shafts). on = Graphics High; x, z = Mikoy.
-export const LIGHT_FX = { on: true, dapple: true, x: 0, z: 0 }; // T108 pass 2: dapple false = no leaf-light blotches (the snow stage)
+export const LIGHT_FX = { on: true, dapple: true, x: 0, z: 0, face: 0, sun: [0, -1, 0] }; // T108 pass 2: dapple false = no leaf-light blotches (the snow stage)
+// T143: face = 1 (a stage with a naturalLight block): the near shadow darkens a receiver only as much as the face looks toward the sun
+// (sun = the sun's direction). A face turned away already misses the sun's light; the T44 multiply darkened it twice (grey, muddy backs).
 const fxTime = () => performance.now() / 1000;
 // T47: main.js sets SEE_THROUGH each frame: c = camera, m = Mikoy's head, feetY.
 export const SEE_THROUGH = { cx: 0, cy: 0, cz: 0, mx: 0, my: 0, mz: 0, feetY: 0, radius: 0.9 };
@@ -109,8 +184,8 @@ class SeeThroughPlugin extends MaterialPluginBase {
   getClassName() { return "SeeThroughPlugin"; }
   getUniforms() {
     return {
-      ubo: [{ name: "seeA", size: 4, type: "vec4" }, { name: "seeB", size: 4, type: "vec4" }, { name: "dapple", size: 4, type: "vec4" }],
-      fragment: "uniform vec4 seeA;uniform vec4 seeB;uniform vec4 dapple;",
+      ubo: [{ name: "seeA", size: 4, type: "vec4" }, { name: "seeB", size: 4, type: "vec4" }, { name: "dapple", size: 4, type: "vec4" }, { name: "sunFace", size: 4, type: "vec4" }],
+      fragment: "uniform vec4 seeA;uniform vec4 seeB;uniform vec4 dapple;uniform vec4 sunFace;",
     };
   }
   bindForSubMesh(ub) {
@@ -118,6 +193,7 @@ class SeeThroughPlugin extends MaterialPluginBase {
     ub.updateFloat4("seeA", s.cx, s.cy, s.cz, s.feetY);
     ub.updateFloat4("seeB", s.mx, s.my, s.mz, s.radius);
     ub.updateFloat4("dapple", LIGHT_FX.x, LIGHT_FX.z, fxTime(), LIGHT_FX.on && LIGHT_FX.dapple ? 1 : 0);
+    ub.updateFloat4("sunFace", LIGHT_FX.sun[0], LIGHT_FX.sun[1], LIGHT_FX.sun[2], LIGHT_FX.face); // T143
     if (this._wood) ub.setTexture("woodSampler", this._wood);
     if (this._leaf) ub.setTexture("leafSampler", this._leaf);
   }
@@ -148,7 +224,9 @@ class SeeThroughPlugin extends MaterialPluginBase {
       ].join("\n"),
       CUSTOM_FRAGMENT_BEFORE_FOG: [
         "#if defined(SEETHROUGH) && defined(SHADOWS)",
-        "color.rgb*=clamp(1.0-(1.0-aggShadow)*numLights,0.0,1.0);",
+        "{float sh=clamp(1.0-(1.0-aggShadow)*numLights,0.0,1.0);",
+        "float fl=clamp(dot(normalW,-sunFace.xyz)*3.0,0.0,1.0);", // T143: how much the face looks toward the sun (sunFace.w = 0: the T44 multiply)
+        "color.rgb*=mix(1.0,sh,mix(1.0,fl,sunFace.w));}",
         "if(dapple.w>0.0){vec2 q=vPositionW.xz;float t=dapple.z;",
         "float v=sin(q.x*0.9+t*0.12+1.5*sin(q.y*0.6-t*0.07))*sin(q.y*1.0-t*0.1+1.5*sin(q.x*0.7+t*0.05));",
         "float l=smoothstep(-0.1,0.55,v);",
@@ -202,13 +280,19 @@ export function foliageTexture(scene) {
   return out;
 }
 
-// createNearShadows(scene, sun, opts?) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts(), warmChecks(), generator }
+// createNearShadows(scene, sun, opts?) -> { update(x, y, z, fx, fz), setEnabled(on), enabled(), counts(), warmChecks(), configure(o), generator }
 // (x, y, z) = Mikoy's feet; (fx, fz) = camera forward on the ground (the map is shifted SHADOW.ahead metres that way,
-// where the player looks). opts (settings.js shadowProfile): { mapSize, quality: "low" | "medium", maxCasters }.
-export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, quality = "medium", maxCasters = SHADOW.maxCasters } = {}) {
+// where the player looks). opts (settings.js shadowProfile): { mapSize, quality: "low" | "medium", maxCasters }; T143: + natural
+// (settings.js naturalShadowProfile: { quality, decorCasters }, the most a stage's light block may ask for on this device).
+// T143 configure(o): a stage light block's `shadow` entry (null = the T44 defaults): darkness, size (the map square, m), ahead, bias,
+// normalBias, quality ("high" | "medium" | "low", capped by opts.natural.quality), decorCasters (capped by opts.natural.decorCasters).
+// It runs while a stage loads, before the shader warm-up: a new filter quality picks new receiver shaders there, never during play.
+const QUALITY_RANK = { low: 0, medium: 1, high: 2 };
+const qualityOf = (q) => (q === "low" ? ShadowGenerator.QUALITY_LOW : q === "high" ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM);
+export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, quality = "medium", maxCasters = SHADOW.maxCasters, natural = null } = {}) {
   const gen = new ShadowGenerator(mapSize, sun);
   gen.usePercentageCloserFiltering = true; // soft edges (falls back to Poisson sampling without WebGL2)
-  gen.filteringQuality = quality === "low" ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
+  gen.filteringQuality = qualityOf(quality);
   gen.darkness = SHADOW.darkness;
   gen.bias = 0.0015;
   gen.normalBias = 0.02;
@@ -227,9 +311,12 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
   keep.isPickable = false;
   keep.setEnabled(false);
   map.renderList = [keep];
-  let on = true, nCasters = 0, nReceivers = 0;
-  const texel = SHADOW.size / mapSize;
-  const near = [];
+  let on = true, nCasters = 0, nReceivers = 0, nDecor = 0;
+  // T143: the numbers this stage uses (configure); the T44 ones unless a stage light block asks for others
+  const S = { size: SHADOW.size, ahead: SHADOW.ahead, decor: 0 };
+  let texel = S.size / mapSize;
+  const near = [], nearDecor = [];
+  const cap = natural || { quality, decorCasters: 0 };
 
   // Bounding-box distance on the ground from (x, z) to a mesh (0 inside).
   const reach = (m, x, z) => {
@@ -248,7 +335,7 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
   function update(x, y, z, fx = 0, fz = 0) {
     if (!on) return;
     LIGHT_FX.x = x; LIGHT_FX.z = z;
-    const cx = x + fx * SHADOW.ahead, cz = z + fz * SHADOW.ahead;
+    const cx = x + fx * S.ahead, cz = z + fz * S.ahead;
     // Light position: back along the sun ray from the centre, snapped to whole shadow-map texels in the light's view
     // plane so the shadow edges do not shimmer as Mikoy moves.
     const d = sun.direction.clone().normalize();
@@ -270,6 +357,19 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
     const list = map.renderList;
     list.length = 1;
     for (let i = 0; i < near.length && i < maxCasters; i++) list.push(near[i].m);
+    // T143: then the stage's decor casters (the nearest S.decor of them that reach into the map square)
+    nDecor = 0;
+    if (S.decor > 0) {
+      nearDecor.length = 0;
+      const range = S.size * 0.75;
+      for (const m of decorCasters) {
+        if (!m.isEnabled(false)) continue;
+        const dist = reach(m, cx, cz);
+        if (dist < range) nearDecor.push({ m, dist });
+      }
+      if (nearDecor.length > S.decor) nearDecor.sort((a, b) => a.dist - b.dist);
+      for (let i = 0; i < nearDecor.length && i < S.decor; i++) { list.push(nearDecor[i].m); nDecor++; }
+    }
     nCasters = list.length - 1;
     nReceivers = 0; // for ?stats: receivers whose box is near the map square
     for (const m of shadowReceivers) if (m.isEnabled() && reach(m, cx, cz) < SHADOW.receiverRange) nReceivers++;
@@ -281,9 +381,24 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
     map.refreshRate = on ? 1 : 0; // 0 = RENDER_ONCE: on Low the map is drawn once (empty) and then never again
     if (!on) {
       map.renderList.length = 1;
-      nCasters = nReceivers = 0;
+      nCasters = nReceivers = nDecor = 0;
       park();
     }
+  }
+
+  // T143: a stage's shadow look (its light block's `shadow` entry; null = the T44 defaults), capped by the device's natural profile
+  function configure(o = null) {
+    const q = o && o.quality && QUALITY_RANK[o.quality] !== undefined ? (QUALITY_RANK[o.quality] > QUALITY_RANK[cap.quality] ? cap.quality : o.quality) : quality;
+    if (gen.filteringQuality !== qualityOf(q)) gen.filteringQuality = qualityOf(q);
+    gen.darkness = o && typeof o.darkness === "number" ? Math.max(0, Math.min(1, o.darkness)) : SHADOW.darkness;
+    gen.bias = o && typeof o.bias === "number" ? o.bias : 0.0015;
+    gen.normalBias = o && typeof o.normalBias === "number" ? o.normalBias : 0.02;
+    S.size = o && o.size > 0 ? o.size : SHADOW.size;
+    S.ahead = o && typeof o.ahead === "number" ? o.ahead : SHADOW.ahead;
+    S.decor = o && o.decorCasters > 0 ? Math.min(o.decorCasters | 0, cap.decorCasters | 0) : 0;
+    sun.shadowFrustumSize = S.size;
+    texel = S.size / mapSize;
+    if (!on) park();
   }
 
   // One check per caster kind for warmShaders: true once the caster's shadow-map (depth) shader is compiled. Babylon
@@ -291,7 +406,7 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
   function warmChecks() {
     const checks = [], seen = new Set();
     const engine = scene.getEngine();
-    for (const m of shadowCasters) {
+    for (const m of [...shadowCasters, ...decorCasters]) {
       const src = m.sourceMesh || m; // instances (gems) are drawn through their source mesh, instanced
       const inst = src !== m;
       const key = src.uniqueId + (inst ? "i" : "");
@@ -310,7 +425,7 @@ export function createNearShadows(scene, sun, { mapSize = SHADOW.mapSize, qualit
     return checks;
   }
 
-  return { update, setEnabled, enabled: () => on, counts: () => ({ casters: nCasters, receivers: nReceivers, mapSize }), warmChecks, generator: gen };
+  return { update, setEnabled, enabled: () => on, counts: () => ({ casters: nCasters, decor: nDecor, receivers: nReceivers, mapSize }), warmChecks, configure, generator: gen };
 }
 
 // ---- Shader warm-up (T49) ----
