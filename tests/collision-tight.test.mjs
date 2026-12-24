@@ -73,12 +73,12 @@ test("a tight platform carries her while her centre is within the grace, not pas
   assert.equal(out.x, 64.5, "not carried");
 });
 
-test("no existing stage uses the option except Spokes 1-4 (every other stage behaves as before)", () => {
+test("no existing stage uses the option except Spokes 1-5 (every other stage behaves as before)", () => {
   const dir = new URL("../public/stages/", import.meta.url);
   for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
     const st = JSON.parse(readFileSync(new URL(f, dir), "utf8"));
     const n = [...(st.pieces || []), ...(st.movers || [])].filter((p) => p.tight).length;
-    if (f === "candy-s1.json" || f === "candy-s2.json" || f === "candy-s3.json" || f === "candy-s4.json") continue;
+    if (f === "candy-s1.json" || f === "candy-s2.json" || f === "candy-s3.json" || f === "candy-s4.json" || f === "candy-s5.json") continue;
     assert.equal(n, 0, `${f} must not use tight`);
   }
 });

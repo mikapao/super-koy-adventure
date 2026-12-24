@@ -81,7 +81,7 @@ export function buildStage(scene, stageJson, playerSpec) {
   // T43: the trail and edging take the canopy shade from the decor (Commander wiring).
   const ctx = { walkable: stage.pieces.some(v2) ? createWalkTest(stage.pieces) : null, shade: decor ? decor.shade : null };
   const chunks = createChunks({
-    pieces: stage.pieces,
+    pieces: spokeDecor && spokeDecor.ownsDecks ? stage.pieces.filter((p) => p.type !== "ribbon") : stage.pieces, // T140: a spoke look that draws its own decks (the sky-bridge): no chunk meshes for the ribbons
     rail: stage.rail.map((p) => [p.x, p.y || 0, p.z]),
     stageId: stage.id,
     buildPiece(p, i) {

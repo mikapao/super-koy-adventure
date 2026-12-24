@@ -1,0 +1,63 @@
+OK   the hub loads at gate S5
+hub: into gate S5: done at (-0.00, 28.00, 10.37)
+OK   hub gate S5: the interact button shows
+OK   gate S5 -> candy-s5 loaded
+OK   the start on Tier 3: Y 28.00 (0.00, 28.00, 2.00)
+OK   CP5-A saved {"stage":"candy-s5","index":0}
+OK   bridge 1: a gust with the streaks on {"phase":"gust","look":0.8850188078691263,"streaks":true}
+OK   CP5-B saved {"stage":"candy-s5","index":1}
+OK   bridge 2: a gust with the streaks on
+OK   CP BOSS saved {"stage":"candy-s5","index":2}
+to the wind 1 sign: done at (-7.22, 29.50, 99.87)
+OK   the talk button shows at the sign
+OK   the sign's dialog opens
+OK   the dialog closes
+OK   her feet on the patrol deck (28.000)
+OK   after the fall she is back on safe ground (-11.02, 30.10, 130.26)
+health before null
+to the end gate: done at (-77.85, 37.16, 280.96)
+OK   the end gate button shows
+OK   spoke 5 end gate -> the hub
+OK   the hub banner "Sky-Bridge done!" (true)
+OK   spoke 5 done, no key {"done":[false,false,false,false,true],"keys":[false,false,false,false,false]}
+OK   back at gate S5 (-0.00, 28.00, 9.00)
+play segment candy frames 32..107: 0 shader links 
+play segment candy-s5 frames 131..2170: 0 shader links 
+play segment candy frames 2194..now: 0 shader links 
+OK   0 shader links during play after the first play frame over 3 loads (33 links in all)
+OK   spoke 5 reloads
+stats: {"meshes":223,"active":64,"materials":35,"names":["matSpokeSky","matSpokeOpaque","matSpokeSugar","matSpokeGlaze","matSpokeBiscuit","mallow-pad-mat","roller-0-bark","roller-1-bark","roller-2-bark"]}
+at 40 m: {"active":66,"triangles":42649,"drawCalls":92}
+at 120 m: {"active":66,"triangles":45174,"drawCalls":93}
+at 200 m: {"active":42,"triangles":35836,"drawCalls":41}
+at 280 m: {"active":44,"triangles":31152,"drawCalls":73}
+exceptions: 0 
+done fails=0
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [07:58:59]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=725ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 1251 ms
+log: [Super Koy] t=2653ms start: ready
+log: [Super Koy] t=3383ms start: fade in done
+log: [hub] gate S5 -> candy-s5
+log: [Super Koy] t=5879ms start: fade out
+log: [Super Koy] t=6610ms start: loading
+log: [Super Koy] shaders warmed: 472 checks in 556 ms
+log: [Super Koy] t=7764ms start: ready
+log: [Super Koy] t=8496ms start: fade in done
+log: [spoke] candy-s5 -> candy @ gate5 (Sky-Bridge done!)
+log: [Super Koy] t=92077ms start: fade out
+log: [Super Koy] t=92808ms start: loading
+log: [Super Koy] shaders warmed: 422 checks in 93 ms
+log: [Super Koy] t=93461ms start: ready
+log: [Super Koy] t=94193ms start: fade in done
+log: [hub] gate S5 lights up
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [08:00:41]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=659ms start: loading
+log: [Super Koy] shaders warmed: 472 checks in 1120 ms
+log: [Super Koy] t=2524ms start: ready
+log: [Super Koy] t=3255ms start: fade in done

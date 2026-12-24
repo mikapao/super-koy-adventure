@@ -381,6 +381,20 @@ export function dripBlobData(length, radius) {
   return kitData(g);
 }
 
+// ---- T140: the Spoke 5 gumball (roller look "gumball", the patrol deck's lanes): a round gumball centred on its spin node (radius r), a white
+// stripe ring through its rolling axis (local x) so the roll shows, a little white shine; kit format, palette colours, a closed solid ----
+export const GUMBALL_COLS = ["cherry", "mint", "lemon"];
+export function gumballData(r, colour = "cherry") {
+  const g = kitGeo(), seg = 12, rings = 6, base = kitCol(colour), white = kitCol("pepW");
+  const P = (i, k) => { const th = (Math.PI * i) / rings, ph = (2 * Math.PI * k) / seg; return [r * Math.sin(th) * Math.cos(ph), r * Math.cos(th), r * Math.sin(th) * Math.sin(ph)]; };
+  for (let i = 0; i < rings; i++) for (let k = 0; k < seg; k++) {
+    const a = P(i, k), b = P(i, k + 1), c = P(i + 1, k + 1), d = P(i + 1, k), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2];
+    const cc = Math.abs(m[2]) < r * 0.2 ? white : base; // the stripe ring in the local x-y plane (it turns as the ball rolls round local x)
+    if (i === 0) kitTri(g, a, c, d, cc, m); else if (i === rings - 1) kitTri(g, a, b, c, cc, m); else kitQuad(g, a, b, c, d, cc, m);
+  }
+  return kitData(g);
+}
+
 const T138_PADS = { wafer: waferPadData, liner: linerPadData, creamLift: creamLiftData }; // T138: drawn with the shared pad material (glossy sugar)
 
 // ---- T139: the Spoke 4 Crumbly Biscuit Ruins pieces (the same rules: kit format, palette colours, closed solids drawn from outside, the walking
@@ -728,15 +742,20 @@ export function createRollers(scene, defs, theme, sparkles) {
     spin.parent = root;
     spin.position.y = def.radius;
     const biscuit = def.look === "biscuit", drip = def.look === "drip"; // T138: a frosting drip (Spoke 3 switchbacks): a soft blob that slides, no roll
+    const gum = def.look === "gumball"; // T140: a Spoke 5 gumball (it rolls across the patrol deck)
     const mat = new StandardMaterial(`roller-${i}-bark`, scene); // own material: the warning glow pulses per log
-    if (!biscuit && !drip) mat.diffuseTexture = wood.tex;
-    mat.diffuseColor = drip ? new Color3(0.7, 0.7, 0.7) : biscuit ? new Color3(0.62, 0.62, 0.62) : new Color3(0.45, 0.45, 0.45);
+    if (!biscuit && !drip && !gum) mat.diffuseTexture = wood.tex;
+    mat.diffuseColor = drip || gum ? new Color3(0.7, 0.7, 0.7) : biscuit ? new Color3(0.62, 0.62, 0.62) : new Color3(0.45, 0.45, 0.45);
+    if (gum) { mat.specularColor = new Color3(0.22, 0.2, 0.2); mat.specularPower = 10; } // (soft sugar gloss, set before the first render)
     mat.emissiveColor = glow;
-    mat.specularColor = Color3.Black();
+    if (!gum) mat.specularColor = Color3.Black();
     seeThrough(mat);
     const log = new Mesh(`roller-${i}-log`, scene);
     const vd = new VertexData();
-    if (drip) {
+    if (gum) {
+      const g = gumballData(def.radius, GUMBALL_COLS[(def.lane || 0) % GUMBALL_COLS.length]);
+      vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
+    } else if (drip) {
       const g = dripBlobData(def.length, def.radius);
       vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices;
     } else if (biscuit) {
@@ -750,11 +769,12 @@ export function createRollers(scene, defs, theme, sparkles) {
     vd.applyToMesh(log);
     log.parent = spin;
     if (drip) log.position.y = -def.radius; // T138: the blob sits on the ledge (dripBlobData: y = 0 its foot; the spin node is radius m up)
+    else if (gum) { /* a ball: no turn (it rolls round local x like a log) */ }
     else if (biscuit) log.rotation.y = Math.PI / 2; // (candyLogData runs along local z) axis across the lane (local x)
     else log.rotation.z = Math.PI / 2; // axis across the lane (local x)
     log.material = mat;
     const meshes = [log];
-    if (!biscuit && !drip) { // A stripe along the bark so the rolling shows.
+    if (!biscuit && !drip && !gum) { // A stripe along the bark so the rolling shows.
       const stripe = CreateBox(`roller-${i}-stripe`, { width: def.length - 0.2, height: 0.08, depth: 0.16 }, scene);
       stripe.parent = spin;
       stripe.position.y = def.radius - 0.02;

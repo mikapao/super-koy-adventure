@@ -3,4 +3,4 @@
 # (npm test) happy because every script needs one. Keep each line under 140 characters.
 [scene forest_scene01]
 narrator: Candy Cane Sky-Bridge.
-narrator: Jembatan permen tinggi di atas awan, dengan angin kencang! Pegang erat dan lompat dengan hati-hati.
+narrator: Lompati awan marshmallow, seberangi jembatan berangin di atas awan, lalu naiki tangga krim ke arena langit!

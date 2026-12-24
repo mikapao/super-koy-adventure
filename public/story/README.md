@@ -48,7 +48,7 @@ not fit is skipped. The shipped file has no question lines (random, 5 questions,
 Three rounds, each a fresh board of 6 pairs (round 1 soup vegetables, round 2 bread and baking, round 3 fruit and cake). The
 counter "Masak n/3" counts finished rounds; Selesai keeps the finished rounds and the round in progress starts again.
 
-## Sign posts (`snow-sign-*.txt`, `candy-s1-sign-*.txt`, `candy-s2-sign-*.txt`, `candy-s3-sign-*.txt`, `candy-s4-sign-*.txt`)
+## Sign posts (`snow-sign-*.txt`, `candy-s1-sign-*.txt`, `candy-s2-sign-*.txt`, `candy-s3-sign-*.txt`, `candy-s4-sign-*.txt`, `candy-s5-sign-*.txt`)
 A sign post is a short script of one or two `narrator:` lines (keep each under 140 characters); the `[scene ...]` line is not shown, it only keeps
 the script checker happy. Stand next to a post and press the talk button. Dessert Town (T137e): Spoke 1 raft crossing `candy-s1-sign-raft`,
 the soggy raft + second rafts `candy-s1-sign-soggy`, the broken canal `candy-s1-sign-canal`, the rolling biscuits `candy-s1-sign-logs`, the pillar
@@ -62,5 +62,9 @@ courtyard's three seals `candy-s4-sign-seals` (at its entrance), the pillar hops
 `candy-s4-sign-crumble`, the moving biscuit slab to seal 3 `candy-s4-sign-slab`, the closed arch gate `candy-s4-sign-gate`, the collapse run
 `candy-s4-sign-collapse`. T139b: the courtyard is an open square; its signs stand on its floor beside the way to each seal (left side, right
 side, the raised back terrace; any order) and the gate's sign points at the seal ring over the gate (one gem lights per seal).
+Spoke 5 (T140): the marshmallow cloud hops `candy-s5-sign-clouds`, the gumball lanes on the patrol deck `candy-s5-sign-gumballs`, crosswind
+bridge 1 `candy-s5-sign-wind1` (on its calm landing, never on the wind planks), the crumbling planks and the cookie island `candy-s5-sign-island`,
+crosswind bridge 2 `candy-s5-sign-wind2`, the peppermint pinwheel `candy-s5-sign-pinwheel`, the marshmallow cloud ferry `candy-s5-sign-ferry`, the
+frosting stairs up to the (still empty) arena deck `candy-s5-sign-arena`.
 Hub name signs (T137f), one in front of each spoke gate: `candy-hub-sign-1` ... `candy-hub-sign-5` (line 1 = the spoke's name, line 2 = what waits inside; the name
 painted on the board itself is in `src/world/dessert/hubPlan.js` / `dessertKeys.js` SPOKES).

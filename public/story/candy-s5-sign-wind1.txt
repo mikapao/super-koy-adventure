@@ -1,0 +1,6 @@
+# T140 Dessert Town sign post: Spoke 5, on the landing before crosswind bridge 1. Talk: stand beside the post and press the interact button / E / Enter / pad Y.
+# Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps the script checker
+# (npm test) happy because every script needs one. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Angin bertiup kencang di jembatan ini! Kalau garis angin muncul, tunggu dulu di sini sampai anginnya reda.
+narrator: Angin mendorong ke kanan. Kalau kamu terdorong, berjalanlah melawan angin supaya tidak jatuh.

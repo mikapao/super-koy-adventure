@@ -146,7 +146,7 @@ test("hub gates: S1..S5 each lead to their spoke file, and the spoke returns to 
     assert.equal(sp.id, `candy-s${i + 1}`);
     assert.ok(existsSync(spokeFile(i + 1)), `${sp.id}.json exists`);
     const j = spokeJson(i + 1);
-    assert.deepEqual(j.returnTo, { stage: "candy", spawn: `gate${i + 1}` });
+    assert.deepEqual(j.returnTo, { stage: "candy", spawn: `gate${i + 1}`, ...(i === 4 ? { banner: "Sky-Bridge done!" } : {}) }); // (T140: spoke 5 has no key: its own end banner)
     assert.equal(j.returnTo.spawn, sp.spawn);
     assert.ok(hub.spawns[j.returnTo.spawn], `the hub has spawn ${j.returnTo.spawn}`);
     const r = spokeReturn(sp.id, j.returnTo, j.key, true);
@@ -212,8 +212,8 @@ for (const sp of SPOKES) {
     else if (sp.n === 2) assert.ok(L >= 340 && L <= 416, `run length ${L.toFixed(1)} m`); // T137: spoke 2 is the real run (about 378 m)
     else if (sp.n === 3) assert.ok(L >= 387 && L <= 473, `run length ${L.toFixed(1)} m`); // T138: spoke 3 is the real run (about 430 m)
     else if (sp.n === 4) assert.ok(L >= 330 && L <= 453, `run length ${L.toFixed(1)} m`); // T139b: rail about 351 m; the courtyard seal detours make up the map walk (~409 m, checked in dessert-s4)
-    else assert.ok(L >= 60 && L <= 80, `run length ${L.toFixed(1)} m`);
-    assert.equal(a.checkpoints.length, 1);
+    else assert.ok(L >= 279 && L <= 341, `run length ${L.toFixed(1)} m`); // T140: spoke 5 is the real run (about 310 m)
+    assert.equal(a.checkpoints.length, sp.n === 5 ? 3 : 1); // T140: spoke 5 has CP5-A, CP5-B and CP BOSS
     assert.equal(a.enemies.length, 0);
     assert.ok(a.gems.length >= 3, "a few sugar drops");
     assert.ok(a.goal && Number.isFinite(a.goal.yaw), "the stone gate at the end");
@@ -229,6 +229,7 @@ for (const sp of SPOKES) {
     if (sp.n === 2) { ctx.skip("T137: spoke 2 has bounce drums, islands and a turntable; its bot walk is tests/dessert-s2.test.mjs"); return; }
     if (sp.n === 3) { ctx.skip("T138: spoke 3 has pits, liners, drips, a moving wafer and a lift; its bot walk is tests/dessert-s3.test.mjs"); return; }
     if (sp.n === 4) { ctx.skip("T139: spoke 4 has crumble tiles, a pinwheel, seals, a gate and a collapse run; its bot walk is tests/dessert-s4.test.mjs"); return; }
+    if (sp.n === 5) { ctx.skip("T140: spoke 5 has cloud hops, gumballs, crosswind bridges, crumbling planks, a pinwheel and a cloud ferry; its bot walk is tests/dessert-s5.test.mjs"); return; }
     const j = spokeJson(sp.n), a = assembleStage(j);
     const world = createWorld({ player: cfg.player, pieces: a.pieces.concat(gatePieces(a.goal)), movers: a.movers || [] });
     const spot = j.key ? keySpot(a.goal, j.key) : null;
@@ -303,7 +304,7 @@ test("spoke return: key recorded once, gems kept, the spoke checkpoint dropped, 
   assert.deepEqual(saved(st).unlocked, ["forest", "snow", "candy"]);
   // without the key, and spoke 5 (no key at all)
   assert.deepEqual(spokeReturn("candy-s2", spokeJson(2).returnTo, spokeJson(2).key, false), { stage: "candy", spawn: "gate2", keyN: 0, banner: "Back to Dessert Town" });
-  assert.deepEqual(spokeReturn("candy-s5", spokeJson(5).returnTo, spokeJson(5).key, true), { stage: "candy", spawn: "gate5", keyN: 0, banner: "Back to Dessert Town" });
+  assert.deepEqual(spokeReturn("candy-s5", spokeJson(5).returnTo, spokeJson(5).key, true), { stage: "candy", spawn: "gate5", keyN: 0, banner: "Sky-Bridge done!" }); // T140: spoke 5 (no key) names its own friendly banner
 });
 
 test("main.js: the returnTo branch runs before the Stage Clear path and never calls completeStage", () => {

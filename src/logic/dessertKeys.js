@@ -69,6 +69,7 @@ export function keyPose(t) {
 /**
  * What happens at a spoke's end gate (main.js finishStage, the returnTo branch). Pure: returns
  * { stage, spawn, keyN (the key to record, or 0), banner } for stage json fields returnTo / key and whether the key was picked up this run.
+ * T140: without a key the banner is returnTo.banner when the file has one (Spoke 5's "Sky-Bridge done!"), else "Back to Dessert Town".
  */
 export function spokeReturn(stageId, returnTo, keyDef, keyGot) {
   const sp = spokeOf(stageId);
@@ -77,7 +78,7 @@ export function spokeReturn(stageId, returnTo, keyDef, keyGot) {
     stage: (returnTo && returnTo.stage) || "candy",
     spawn: (returnTo && returnTo.spawn) || (sp ? sp.spawn : null),
     keyN,
-    banner: keyN ? `Key ${keyN} found!` : "Back to Dessert Town",
+    banner: keyN ? `Key ${keyN} found!` : (returnTo && typeof returnTo.banner === "string" && returnTo.banner) || "Back to Dessert Town", // T140: a spoke without a key may name its own friendly line (Spoke 5: "Sky-Bridge done!")
   };
 }
 

@@ -7,6 +7,9 @@
 // T139b: a look may also have `biscuit` (a texture image function): its cells' `biscuit` geometry (uvs) is drawn with one more material,
 // matSpokeBiscuit (the baked biscuit texture, biscuitTex.js; made here once, never cloned, the light plugin at creation, warmed; receivers +
 // blob-shadow surfaces: the walkable graham tops are in it). The ruins' crumble tiles, spans and the moving slab (actors/hazards.js) share it.
+// T140: Spoke 5 Candy Cane Sky-Bridge (skybridge.js): the glaze = the cotton-candy cloud floor far below (cloudTex.js, dull, drifting very
+// slowly), the biscuit material for its baked deck planks, a turning pinwheel on the carousel's post (spinners); `ownDecks`: the look draws
+// the stage's ribbons itself (the plank decks), so stage.js builds no chunk meshes for them (createSpokeDecor(...).ownsDecks).
 // Render rules (T48 / T49): the three materials are made ONCE here (never cloned), each with the light plugin at creation (seeThrough), and
 // one hidden sample mesh per material is registered with warmSample() so warmShaders compiles them before play (also right after a hub <->
 // spoke swap: the stage is built, then warmed, then played). No collision, not pickable, no shadows.
@@ -26,6 +29,8 @@ import { creamImage } from "./creamTex.js"; // T138b: the cliffs' organic strawb
 import { ruinsPlan, buildRuinsCell, RU, pinwheelGeo } from "./ruins.js"; // T139: Spoke 4 Crumbly Biscuit Ruins
 import { crumbImage } from "./crumbTex.js"; // T139: the ruins' golden crumbs (its glaze texture)
 import { biscuitImage } from "./biscuitTex.js"; // T139b: the ruins' baked biscuit surface (matSpokeBiscuit)
+import { skyPlan, buildSkyCell, SB } from "./skybridge.js"; // T140: Spoke 5 Candy Cane Sky-Bridge
+import { cloudImage } from "./cloudTex.js"; // T140: the sky-bridge's cotton-candy cloud floor (its glaze texture)
 
 // T137: a look may also have `glow` (its cells return a `glow` geometry: drawn with matSpokeGlow, lit by itself: the jelly lanterns) and `track`
 // (its receiving meshes are blob-shadow surfaces too: the meadow's marshmallow blocks, islands, gumdrops and pillars stand on invisible
@@ -39,6 +44,8 @@ export const SPOKE_LOOKS = {
   // T139: the ruins' glaze texture is the golden crumbs (crumbTex.js; it does not scroll: rate 0, and a dull sheen: `dull`); `spinners` = the
   // plan's peppermint pinwheels that turn (one small mesh each, matSpokeSugar, made here with the look, so the warm-up sees them)
   ruins: { plan: ruinsPlan, cell: buildRuinsCell, size: RU.cell, flow: crumbImage, rate: RU.flow.rate, track: true, dull: true, spinners: true, biscuit: biscuitImage },
+  // T140: the sky-bridge: its glaze is the cloud floor (cloudTex.js, dull: soft, no sheen), its decks the stage's own ribbons (ownDecks)
+  sky: { plan: skyPlan, cell: buildSkyCell, size: SB.cell, flow: cloudImage, rate: SB.flow.rate, track: true, dull: true, spinners: true, biscuit: biscuitImage, ownDecks: true },
 };
 const BUILD_R = 130, KEEP_R = 190; // metres from Mikoy: build the cells inside, drop them outside (the pastel haze hides beyond ~150 m)
 
@@ -180,6 +187,7 @@ export function createSpokeDecor(scene, { look, stage, sky, fog }) {
     shade: null,
     plan,
     groundAt: typeof plan.groundAt === "function" ? plan.groundAt : null, // T138: a look's fall floor (Cupcake Cliffs: the cream in the pits and cracks)
+    ownsDecks: !!L.ownDecks, // T140: the look draws the stage's ribbons (stage.js leaves them out of the chunk meshes)
     update,
     counts: () => ({ cells: built.size, triangles: stats.tris, skyTriangles: skyGeo.tris, ground: 0, billboards: 0, meshes: [...built.values()].reduce((n, b) => n + b.meshes.length, 0) }),
     dispose() {
