@@ -25,6 +25,7 @@ const mod = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const readJson = (p) => JSON.parse(readFileSync(path.join(ROOT, p), "utf8"));
 export const STAGES = ["candy", "candy-s1", "candy-s2", "candy-s3", "candy-s4", "candy-s5"];
 
+const SLOPE_SNAP = 0.4; // collision.js: while grounded she follows a ramp up to this far above her feet (T142b)
 export const TOL = {
   float: 0.05,      // a foot may stand this far over a surface
   touch: 0.035,     // a held piece touches its holder within this
@@ -267,22 +268,21 @@ async function loadSpoke(id, json) {
   // the dessert signs (stage file "signs")
   const { dessertSignGeometry } = await mod("src/world/signs.js");
   for (const sg of json.signs || []) for (const tris of components(geoTris(dessertSignGeometry([sg])))) soup.addPart({ kind: "sign", tag: "stand", src: "sign", sign: sg }, tris);
-  // the end gate (pieces.js gateGeometry at the goal) and the checkpoint totems (2 m beside the checkpoint, main.js placeCheckpointPillars)
-  const { gateGeometry, totemGeometry } = await mod("src/world/pieces.js");
+  // the end gate (pieces.js gateGeometry at the goal) and the checkpoint totems (pieces.js totemSpot beside the checkpoint, as main.js
+  // placeCheckpointPillars; T142b: each with its collider, totemPiece, added to the stage's pieces like main.js does)
+  const { gateGeometry, totemGeometry, totemSpot, totemPiece } = await mod("src/world/pieces.js");
   const place = (g, at, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return geoTris(g).map(({ V, n }) => ({ V: V.map((v) => [at.x + v[0] * c + v[2] * s, at.y + v[1], at.z - v[0] * s + v[2] * c]), n: n && [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c] })); };
   if (stage.goal) for (const tris of components(place(gateGeometry(), stage.goal, stage.goal.yaw || 0))) soup.addPart({ kind: "endGate", tag: "stand", src: "gate" }, tris);
-  const { closestOnRail } = await mod("src/logic/rail.js");
-  const tg = totemGeometry();
+  const tg = totemGeometry(), totems = [];
   for (const c of stage.checkpoints || []) {
-    const r = closestOnRail(stage.rail.map((q) => [q.x, q.y || 0, q.z]), c); let nx = c.x - r.point.x, nz = c.z - r.point.z; const len = Math.hypot(nx, nz);
-    if (len > 0.3) { nx /= len; nz /= len; } else { nx = -r.tangent.z; nz = r.tangent.x; }
-    const at = { x: c.x + nx * 2, y: c.y, z: c.z + nz * 2 };
-    for (const tris of components(place(tg.stone, at, Math.atan2(-nx, -nz)))) soup.addPart({ kind: "checkpointTotem", tag: "stand", src: "totem" }, tris);
+    const at = totemSpot(c, stage.rail.map((q) => [q.x, q.y || 0, q.z]));
+    totems.push(totemPiece(at));
+    for (const tris of components(place(tg.stone, at, at.yaw))) soup.addPart({ kind: "checkpointTotem", tag: "stand", src: "totem" }, tris);
     hover.checkpointCrystal = (hover.checkpointCrystal || 0) + 1; // (the totem's crystal floats over its cup on purpose)
   }
   if (json.key) hover.key = 1; // the spoke key floats over its pedestal on purpose
   if ((stage.gems || []).length) hover.sugarDrop = stage.gems.length;
-  return { id, json, stage, plan, soup, hover, ribbons, pieces: stage.pieces.concat((await mod("src/logic/gate.js")).gatePieces(stage.goal)), look: json.spokeLook, R };
+  return { id, json, stage, plan, soup, hover, ribbons, pieces: stage.pieces.concat(totems, (await mod("src/logic/gate.js")).gatePieces(stage.goal)), look: json.spokeLook, R };
 }
 
 async function loadHub(id, json) {
@@ -479,12 +479,37 @@ export async function auditStage(id, S0 = null) {
     add(ok ? "gap" : "floating", part, c[0], c[1], c[2], Number.isFinite(worst.gap) ? worst.gap : 99, `${bad.length}/${S2.length} foot samples off (over ${worst.under ? worst.under.kind : "nothing"}${worst.over ? ", under " + worst.over : ""})`);
   }
 
-  // 2. path clipping: her walking volume over every floor (ribbon strips and walkable collider tops)
-  const R = S.R;
+  // which collider tops she can reach (T142b: a chain from the paths and movers: a top counts when a path, a mover's end or an already
+  // reachable top lies within 4.5 m and no lower than top - jumpHeight; two tops out of reach (the gate's pillars, 2.1 m over its slab) do
+  // not make each other reachable); the hub: every top (its rides lift her anywhere)
+  const R = S.R, J = cfg.player.jumpHeight, tops = floorPieces(S);
+  const reach = new Set();
+  {
+    const ext = (p) => (p.type === "disc" ? p.r : Math.hypot(p.w, p.d) / 2);
+    const seeded = (p) => {
+      const top = p.y + p.h / 2, e = ext(p);
+      if (S.look === "hub") return true;
+      for (const { rb, piece } of S.ribbons) { if (piece.wall) continue; const L = R.ribbonLocal(rb, p.x, p.z); if (L && L.s > -e - 4.5 && L.s < rb.length + e + 4.5 && Math.abs(L.t) < rb.hw + e + 4.5 && R.ribbonElevation(rb, L.s) >= top - J) return true; }
+      for (const m of S.stage.movers || []) for (const end of [m.from, m.to]) if (end && Math.hypot(end.x - p.x, end.z - p.z) < e + 6 && end.y >= top - J) return true;
+      return false;
+    };
+    for (const p of tops) if (seeded(p)) reach.add(p);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const p of tops) {
+        if (reach.has(p)) continue;
+        const top = p.y + p.h / 2, e = ext(p);
+        for (const q of reach) { if (Math.hypot(q.x - p.x, q.z - p.z) < e + ext(q) + 4.5 && q.y + q.h / 2 >= top - J && q.y + q.h / 2 < top + 6) { reach.add(p); grew = true; break; } }
+      }
+    }
+  }
+
+  // 2. path clipping: her walking volume over every floor (ribbon strips and walkable collider tops she can reach)
   const walkAt = []; // [{ y(x, z) -> { fy (floor y), pen (metres inside the drawn edge) } or null }]
   for (const { rb, piece } of S.ribbons) if (!piece.wall && !piece.seam) walkAt.push({ kind: "path", box: (() => { const xs = rb.pts.map((q) => q.x), zs = rb.pts.map((q) => q.z); return [Math.min(...xs) - rb.hw, Math.min(...zs) - rb.hw, Math.max(...xs) + rb.hw, Math.max(...zs) + rb.hw]; })(), y: (x, z) => { const L = R.ribbonLocal(rb, x, z); if (!L || !R.ribbonInside(rb, L.s, L.t)) return null; const pen = Math.min(rb.hw - Math.abs(L.t), L.s - R.ribbonStartS(rb, L.t), R.ribbonEndS(rb, L.t) - L.s); return pen > TOL.walkEdge ? { fy: R.ribbonElevation(rb, L.s), pen } : null; } });
   // (a top holds her while her centre is within her radius of it (TIGHT_PAD for a tight one: collision.js), so her floor reaches that far out)
-  for (const p of floorPieces(S)) {
+  for (const p of tops) {
+    if (!reach.has(p)) continue; // (a top out of her reach is no floor: the gate's pillar tops under the arch)
     const top = p.y + p.h / 2, ex = p.tight ? 0.12 : cfg.player.radius;
     if (p.type === "disc") walkAt.push({ kind: "top", piece: p, box: [p.x - p.r - ex, p.z - p.r - ex, p.x + p.r + ex, p.z + p.r + ex], y: (x, z) => { const pen = p.r - Math.hypot(x - p.x, z - p.z); return pen > -ex ? { fy: top, pen } : null; } });
     else { const c = Math.cos(p.yaw || 0), s = Math.sin(p.yaw || 0), e = Math.hypot(p.w, p.d) / 2 + ex; walkAt.push({ kind: "top", piece: p, box: [p.x - e, p.z - e, p.x + e, p.z + e], y: (x, z) => { const dx = x - p.x, dz = z - p.z, pen = Math.min(p.w / 2 - Math.abs(dx * c - dz * s), p.d / 2 - Math.abs(dx * s + dz * c)); return pen > -ex ? { fy: top, pen } : null; } }); }
@@ -619,17 +644,9 @@ export async function auditStage(id, S0 = null) {
   // 6. hidden sinking: the drawn top over every collider top she can stand on
   const sinkStats = { samples: 0 };
   const sinkSeen = new Set();
-  // (a top counts when she can reach it: a floor (path or another top) within 4.5 m whose height is >= top - jumpHeight)
-  const J = cfg.player.jumpHeight, tops = floorPieces(S);
-  const reachable = (p) => {
-    const top = p.y + p.h / 2, e = p.type === "disc" ? p.r : Math.hypot(p.w, p.d) / 2;
-    for (const { rb, piece } of S.ribbons) { if (piece.wall) continue; const L = R.ribbonLocal(rb, p.x, p.z); if (L && L.s > -e - 4.5 && L.s < rb.length + e + 4.5 && Math.abs(L.t) < rb.hw + e + 4.5 && R.ribbonElevation(rb, L.s) >= top - J) return true; }
-    for (const q of tops) { if (q === p) continue; const eq = q.type === "disc" ? q.r : Math.hypot(q.w, q.d) / 2; if (Math.hypot(q.x - p.x, q.z - p.z) < e + eq + 4.5 && q.y + q.h / 2 >= top - J && q.y + q.h / 2 < top + 6) return true; }
-    for (const m of S.stage.movers || []) for (const end of [m.from, m.to]) if (end && Math.hypot(end.x - p.x, end.z - p.z) < e + 6 && end.y >= top - J) return true;
-    return S.look === "hub";
-  };
+  // (a top counts when she can reach it: `reach` above)
   for (const p of tops) {
-    if (p.sign || p.tag === "sign" || !reachable(p)) continue;
+    if (p.sign || p.tag === "sign" || !reach.has(p)) continue;
     const top = p.y + p.h / 2, pts = [];
     if (p.type === "disc" && p.r < cfg.player.radius) pts.push([p.x, p.z]); // (a post narrower than her body: only its middle holds her)
     else if (p.type === "disc") { const r = p.r - 0.1; if (r <= 0) continue; for (let rr = 0; rr <= r + 1e-6; rr += Math.max(0.3, r / 4)) for (let a = 0; a < 2 * Math.PI; a += rr > 0 ? Math.min(1, 0.6 / rr) : 7) pts.push([p.x + Math.sin(a) * rr, p.z + Math.cos(a) * rr]); }
@@ -638,7 +655,7 @@ export async function auditStage(id, S0 = null) {
       if (S.pieces.some((q) => q !== p && inPiece(q, x, top + 0.08, z, 0))) continue; // (covered by another collider: she cannot stand here)
       // (a higher top holds her here instead: within its footprint + her radius (TIGHT_PAD for a tight one), up to a step over this one)
       if (S.look === "hub" && S.hub && x > S.hub.lift.shaft.x0 && x < S.hub.lift.shaft.x1 && z > S.hub.lift.shaft.z0 && z < S.hub.lift.shaft.z1) continue; // (inside the lift shaft she rides the cup)
-      if (rampAt(x, z).some((y) => y > top && y <= top + 0.2)) continue; // (a ramp a step higher holds her here: the bridge, the macaron step)
+      if (rampAt(x, z).some((y) => y > top && y <= top + SLOPE_SNAP)) continue; // (a ramp up to collision.js SLOPE_SNAP higher takes her up: the bridge, the macaron step)
       if (tops.some((q) => { if (q === p) return false; const qt = q.y + q.h / 2; if (!(qt > top && qt <= top + 0.16)) return false; const ex = q.tight ? 0.12 : cfg.player.radius; if (q.type === "disc") return Math.hypot(x - q.x, z - q.z) < q.r + ex; const c = Math.cos(q.yaw || 0), sn = Math.sin(q.yaw || 0), dx = x - q.x, dz = z - q.z; return Math.abs(dx * c - dz * sn) < q.w / 2 + ex && Math.abs(dx * sn + dz * c) < q.d / 2 + ex; })) continue;
       sinkStats.samples++;
       // every up-facing drawn face on the vertical line: one within TOL.sink of the top holds her feet; else a face over her feet (she sinks
@@ -661,8 +678,37 @@ export async function auditStage(id, S0 = null) {
       add("sink", { kind: "collider-" + (p.tag || p.type) }, x, top, z, err, `${note}; collider ${p.type} ${p.w || p.r}x${p.d || ""} h ${p.h}${p.barrier ? " barrier" : ""}${Object.keys(p).filter((k) => p[k] === true).map((k) => " " + k).join("")}${p.ruin ? " " + p.ruin : ""}${p.tag ? " " + p.tag : ""}`);
     }
   }
+  // T142b: and along every ramp she walks (its centre strip, 0.1 m in from its sides and ends): the drawn top within 0.03 m of the ramp,
+  // nothing drawn over her feet (the hub's macaron step was a ramp drawn as a flat macaron)
+  for (const p of ramps) {
+    const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, L = Math.hypot(dx, dz), W = p.w / 2 - 0.1;
+    if (L < 0.3 || W <= 0) continue;
+    const na = Math.max(1, Math.ceil((L - 0.2) / 0.4)), nw = Math.max(1, Math.ceil(W / 0.4));
+    for (let i = 0; i <= na; i++) for (let j = -nw; j <= nw; j++) {
+      const a = 0.1 + ((L - 0.2) * i) / na, t = (W * j) / nw, x = p.from.x + (dx * a - dz * t) / L, z = p.from.z + (dz * a + dx * t) / L, top = p.from.y + ((p.to.y - p.from.y) * a) / L;
+      if (S.pieces.some((q) => inPiece(q, x, top + 0.08, z, 0))) continue; // (covered by a collider)
+      if (blockDist(x, top, z) < cfg.player.radius - 0.02) continue; // (a wall beside the ramp keeps her centre further in: the hub bridge's guards)
+      if (rampAt(x, z).some((y) => y > top + 1e-6 && y <= top + SLOPE_SNAP)) continue; // (a higher ramp takes her up)
+      if (tops.some((q) => { const qt = q.y + q.h / 2; if (!(qt > top && qt <= top + 0.16)) return false; const ex = q.tight ? 0.12 : cfg.player.radius; if (q.type === "disc") return Math.hypot(x - q.x, z - q.z) < q.r + ex; const c = Math.cos(q.yaw || 0), sn = Math.sin(q.yaw || 0), ddx = x - q.x, ddz = z - q.z; return Math.abs(ddx * c - ddz * sn) < q.w / 2 + ex && Math.abs(ddx * sn + ddz * c) < q.d / 2 + ex; })) continue;
+      sinkStats.samples++;
+      let at = false, over = null, under = null;
+      for (const tt of soup.cellTris(x, z)) {
+        if (soup.ny(tt) <= 0.02) continue;
+        const yy = soup.yAt(tt, x, z);
+        if (yy === null) continue;
+        if (Math.abs(yy - top) <= TOL.sink) { at = true; continue; }
+        if (yy > top + TOL.sink && yy < top + H && (!over || yy < over.y)) over = { y: yy, t: tt };
+        if (yy < top && (!under || yy > under.y)) under = { y: yy, t: tt };
+      }
+      if (at && !over) continue;
+      const key = `ramp${S.pieces.indexOf(p)}`;
+      if (sinkSeen.has(key)) continue; sinkSeen.add(key);
+      const err = over ? over.y - top : under ? top - under.y : 99;
+      add("sink", { kind: "ramp-" + (p.tag || (p.ridgeRim ? "ridgeRim" : "ramp")) }, x, top, z, err, over ? `drawn ${err.toFixed(2)} m over her feet (${parts[soup.O[over.t]].kind}) on a ramp` : `nothing drawn at her feet on a ramp (${under ? parts[soup.O[under.t]].kind + " " + err.toFixed(2) + " m under" : "nothing under"})`);
+    }
+  }
 
-  // the exceptions outside T142's files (listed in the report with their reason; the test prints them)
+  // the exceptions by design (listed in the report with their reason; the test prints them)
   const kept = [], exempt = {};
   for (const f of findings) {
     const ex = EXEMPT.find((e) => (!e.stage || e.stage === id) && (!e.checks || e.checks.includes(f.check)) && e.match(f));
@@ -673,24 +719,14 @@ export async function auditStage(id, S0 = null) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
-// findings that T142 cannot fix in its files (each with its reason; counted apart in the report, not in the test's zero)
+// findings left out by design (each with its reason; counted apart in the report, not in the test's zero). T142b: the shared stone gate, the
+// checkpoint totems, the S1 stepping / pillar stones, the S3 summit ridge, the S3 cap drip and the hub's macaron step are fixed and checked
+// again; only these two stay
 export const EXEMPT = [
-  { id: "stone gates", match: (f) => f.kind === "endGate" || f.kind === "gates" || /\((endGate|gates)\)/.test(f.note) || (f.check === "zfight" && /endGate|gates/.test(f.note)),
-    reason: "the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files" },
-  { id: "checkpoint totem", checks: ["pathClip"], match: (f) => f.kind === "checkpointTotem",
-    reason: "main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay)" },
-  { id: "S1 stepping stones and rock-candy pillars", stage: "candy-s1", match: (f) => (f.check === "sink" && /\(piece-disc\)/.test(f.note)) || (f.check === "pathClip" && f.kind === "pillar"),
-    reason: "the stepping stones and the pillar hops' stones are the stage's disc pieces drawn by trail.js stoneGeometry (a raised centre 4 cm over the collider top, a rim 1.1 r + 0.1 past it); the look's crystal column only wraps them; outside T142's files" },
   { id: "actor-drawn colliders", checks: ["sink"], match: (f) => / drum| medallion/.test(f.note),
-    reason: "the bounce drums (S2) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the S2 / S4 actor tests" },
-  { id: "S3 frosting over the tunnel's holes", stage: "candy-s3", checks: ["gap"], match: (f) => f.kind === "frosting" && /over path/.test(f.note),
-    reason: "a giant cupcake's frosting ring is one continuous band; where the wrapper under it is cut away for the tunnel (the cave mouth / portal) it spans the hole like a lintel" },
+    reason: "the bounce drums (S2, the hub's Jelly Bounce Drum) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the hub / S2 / S4 actor tests" },
   { id: "hub slide (a ride)", stage: "candy", match: (f) => f.kind === "slide",
     reason: "the Syrup Spiral Slide's thin candy-cane posts and the chute's lips at its run-out stand on Tier 1 without colliders by design (T134: the Tier 1 ring walk passes between the posts); colliders there would change the ride and the ring walk" },
-  { id: "hub drum's macaron step (a ramp)", stage: "candy", checks: ["sink"], match: (f) => /\(macaron\)/.test(f.note),
-    reason: "the drum's step is a ramp collider (from the floor up to the drum top: the ride's way up) drawn as a flat 0.175 m macaron; at its outer edge her feet sit up to 0.175 m into it; reshaping the ramp changes the ride" },
-  { id: "S3 summit ridge (tight walls)", stage: "candy-s3", checks: ["pathClip"], match: (f) => (f.kind === "body" || f.kind === "endwall") && f.y > 21 && f.y < 23.5,
-    reason: "the summit ridge's colliders are tight slabs shrunk by collision.js TIGHT_PAD (0.12 m) so her feet match the drawn top; from the plaza her side can therefore brush up to 0.17 m into the drawn ridge; fixing it needs a collider split (gameplay)" },
 ];
 function noteSuffix() { return ""; }
 void noteSuffix;
@@ -728,13 +764,13 @@ export function wallEnds(tris) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // the report
-function summary(results) {
+function summary(results, label = "t142b") {
   const lines = [];
   for (const r of results) {
     const by = {}; for (const f of r.findings) { const k = `${f.check} ${f.kind}`; (by[k] || (by[k] = [])).push(f); }
     lines.push(`### ${r.id}: ${r.findings.length} findings`);
     lines.push("");
-    if (r.exempt && Object.keys(r.exempt).length) lines.push(`Outside T142's files (not counted, see the list at the top): ${Object.entries(r.exempt).map(([k, v]) => `${k} ${v.n}`).join(", ")}.`, "");
+    if (r.exempt && Object.keys(r.exempt).length) lines.push(`${label === "t142b" ? "Left out by design (not counted, see the list at the top)" : "Outside T142's files at the time (not counted; T142b fixed all but the two left out by design)"}: ${Object.entries(r.exempt).map(([k, v]) => `${k} ${v.n}`).join(", ")}.`, "");
     lines.push(`Checked ${r.stats.subjects} standing pieces (${r.stats.parts} parts, ${r.stats.tris} triangles; ${r.stats.float.samples} foot samples, ${r.stats.float.held} pieces held by another), ${r.stats.sink.samples} collider-top samples. Hover-tagged (skipped): ${Object.entries(r.hover).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.`);
     lines.push("");
     if (!r.findings.length) { lines.push("No findings."); lines.push(""); continue; }
@@ -749,20 +785,34 @@ function summary(results) {
   }
   return lines.join("\n");
 }
+// the T142b section of the report (the exceptions T142 could not fix in its files: what each was and how T142b fixed it)
+const T142B_NOTE = [
+  "## T142b: the T142 exceptions fixed (2026-12-24)",
+  "",
+  "After its fixes T142 counted 235 findings apart: 216 outside its files (stone gates 148, S3 summit ridge 34, checkpoint totems 17, S1 stones 14, hub macaron step 2, S3 frosting 1) and 19 left out by design (the hub slide 10, actor-drawn colliders 9). T142b fixed the 216 and removed them from the exception list (the test checks them again); `audit-t142b.json` is the run after.",
+  "",
+  "- **Stone gate** (pieces.js gateGeometry, every stage's end gate and the 5 hub gates): the slabs and pillar stones are drawn inside their colliders (logic/gate.js GATE; corners only pulled in, tops within 0.03 m), the lower slab has a 0.42 m foundation (GATE_FOOT: it meets the ground where the path ends or slopes under the 5 x 3.4 m base, and stays inside a sky-bridge deck), the paving is inlaid (0.02 m proud), the loose tiles on the ground are gone and the leaf fans moved from the slabs to the arch's shoulders and keystone (over her head).",
+  "- **Checkpoint totems** (main.js placeCheckpointPillars): solid now (pieces.js totemSpot / totemPiece: a turned box round the stone, its buried foot to the cup's rim, added to the stage's pieces, so every world rebuild keeps it); same spot and look as before on every stage.",
+  "- **S1 stepping stones and rock-candy pillars**: trail.js stoneGeometry draws a `tight` or `pillar` stone fitted (rim on the disc's edge, centre 0.015 m proud, no bevel past the rim); the macaron shells are as wide as where she stands (radius + 0.12 m tight pad, was 1.04 r + 0.15) and their top is 0.02 m over the stone (was 0.05 m); the pillars' crystal column has 18 facets on the collider's edge (was 1.1 r + 0.14, 0.28 m past it).",
+  "- **S3 summit ridge** (make-s3.mjs): each tight slab is split: the inset upper slab from 1.25 m over the plaza to the rim, and a full-width `tight` foot (the drawn ridge exactly) from the plaza up to 1.25 m; from the plaza her side stops at the drawn face.",
+  "- **S3 frosting over the tunnel's holes**: it was one drip of the summit cupcake's cap hanging 1.0 m over the rim walk's bank where the walk comes in (no tunnel hole there): cliffs.js leaves out a cap drip whose tip would hang over a path or its banks within 1.5 m (2 drips).",
+  "- **Hub drum's macaron step**: a stack of two flat macarons, each a flat disc collider (tops 0.12 and 0.24 m, then the drum at 0.35 m: every rise under the 0.15 m walk-on ledge), drawn exactly (hubPlan MACARON_STACK, hubGeo).",
+  "- **The audit itself**: a collider top counts as a floor only when she can reach it through a chain from the paths and movers (two tops out of reach no longer make each other reachable: the gate's pillar tops, 2.1 m over its slab); a ramp up to collision.js SLOPE_SNAP (0.4 m, was 0.2 m) over a top takes her up; every ramp she walks is now sampled too (the drawn top within 0.03 m; this found the hub drawbridge's chocolate pieces 0.05 m proud, now 0.025 m).",
+];
 export function writeReport() {
   const out = ["# T142 structure audit (Dessert Town hub + spokes S1-S5)", "", "Tool: `team/reports/T142-shots/tools/audit.mjs` (test: `tests/dessert-structure.test.mjs`). Checks: floating / gap (foot samples within 0.05 m of a surface or held by a touching piece), pathClip (drawing inside her walking volume 0.12-1.2 m over a floor, no collider there), zfight (coplanar same-facing overlap within 4 mm), sliver (closed upright plate < 0.03 m), wallGap (a wall end not closed up its height), sink (the drawn top over a standable collider top off by > 0.03 m).", ""];
-  out.push("## Exceptions outside T142's files (counted apart, listed per stage)", "");
+  out.push("## Left out by design (counted apart, listed per stage)", "");
   for (const e of EXEMPT) out.push(`- **${e.id}**: ${e.reason}.`);
-  out.push("");
-  for (const label of ["before", "after"]) {
+  out.push("", ...T142B_NOTE, "");
+  for (const label of ["before", "after", "t142b"]) {
     const f = path.join(OUT, `team/reports/T142-shots/audit-${label}.json`);
     if (!existsSync(f)) continue;
     const results = JSON.parse(readFileSync(f, "utf8"));
-    out.push(`## ${label === "before" ? "Before the fixes" : "After the fixes"}`, "");
+    out.push(`## ${{ before: "Before the fixes (T142)", after: "After the fixes (T142)", t142b: "After T142b (the exceptions fixed and checked)" }[label]}`, "");
     out.push("| stage | findings | " + ["floating", "gap", "pathClip", "zfight", "sliver", "wallGap", "sink"].join(" | ") + " |");
     out.push("|---|---|---|---|---|---|---|---|---|");
     for (const r of results) out.push(`| ${r.id} | ${r.findings.length} | ${["floating", "gap", "pathClip", "zfight", "sliver", "wallGap", "sink"].map((c) => r.counts[c] || 0).join(" | ")} |`);
-    out.push("", summary(results));
+    out.push("", summary(results, label));
   }
   writeFileSync(path.join(OUT, "team/reports/T142-audit.md"), out.join("\n") + "\n");
 }

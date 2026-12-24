@@ -7,8 +7,9 @@
 //   - sliver: no free, closed, knife-thin (< 0.03 m) upright plate; wallGap: every wall kind closed up its height at both ends;
 //   - sink: the drawn top over every collider top she can stand on is within 0.03 m (nothing drawn over her feet, nothing invisible).
 // Pieces meant to hover (clouds, floating marshmallows, the cave's light strings, ripples, streaks, the lollipop discs, the key, the sugar
-// drops) are tagged and listed; the few findings T142 cannot fix in its files (the shared stone gate, the checkpoint totems' placement, the
-// chunk-drawn stepping stones, actor-drawn colliders, two rides and a tight-wall trade-off) are listed with their reasons.
+// drops) are tagged and listed. T142b: the stone gates, the checkpoint totems, the S1 stepping / pillar stones, the S3 summit ridge, the S3 cap
+// drip and the hub's macaron step are checked again (T142 had left them out: outside its files); only two kinds stay left out by design,
+// listed with their reasons: the actor-drawn colliders (the drums, the seal medallions: their own tests) and the hub slide (a ride).
 // Run: node --test tests/dessert-structure.test.mjs        (the full report: node team/reports/T142-shots/tools/audit.mjs --list 5)
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +20,7 @@ for (const id of STAGES) {
     const r = await auditStage(id);
     const hover = Object.entries(r.hover).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
     const exempt = Object.entries(r.exempt).map(([k, v]) => `${k} ${v.n}`).join(", ") || "none";
-    console.log(`# ${id}: ${r.stats.subjects} standing pieces (${r.stats.tris} triangles, ${r.stats.float.samples} foot samples, ${r.stats.float.held} held by another piece), ${r.stats.sink.samples} collider-top samples; hover-tagged: ${hover}; outside T142's files: ${exempt}`);
+    console.log(`# ${id}: ${r.stats.subjects} standing pieces (${r.stats.tris} triangles, ${r.stats.float.samples} foot samples, ${r.stats.float.held} held by another piece), ${r.stats.sink.samples} collider-top samples; hover-tagged: ${hover}; left out by design: ${exempt}`);
     assert.ok(r.stats.subjects > 500 && r.stats.float.samples > 1000, "the audit saw the stage's pieces");
     const show = r.findings.slice(0, 12).map((f) => `${f.check} ${f.kind} at (${f.x}, ${f.y}, ${f.z}): ${f.err} m, ${f.note}`);
     assert.deepEqual(show, [], `${r.findings.length} findings`);
@@ -29,4 +30,8 @@ for (const id of STAGES) {
 test("T142 structure: every exception has a reason and names what it covers", () => {
   assert.ok(EXEMPT.length >= 1);
   for (const e of EXEMPT) assert.ok(e.id && typeof e.match === "function" && e.reason.length > 60, `${e.id}: a reason`);
+});
+
+test("T142b structure: only the two kinds left out by design remain exceptions (the gates, totems, S1 stones, S3 ridge and drip, hub macaron are checked)", () => {
+  assert.deepEqual(EXEMPT.map((e) => e.id).sort(), ["actor-drawn colliders", "hub slide (a ride)"]);
 });

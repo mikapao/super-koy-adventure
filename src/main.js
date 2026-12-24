@@ -75,7 +75,7 @@ import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges, requestFullscreenLandscape } from "./ui/util.js";
 import { createSplash } from "./ui/splash.js";
 import "./ui/ui.css";
-import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER, LIGHT_FX } from "./world/pieces.js";
+import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER, LIGHT_FX, totemSpot, totemPiece, TOTEM_DIST } from "./world/pieces.js";
 import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
@@ -707,15 +707,17 @@ async function boot() {
 
   // Pillars stand ~2 m beside the path (on the side the checkpoint point already leans to, left of the
   // rail when it is on the centre line), so they never sit on the player's route or respawn spot.
+  // T142b: and they are solid (pieces.js totemSpot / totemPiece): their colliders join the stage's pieces (a new array: a raw-pieces stage's
+  // array is its file's; every later world rebuild keeps them) and the world is rebuilt once here (she walked through a totem on a wide path).
   function placeCheckpointPillars(st) {
-    for (const c of st.checkpoints) {
-      const r = closestOnRail(st.rail, c);
-      let nx = c.x - r.point.x, nz = c.z - r.point.z;
-      const len = Math.hypot(nx, nz);
-      if (len > 0.3) { nx /= len; nz /= len; }
-      else { nx = -r.tangent.z; nz = r.tangent.x; }
-      c.placeBeside(nx, nz, 2);
-    }
+    if (!st.checkpoints.length || st.kind === "area" || st.kind === "hub") return;
+    const totems = st.checkpoints.map((c) => {
+      const spot = totemSpot(c, st.rail);
+      c.placeBeside(spot.nx, spot.nz, TOTEM_DIST);
+      return totemPiece(spot);
+    });
+    st.pieces = st.pieces.concat(totems);
+    st.world = createWorld({ player: config.player, pieces: st.pieces.concat(gatePieces(st.goal)), movers: st.moverDefs });
   }
 
   function pause() {

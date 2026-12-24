@@ -177,23 +177,29 @@ export function trailGeometry(part, { walkable = null, shade = null, softEnds = 
 
 // ---- stepping stones ----
 // T118: organic (the snow stage) = a faceted, uneven rock column that narrows to a ragged point instead of a straight 14 m shaft; the top is the same.
+// T142b: a `tight` stone or a `pillar` stone (Dessert Town S1: the macaron stones and the rock-candy pillar hops) fits its collider: the top's
+// centre only FIT_RISE m proud (the T138b 0.03 m standing rule), the rim exactly on the disc's edge (not 1.08 r) and the bevel and column
+// tucked inside it (no 0.1 m bevel past the rim), so nothing drawn stands outside the collider and her feet meet the drawn top.
+export const FIT_RISE = 0.015;
 export function stoneGeometry(d, depth = STONE_DEPTH, organic = false) {
   const positions = [], uvs = [], indices = [];
-  const top = d.y + (d.h || 0) / 2, seed = (d.seed || 0) * 13.7 + d.x * 0.31 + d.z * 0.17;
+  const top = d.y + (d.h || 0) / 2, seed = (d.seed || 0) * 13.7 + d.x * 0.31 + d.z * 0.17, fit = !!(d.tight || d.pillar);
   const n = (organic ? 12 : 9) + Math.floor(hash(seed) * 3);
   const rad = [], ang = [];
   for (let j = 0; j < n; j++) {
     ang.push(((j + 0.25 * (hash(seed + j * 3.1) - 0.5)) / n) * Math.PI * 2);
-    rad.push(d.r * (1.0 + 0.08 * hash(seed + j * 7.3))); // never smaller than the walkable disc
+    rad.push(fit ? d.r : d.r * (1.0 + 0.08 * hash(seed + j * 7.3))); // never smaller than the walkable disc
   }
   const ring = (f, dy, ext = 0) => ang.map((a, j) => [d.x + Math.sin(a) * (rad[j] * f + ext), top + dy, d.z + Math.cos(a) * (rad[j] * f + ext)]);
   const add = (p, u, v) => { positions.push(p[0], p[1], p[2]); uvs.push(u, v); return positions.length / 3 - 1; };
   // top: a fan around a slightly raised centre
-  const c = add([d.x, top + 0.04, d.z], d.x / STONE_LEN, d.z / STONE_LEN);
+  const c = add([d.x, top + (fit ? FIT_RISE : 0.04), d.z], d.x / STONE_LEN, d.z / STONE_LEN);
   const rim = ring(1, 0).map((p) => add(p, p[0] / STONE_LEN, p[2] / STONE_LEN));
   for (let j = 0; j < n; j++) face(positions, indices, c, rim[j], rim[(j + 1) % n], [0, 1, 0]);
   // bevel and column, each its own vertices (so the top's normals stay flat)
-  const rows = organic
+  const rows = fit
+    ? [[1, 0, 0], [0.97, -0.12, 0], [0.92, -1.2, 0], [0.8, -depth, 0]]
+    : organic
     ? [[1, 0, 0, 0], [1, -0.2, 0.1, 0.03], [0.9, -0.8, 0, 0.12], [0.78, -2.2, -0.1, 0.18], [0.6, -4.5, -0.3, 0.22], [0.38, -8, -0.2, 0.22], [0.12, -12, 0, 0.08]]
     : [[1, 0, 0], [1, -0.18, 0.08], [0.92, -1.2, 0.05], [0.8, -depth, 0]];
   // organic rows: every vertex gets its own radius and depth wobble (the same value for the seam copy of vertex 0, so it closes)

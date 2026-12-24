@@ -27,7 +27,7 @@
 //   - the summit cupcake: its wrapper, the frosting plaza (the catch floor), the ledge columns, the cream swirl, the summit ridge, the giant
 //     cherry by the end gate, the key's pedestal.
 import { col, newGeo, tri, quad, UP, DOWN, prism, frustum, box, ball, drips, caneStick, facetY, facetLow } from "./kit.js";
-import { createRibbon, ribbonPointAt } from "../ribbon.js";
+import { createRibbon, ribbonPointAt, ribbonLocal, ribbonElevation } from "../ribbon.js";
 import { closestOnRail } from "../../logic/rail.js";
 import { keySpot } from "../../logic/dessertKeys.js";
 export { creamImage } from "./creamTex.js"; // T138b: the look's glaze texture (spokeDecor.js; it was the caramel's flow glints, riverbank.js)
@@ -469,13 +469,19 @@ function planItems(plan) {
     }
     const frost = c.plaza ? "straw" : ["straw", "van", "meadow", "mint"][c.i % 4], light = c.plaza ? "meadow" : ["meadow", "frost", "frost", "frost"][c.i % 4];
     const capY = c.plaza ? plaza.y - 0.03 : c.top + 0.25, NC = Math.max(18, Math.round(N / 3));
+    // T142b: a drip whose tip would hang over a path (its strip and the trail's banks, BANK_OUT m past its edge) within 1.5 m is left out:
+    // where the rim walk comes in under the summit cupcake's cap a drip hung 1.0 m over the walk's bank (the cap bulges 1.6 m out past
+    // the wrapper there, nothing under it but the path)
+    const BANK_OUT = 1.4, overPath = (x, z, foot) => ribbons.some(({ rb, kind }) => { if (kind === "tunnel") return false; const L = ribbonLocal(rb, x, z); return !!L && L.s > -BANK_OUT && L.s < rb.length + BANK_OUT && Math.abs(L.t) < rb.hw + BANK_OUT && foot - ribbonElevation(rb, Math.max(0, Math.min(rb.length, L.s))) < 1.5 && foot > ribbonElevation(rb, Math.max(0, Math.min(rb.length, L.s))) - 3; });
     add(c.x, c.z, "frosting", (gO, gG, gR, gS) => {
       // the frosting cap: it bulges out over the wrapper's top edge, drips hang down from it
       frustum(gS, c.x, c.z, c.r * 1.0, c.r * 1.07, wTop + 0.12, capY - 0.25, NC, col(frost), { rot: rot / DEG });
       frustum(gS, c.x, c.z, c.r * 1.07, c.r * 1.04, capY - 0.25, capY, NC, col(light), { rot: rot / DEG, top: c.dome || c.plaza ? null : col(light) }); // (the plaza's top is drawn as the walkable frosting below)
       for (let k = 0; k < NC; k += 1) {
         const a0 = rot + (k / NC) * 2 * Math.PI, a1 = rot + ((k + 1) / NC) * 2 * Math.PI, rr = onFace(c.r * 1.068, NC); // (T142: on the cap's face; at 1.072 r they hung up to 0.2 m off it)
-        drips(gS, [c.x + Math.sin(a0) * rr, c.z + Math.cos(a0) * rr], [c.x + Math.sin(a1) * rr, c.z + Math.cos(a1) * rr], capY - 0.3, 1, (k % 3 === 0 ? 1.4 : 0.7) + 0.35 * ((k * 5) % 3), col(frost), [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]);
+        const len = (k % 3 === 0 ? 1.4 : 0.7) + 0.35 * ((k * 5) % 3), am = (a0 + a1) / 2;
+        if (overPath(c.x + Math.sin(am) * rr, c.z + Math.cos(am) * rr, capY - 0.3 - len)) continue;
+        drips(gS, [c.x + Math.sin(a0) * rr, c.z + Math.cos(a0) * rr], [c.x + Math.sin(a1) * rr, c.z + Math.cos(a1) * rr], capY - 0.3, 1, len, col(frost), [Math.sin(am), 0, Math.cos(am)]);
       }
       if (c.dome) {
         const R = c.r * 1.04, h = Math.min(7, c.r * 0.5);

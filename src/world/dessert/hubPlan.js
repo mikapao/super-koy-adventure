@@ -18,6 +18,9 @@ import { gatePieces } from "../../logic/gate.js";
 const DEG = Math.PI / 180;
 export const polar = (r, deg) => ({ x: r * Math.cos(deg * DEG), z: r * Math.sin(deg * DEG) });
 export const bearingOf = (x, z) => Math.atan2(z, x) / DEG;
+// T142b: the drum's macaron step: two stacked macarons out along the step's bearing (`at` m from the drum's centre to the macaron's centre,
+// radius r, bottom y0, top): the upper one tucked against the drum, the lower one under it and out on the floor
+export const MACARON_STACK = [{ at: 2.75, r: 0.75, y0: 0, top: 0.12 }, { at: 2.3, r: 0.55, y0: 0.12, top: 0.24 }];
 export const GATE_SINK = 0.72; // the hub gates stand sunk into the floor: both base slabs are hidden, the pillars and the arch stand on the tier floor
 
 // Defaults (candy.json "hub" may override any top-level key with a whole object).
@@ -167,7 +170,11 @@ export function assembleHub(json) {
   const stepDir = polar(1, D.step.bearing);
   const stepA = { x: D.x + stepDir.x * (D.r + D.step.depth + 0.1), z: D.z + stepDir.z * (D.r + D.step.depth + 0.1) };
   const stepB = { x: D.x + stepDir.x * (D.r - 0.1), z: D.z + stepDir.z * (D.r - 0.1) };
-  push({ type: "ramp", from: { x: stepA.x, y: 0, z: stepA.z }, to: { x: stepB.x, y: D.top, z: stepB.z }, w: D.step.w, tag: "macaron-step" });
+  // T142b: the step is a stack of two flat macarons (drawn as they are: hubGeo.js), each a flat disc collider: 0.12 m, 0.24 m, then the drum
+  // at 0.35 m: every rise under the collision's 0.15 m walk-on ledge, so she still walks up onto the drum (it was a ramp drawn as one flat
+  // 0.175 m macaron: her feet sank 0.14 m into it at its outer edge and stood 0.14 m over it at the drum)
+  const macarons = MACARON_STACK.map((m) => ({ x: D.x + stepDir.x * m.at, z: D.z + stepDir.z * m.at, r: m.r, y0: m.y0, top: m.top }));
+  for (const m of macarons) push({ type: "disc", x: m.x, z: m.z, r: m.r, y: (m.top - 0.1) / 2, h: m.top + 0.1, tag: "macaron-step" });
   const F = deckFrame(D, DK, T2);
   const deckLow = F.at(DK.lowS), deckTop = F.at(F.sTop);
   const deckKnee = F.at(F.sKnee), ext = 0.03;
@@ -309,7 +316,7 @@ export function assembleHub(json) {
     camera: (json && json.camera) || null,
     hub: {
       H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY, landings }, stream: H.stream, arch: A,
-      drum: { ...D, stepA, stepB, stepDir }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals, signs,
+      drum: { ...D, stepA, stepB, stepDir, macarons }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals, signs,
       props, pieces, // T134: hubDecor.js keeps the floor bits off every collider footprint
     },
   };

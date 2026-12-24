@@ -330,15 +330,23 @@ const st0 = assembleStage({ ...json, pieces, movers, rollers });
   // higher and takes her up), plus `ramp` strips along the two rims at the rim's own height. So a short jump onto the summit lands on the path
   // or on a rim, else she slides down its face (T138: the old ridge stood 0.6 m under the path and 0.5 m wider than it; landing on it she
   // walked the whole summit sunk into the cream, owner shot 4).
-  const top = st0.pieces.filter((p) => p.type === "ribbon" && !p.side && Math.min(...p.elev) > PLAZA_Y + 7), TIGHT = 0.12; // (collision.js TIGHT_PAD)
+  // T142b: each slab split in two: the upper one (as above, inset by the tight pad) from RIDGE_FOOT over the plaza to the rim height, and a
+  // full-width foot (exactly the drawn ridge, flush with its end walls, also `tight`) from the plaza up to RIDGE_FOOT. From the plaza her
+  // side now stops at the drawn face (the inset slab let her body 0.12 m into the drawn ridge); the foot's top is taller than her (1.2 m), so
+  // the inset slab still pushes her out over it (0.23 m past the face) and its tight top never holds her beside the ridge.
+  const top = st0.pieces.filter((p) => p.type === "ribbon" && !p.side && Math.min(...p.elev) > PLAZA_Y + 7), TIGHT = 0.12, RIDGE_FOOT = 1.25; // (collision.js TIGHT_PAD; her height 1.2 m)
   for (const rb of top) {
-    const g = createRibbon(rb), half = rb.width / 2 + CB.rim, rimY = (s) => ribbonPointAt(g, s).y - 0.08;
+    const g = createRibbon(rb), half = rb.width / 2 + CB.rim, rimY = (s) => ribbonPointAt(g, s).y - 0.08, yF = PLAZA_Y + RIDGE_FOOT;
     const n2 = Math.max(1, Math.ceil(g.length / 0.5));
     for (let i = 0; i < n2; i++) {
       const s0 = (g.length * i) / n2, s1 = (g.length * (i + 1)) / n2, a = ribbonPointAt(g, s0), b = ribbonPointAt(g, s1), y = Math.min(rimY(s0), rimY(s1));
-      const e0 = i === 0 ? -TIGHT : 0.01, e1 = i === n2 - 1 ? -TIGHT : 0.01, tx = (b.x - a.x) / (s1 - s0), tz = (b.z - a.z) / (s1 - s0); // (inner joins overlap 1 cm)
-      const A = { x: a.x - tx * e0, z: a.z - tz * e0 }, B = { x: b.x + tx * e1, z: b.z + tz * e1 };
-      pieces.push({ type: "obox", x: r3((A.x + B.x) / 2), y: r3((y + PLAZA_Y) / 2), z: r3((A.z + B.z) / 2), w: r3(2 * (half - TIGHT)), h: r3(y - PLAZA_Y), d: r3(Math.hypot(B.x - A.x, B.z - A.z)), yaw: r3(Math.atan2(B.x - A.x, B.z - A.z)), barrier: true, wall: true, tight: true, ridgeWall: true });
+      const tx = (b.x - a.x) / (s1 - s0), tz = (b.z - a.z) / (s1 - s0);
+      const slab = (e0, e1, y0, y1, w, extra) => { // (inner joins overlap 1 cm)
+        const A = { x: a.x - tx * e0, z: a.z - tz * e0 }, B = { x: b.x + tx * e1, z: b.z + tz * e1 };
+        pieces.push({ type: "obox", x: r3((A.x + B.x) / 2), y: r3((y0 + y1) / 2), z: r3((A.z + B.z) / 2), w: r3(w), h: r3(y1 - y0), d: r3(Math.hypot(B.x - A.x, B.z - A.z)), yaw: r3(Math.atan2(B.x - A.x, B.z - A.z)), barrier: true, wall: true, tight: true, ...extra });
+      };
+      slab(i === 0 ? -TIGHT : 0.01, i === n2 - 1 ? -TIGHT : 0.01, yF, y, 2 * (half - TIGHT), { ridgeWall: true });
+      slab(i === 0 ? 0 : 0.01, i === n2 - 1 ? 0 : 0.01, PLAZA_Y, yF, 2 * half, { ridgeFoot: true });
     }
     // the rims (drawn from the path edge out to CB.rim, 0.08 m under the path): walk-on ramps, 1 m long, at the rim's height; a ramp holds her
     // `radius` past its half width, so its centre line is the rim's and her centre stays over the drawn strip

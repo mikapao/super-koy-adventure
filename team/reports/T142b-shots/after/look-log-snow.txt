@@ -1,0 +1,8 @@
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [09:54:42]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=745ms start: loading
+log: [Super Koy] shaders warmed: 1515 checks in 1494 ms
+log: [Super Koy] t=5680ms start: ready
+log: [Super Koy] t=6411ms start: fade in done
+log: [snowball] warn ball4 t=10.59

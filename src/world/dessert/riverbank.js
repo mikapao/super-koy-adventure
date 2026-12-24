@@ -474,9 +474,12 @@ function planItems(plan) {
   const glazeOf = (c, k) => [c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k]; // a palette colour tinted toward white (the glaze)
   discs.forEach((p, i) => {
     if (p.pillar) return; // T136d: the rock-candy pillars (below)
-    const top = p.y + p.h / 2 + 0.03, r = (p.r * 1.12 + 0.16) / 0.97, shells = [["straw", "meadow"], ["mint", "pista"], ["lav", "lavB"]][i % 3];
+    // T142b: the top as wide as where she stands on the tight stone (her centre within its radius + TIGHT_PAD 0.12 m, collision.js); the stone
+    // (trail.js stoneGeometry, a fitted stone) is no wider than its collider, so the shell wraps it (it was 1.04 r + 0.15 wide: she fell off
+    // while her feet were still over the drawn top); its cap 0.02 m over the collider top (was 0.05 m: her feet sank into it), over the stone
+    const top = p.y + p.h / 2, r = (p.r + (p.tight ? 0.12 : 0)) / 0.9, shells = [["straw", "meadow"], ["mint", "pista"], ["lav", "lavB"]][i % 3];
     add(p.x, p.z, "macaron", (gO, gG, g) => {
-      frustum(g, p.x, p.z, r * 0.97, r * 0.9, top - 0.3, top + 0.02, 12, col(shells[0]), { top: col(shells[1]) }); // wraps the stone (its rim reaches ~1.1 r + 0.1)
+      frustum(g, p.x, p.z, r * 0.97, r * 0.9, top - 0.3, top + 0.02, 12, col(shells[0]), { top: col(shells[1]) }); // wraps the stone
       frustum(g, p.x, p.z, r * 0.84, r * 0.84, top - 0.48, top - 0.3, 12, col("van"));
       frustum(g, p.x, p.z, r * 0.86, r * 0.97, top - 0.82, top - 0.48, 12, col(shells[0]));
       frustum(g, p.x, p.z, r * 0.97, r * 0.97, RB.bedY, top - 0.82, 8, col(shells[0]), { top: col(shells[0]) }); // (T142: capped: the shell above stands on it)
@@ -493,16 +496,19 @@ function planItems(plan) {
     });
   });
 
-  // -- T136d: the rock-candy pillars of the pillar hops: a faceted crystal column (it wraps the stone: its rim reaches ~1.1 r + 0.1) from under the
-  // catch floor to the top, lighter facets, a white sugar rim round the top (the edge reads; receiving), crystal points round the foot --
+  // -- T136d: the rock-candy pillars of the pillar hops: a faceted crystal column (it wraps the stone) from under the catch floor to the top,
+  // lighter facets, a white sugar rim round the top (the edge reads; receiving), crystal points round the foot --
+  // T142b: 18 facets whose flats lie on the collider's edge (corners 1.5 % out, 2 cm on a 1.4 m pillar): the column no longer stands 0.28 m
+  // past its collider over the catch floor (it was 1.1 r + 0.14 wide, round the old 1.08 r stone); the fitted stone (trail.js) stays inside
+  const PILLAR_N = 18;
   discs.filter((p) => p.pillar).forEach((p, i) => {
-    const top = p.y + p.h / 2, bot = p.y - p.h / 2, rc = p.r * 1.1 + 0.14, cc = CRYSTAL_COLS[(i * 2 + 1) % CRYSTAL_COLS.length], rot = i * 17;
+    const top = p.y + p.h / 2, bot = p.y - p.h / 2, rc = p.r / Math.cos(Math.PI / PILLAR_N) + 0.002, cc = CRYSTAL_COLS[(i * 2 + 1) % CRYSTAL_COLS.length], rot = i * 17;
     const feet = []; // T142: no crystal points round the foot any more (they stood on the catch floor where she walks, with no collider)
     add(p.x, p.z, "pillar", (g, gl, gR) => {
-      frustum(g, p.x, p.z, rc, rc, bot, top - 0.05, 9, col(cc[0]), { rot, alt: [col(cc[0]), col(cc[1]), col(cc[0])] }); // (T142: straight: no flare past the stone's rim at the foot)
-      frustum(g, p.x, p.z, rc, rc * 0.995, top - 0.05, top - 0.002, 9, col("marsh"), { rot });
-      for (let k = 0; k < 9; k++) { // the sugar rim on top (she stands on it: in the receiving mesh)
-        const a0 = (rot + (k * 360) / 9) * DEG, a1 = (rot + ((k + 1) * 360) / 9) * DEG, Q = (r, a) => [p.x + Math.cos(a) * r, top + 0.012, p.z + Math.sin(a) * r];
+      frustum(g, p.x, p.z, rc, rc, bot, top - 0.05, PILLAR_N, col(cc[0]), { rot, alt: [col(cc[0]), col(cc[1]), col(cc[0])] }); // (T142: straight: no flare past the stone's rim at the foot)
+      frustum(g, p.x, p.z, rc, rc * 0.995, top - 0.05, top - 0.002, PILLAR_N, col("marsh"), { rot });
+      for (let k = 0; k < PILLAR_N; k++) { // the sugar rim on top (she stands on it: in the receiving mesh)
+        const a0 = (rot + (k * 360) / PILLAR_N) * DEG, a1 = (rot + ((k + 1) * 360) / PILLAR_N) * DEG, Q = (r, a) => [p.x + Math.cos(a) * r, top + 0.012, p.z + Math.sin(a) * r];
         quad(gR, Q(rc * 0.995, a0), Q(rc * 0.995, a1), Q(p.r * 0.86, a1), Q(p.r * 0.86, a0), col(k % 2 ? "marsh" : "frost"), UP);
       }
       const floorY = bot + 1; // (the pillar reaches 1 m under the catch floor)

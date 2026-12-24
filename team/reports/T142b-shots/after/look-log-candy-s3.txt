@@ -1,0 +1,8 @@
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [09:53:20]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=733ms start: loading
+log: [Super Koy] shaders warmed: 452 checks in 1601 ms
+log: [Super Koy] t=2999ms start: ready
+log: [Super Koy] t=3729ms start: fade in done
+log: [spoke] key 3 picked up

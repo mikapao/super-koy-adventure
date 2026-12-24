@@ -20,6 +20,8 @@ import { buildFoliageTexture } from "./textures/foliage.js";
 import { trailGeometry, stoneGeometry, blockGeometry } from "./decor/trail.js";
 import { edgingGeometry, EDGING_COLORS } from "./decor/edging.js";
 import { buildIceLane } from "./village/rockTex.js";
+import { GATE } from "../logic/gate.js"; // T142b: the drawn gate fits its colliders
+import { closestOnRail } from "../logic/rail.js"; // T142b: the checkpoint totem's spot
 
 const matCache = new Map();
 export function flatMaterial(scene, hex) {
@@ -725,6 +727,26 @@ function cpStoneMaterial(scene) {
   return m;
 }
 
+// T142b: where a checkpoint's totem stands and its collider. The totem stands TOTEM_DIST m beside the checkpoint point (on the side the point
+// leans to off the rail, left of the rail when it is on the centre line: the old main.js rule), turned to face the path. It is solid now: a
+// turned box round the stone (its widest part, the base, is 0.7 m from the middle at its buried foot, 0.67 m at the ground), from its buried
+// foot up to the cup's rim, so she walks round it instead of through it (it stood on paths wider than 4 m with no collider).
+//   totemSpot(c, rail) -> { x, y, z, nx, nz, yaw }   rail = [[x, y, z], ...] (logic/rail.js points); c = the checkpoint { x, y, z }
+//   totemPiece(spot) -> an obox collision piece (barrier: never drawn by the chunks; wall: not a floor)
+export const TOTEM_DIST = 2;
+export const TOTEM_BOX = { half: 0.69, bottom: -1, top: 1.88 };
+export function totemSpot(c, rail) {
+  const r = closestOnRail(rail, c);
+  let nx = c.x - r.point.x, nz = c.z - r.point.z;
+  const len = Math.hypot(nx, nz);
+  if (len > 0.3) { nx /= len; nz /= len; } else { nx = -r.tangent.z; nz = r.tangent.x; }
+  return { x: c.x + nx * TOTEM_DIST, y: c.y, z: c.z + nz * TOTEM_DIST, nx, nz, yaw: Math.atan2(-nx, -nz) };
+}
+export function totemPiece(spot) {
+  const B = TOTEM_BOX;
+  return { type: "obox", x: spot.x, y: spot.y + (B.bottom + B.top) / 2, z: spot.z, w: 2 * B.half, h: B.top - B.bottom, d: 2 * B.half, yaw: spot.yaw, barrier: true, wall: true, totem: true };
+}
+
 // `theme` is kept for the call signature (stage.js); the totem looks the same in every theme.
 export function buildCheckpoint(scene, c, theme = THEMES.forest) {
   const geo = totemGeometry();
@@ -872,29 +894,51 @@ function gatePlant(m, x, y, z, scale, rng) {
   }
 }
 
+// T142b: a stone that stays inside the box x0..x1, y0..y1, z0..z1 (a collider's footprint and height): every corner is pulled in by up to
+// `jit` m (never pushed out), the top corners sink by up to `sink` m (the top stays within the T138b 0.03 m of the collider top).
+function gateInBox(m, x0, x1, y0, y1, z0, z1, { jit = 0.03, sink = 0.012, bev = 0.06, col }, rng) {
+  const corners = [];
+  for (let i = 0; i < 8; i++) {
+    const sx = i & 1 ? -1 : 1, top = (i >> 1) & 1, sz = (i >> 2) & 1 ? -1 : 1;
+    corners.push([(i & 1 ? x1 : x0) + sx * jit * rng(), top ? y1 - sink * rng() : y0, ((i >> 2) & 1 ? z1 : z0) + sz * jit * rng()]);
+  }
+  gateStone(m, corners, bev, col, rng);
+}
+
+// T142b: the drawn gate fits its colliders (logic/gate.js GATE): the two slabs and the pillar stones stand inside their boxes (corners only
+// pulled in, tops within 0.03 m of the collider tops), so nothing drawn reaches past a collider into her walking room; the lower slab's
+// foundation reaches GATE_FOOT m under the goal's ground (where the path ends or slopes away under the 5 x 3.4 m base it still meets the
+// ground; on a sky-bridge deck it stays inside the 0.45 m deck); the paving is inlaid (at most 0.02 m proud) on the upper slab and the front
+// step; the leaf tufts grow from the arch's shoulders and keystone, above her head (no plants on the slabs she walks on, no loose tiles round
+// the base on the ground).
+export const GATE_FOOT = 0.42;
+
 /** The gate's geometry in its local frame: { positions, normals, colors, indices }. Under ~3,000 triangles. */
 export function gateGeometry() {
   const rng = gateRng(76), m = gateMesh();
   const sand = [0.8, 0.68, 0.53], tan = [0.88, 0.72, 0.5], pale = [0.8, 0.77, 0.72];
   const tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-  // base: two slabs, a little irregular
-  gateBox(m, 0, 0.175, -0.3, 5.0, 0.35, 3.4, { jit: 0.09, bev: 0.09, col: sand, yaw: 0.01 }, rng);
-  gateBox(m, 0, 0.525, 0.1, 3.8, 0.35, 2.4, { jit: 0.08, bev: 0.08, col: tint(sand, 1.03), yaw: -0.012 }, rng);
-  // paler paving tiles on the upper top (two rows in front of the pillars) and loose tiles around the base
-  [[-1.35, -0.8], [-0.5, -0.85], [0.4, -0.75], [1.25, -0.82], [-1.0, -0.2], [-0.15, -0.28], [0.8, -0.2], [1.5, -0.25]].forEach(([x, z], i) => {
-    gateBox(m, x, 0.715, z, 0.7 + 0.1 * rng(), 0.05, 0.45 + 0.06 * rng(), { jit: 0.015, bev: 0.03, col: tint(pale, 0.97 + 0.06 * (i % 3)), yaw: (rng() - 0.5) * 0.3 }, rng);
+  const G = GATE, L = G.lower, U = G.upper, PL = G.pillar;
+  // base: two slabs, a little irregular, inside their colliders (the lower one with its foundation)
+  gateInBox(m, -L.w / 2, L.w / 2, -GATE_FOOT, L.h, L.cz - L.d / 2, L.cz + L.d / 2, { jit: 0.035, col: sand }, rng);
+  gateInBox(m, -U.w / 2, U.w / 2, L.h - 0.05, L.h + U.h, U.cz - U.d / 2, U.cz + U.d / 2, { jit: 0.03, col: tint(sand, 1.03) }, rng);
+  // paler paving tiles inlaid in the upper top (two rows in front of the pillars) and in the front step of the lower slab
+  const top = L.h + U.h;
+  [[-1.32, -0.76], [-0.5, -0.78], [0.4, -0.74], [1.22, -0.77], [-1.0, -0.2], [-0.15, -0.28], [0.8, -0.2], [1.45, -0.25]].forEach(([x, z], i) => {
+    gateBox(m, x, top + 0.003, z, 0.7 + 0.1 * rng(), 0.03, 0.45 + 0.06 * rng(), { jit: 0.01, bev: 0.012, col: tint(pale, 0.97 + 0.06 * (i % 3)), yaw: (rng() - 0.5) * 0.2 }, rng);
   });
-  [[-2.6, 0.02, -2.25, 0.5], [-1.9, 0.02, -2.5, -0.35], [0.9, 0.02, -2.55, 0.2], [2.35, 0.02, -1.9, -0.6], [2.75, 0.02, 0.6, 0.4], [-2.75, 0.02, -1.3, 0.8]].forEach(([x, y, z, yw]) => {
-    gateBox(m, x, y + 0.03, z, 0.6, 0.06, 0.42, { jit: 0.015, bev: 0.03, col: tint(pale, 0.95 + 0.08 * rng()), yaw: yw, tilt: (rng() - 0.5) * 0.12 }, rng);
+  [[-1.75, -1.55, 0.3], [-0.55, -1.6, -0.2], [0.7, -1.52, 0.15], [1.85, -1.6, -0.25]].forEach(([x, z, yw]) => {
+    gateBox(m, x, L.h + 0.003, z, 0.62, 0.03, 0.42, { jit: 0.01, bev: 0.012, col: tint(pale, 0.95 + 0.08 * rng()), yaw: yw }, rng);
   });
-  // pillars: three stacked chunky blocks each (some lighter, a little offset)
-  const P = [{ h: 0.7, w: 0.58, d: 0.88, ox: 0.03, c: sand }, { h: 0.66, w: 0.5, d: 0.8, ox: -0.03, c: tan }, { h: 0.74, w: 0.6, d: 0.9, ox: 0.02, c: sand }];
-  const P2 = [{ h: 0.68, w: 0.54, d: 0.84, ox: -0.02, c: tan }, { h: 0.72, w: 0.6, d: 0.9, ox: 0.04, c: sand }, { h: 0.7, w: 0.5, d: 0.82, ox: -0.03, c: sand }];
+  // pillars: three stacked chunky blocks each (some lighter, a little offset), every block inside the pillar's collider
+  const P = [{ h: 0.7, w: 0.55, d: 0.85, ox: 0, c: sand }, { h: 0.66, w: 0.49, d: 0.79, ox: -0.02, c: tan }, { h: 0.74, w: 0.53, d: 0.84, ox: 0.01, c: sand }];
+  const P2 = [{ h: 0.68, w: 0.51, d: 0.82, ox: -0.015, c: tan }, { h: 0.72, w: 0.55, d: 0.85, ox: 0, c: sand }, { h: 0.7, w: 0.48, d: 0.8, ox: 0.02, c: sand }];
   [[-1, P], [1, P2]].forEach(([side, blocks]) => {
-    let y = 0.7;
-    blocks.forEach((b, i) => {
-      gateBox(m, side * 1.275 + b.ox * side, y + b.h / 2, 0.65 + (rng() - 0.5) * 0.06, b.w, b.h, b.d, { jit: 0.04, bev: 0.08, col: b.c, yaw: (rng() - 0.5) * 0.08 }, rng);
-      y += b.h;
+    let y = top;
+    blocks.forEach((b) => {
+      const cx = side * (PL.cx + b.ox), cz = PL.cz + (rng() - 0.5) * (PL.d - b.d), y1 = y + b.h;
+      gateInBox(m, cx - b.w / 2, cx + b.w / 2, y - 0.02, y1, cz - b.d / 2, cz + b.d / 2, { jit: 0.02, sink: y1 >= top + PL.h - 1e-6 ? 0.01 : 0.03, bev: 0.07, col: b.c }, rng);
+      y = y1;
     });
   });
   // arch: seven wedges around the opening (centre at the pillar tops), keystone at the top
@@ -912,11 +956,12 @@ export function gateGeometry() {
     }
     gateStone(m, c, 0.06, col, rng);
   }
-  // leaf fans at the pillar feet and the base corners
-  gatePlant(m, -1.7, 0.7, 0.2, 1.3, rng);
-  gatePlant(m, 1.6, 0.7, 1.05, 1.25, rng);
-  gatePlant(m, 2.1, 0.35, -1.1, 1.5, rng);
-  gatePlant(m, -2.1, 0.35, 0.95, 1.3, rng);
+  // leaf tufts in the joints of the arch's shoulders (outside the pillars) and on the keystone: green over her head, never on a slab she
+  // walks (T142b: the fans at the pillar feet and the base corners stood in her walking room)
+  gatePlant(m, -1.62, cy - 0.06, 0.45, 0.75, rng);
+  gatePlant(m, 1.6, cy + 0.02, 0.9, 0.7, rng);
+  gatePlant(m, -1.58, cy - 0.62, 0.62, 0.55, rng);
+  gatePlant(m, 0.12, cy + 1.6, 0.62, 0.6, rng);
   return m;
 }
 

@@ -2,18 +2,24 @@
 
 Tool: `team/reports/T142-shots/tools/audit.mjs` (test: `tests/dessert-structure.test.mjs`). Checks: floating / gap (foot samples within 0.05 m of a surface or held by a touching piece), pathClip (drawing inside her walking volume 0.12-1.2 m over a floor, no collider there), zfight (coplanar same-facing overlap within 4 mm), sliver (closed upright plate < 0.03 m), wallGap (a wall end not closed up its height), sink (the drawn top over a standable collider top off by > 0.03 m).
 
-## Exceptions outside T142's files (counted apart, listed per stage)
+## Left out by design (counted apart, listed per stage)
 
-- **stone gates**: the stone gate is pieces.js gateGeometry (shared by every stage: the spokes' end gates via buildGoal, the hub's 5 gates recoloured and sunk 0.72 m): its hand-jittered, bevelled stones and icing tongues reach past its few box colliders, and a spoke's 5 x 3.4 m base overhangs where the path ends or slopes under it; outside T142's files.
-- **checkpoint totem**: main.js placeCheckpointPillars stands every checkpoint totem 2 m beside its checkpoint point (no collider, by design); on a path wider than 4 m that is on the path; moving it needs main.js or the checkpoint data (gameplay).
-- **S1 stepping stones and rock-candy pillars**: the stepping stones and the pillar hops' stones are the stage's disc pieces drawn by trail.js stoneGeometry (a raised centre 4 cm over the collider top, a rim 1.1 r + 0.1 past it); the look's crystal column only wraps them; outside T142's files.
-- **actor-drawn colliders**: the bounce drums (S2) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the S2 / S4 actor tests.
-- **S3 frosting over the tunnel's holes**: a giant cupcake's frosting ring is one continuous band; where the wrapper under it is cut away for the tunnel (the cave mouth / portal) it spans the hole like a lintel.
+- **actor-drawn colliders**: the bounce drums (S2, the hub's Jelly Bounce Drum) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the hub / S2 / S4 actor tests.
 - **hub slide (a ride)**: the Syrup Spiral Slide's thin candy-cane posts and the chute's lips at its run-out stand on Tier 1 without colliders by design (T134: the Tier 1 ring walk passes between the posts); colliders there would change the ride and the ring walk.
-- **hub drum's macaron step (a ramp)**: the drum's step is a ramp collider (from the floor up to the drum top: the ride's way up) drawn as a flat 0.175 m macaron; at its outer edge her feet sit up to 0.175 m into it; reshaping the ramp changes the ride.
-- **S3 summit ridge (tight walls)**: the summit ridge's colliders are tight slabs shrunk by collision.js TIGHT_PAD (0.12 m) so her feet match the drawn top; from the plaza her side can therefore brush up to 0.17 m into the drawn ridge; fixing it needs a collider split (gameplay).
 
-## Before the fixes
+## T142b: the T142 exceptions fixed (2026-12-24)
+
+After its fixes T142 counted 235 findings apart: 216 outside its files (stone gates 148, S3 summit ridge 34, checkpoint totems 17, S1 stones 14, hub macaron step 2, S3 frosting 1) and 19 left out by design (the hub slide 10, actor-drawn colliders 9). T142b fixed the 216 and removed them from the exception list (the test checks them again); `audit-t142b.json` is the run after.
+
+- **Stone gate** (pieces.js gateGeometry, every stage's end gate and the 5 hub gates): the slabs and pillar stones are drawn inside their colliders (logic/gate.js GATE; corners only pulled in, tops within 0.03 m), the lower slab has a 0.42 m foundation (GATE_FOOT: it meets the ground where the path ends or slopes under the 5 x 3.4 m base, and stays inside a sky-bridge deck), the paving is inlaid (0.02 m proud), the loose tiles on the ground are gone and the leaf fans moved from the slabs to the arch's shoulders and keystone (over her head).
+- **Checkpoint totems** (main.js placeCheckpointPillars): solid now (pieces.js totemSpot / totemPiece: a turned box round the stone, its buried foot to the cup's rim, added to the stage's pieces, so every world rebuild keeps it); same spot and look as before on every stage.
+- **S1 stepping stones and rock-candy pillars**: trail.js stoneGeometry draws a `tight` or `pillar` stone fitted (rim on the disc's edge, centre 0.015 m proud, no bevel past the rim); the macaron shells are as wide as where she stands (radius + 0.12 m tight pad, was 1.04 r + 0.15) and their top is 0.02 m over the stone (was 0.05 m); the pillars' crystal column has 18 facets on the collider's edge (was 1.1 r + 0.14, 0.28 m past it).
+- **S3 summit ridge** (make-s3.mjs): each tight slab is split: the inset upper slab from 1.25 m over the plaza to the rim, and a full-width `tight` foot (the drawn ridge exactly) from the plaza up to 1.25 m; from the plaza her side stops at the drawn face.
+- **S3 frosting over the tunnel's holes**: it was one drip of the summit cupcake's cap hanging 1.0 m over the rim walk's bank where the walk comes in (no tunnel hole there): cliffs.js leaves out a cap drip whose tip would hang over a path or its banks within 1.5 m (2 drips).
+- **Hub drum's macaron step**: a stack of two flat macarons, each a flat disc collider (tops 0.12 and 0.24 m, then the drum at 0.35 m: every rise under the 0.15 m walk-on ledge), drawn exactly (hubPlan MACARON_STACK, hubGeo).
+- **The audit itself**: a collider top counts as a floor only when she can reach it through a chain from the paths and movers (two tops out of reach no longer make each other reachable: the gate's pillar tops, 2.1 m over its slab); a ramp up to collision.js SLOPE_SNAP (0.4 m, was 0.2 m) over a top takes her up; every ramp she walks is now sampled too (the drawn top within 0.03 m; this found the hub drawbridge's chocolate pieces 0.05 m proud, now 0.025 m).
+
+## Before the fixes (T142)
 
 | stage | findings | floating | gap | pathClip | zfight | sliver | wallGap | sink |
 |---|---|---|---|---|---|---|---|---|
@@ -26,7 +32,7 @@ Tool: `team/reports/T142-shots/tools/audit.mjs` (test: `tests/dessert-structure.
 
 ### candy: 204 findings
 
-Outside T142's files (not counted, see the list at the top): hub slide (a ride) 10, stone gates 46, hub drum's macaron step (a ramp) 2, actor-drawn colliders 1.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): hub slide (a ride) 10, stone gates 46, hub drum's macaron step (a ramp) 2, actor-drawn colliders 1.
 
 Checked 3133 standing pieces (3344 parts, 32415 triangles; 18952 foot samples, 219 pieces held by another), 4789 collider-top samples. Hover-tagged (skipped): lollipopDisc 7.
 
@@ -50,7 +56,7 @@ Checked 3133 standing pieces (3344 parts, 32415 triangles; 18952 foot samples, 2
 
 ### candy-s1: 108 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 21, S1 stepping stones and rock-candy pillars 31, checkpoint totem 2.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 21, S1 stepping stones and rock-candy pillars 31, checkpoint totem 2.
 
 Checked 3662 standing pieces (4271 parts, 64703 triangles; 27141 foot samples, 262 pieces held by another), 1752 collider-top samples. Hover-tagged (skipped): streak 183, checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -74,7 +80,7 @@ Checked 3662 standing pieces (4271 parts, 64703 triangles; 27141 foot samples, 2
 
 ### candy-s2: 480 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 21, checkpoint totem 2, actor-drawn colliders 5.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 21, checkpoint totem 2, actor-drawn colliders 5.
 
 Checked 2740 standing pieces (2802 parts, 62141 triangles; 17045 foot samples, 180 pieces held by another), 1225 collider-top samples. Hover-tagged (skipped): ripple 6, checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -98,7 +104,7 @@ Checked 2740 standing pieces (2802 parts, 62141 triangles; 17045 foot samples, 1
 
 ### candy-s3: 346 findings
 
-Outside T142's files (not counted, see the list at the top): S3 frosting over the tunnel's holes 1, stone gates 21, S3 summit ridge (tight walls) 34, checkpoint totem 2.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): S3 frosting over the tunnel's holes 1, stone gates 21, S3 summit ridge (tight walls) 34, checkpoint totem 2.
 
 Checked 3748 standing pieces (4082 parts, 54563 triangles; 26196 foot samples, 298 pieces held by another), 1044 collider-top samples. Hover-tagged (skipped): lights 180, checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -125,7 +131,7 @@ Checked 3748 standing pieces (4082 parts, 54563 triangles; 26196 foot samples, 2
 
 ### candy-s4: 55 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 21, checkpoint totem 2, actor-drawn colliders 3.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 21, checkpoint totem 2, actor-drawn colliders 3.
 
 Checked 2765 standing pieces (2823 parts, 46558 triangles; 17795 foot samples, 223 pieces held by another), 5229 collider-top samples. Hover-tagged (skipped): checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -142,7 +148,7 @@ Checked 2765 standing pieces (2823 parts, 46558 triangles; 17795 foot samples, 2
 
 ### candy-s5: 62 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 15, checkpoint totem 9.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 15, checkpoint totem 9.
 
 Checked 1035 standing pieces (1145 parts, 45639 triangles; 11502 foot samples, 319 pieces held by another), 1151 collider-top samples. Hover-tagged (skipped): cloud 20, floatCloud 55, checkpointCrystal 3, sugarDrop 12.
 
@@ -155,7 +161,7 @@ Checked 1035 standing pieces (1145 parts, 45639 triangles; 11502 foot samples, 3
 | pathClip | gumMachine | 3 | 0.25 | (-5.36, 28.24, 66.73) | 0.25 m into her walking room (from the walk edge or the nearest collider), 0.24 m over the floor |
 | zfight | arena | 3 | 0.004 | (-72.93, 36.02, 267.43) | arena / arena, 0.0123 m2 |
 
-## After the fixes
+## After the fixes (T142)
 
 | stage | findings | floating | gap | pathClip | zfight | sliver | wallGap | sink |
 |---|---|---|---|---|---|---|---|---|
@@ -168,7 +174,7 @@ Checked 1035 standing pieces (1145 parts, 45639 triangles; 11502 foot samples, 3
 
 ### candy: 0 findings
 
-Outside T142's files (not counted, see the list at the top): hub slide (a ride) 10, stone gates 48, hub drum's macaron step (a ramp) 2, actor-drawn colliders 1.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): hub slide (a ride) 10, stone gates 48, hub drum's macaron step (a ramp) 2, actor-drawn colliders 1.
 
 Checked 3099 standing pieces (3310 parts, 32075 triangles; 18900 foot samples, 195 pieces held by another), 4789 collider-top samples. Hover-tagged (skipped): lollipopDisc 7.
 
@@ -176,7 +182,7 @@ No findings.
 
 ### candy-s1: 0 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 22, S1 stepping stones and rock-candy pillars 14, checkpoint totem 2.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 22, S1 stepping stones and rock-candy pillars 14, checkpoint totem 2.
 
 Checked 3426 standing pieces (4038 parts, 63808 triangles; 25086 foot samples, 52 pieces held by another), 1752 collider-top samples. Hover-tagged (skipped): streak 187, checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -184,7 +190,7 @@ No findings.
 
 ### candy-s2: 0 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 21, checkpoint totem 2, actor-drawn colliders 5.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 21, checkpoint totem 2, actor-drawn colliders 5.
 
 Checked 2674 standing pieces (2736 parts, 61507 triangles; 17118 foot samples, 223 pieces held by another), 1225 collider-top samples. Hover-tagged (skipped): ripple 6, checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -192,7 +198,7 @@ No findings.
 
 ### candy-s3: 0 findings
 
-Outside T142's files (not counted, see the list at the top): S3 frosting over the tunnel's holes 1, stone gates 21, S3 summit ridge (tight walls) 34, checkpoint totem 2.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): S3 frosting over the tunnel's holes 1, stone gates 21, S3 summit ridge (tight walls) 34, checkpoint totem 2.
 
 Checked 3703 standing pieces (4037 parts, 53643 triangles; 25580 foot samples, 377 pieces held by another), 1044 collider-top samples. Hover-tagged (skipped): lights 180, checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -200,7 +206,7 @@ No findings.
 
 ### candy-s4: 0 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 21, checkpoint totem 2, actor-drawn colliders 3.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 21, checkpoint totem 2, actor-drawn colliders 3.
 
 Checked 2745 standing pieces (2803 parts, 46362 triangles; 17765 foot samples, 237 pieces held by another), 5229 collider-top samples. Hover-tagged (skipped): checkpointCrystal 1, key 1, sugarDrop 12.
 
@@ -208,9 +214,62 @@ No findings.
 
 ### candy-s5: 0 findings
 
-Outside T142's files (not counted, see the list at the top): stone gates 15, checkpoint totem 9.
+Outside T142's files at the time (not counted; T142b fixed all but the two left out by design): stone gates 15, checkpoint totem 9.
 
 Checked 1029 standing pieces (1139 parts, 45399 triangles; 11388 foot samples, 319 pieces held by another), 1151 collider-top samples. Hover-tagged (skipped): cloud 20, floatCloud 55, checkpointCrystal 3, sugarDrop 12.
+
+No findings.
+
+## After T142b (the exceptions fixed and checked)
+
+| stage | findings | floating | gap | pathClip | zfight | sliver | wallGap | sink |
+|---|---|---|---|---|---|---|---|---|
+| candy | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| candy-s1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| candy-s2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| candy-s3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| candy-s4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| candy-s5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+### candy: 0 findings
+
+Left out by design (not counted, see the list at the top): hub slide (a ride) 10, actor-drawn colliders 1.
+
+Checked 3117 standing pieces (3328 parts, 32467 triangles; 19138 foot samples, 226 pieces held by another), 6227 collider-top samples. Hover-tagged (skipped): lollipopDisc 7.
+
+No findings.
+
+### candy-s1: 0 findings
+
+Checked 3422 standing pieces (4034 parts, 63212 triangles; 25074 foot samples, 47 pieces held by another), 1734 collider-top samples. Hover-tagged (skipped): streak 187, checkpointCrystal 1, key 1, sugarDrop 12.
+
+No findings.
+
+### candy-s2: 0 findings
+
+Left out by design (not counted, see the list at the top): actor-drawn colliders 5.
+
+Checked 2670 standing pieces (2732 parts, 61403 triangles; 17061 foot samples, 223 pieces held by another), 1206 collider-top samples. Hover-tagged (skipped): ripple 6, checkpointCrystal 1, key 1, sugarDrop 12.
+
+No findings.
+
+### candy-s3: 0 findings
+
+Checked 3697 standing pieces (4031 parts, 53537 triangles; 25501 foot samples, 376 pieces held by another), 1648 collider-top samples. Hover-tagged (skipped): lights 180, checkpointCrystal 1, key 1, sugarDrop 12.
+
+No findings.
+
+### candy-s4: 0 findings
+
+Left out by design (not counted, see the list at the top): actor-drawn colliders 3.
+
+Checked 2741 standing pieces (2799 parts, 46258 triangles; 17708 foot samples, 237 pieces held by another), 5211 collider-top samples. Hover-tagged (skipped): checkpointCrystal 1, key 1, sugarDrop 12.
+
+No findings.
+
+### candy-s5: 0 findings
+
+Checked 1025 standing pieces (1135 parts, 45295 triangles; 11331 foot samples, 314 pieces held by another), 1132 collider-top samples. Hover-tagged (skipped): cloud 20, floatCloud 55, checkpointCrystal 3, sugarDrop 12.
 
 No findings.
 

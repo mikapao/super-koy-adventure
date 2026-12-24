@@ -300,10 +300,14 @@ export function hubGeometry(hub) {
     stick(g, A(-0.55, -0.45), A(0, 0), 0.16, col); stick(g, A(0, 0), A(0.55, -0.45), 0.16, col);
   }
   g.part = "macaron";
-  { const sA = D.stepA, sB = D.stepB, cx = (sA.x + sB.x) / 2, cz = (sA.z + sB.z) / 2, rot = Math.atan2(D.stepDir.z, D.stepDir.x) * 180 / Math.PI;
-    const sx = D.step.depth / 2, sz = D.step.w / 2; // an oval macaron: a little wider than deep
-    const ov = (r0, r1, y0, y1, col, top) => frustumOval(g, cx, cz, r0 * 0.92, r1 * 0.92, y0, y1, 12, col, rot, sx, sz, top); // (T142: inside the step's ramp: its rim lay over the floor beside it)
-    ov(0.95, 1.0, 0, 0.07, C.straw); ov(0.9, 0.9, 0.07, 0.11, C.frost); ov(1.0, 0.85, 0.11, 0.175, C.straw, C.straw); }
+  // T142b: the step is two stacked flat macarons (hubPlan MACARON_STACK, each a flat disc collider of its radius): a lower shell, the cream
+  // filling a little inset, an upper shell with its flat top 0.01 m over the collider top; no part wider than its collider
+  D.macarons.forEach((m, k) => {
+    const h = m.top + 0.01 - m.y0, sh = k ? [C.mint, C.pista] : [C.straw, C.straw], rot = 15 * k;
+    frustum(g, m.x, m.z, m.r * 0.93, m.r, m.y0 - 0.01, m.y0 + h * 0.4, 14, sh[0], { rot });
+    frustum(g, m.x, m.z, m.r * 0.92, m.r * 0.92, m.y0 + h * 0.4, m.y0 + h * 0.6, 14, C.frost, { rot });
+    frustum(g, m.x, m.z, m.r, m.r * 0.97, m.y0 + h * 0.6, m.top + 0.01, 14, sh[1], { rot, top: sh[1] });
+  });
 
   // the Chocolate-Bar Drawbridge: a segmented chocolate bar deck, gumdrop towers with cherry finials, licorice chains, wafer-stick rails
   g.part = "drawbridge";
@@ -313,7 +317,7 @@ export function hubGeometry(hub) {
   slab(g, dp(F.sKnee), dp(F.sTop), F.lat, DK.w, 0.3, C.choc, C.cocoaD);
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
     const s0 = DK.lowS + (F.run * (i + 0.08)) / 5, s1 = DK.lowS + (F.run * (i + 0.92)) / 5, t = (j - 1) * (DK.w / 3);
-    slab(g, dp(s0, t, 0.05), dp(s1, t, 0.05), F.lat, DK.w / 3 - 0.12, 0.05, C.cocoa, C.cocoa);
+    slab(g, dp(s0, t, 0.025), dp(s1, t, 0.025), F.lat, DK.w / 3 - 0.12, 0.05, C.cocoa, C.cocoa); // (T142b: 0.025 m proud, was 0.05: her feet sank into the bar's pieces on the deck ramp)
   }
   DK.towers.forEach((tw, i) => {
     const col = i ? C.mint : C.straw;

@@ -1,0 +1,167 @@
+[
+ {
+  "id": "candy",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "hub slide (a ride)": {
+    "reason": "the Syrup Spiral Slide's thin candy-cane posts and the chute's lips at its run-out stand on Tier 1 without colliders by design (T134: the Tier 1 ring walk passes between the posts); colliders there would change the ride and the ring walk",
+    "n": 10
+   },
+   "actor-drawn colliders": {
+    "reason": "the bounce drums (S2, the hub's Jelly Bounce Drum) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the hub / S2 / S4 actor tests",
+    "n": 1
+   }
+  },
+  "hover": {
+   "lollipopDisc": 7
+  },
+  "stats": {
+   "parts": 3328,
+   "subjects": 3117,
+   "tris": 32467,
+   "float": {
+    "parts": 3117,
+    "samples": 19138,
+    "held": 226
+   },
+   "sink": {
+    "samples": 6227
+   }
+  }
+ },
+ {
+  "id": "candy-s1",
+  "findings": [],
+  "counts": {},
+  "exempt": {},
+  "hover": {
+   "streak": 187,
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 4034,
+   "subjects": 3422,
+   "tris": 63212,
+   "float": {
+    "parts": 3422,
+    "samples": 25074,
+    "held": 47
+   },
+   "sink": {
+    "samples": 1734
+   }
+  }
+ },
+ {
+  "id": "candy-s2",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "actor-drawn colliders": {
+    "reason": "the bounce drums (S2, the hub's Jelly Bounce Drum) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the hub / S2 / S4 actor tests",
+    "n": 5
+   }
+  },
+  "hover": {
+   "ripple": 6,
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 2732,
+   "subjects": 2670,
+   "tris": 61403,
+   "float": {
+    "parts": 2670,
+    "samples": 17061,
+    "held": 223
+   },
+   "sink": {
+    "samples": 1206
+   }
+  }
+ },
+ {
+  "id": "candy-s3",
+  "findings": [],
+  "counts": {},
+  "exempt": {},
+  "hover": {
+   "lights": 180,
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 4031,
+   "subjects": 3697,
+   "tris": 53537,
+   "float": {
+    "parts": 3697,
+    "samples": 25501,
+    "held": 376
+   },
+   "sink": {
+    "samples": 1648
+   }
+  }
+ },
+ {
+  "id": "candy-s4",
+  "findings": [],
+  "counts": {},
+  "exempt": {
+   "actor-drawn colliders": {
+    "reason": "the bounce drums (S2, the hub's Jelly Bounce Drum) and the seal medallions (S4) are drawn by their actors (actors/hazards.js, seals), not by the static look; their tops are covered by the hub / S2 / S4 actor tests",
+    "n": 3
+   }
+  },
+  "hover": {
+   "checkpointCrystal": 1,
+   "key": 1,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 2799,
+   "subjects": 2741,
+   "tris": 46258,
+   "float": {
+    "parts": 2741,
+    "samples": 17708,
+    "held": 237
+   },
+   "sink": {
+    "samples": 5211
+   }
+  }
+ },
+ {
+  "id": "candy-s5",
+  "findings": [],
+  "counts": {},
+  "exempt": {},
+  "hover": {
+   "cloud": 20,
+   "floatCloud": 55,
+   "checkpointCrystal": 3,
+   "sugarDrop": 12
+  },
+  "stats": {
+   "parts": 1135,
+   "subjects": 1025,
+   "tris": 45295,
+   "float": {
+    "parts": 1025,
+    "samples": 11331,
+    "held": 314
+   },
+   "sink": {
+    "samples": 1132
+   }
+  }
+ }
+]
