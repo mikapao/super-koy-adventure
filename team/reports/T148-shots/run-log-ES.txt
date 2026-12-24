@@ -1,0 +1,46 @@
+ok   forest: keyboard to play:forest
+shot intro-forest-1-before-enter
+ok   forest intro from the title: Enter: "Pada suatu hari, Mikha, Mama & Papanya sedang perg" -> moved on
+shot intro-forest-2-after-enter
+ok   forest intro: Enter again: "Setelah mereka menghabiskan cemilan lezat buatan M" -> moved on
+ok   forest intro: Space: "Mama, Papa, bolehkah aku main mencari bunga?" -> moved on
+ok   forest intro: tap: "Iya, boleh sayang, tapi Mikha harus berhati-hati y" -> moved on
+ok   forest intro: gamepad A: "Jangan terlalu jauh ya nak mainnya, dan jangan ter" -> moved on
+ok   forest: no exceptions
+ok   village: keyboard to play:village
+shot intro-village-1-before-enter
+ok   village intro from the title: Enter: "Super Koy melangkah keluar dari gerbang ajaib... d" -> moved on
+ok   village intro: Enter again: "Wah, inikah negeri es? Indah sekali!" -> moved on
+ok   village intro: Space: "Ha... ha... HACHIII!" -> moved on
+ok   village intro: tap: "Brrr! Angin dingin berhembus kencang dan membuat M" -> moved on
+ok   village intro: gamepad A: "A..aduh.. dingin sekali!" -> moved on
+ok   village: no exceptions
+ok   snow: keyboard to play:snow
+ok   snow: no intro lines in the script yet: the stage loads straight away
+ok   snow: the snow map loaded
+ok   candy fresh: keyboard to fresh:candy
+shot intro-candy-fresh-1-before-enter
+ok   candy fresh intro from the title: Enter: "Mikha melewati gerbang batu yang berhias krim mera" -> moved on
+shot intro-candy-fresh-2-after-enter
+ok   candy fresh intro: Enter again: "Di depannya berdiri kota yang semuanya terbuat dar" -> moved on
+ok   candy fresh intro: Space: "Wah... ini Kota Permen? Ada kue raksasa di tengahn" -> moved on
+ok   candy fresh intro: tap: "Di halaman wafer ada air mancur es krim yang besar" -> moved on
+ok   candy fresh intro: gamepad A: "Tapi cokelat yang mengalir dari air mancur itu ber" -> moved on
+ok   candy fresh: no exceptions
+ok   forest-boss: Enter: "Setelah berjam-jam menelusuri Hutan Ajaib, Mikha m" -> moved on
+ok   forest-boss: Space: "Bangunan itu terbuat dari batu-batu yang tampak sa" -> moved on
+ok   forest-boss: tap: "Hmm.. bangunan apakah ini? Kenapa tidak ada pintun" -> moved on
+ok   forest-boss: gamepad A: "Tiba-tiba terdengar suara auman yang begitu keras" -> moved on
+ok   forest-outro: Enter: "Setelah pertarungan yang sengit, Super Koy akhirny" -> moved on
+ok   forest-outro: Space: "JURUUSSSS BINTANG AJAIB! HIAHHH!" -> moved on
+ok   forest-outro: tap: "RAGHHHH!" -> moved on
+ok   forest-outro: gamepad A: "Kamu sudah kalah hai beruang jahat!" -> moved on
+ok   snow-boss: Enter: "Di puncak gunung salju, Mikha menemukan sebuah dan" -> moved on
+ok   snow-boss: Space: "Wah, indah sekali... Ada gerbang batu di seberang " -> moved on
+ok   snow-boss: tap: "Tiba-tiba terdengar lolongan yang panjang dari ata" -> moved on
+ok   snow-boss: gamepad A: "Su.. suara apa itu?" -> moved on
+ok   snow-outro: Enter: "Mikha mengangkat tongkat bintangnya tinggi-tinggi." -> moved on
+ok   snow-outro: Space: "Sihir gelap, pergilah! Lepaskan Acicot!" -> moved on
+ok   snow-outro: tap: "Cahaya emas mencairkan sihir gelap di tubuh Acicot" -> moved on
+ok   snow-outro: gamepad A: "Acicot... kamu tidak apa-apa?" -> moved on
+ALL CHECKS PASSED

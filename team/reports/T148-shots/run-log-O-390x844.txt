@@ -1,0 +1,3 @@
+shot dropdown-open-chrome-popup-390x844
+shot dropdown-list-dessert-group-390x844
+ALL CHECKS PASSED

@@ -75,6 +75,8 @@ export function createPadEdges() {
 
 // Makes a screen's buttons navigable. `screen` is the root element; `buttons()` returns the focusable
 // buttons (in order). `onBack` runs on Escape / gamepad B. Returns { open(), close() }.
+// T148: an item may be a <select> (the Stages dropdown): while it has the focus, up / down (arrow keys, d-pad, stick) change its
+// entry (a "change" event fires), left / right move the focus, and Enter / A moves the focus on to the next item (the Play button).
 export function createMenu(screen, buttons, onBack) {
   let active = false;
   let index = 0;
@@ -90,15 +92,28 @@ export function createMenu(screen, buttons, onBack) {
     list[index].focus({ preventScroll: true });
   }
   const move = (d) => focus(index + d);
-  const confirm = () => { const b = items()[index]; if (b) b.click(); };
+  const isSelect = (b) => !!b && b.tagName === "SELECT";
+  const confirm = () => { const b = items()[index]; if (isSelect(b)) move(1); else if (b) b.click(); };
+  // up / down: on a focused dropdown step its entry (stops at the ends), else move the focus
+  function vert(d) {
+    const s = items()[index];
+    if (!isSelect(s)) { move(d); return; }
+    if (!s.options.length) return;
+    const i = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex + d));
+    if (i === s.selectedIndex) return;
+    s.selectedIndex = i;
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  }
 
   function onKey(e) {
     if (!active) return;
     let handled = true;
     if (e.code === "Enter" || e.code === "NumpadEnter") confirm();
     else if (e.code === "Escape") { if (onBack) onBack(); }
-    else if (e.code === "ArrowDown" || e.code === "ArrowRight") move(1);
-    else if (e.code === "ArrowUp" || e.code === "ArrowLeft") move(-1);
+    else if (e.code === "ArrowDown") vert(1);
+    else if (e.code === "ArrowUp") vert(-1);
+    else if (e.code === "ArrowRight") move(1);
+    else if (e.code === "ArrowLeft") move(-1);
     else handled = false;
     if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
@@ -108,8 +123,10 @@ export function createMenu(screen, buttons, onBack) {
     for (const b of edges.poll()) {
       if (b === 0) confirm();
       else if (b === 1) { if (onBack) onBack(); }
-      else if (b === 13 || b === 101 || b === 15 || b === 103) move(1);
-      else if (b === 12 || b === 100 || b === 14 || b === 102) move(-1);
+      else if (b === 13 || b === 101) vert(1);
+      else if (b === 12 || b === 100) vert(-1);
+      else if (b === 15 || b === 103) move(1);
+      else if (b === 14 || b === 102) move(-1);
       if (!active) return;
     }
     cancelAnimationFrame(raf);

@@ -51,7 +51,7 @@
 #ui .screen.title { display: block; background: #12061f; overflow: hidden; }
 #ui .title .keyart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 25%; user-select: none; pointer-events: none; }
 #ui .title .title-main { position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); flex-direction: column; align-items: stretch; gap: 16px; }
-#ui .title .stage-panel { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); max-width: calc(100vw - 40px); grid-template-columns: auto; gap: 12px; padding: 16px; border-radius: 34px; border: 5px solid #9a5b0a; background: rgba(48, 0, 90, 0.82); box-shadow: 0 0 0 3px #ffe27a, 0 10px 24px rgba(20, 0, 40, .6); }
+#ui .title .stage-panel { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); box-sizing: border-box; width: min(520px, calc(100vw - 40px)); flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 18px 20px; border-radius: 34px; border: 5px solid #9a5b0a; background: rgba(48, 0, 90, 0.82); box-shadow: 0 0 0 3px #ffe27a, 0 10px 24px rgba(20, 0, 40, .6); }
 #ui .title .note { position: absolute; right: max(28px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); padding: 8px 20px; border-radius: 24px; background: rgba(48, 0, 90, .8); color: #ffe27a; }
 #ui .btn.gold { background: linear-gradient(#fff0a0, #f5b82e 55%, #d98c12); border: 4px solid #9a5b0a; color: #4a1a7a; font-weight: 800; letter-spacing: .5px; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); box-shadow: 0 5px 0 #4a1a7a, 0 9px 16px rgba(30, 0, 60, .55); }
 #ui .btn.gold.big { min-width: 260px; font-size: 40px; }
@@ -60,20 +60,32 @@
 #ui .btn.gold.stage { background: linear-gradient(#fff0a0, #f5b82e 55%, #d98c12); font-size: 24px; padding: 0 24px; }
 #ui .btn.gold.stage:disabled, #ui .btn.gold.stage.locked { background: linear-gradient(#d8d2c0, #a8a08a); }
 #ui .btn.gold.back { grid-column: auto; }
-/* T79: a stage button with its Start + checkpoint row beside it */
-#ui .title .stage-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-#ui .title .stage-group .stage { min-width: 250px; }
-#ui .title .cp-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#ui .btn.gold.cp { min-width: 60px; min-height: 60px; padding: 0 14px; font-size: 26px; }
-#ui .btn.gold.cp.start { padding: 0 20px; }
+/* T148: the Stages panel = a line naming the chosen stage, one gold dropdown (native <select>: the phone's own picker), Play + Back */
+#ui .title .stage-pick-line { margin: 0; text-align: center; font-size: 24px; font-weight: 800; color: #ffe27a; text-shadow: 0 2px 4px rgba(20, 0, 40, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .title .stage-select-wrap { position: relative; }
+#ui .title .stage-select { box-sizing: border-box; width: 100%; min-height: 72px; padding: 0 64px 0 26px; font: inherit; font-size: 28px; font-weight: 800; color: #4a1a7a; border-radius: 36px; border: 4px solid #9a5b0a; background: linear-gradient(#fff7d0, #ffe08a 60%, #f5c24a); box-shadow: 0 5px 0 #4a1a7a, 0 9px 16px rgba(30, 0, 60, .55); appearance: none; -webkit-appearance: none; cursor: pointer; outline: none; text-overflow: ellipsis; }
+#ui .title .stage-select:focus, #ui .title .stage-select.focus { border-color: #fff; box-shadow: 0 5px 0 #4a1a7a, 0 0 0 5px #fff, 0 0 18px 8px rgba(255, 226, 122, .8); }
+#ui .title .stage-select option, #ui .title .stage-select optgroup { font-size: 20px; color: #4a1a7a; background: #fff7dc; }
+#ui .title .stage-select optgroup { font-weight: 800; font-style: normal; }
+#ui .title .stage-select option { font-weight: 700; }
+#ui .title .stage-select-arrow { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); font-size: 22px; color: #4a1a7a; pointer-events: none; }
+#ui .title .stage-panel-buttons { display: flex; gap: 14px; }
+#ui .title .stage-panel-buttons .btn { flex: 1 1 0; min-width: 0; padding: 0 16px; }
+#ui .title .stage-panel .btn.gold.play { flex-grow: 1.6; font-size: 32px; }
+@media (max-width: 520px) { /* phone portrait: the panel nearly as wide as the screen so the long names fit ("Dessert Town - start fresh") */
+  #ui .title .stage-panel { right: max(12px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 12px 12px 16px; gap: 10px; }
+  #ui .title .stage-select { min-height: 64px; font-size: 19px; padding: 0 40px 0 16px; }
+  #ui .title .stage-select-arrow { right: 16px; font-size: 18px; }
+  #ui .title .stage-panel .btn.gold { min-height: 60px; font-size: 24px; }
+  #ui .title .stage-panel .btn.gold.play { font-size: 28px; }
+}
 @media (max-height: 520px) {
   #ui .title .title-main { gap: 10px; right: max(20px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
   #ui .btn.gold.big { min-width: 200px; font-size: 32px; }
   #ui .title .btn.gold { padding: 0 24px; }
-  #ui .title .stage-panel { padding: 10px; gap: 8px; }
-  #ui .title .stage-group { gap: 8px; }
-  #ui .title .stage-group .stage { min-width: 200px; font-size: 20px; padding: 0 14px; }
-  #ui .btn.gold.cp { min-width: 56px; min-height: 56px; font-size: 24px; }
+  #ui .title .stage-panel { padding: 10px 14px 14px; gap: 8px; }
+  #ui .title .stage-pick-line { font-size: 20px; }
+  #ui .title .stage-select { min-height: 60px; font-size: 24px; }
 }
 .fader { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .fader .loading { display: none; align-items: center; gap: 16px; font-family: system-ui, sans-serif; font-size: 30px; color: #ffe27a; letter-spacing: 1px; }
@@ -291,13 +303,13 @@
   #ui .title .btn.gold { padding: 0 20px; border-width: 3px; }
   #ui .title .btn.gold.dev-btn { min-height: 46px; font-size: 18px; padding: 0 16px; }
   /* stages panel */
-  #ui .title .stage-panel { padding: 8px 10px; gap: 6px; border-radius: 24px; border-width: 4px; }
-  #ui .title .stage-group { gap: 6px; }
-  #ui .title .cp-row { gap: 6px; }
-  #ui .title .stage-group .stage { min-width: 170px; min-height: 46px; font-size: 18px; padding: 0 12px; }
-  #ui .btn.gold.stage .emoji { font-size: 26px; }
-  #ui .btn.gold.cp { min-width: 46px; min-height: 46px; font-size: 19px; padding: 0 10px; }
-  #ui .title .stage-panel .btn.gold.back { min-height: 46px; min-width: 130px; font-size: 19px; justify-self: end; }
+  #ui .title .stage-panel { width: min(440px, calc(100vw - 40px)); padding: 8px 12px 12px; gap: 8px; border-radius: 24px; border-width: 4px; }
+  #ui .title .stage-pick-line { font-size: 17px; }
+  #ui .title .stage-select { min-height: 54px; font-size: 21px; border-width: 3px; padding: 0 52px 0 20px; }
+  #ui .title .stage-select-arrow { right: 20px; font-size: 18px; }
+  #ui .title .stage-panel-buttons { gap: 10px; }
+  #ui .title .stage-panel .btn.gold { min-height: 52px; font-size: 21px; }
+  #ui .title .stage-panel .btn.gold.play { font-size: 24px; }
   /* pause menu */
   #ui .screen.pause { gap: 6px; }
   #ui .screen.pause h1 { font-size: 26px; }

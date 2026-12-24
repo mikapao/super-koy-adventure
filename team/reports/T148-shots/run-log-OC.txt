@@ -1,0 +1,11 @@
+shot dropdown-open-chrome-popup-844x390
+shot dropdown-list-dessert-group-844x390
+ok   keyboard: down to Cupcake Cliffs
+ok   Enter on the dropdown: Play has the focus
+shot cupcake-cliffs-chosen-play-focus
+ok   Enter on Play: Cupcake Cliffs (candy-s3) loads
+ok   she stands at the spoke start (2.00 m from the rail start)
+ok   progress kept (2 keys, 2 spokes done, intro seen)
+shot cupcake-cliffs-spoke3-start
+ok   no exceptions
+ALL CHECKS PASSED

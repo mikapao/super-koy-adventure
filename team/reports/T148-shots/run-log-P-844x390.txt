@@ -1,0 +1,16 @@
+ok   844x390: the whole panel on screen (384, 197) - (824, 370) of 844 x 390
+ok   844x390: no page scroll (844 x 390)
+     844x390: .stage-select 408x54, .stage-panel .btn.play 234x52, .stage-panel .btn.back 164x52
+     🌲 Magical Forest: Start, Checkpoint 1, Checkpoint 2, Checkpoint 3, Checkpoint 4, Checkpoint 5, Checkpoint 6
+     ⛄ Snow Mountain: Village, Start, Checkpoint 1, Checkpoint 2, Checkpoint 3, Checkpoint 4, Checkpoint 5, Checkpoint 6
+     🍭 Dessert Town: Dessert Town - start fresh, Hub, Caramel Riverbank, Marshmallow Meadow, Cupcake Cliffs, Crumbly Biscuit Ruins, Candy Cane Sky-Bridge
+ok   the Dessert Town group: fresh, Hub, the 5 spokes by name, no checkpoints
+ok   default = the Continue place (Caramel Riverbank): play:candy-s1
+ok   the dropdown has the focus
+shot panel-844x390
+shot panel-844x390-longest-name
+shot panel-844x390-sky-bridge
+ok   right arrow: Play has the focus
+shot panel-844x390-cupcake-play-focus
+ok   no exceptions
+ALL CHECKS PASSED

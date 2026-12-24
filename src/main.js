@@ -497,6 +497,7 @@ async function boot() {
     if (busy) return;
     if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
     busy = true;
+    title.setActive(false); // T148: the title menu stops listening now, so Enter reaches the intro story (it ate Enter before; title.show opens it again)
     if (!fromBlack) {
       logT("start: fade out");
       music.fadeOut(FADE_MS / 1000);
