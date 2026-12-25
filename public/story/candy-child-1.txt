@@ -1,0 +1,6 @@
+# T151 DRAFT dialog for the Dessert Town resident "child-1 (Macaron Child, Tier 1, playing tag with child-2)" (the team's placeholder lines; the owner rewrites them). Talk: stand near the
+# resident in the hub and press the interact button / E / Enter / pad Y. Only the dialog lines are shown (in the gold box over the game);
+# the [scene] line below is not shown, it only keeps the script checker (npm test) happy. Keep each line under 140 characters.
+[scene forest_scene01]
+candy_girl: Hihi! Kakak mau main kejar-kejaran?
+candy_girl: Dulu kami suka bermain di tepi sungai cokelat. Sekarang tidak boleh, airnya ungu...

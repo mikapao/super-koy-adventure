@@ -1,0 +1,7 @@
+# T151 DRAFT dialog for the Dessert Town resident "elder (Wafer Elder, Tier 3, by the giant cherry)" (the team's placeholder lines; the owner rewrites them). Talk: stand near the
+# resident in the hub and press the interact button / E / Enter / pad Y. Only the dialog lines are shown (in the gold box over the game);
+# the [scene] line below is not shown, it only keeps the script checker (npm test) happy. Keep each line under 140 characters.
+[scene forest_scene01]
+candy_elder: Selamat datang di puncak kota, Super Koy.
+candy_elder: Lihat istana terbang di langit itu? Dari sanalah Akamin menuangkan sihir ungu ke sungai kami.
+candy_elder: Kumpulkan lima kunci permen. Gerbang di belakangku menuju Candy Cane Sky-Bridge, tinggi di atas awan.

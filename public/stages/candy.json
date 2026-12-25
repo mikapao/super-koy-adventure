@@ -41,6 +41,21 @@
       { "bearing": -72, "r": 27.2 }, { "bearing": -38, "r": 27.4 }, { "bearing": 12, "r": 27.2 }, { "bearing": 68, "r": 27.2 },
       { "bearing": 118, "r": 26.6 }, { "bearing": 158, "r": 27.2 }, { "bearing": 172, "r": 22.9 }
     ],
+    "residents": [
+      { "id": "baker", "type": "baker", "tier": 1, "spot": [21.38, 8.21], "yaw": 77.42, "watch": 4, "table": [19.41, 8.64, 66] },
+      { "id": "guard-1", "type": "guard", "tier": 1, "variant": 0, "spot": [3.9, -27], "yaw": 180, "watch": 5 },
+      { "id": "guard-2", "type": "guard", "tier": 1, "variant": 1, "spot": [26.55, -2.31], "yaw": -79.05, "watch": 4 },
+      { "id": "messenger-1", "type": "messenger", "tier": 1, "variant": 0, "speed": 0.85, "route": [[4.53, -21.32, 2], [9.39, -19.68], [13.72, -16.94], [17.3, -13.27], [19.92, -8.87], [21.56, -9.6, 2], [18.72, -14.37], [14.85, -18.34], [10.16, -21.3], [4.91, -23.08]] },
+      { "id": "child-1", "type": "child", "tier": 1, "variant": 0, "speed": 0.9, "route": [[-11.61, 18.57, 1.2], [-15.49, 15.49], [-18.57, 11.61], [-20.18, 12.61, 1.2], [-16.83, 16.83], [-12.61, 20.18]] },
+      { "id": "child-2", "type": "child", "tier": 1, "variant": 1, "speed": 0.9, "route": [[-20.18, 12.61, 1.2], [-16.83, 16.83], [-12.61, 20.18], [-11.61, 18.57, 1.2], [-15.49, 15.49], [-18.57, 11.61]] },
+      { "id": "child-3", "type": "child", "tier": 1, "variant": 2, "spot": [22.87, 6.21], "yaw": -36.69, "watch": 3 },
+      { "id": "child-4", "type": "child", "tier": 1, "variant": 3, "spot": [18.36, 20.22], "face": [20.57, 16.07], "mood": "sad", "watch": 2.5 },
+      { "id": "guard-3", "type": "guard", "tier": 2, "variant": 2, "spot": [-4.28, -16.83], "yaw": -86.62, "watch": 5 },
+      { "id": "guard-4", "type": "guard", "tier": 2, "variant": 3, "spot": [-15.59, 6.1], "yaw": 121.02, "watch": 4 },
+      { "id": "messenger-2", "type": "messenger", "tier": 2, "variant": 1, "speed": 0.8, "route": [[10.4, 13.32, 2], [7.23, 15.27], [3.71, 16.49], [0, 16.9], [-3.71, 16.49], [-7.23, 15.27], [-10.4, 13.32], [-11.14, 14.26, 2], [-7.74, 16.36], [-3.97, 17.66], [0, 18.1], [3.97, 17.66], [7.74, 16.36], [11.14, 14.26]] },
+      { "id": "elder", "type": "elder", "tier": 3, "spot": [2.05, -1.95], "yaw": 106.76, "watch": 5 },
+      { "id": "guard-5", "type": "guard", "tier": 3, "variant": 4, "spot": [7.66, -6.43], "yaw": 50.19, "watch": 4 }
+    ],
     "killY": -2,
     "clampR": 35
   }

@@ -1,0 +1,51 @@
+OK   ?residents=0: no residents built
+before t1-bridge {"dc":50,"tris":46132}
+before t1-baker {"dc":17,"tris":39751}
+before t1-sad-child {"dc":37,"tris":44452}
+before t1-children {"dc":42,"tris":44766}
+before t1-gate-guard {"dc":12,"tris":38839}
+before t2-deck-guard {"dc":48,"tris":45912}
+before t2-gate-guard {"dc":45,"tris":45306}
+before t2-messenger {"dc":49,"tris":45952}
+before t3-elder {"dc":13,"tris":39031}
+before overview {"dc":53,"tris":46484}
+residents: 13, draws 7, tris 16260, types {"baker":{"copies":1,"drawn":true,"bones":8},"guard":{"copies":5,"drawn":true,"bones":45},"messenger":{"copies":2,"drawn":true,"bones":16},"elder":{"copies":1,"drawn":false,"bones":8},"child":{"copies":4,"drawn":true,"bones":32}}
+OK   13 residents built in 7 draw calls (16260 tris)
+OK   every resident stands on its tier's floor (y 0 / 12 / 28)
+shot t1-bridge-low
+after t1-bridge {"dc":56,"tris":61116}
+shot t1-baker-low
+after t1-baker {"dc":21,"tris":46047}
+shot t1-sad-child-low
+after t1-sad-child {"dc":43,"tris":59436}
+shot t1-children-low
+after t1-children {"dc":44,"tris":49774}
+shot t1-gate-guard-low
+after t1-gate-guard {"dc":14,"tris":45367}
+shot t2-deck-guard-low
+after t2-deck-guard {"dc":54,"tris":60896}
+shot t2-gate-guard-low
+after t2-gate-guard {"dc":51,"tris":60290}
+shot t2-messenger-low
+after t2-messenger {"dc":55,"tris":60936}
+shot t3-elder-low
+after t3-elder {"dc":17,"tris":49203}
+shot overview-low
+after overview {"dc":60,"tris":62744}
+walkers moved in 6 s: messenger-1 2.15 m, messenger-2 2.01 m, child-1 2.28 m, child-2 2.28 m
+OK   the 4 walkers (2 messengers, 2 children) move
+OK   the 9 standing residents stay on their spots
+OK   messenger-1 stops for Mikoy in its way (speed 0.00, idle)
+OK   she cannot walk through it (closest 0.65 m, radii 0.30 + her ~0.3)
+OK   messenger-1 walks on when she has gone (speed 0.85)
+OK   guard-1 turns to look at her (yaw 90 deg, she is due east)
+OK   the talk hint / button shows next to the baker
+shot talk-bubble-low
+OK   E opens the baker's dialog (talkIndex 0)
+OK   the baker faces her while talking (error 0.0 deg, state talk)
+shot talk-open-low
+OK   Enter goes through the lines and closes the dialog
+shot stats-low
+OK   0 shader links in play (30 at the load)
+OK   no exceptions 
+all OK

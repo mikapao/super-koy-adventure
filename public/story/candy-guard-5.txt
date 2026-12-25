@@ -1,0 +1,6 @@
+# T151 DRAFT dialog for the Dessert Town resident "guard-5 (Marshmallow Guard, Tier 3, at the Sundae Lift's gangplank)" (the team's placeholder lines; the owner rewrites them). Talk: stand near the
+# resident in the hub and press the interact button / E / Enter / pad Y. Only the dialog lines are shown (in the gold box over the game);
+# the [scene] line below is not shown, it only keeps the script checker (npm test) happy. Keep each line under 140 characters.
+[scene forest_scene01]
+mallow_guard: Kamu sudah di puncak! Tetua Wafer ada di dekat ceri raksasa.
+mallow_guard: Jembatan di atas awan itu berangin. Jangan takut, pegangan yang kuat, ya!

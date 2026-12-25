@@ -566,6 +566,11 @@ async function boot() {
     if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); applyRiverClean(getDessertRiverClean(progress)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
+    if (stage.kind === "hub" && stage.hub.residents && stage.hub.residents.length && new URLSearchParams(location.search).get("residents") !== "0") { // T151: the Dessert Town residents (same interface as the villagers: talk, collision, debug), before the shader warm-up (dev ?residents=0: none, for before / after numbers)
+      const built = stage, { createHubResidents } = await import("./world/dessert/hubResidents.js");
+      if (stage !== built) { busy = false; return; }
+      villagers = createHubResidents(scene, stage.hub.residents);
+    }
     if (stage.kind === "area") { // T101: the quest trees + bundles (2 meshes, hidden) are built here, before the shader warm-up
       const land = stage.areaBounds.rects.find((r) => r.name === "landing");
       const mat = scene.getMaterialByName("matVillageOpaque");
@@ -829,6 +834,7 @@ async function boot() {
       rail: () => (stage ? stage.rail : null),
       gems: () => (stage && gems ? { found: gems.found(), total: gems.total(), got: [...gemsGot].sort((a, b) => a - b), defs: stage.gemDefs, checkpoints: stage.checkpoints.map((c) => ({ x: c.x, y: c.y, z: c.z })) } : null), // T80
       goal: () => (stage ? stage.goal : null),
+      residents: () => (villagers && villagers.stats ? { ...villagers.stats(), tris: villagers.tris, draws: villagers.draws, list: villagers.list.map((v) => ({ id: v.id, type: v.type, tier: v.tier, script: v.script, x: v.x, y: v.y, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, visible: v.visible, stand: v.stand })) } : null), // T151: the hub residents
       villagers: () => (villagers ? villagers.list.map((v) => ({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, state: v.state, key: v.isKeyStoryNpc, next: v.patrol.next, pause: +v.patrol.pause.toFixed(2), yielding: v.patrol.yielding })) : null), // T96
       talkIndex: () => talkIdx,
       setGameTime: (t, hold = false) => { gameTime = t; clockHold = !!hold; }, // T120 shots: jump the game clock (the snowball cycle follows it); hold = it stands still
@@ -1272,7 +1278,7 @@ async function boot() {
     }
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded, grounded && iceMap && iceMap.count ? iceMap.at(pos) : null, push); // T109: ice under the feet; T112: the wind's push (null = none)
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
-    if (villagers) pushOut(pos, P.radius, villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her
+    if (villagers) pushOut(pos, P.radius, villagers.solid ? villagers.solid(pos.y) : villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her (T151: the hub residents on her floor + the baker's table)
     if (stage.clamp) stage.clamp(pos, P.radius); // T81: area stages: stay inside the village, the bridge and the landing
     if (drumDefs.length) { // T137: a spoke drum throws her up (her steering stays her own: the mid-air choice); a happy boing
       const d = padBounce(ctrl, drumDefs, pos, stage.world.groundedAt(pos), P.gravity);
@@ -1392,6 +1398,7 @@ async function boot() {
   function updateTalk() {
     talkHintIdx = -1;
     if (talkIdx >= 0) return true; // a dialog is open: no button
+    if (villagers && stage.kind === "hub" && (hubGateAt(stage.hub.gates, pos) || (signList && nearestSign(signList, pos)) || atSlideTop(stage.hub, pos))) return false; // T151: a hub gate, sign post or the slide wins over a resident close by
     const near = villagers && state === "playing" && !busy && stage.world.groundedAt(pos) ? villagers.nearest(pos) : null;
     if (!near) return false;
     talkHintIdx = near.index;

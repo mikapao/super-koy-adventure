@@ -1,0 +1,51 @@
+OK   ?residents=0: no residents built
+before t1-bridge {"dc":52,"tris":47640}
+before t1-baker {"dc":20,"tris":40469}
+before t1-sad-child {"dc":39,"tris":49538}
+before t1-children {"dc":44,"tris":46640}
+before t1-gate-guard {"dc":15,"tris":41481}
+before t2-deck-guard {"dc":50,"tris":47296}
+before t2-gate-guard {"dc":47,"tris":48184}
+before t2-messenger {"dc":51,"tris":52186}
+before t3-elder {"dc":16,"tris":45135}
+before overview {"dc":55,"tris":47992}
+residents: 13, draws 7, tris 16260, types {"baker":{"copies":1,"drawn":true,"bones":8},"guard":{"copies":5,"drawn":true,"bones":45},"messenger":{"copies":2,"drawn":true,"bones":16},"elder":{"copies":1,"drawn":false,"bones":8},"child":{"copies":4,"drawn":true,"bones":32}}
+OK   13 residents built in 7 draw calls (16260 tris)
+OK   every resident stands on its tier's floor (y 0 / 12 / 28)
+shot t1-bridge-high-phone
+after t1-bridge {"dc":58,"tris":62624}
+shot t1-baker-high-phone
+after t1-baker {"dc":24,"tris":46765}
+shot t1-sad-child-high-phone
+after t1-sad-child {"dc":45,"tris":64522}
+shot t1-children-high-phone
+after t1-children {"dc":46,"tris":51648}
+shot t1-gate-guard-high-phone
+after t1-gate-guard {"dc":17,"tris":48009}
+shot t2-deck-guard-high-phone
+after t2-deck-guard {"dc":56,"tris":62280}
+shot t2-gate-guard-high-phone
+after t2-gate-guard {"dc":53,"tris":63168}
+shot t2-messenger-high-phone
+after t2-messenger {"dc":57,"tris":67170}
+shot t3-elder-high-phone
+after t3-elder {"dc":20,"tris":55307}
+shot overview-high-phone
+after overview {"dc":62,"tris":64252}
+walkers moved in 6 s: messenger-1 2.36 m, messenger-2 2.21 m, child-1 2.50 m, child-2 2.50 m
+OK   the 4 walkers (2 messengers, 2 children) move
+OK   the 9 standing residents stay on their spots
+OK   messenger-1 stops for Mikoy in its way (speed 0.00, idle)
+OK   she cannot walk through it (closest 0.65 m, radii 0.30 + her ~0.3)
+OK   messenger-1 walks on when she has gone (speed 0.85)
+OK   guard-1 turns to look at her (yaw 90 deg, she is due east)
+OK   the talk hint / button shows next to the baker
+shot talk-bubble-high-phone
+OK   E opens the baker's dialog (talkIndex 0)
+OK   the baker faces her while talking (error 0.0 deg, state talk)
+shot talk-open-high-phone
+OK   Enter goes through the lines and closes the dialog
+shot stats-high-phone
+OK   0 shader links in play (30 at the load)
+OK   no exceptions 
+all OK

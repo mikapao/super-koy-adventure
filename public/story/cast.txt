@@ -25,7 +25,9 @@ ice_wolf = Acicot | Raja Serigala Kutub | #8fd8ff
 puppupping = Magic Puppupping | Badut Sihir | #ff5a6e
 
 # Dessert Town intro (public/story/candy-intro.txt, owner key art dessert-town-intro01..07). Draft names: the owner may rename.
+# T151: the same keys speak for the hub residents (public/story/candy-<who>[-n].txt); names as on the owner's character sheets.
 baker       = Gingerbread Baker | Koki Kue Jahe   | #d9925a
-candy_girl  = Little Girl       | Anak Kota Permen | #ff8fb0
+candy_girl  = Macaron Child     | Anak Makaron    | #ff8fb0
 mallow_guard = Marshmallow Guard | Penjaga Marshmallow | #a8e6c8
-candy_elder = Mayor of Dessert Town | Wali Kota Permen | #e0b24a
+candy_elder = Wafer Elder       | Wali Kota Permen | #e0b24a
+messenger   = Frosting Messenger | Pembawa Pesan  | #8fb4ff

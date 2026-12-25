@@ -1,0 +1,108 @@
+OK   the hub loads
+OK   hub gate 1: the interact button shows
+OK   gate 1 -> candy-s1
+OK   spoke 1: the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   hub gate 2: the interact button shows
+OK   gate 2 -> candy-s2
+OK   spoke 2: the end gate button shows
+OK   spoke 2 end gate -> the hub
+OK   hub gate 3: the interact button shows
+OK   gate 3 -> candy-s3
+OK   spoke 3: the end gate button shows
+OK   spoke 3 end gate -> the hub
+OK   hub gate 4: the interact button shows
+OK   gate 4 -> candy-s4
+OK   spoke 4: the end gate button shows
+OK   spoke 4 end gate -> the hub
+OK   hub gate 5: the interact button shows
+OK   gate 5 -> candy-s5
+OK   spoke 5: the end gate button shows
+OK   spoke 5 end gate -> the hub
+play segment candy frames 74..105: 0 shader links 
+play segment candy-s1 frames 143..222: 0 shader links 
+play segment candy frames 242..276: 0 shader links 
+play segment candy-s2 frames 278..359: 0 shader links 
+play segment candy frames 373..411: 0 shader links 
+play segment candy-s3 frames 427..510: 0 shader links 
+play segment candy frames 528..564: 0 shader links 
+play segment candy-s4 frames 572..649: 0 shader links 
+play segment candy frames 667..709: 0 shader links 
+play segment candy-s5 frames 719..788: 0 shader links 
+play segment candy frames 800..now: 0 shader links 
+OK   0 shader links during play over 11 play segments (80 links in all, all at loads)
+exceptions: none
+all OK
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [11:59:27]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=1855ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 7005 ms
+log: [Super Koy] t=14949ms start: ready
+log: [Super Koy] t=15683ms start: fade in done
+log: [hub] gate S1 -> candy-s1
+log: [Super Koy] t=22105ms start: fade out
+log: [Super Koy] t=22836ms start: loading
+log: [Super Koy] shaders warmed: 518 checks in 5554 ms
+log: [Super Koy] t=31879ms start: ready
+log: [Super Koy] t=32610ms start: fade in done
+log: [spoke] candy-s1 -> candy @ gate1 (Back to Dessert Town)
+log: [Super Koy] t=46590ms start: fade out
+log: [Super Koy] t=47321ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 817 ms
+log: [Super Koy] t=50136ms start: ready
+log: [Super Koy] t=50868ms start: fade in done
+log: [hub] gate S1 lights up
+log: [hub] gate S2 -> candy-s2
+log: [Super Koy] t=57093ms start: fade out
+log: [Super Koy] t=57824ms start: loading
+log: [Super Koy] shaders warmed: 625 checks in 33 ms
+log: [Super Koy] t=59098ms start: ready
+log: [Super Koy] t=59830ms start: fade in done
+log: [spoke] candy-s2 -> candy @ gate2 (Back to Dessert Town)
+log: [Super Koy] t=77156ms start: fade out
+log: [Super Koy] t=77888ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 675 ms
+log: [Super Koy] t=81166ms start: ready
+log: [Super Koy] t=81897ms start: fade in done
+log: [hub] gate S2 lights up
+log: [hub] gate S3 -> candy-s3
+log: [Super Koy] t=87893ms start: fade out
+log: [Super Koy] t=88623ms start: loading
+log: [Super Koy] shaders warmed: 501 checks in 2779 ms
+log: [Super Koy] t=93603ms start: ready
+log: [Super Koy] t=94335ms start: fade in done
+log: [spoke] candy-s3 -> candy @ gate3 (Back to Dessert Town)
+log: [Super Koy] t=113919ms start: fade out
+log: [Super Koy] t=114650ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 1446 ms
+log: [Super Koy] t=119085ms start: ready
+log: [Super Koy] t=119816ms start: fade in done
+log: [hub] gate S3 lights up
+log: [hub] gate S4 -> candy-s4
+log: [Super Koy] t=125670ms start: fade out
+log: [Super Koy] t=126401ms start: loading
+log: [Super Koy] shaders warmed: 671 checks in 1289 ms
+log: [Super Koy] t=129578ms start: ready
+log: [Super Koy] t=130309ms start: fade in done
+log: [spoke] candy-s4 -> candy @ gate4 (Back to Dessert Town)
+log: [Super Koy] t=145582ms start: fade out
+log: [Super Koy] t=146312ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 803 ms
+log: [Super Koy] t=150323ms start: ready
+log: [Super Koy] t=151054ms start: fade in done
+log: [hub] gate S4 lights up
+log: [hub] gate S5 -> candy-s5
+log: [Super Koy] t=157155ms start: fade out
+log: [Super Koy] t=157886ms start: loading
+log: [Super Koy] shaders warmed: 519 checks in 1202 ms
+log: [Super Koy] t=160277ms start: ready
+log: [Super Koy] t=161008ms start: fade in done
+log: [spoke] candy-s5 -> candy @ gate5 (Sky-Bridge done!)
+log: [Super Koy] t=173535ms start: fade out
+log: [Super Koy] t=174265ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 378 ms
+log: [Super Koy] t=177018ms start: ready
+log: [Super Koy] t=177749ms start: fade in done
+log: [hub] gate S5 lights up

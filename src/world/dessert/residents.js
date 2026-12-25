@@ -99,7 +99,8 @@ export function buildPropMesh(scene, g, k, { parent = null } = {}) {
   return mesh;
 }
 
-// buildResidentGroup(scene, type, count, { name, variants }) -> { mesh, skeleton, bones, count, variants[], tris, height, boneCount, setPose(k, pose, x, z, yaw), pose(k, state, t, x, z, yaw) }
+// buildResidentGroup(scene, type, count, { name, variants }) -> { mesh, skeleton, bones, count, variants[], tris, height, boneCount, setPose(k, pose, x, z, yaw, y), pose(k, state, t, x, z, yaw, y) }
+// (T151: y = the copy's floor height, default 0: the hub's tiers stand at y 0 / 12 / 28)
 // ALL copies of one type in ONE skinned mesh (1 draw call) with ONE skeleton (bones per copy x count). Copy k wears colour variant
 // variants[k] (default k % variantCount) and owns bones nb*k .. nb*k + nb - 1; its root bone carries the copy's world x / z and yaw (+ the
 // pose's bob), so the mesh sits at the origin and never moves. Props are in the hands.
@@ -130,12 +131,12 @@ export function buildResidentGroup(scene, type, count, { name = "residents-" + t
   mesh.numBoneInfluencers = 1;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
-  const setPose = (k, pose, x, z, yaw) => {
+  const setPose = (k, pose, x, z, yaw, y = 0) => {
     const b = k * nb;
     for (let i = 0; i < POSE_BONES.length; i++) { const r = pose[POSE_BONES[i]]; bones[b + i + 1].rotation = new Vector3(r[0], r[1], r[2]); }
-    bones[b].position = new Vector3(x, pose.rootY || 0, z);
+    bones[b].position = new Vector3(x, (y || 0) + (pose.rootY || 0), z);
     bones[b].rotation = new Vector3(0, yaw, 0);
   };
   return { mesh, skeleton, bones, count, variants: vs, tris: geos.reduce((s, g) => s + g.tris, 0), height: g0.height, boneCount: nb * count, setPose,
-    pose: (k, state, t, x, z, yaw) => setPose(k, residentPose(type, state, t), x, z, yaw) };
+    pose: (k, state, t, x, z, yaw, y = 0) => setPose(k, residentPose(type, state, t), x, z, yaw, y) };
 }

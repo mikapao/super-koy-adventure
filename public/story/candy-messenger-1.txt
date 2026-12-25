@@ -1,0 +1,7 @@
+# T151 DRAFT dialog for the Dessert Town resident "messenger-1 (Frosting Messenger, Tier 1, walking between the bridge and the east gate)" (the team's placeholder lines; the owner rewrites them). Talk: stand near the
+# resident in the hub and press the interact button / E / Enter / pad Y. Only the dialog lines are shown (in the gold box over the game);
+# the [scene] line below is not shown, it only keeps the script checker (npm test) happy. Keep each line under 140 characters.
+[scene forest_scene01]
+messenger: Pesan! Pesan! Aku membawa kabar untuk seluruh kota!
+messenger: Kata Tetua Wafer, ada lima kunci permen di lima jalan di sekitar kota.
+messenger: Gerbang di sebelah barat menuju Caramel Riverbank. Naiklah rakit biskuit di sana!

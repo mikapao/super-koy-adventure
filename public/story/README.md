@@ -68,3 +68,12 @@ crosswind bridge 2 `candy-s5-sign-wind2`, the peppermint pinwheel `candy-s5-sign
 frosting stairs up to the (still empty) arena deck `candy-s5-sign-arena`.
 Hub name signs (T137f), one in front of each spoke gate: `candy-hub-sign-1` ... `candy-hub-sign-5` (line 1 = the spoke's name, line 2 = what waits inside; the name
 painted on the board itself is in `src/world/dessert/hubPlan.js` / `dessertKeys.js` SPOKES).
+
+## Dessert Town residents (T151, `candy-<who>[-n].txt`)
+The 13 residents of the hub talk from their own file (stand near one and press the talk button). The lines are a team DRAFT: rewrite them freely.
+Tier 1: `candy-baker` (the Gingerbread Baker at his baking table by the fountain), `candy-guard-1` (at the end of the entry bridge), `candy-guard-2`
+(beside the gate to Marshmallow Meadow), `candy-messenger-1` (walks between the bridge and the east gate), `candy-child-1` and `candy-child-2` (playing
+tag on the north side), `candy-child-3` (with her pinwheel beside the baker), `candy-child-4` (sad, by the fountain). Tier 2: `candy-guard-3` (at the top
+of the drawbridge), `candy-guard-4` (beside the gate to Cupcake Cliffs), `candy-messenger-2` (walks the north terrace). Tier 3: `candy-elder` (the Wafer
+Elder by the giant cherry), `candy-guard-5` (at the Sundae Lift's gangplank). Speakers: `baker`, `mallow_guard`, `messenger`, `candy_elder`,
+`candy_girl` (cast.txt). Where they stand / walk: `public/stages/candy.json` "residents".

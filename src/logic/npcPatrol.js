@@ -33,9 +33,13 @@ export function turnToward(yaw, target, maxStep) {
 export const faceYaw = (from, to) => (Math.hypot(to.x - from.x, to.z - from.z) < 1e-9 ? 0 : Math.atan2(to.x - from.x, to.z - from.z));
 
 // route: { id, speed, points: [{ x, z, pause? }], closed: true }. Starts on point 0 facing point 1.
+// T151 options (the Dessert Town residents; the village routes set none of them): turnRate (rad/s, default NPC.turnRate); a route of ONE point
+// is a standing spot: the resident stays there facing `yaw` (radians, default 0), turns to look at Mikoy while she is within `watch` m (0 = never)
+// and back to `yaw` when she leaves.
 export function createPatrol(route) {
   const p = route.points, a = p[0], b = p[1 % p.length];
-  return { x: a.x, z: a.z, yaw: faceYaw(a, b), speed: 0, next: 1 % p.length, pause: 0, phase: 0, laps: 0, state: "idle", yielding: false };
+  const yaw = p.length === 1 ? wrapAngle(route.yaw || 0) : faceYaw(a, b);
+  return { x: a.x, z: a.z, yaw, speed: 0, next: 1 % p.length, pause: 0, phase: 0, laps: 0, state: "idle", yielding: false };
 }
 
 // Is Mikoy (`player` { x, z }, radius `pr`) close enough in front of (or right beside) the villager that it must stop?
@@ -51,12 +55,16 @@ export function mustYield(s, player, pr = 0.35) {
 // state.state: "walk" | "idle" (paused at a waypoint, or yielding) | "talk".
 export function stepPatrol(s, route, dt, ctx = {}) {
   const pts = route.points, n = pts.length;
-  const player = ctx.player || null;
+  const player = ctx.player || null, turn = route.turnRate > 0 ? route.turnRate : NPC.turnRate;
   if (ctx.talk && player) { // a dialog is open: stop at once, look at her
     s.speed = Math.max(0, s.speed - NPC.decel * 2 * dt);
-    s.yaw = turnToward(s.yaw, faceYaw(s, player), NPC.turnRate * dt);
+    s.yaw = turnToward(s.yaw, faceYaw(s, player), turn * dt);
     s.yielding = false;
     s.state = "talk";
+  } else if (n === 1) { // T151: a standing spot: look at her while she is close, else the spot's own way
+    const near = player && route.watch > 0 && Math.hypot(player.x - s.x, player.z - s.z) <= route.watch;
+    s.yaw = turnToward(s.yaw, near ? faceYaw(s, player) : route.yaw || 0, turn * dt);
+    s.speed = 0; s.yielding = false; s.state = "idle";
   } else {
     const t = pts[s.next], dx = t.x - s.x, dz = t.z - s.z, dist = Math.hypot(dx, dz);
     s.yielding = mustYield(s, player, ctx.pr);
@@ -69,7 +77,7 @@ export function stepPatrol(s, route, dt, ctx = {}) {
     }
     const nt = pts[s.next];
     const wantYaw = faceYaw(s, nt);
-    s.yaw = turnToward(s.yaw, wantYaw, NPC.turnRate * dt);
+    s.yaw = turnToward(s.yaw, wantYaw, turn * dt);
     const err = Math.abs(angleDiff(s.yaw, wantYaw));
     if (err > 0.6) want = Math.min(want, route.speed * 0.25); // a sharp turn: nearly stop, then go on
     if (s.yielding) want = 0;
@@ -87,10 +95,11 @@ export function stepPatrol(s, route, dt, ctx = {}) {
 }
 
 // Mikoy (`pos` { x, z }, radius `pr`) against the villagers' circles: moves `pos` out of any of them. Returns true when it moved her.
+// T151: a circle with its own `r` (> 0) uses it instead of `r` (the Dessert Town residents and the baker's table; village items have none).
 export function pushOut(pos, pr, circles, r = NPC.radius) {
   let moved = false;
   for (const c of circles) {
-    const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), min = r + pr;
+    const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), min = (c.r > 0 ? c.r : r) + pr;
     if (d >= min) continue;
     if (d < 1e-6) { pos.x = c.x + min; moved = true; continue; }
     pos.x = c.x + (dx / d) * min;

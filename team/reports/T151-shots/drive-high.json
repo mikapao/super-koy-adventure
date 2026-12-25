@@ -1,0 +1,173 @@
+{
+ "gfx": "high",
+ "phone": false,
+ "views": {
+  "t1-bridge": {
+   "before": {
+    "dc": 83,
+    "tris": 55999
+   },
+   "after": {
+    "dc": 89,
+    "tris": 70983
+   }
+  },
+  "t1-baker": {
+   "before": {
+    "dc": 51,
+    "tris": 53246
+   },
+   "after": {
+    "dc": 55,
+    "tris": 59542
+   }
+  },
+  "t1-sad-child": {
+   "before": {
+    "dc": 67,
+    "tris": 55277
+   },
+   "after": {
+    "dc": 72,
+    "tris": 67893
+   }
+  },
+  "t1-children": {
+   "before": {
+    "dc": 75,
+    "tris": 57699
+   },
+   "after": {
+    "dc": 77,
+    "tris": 62707
+   }
+  },
+  "t1-gate-guard": {
+   "before": {
+    "dc": 46,
+    "tris": 52204
+   },
+   "after": {
+    "dc": 48,
+    "tris": 58732
+   }
+  },
+  "t2-deck-guard": {
+   "before": {
+    "dc": 80,
+    "tris": 55587
+   },
+   "after": {
+    "dc": 86,
+    "tris": 70571
+   }
+  },
+  "t2-gate-guard": {
+   "before": {
+    "dc": 78,
+    "tris": 55667
+   },
+   "after": {
+    "dc": 83,
+    "tris": 70447
+   }
+  },
+  "t2-messenger": {
+   "before": {
+    "dc": 81,
+    "tris": 58693
+   },
+   "after": {
+    "dc": 87,
+    "tris": 73677
+   }
+  },
+  "t3-elder": {
+   "before": {
+    "dc": 47,
+    "tris": 51256
+   },
+   "after": {
+    "dc": 51,
+    "tris": 61428
+   }
+  },
+  "overview": {
+   "before": {
+    "dc": 86,
+    "tris": 56351
+   },
+   "after": {
+    "dc": 93,
+    "tris": 72611
+   }
+  }
+ },
+ "checks": [
+  {
+   "ok": true,
+   "what": "?residents=0: no residents built"
+  },
+  {
+   "ok": true,
+   "what": "13 residents built in 7 draw calls (16260 tris)"
+  },
+  {
+   "ok": true,
+   "what": "every resident stands on its tier's floor (y 0 / 12 / 28)"
+  },
+  {
+   "ok": true,
+   "what": "the 4 walkers (2 messengers, 2 children) move"
+  },
+  {
+   "ok": true,
+   "what": "the 9 standing residents stay on their spots"
+  },
+  {
+   "ok": true,
+   "what": "messenger-1 stops for Mikoy in its way (speed 0.00, idle)"
+  },
+  {
+   "ok": true,
+   "what": "she cannot walk through it (closest 0.65 m, radii 0.30 + her ~0.3)"
+  },
+  {
+   "ok": true,
+   "what": "messenger-1 walks on when she has gone (speed 0.85)"
+  },
+  {
+   "ok": true,
+   "what": "guard-1 turns to look at her (yaw 90 deg, she is due east)"
+  },
+  {
+   "ok": true,
+   "what": "the talk hint / button shows next to the baker"
+  },
+  {
+   "ok": true,
+   "what": "E opens the baker's dialog (talkIndex 0)"
+  },
+  {
+   "ok": true,
+   "what": "the baker faces her while talking (error 0.0 deg, state talk)"
+  },
+  {
+   "ok": true,
+   "what": "Enter goes through the lines and closes the dialog"
+  },
+  {
+   "ok": true,
+   "what": "0 shader links in play (30 at the load)"
+  },
+  {
+   "ok": true,
+   "what": "no exceptions "
+  }
+ ],
+ "links": {
+  "total": 30,
+  "inPlay": 0,
+  "sample": []
+ }
+}

@@ -429,6 +429,7 @@ export function assembleHub(json) {
       H, tiers: { 1: H.tier1, 2: H.tier2, 3: H.tier3 }, cherry: ch, portal: P, bridge: { ...B, segs: bridgeSegs, y: bridgeY, landings }, stream: H.stream, arch: A,
       drum: { ...D, stepA, stepB, stepDir, macarons }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals, signs,
       props, pieces, // T134: hubDecor.js keeps the floor bits off every collider footprint
+      residents: hubResidentDefs(H), // T151: the 14 residents (hubResidents.js moves them; data: candy.json hub.residents)
     },
   };
 }
@@ -534,4 +535,137 @@ export function atSlideTop(hub, feet) {
 export function inShaft(hub, feet, r = 0) {
   const s = hub.lift.shaft, w = hub.lift.wall;
   return feet.x > s.x0 + w - r && feet.x < s.x1 - w + r && feet.z > s.z0 + w - r && feet.z < s.z1 - w + r;
+}
+
+// ---- T151: the Dessert Town residents (spots, routes, keep-offs; pure) ----
+// candy.json hub.residents: [{ id, type, tier, variant?, script?, mood?, spot: [x, z] + (face: [x, z] | yaw: deg) + watch?  (a resident who
+// stands) | speed, turn?, route: [[x, z, pause?], ...] (a closed loop) , table?: [x, z, yawDeg] (the baker's baking table) }].
+// hubResidentDefs(H) -> [{ id, type, tier, y, variant, script, mood, stand, route: { id, speed, closed, points: [{ x, z, pause }], yaw?, watch?,
+// turnRate? } (logic/npcPatrol.js: one point = standing), table: { x, z, yaw, w, d, h } | null }]. Yaw convention as everywhere: 0 faces +z.
+export const RESIDENT_TABLE = { w: 1.5, d: 0.7, h: 0.78 };
+// clearances (m): a walking loop keeps `walk` from every solid collider and the tier's edge, a standing spot `stand`; both stay out of every
+// keep-off zone (ride entries, gate triggers / spawns, the slide's canopy and end, the fountain, sign posts) and walk lane by `zone`
+export const RESIDENT_CLEAR = { walk: 1.0, stand: 0.6, zone: 0.4 };
+const DEF_TURN = 2.5; // rad/s: the residents turn slower than the village default (calm)
+export function hubResidentDefs(H) {
+  const tops = { 1: H.tier1.top, 2: H.tier2.top, 3: H.tier3.top };
+  return (Array.isArray(H.residents) ? H.residents : []).map((r, i) => {
+    const id = r.id || `${r.type}-${i + 1}`, tier = r.tier || 1, y = tops[tier] ?? 0;
+    let route;
+    if (Array.isArray(r.spot)) {
+      const p = { x: r.spot[0], z: r.spot[1] };
+      const yaw = Array.isArray(r.face) ? Math.atan2(r.face[0] - p.x, r.face[1] - p.z) : num(r.yaw, 0) * DEG;
+      route = { id, speed: 0, closed: true, points: [p], yaw, watch: num(r.watch, 0), turnRate: num(r.turn, DEF_TURN) };
+    } else {
+      const pts = (r.route || []).map((q) => ({ x: q[0], z: q[1], ...(q[2] > 0 ? { pause: q[2] } : {}) }));
+      route = { id, speed: num(r.speed, 0.7), closed: true, points: pts, turnRate: num(r.turn, DEF_TURN) };
+    }
+    const table = Array.isArray(r.table) ? { x: r.table[0], z: r.table[1], yaw: num(r.table[2], 0) * DEG, ...RESIDENT_TABLE } : null;
+    return { id, type: r.type, tier, y, variant: num(r.variant, 0), script: r.script || `candy-${id}`, mood: r.mood || null, stand: route.points.length === 1, route, table };
+  });
+}
+
+// distance from point p [x, z] to segment a-b ([x, z] each)
+const segDist2 = (p, a, b) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
+};
+// an oriented rect { x, z, w, d, yaw } (obox convention: local x across, local z along) as a polygon (counter-clockwise or not: convex)
+const rectOf = (o) => {
+  const c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const lx = (a * o.w) / 2, lz = (b * o.d) / 2; return [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; });
+};
+// distance from p to a convex polygon (0 inside)
+const polyDist0 = (p, P) => {
+  let inside = true, sign = 0, best = Infinity;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    const c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    if (Math.abs(c) > 1e-12) { if (sign && Math.sign(c) !== sign) inside = false; sign = Math.sign(c); }
+    best = Math.min(best, segDist2(p, a, b));
+  }
+  return inside ? 0 : best;
+};
+const rampRect = (p) => { const dx = p.to.x - p.from.x, dz = p.to.z - p.from.z, len = Math.hypot(dx, dz) || 1e-6; return { x: (p.from.x + p.to.x) / 2, z: (p.from.z + p.to.z) / 2, w: p.w, d: len, yaw: Math.atan2(dx, dz) }; };
+
+/** T151: what a resident of tier `tier` keeps off: [{ id, kind: "solid" | "edge" | "zone", dist(p [x, z]) }] (dist = from the thing's edge, 0 inside).
+ *  solid = every obox / disc collider standing in the tier's body band (her height) and the next tier's wall; edge = the tier's own rim; zone =
+ *  the walkable rides and ramps (bridge, drawbridge deck, slide chute / deck / run-out, gangplank), the ride entries (the drum's step, the deck
+ *  top, the lift's door and gangplank end, the slide canopy and its end), the gate triggers and spawns, the sign posts' reading spots, the fountain,
+ *  the bridge mouth lane and the walk from it to the drum, the baker's table. `stage` = assembleHub(json). */
+export function hubResidentKeepOffs(stage, tier) {
+  const hub = stage.hub, H = hub.H, T = hub.tiers[tier], top = T.top, band = [top + 0.05, top + 1.6];
+  const out = [];
+  for (const p of stage.pieces) {
+    if (p.type === "obox" || p.type === "disc") {
+      const y0 = p.y - p.h / 2, y1 = p.y + p.h / 2;
+      if (!(y1 > band[0] && y0 < band[1])) continue;
+      if (p.type === "disc") out.push({ id: p.tag || "disc", kind: "solid", dist: (q) => Math.max(0, Math.hypot(q[0] - p.x, q[1] - p.z) - p.r) });
+      else { const P = rectOf(p); out.push({ id: p.tag || "obox", kind: "solid", dist: (q) => polyDist0(q, P) }); }
+    } else if (p.type === "ramp" && Math.max(p.from.y, p.to.y) > top - 0.5 && Math.min(p.from.y, p.to.y) < top + 1.6) {
+      const P = rectOf(rampRect(p)); out.push({ id: p.tag || "ramp", kind: "zone", dist: (q) => polyDist0(q, P) });
+    }
+  }
+  out.push({ id: "edge", kind: "edge", dist: (q) => Math.max(0, -polyEdgeDist(T, q[0], q[1])) });
+  const zone = (id, x, z, r) => out.push({ id, kind: "zone", dist: (q) => Math.max(0, Math.hypot(q[0] - x, q[1] - z) - r) });
+  const lane = (id, a, b, hw) => out.push({ id, kind: "zone", dist: (q) => Math.max(0, segDist2(q, a, b) - hw) });
+  for (const g of hub.gates) if (g.tier === tier) {
+    const yaw = g.goal.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    zone(`gate ${g.id} trigger`, g.x - fx * 0.55, g.z - fz * 0.55, 1.2); // logic/dessertKeys.js HUB_GATE (frontIn 0.55, r 1.2)
+    zone(`gate ${g.id} spawn`, g.spawn.x, g.spawn.z, 0.8);
+    lane(`gate ${g.id} approach`, [g.spawn.x, g.spawn.z], [g.x - fx * 0.55, g.z - fz * 0.55], 0.6);
+  }
+  for (const s of hub.signs) if (Math.abs(s.y - top) < 0.5) zone(`sign ${s.id}`, s.x, s.z, 1.2);
+  if (tier === 1) {
+    const B = hub.bridge, mouthZ = -inradius(T);
+    out.push({ id: "bridge corridor", kind: "zone", dist: (q) => polyDist0(q, [[-B.w / 2 - 0.25, hub.portal.z], [B.w / 2 + 0.25, hub.portal.z], [B.w / 2 + 0.25, mouthZ + 1], [-B.w / 2 - 0.25, mouthZ + 1]]) });
+    lane("bridge mouth lane", [0, mouthZ], [0, mouthZ + 4.5], B.w / 2);
+    lane("mouth to the drum step", [0, mouthZ + 2], [hub.drum.stepA.x, hub.drum.stepA.z], 0.8);
+    zone("drum step", hub.drum.stepA.x, hub.drum.stepA.z, 1.2);
+    zone("drum", hub.drum.x, hub.drum.z, hub.drum.r + 0.6);
+    zone("slide end", hub.slide.end.x, hub.slide.end.z, 1.8);
+    const F = hub.props.fountain; zone("fountain", F.x, F.z, F.basinR + 0.3);
+  }
+  if (tier === 2) {
+    const L = hub.lift, d = hub.deck;
+    zone("deck top", d.top.x, d.top.z, 1.4);
+    zone("t2 landing", stage.spawns.t2.x, stage.spawns.t2.z, 1.2);
+    out.push({ id: "lift shaft", kind: "solid", dist: (q) => polyDist0(q, [[L.shaft.x0, L.shaft.z0], [L.shaft.x1, L.shaft.z0], [L.shaft.x1, L.shaft.z1], [L.shaft.x0, L.shaft.z1]]) });
+    zone("lift door", L.x, L.shaft.z0 - 1.0, 1.3);
+    zone("slide start", hub.slide.start.x, hub.slide.start.z, 1.4);
+    zone("slide canopy", hub.slide.canopy.x, hub.slide.canopy.z, 2.2);
+  }
+  if (tier === 3) {
+    const gp = hub.lift.gangplank;
+    out.push({ id: "gangplank", kind: "zone", dist: (q) => polyDist0(q, [[gp.x0, gp.z - gp.w / 2], [gp.x1, gp.z - gp.w / 2], [gp.x1, gp.z + gp.w / 2], [gp.x0, gp.z + gp.w / 2]]) });
+    zone("gangplank end", gp.x0, gp.z, 1.3);
+    zone("t3 landing", stage.spawns.t3.x, stage.spawns.t3.z, 1.0);
+  }
+  for (const r of hub.residents || []) if (r.table && r.tier === tier) { const P = rectOf({ x: r.table.x, z: r.table.z, w: r.table.w, d: r.table.d, yaw: r.table.yaw }); out.push({ id: `table ${r.id}`, kind: "solid", dist: (q) => polyDist0(q, P) }); }
+  return out;
+}
+// the sample points of a resident's route (a closed loop every 0.25 m, or the standing spot)
+export function residentRoutePoints(route, step = 0.25) {
+  const p = route.points, out = [];
+  if (p.length === 1) return [[p[0].x, p[0].z]];
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step));
+    for (let k = 0; k < n; k++) out.push([a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n]);
+  }
+  return out;
+}
+/** T151: the problems of one resident's route (an empty list = fine): every sample keeps RESIDENT_CLEAR.walk (a loop) / .stand (a spot) from the
+ *  solids and the edge, and RESIDENT_CLEAR.zone from the keep-off zones. `def` = one hubResidentDefs item; `keep` = hubResidentKeepOffs(stage, def.tier). */
+export function hubRouteProblems(def, keep, clear = RESIDENT_CLEAR) {
+  const out = [], need = { solid: def.stand ? clear.stand : clear.walk, edge: def.stand ? clear.stand : clear.walk, zone: clear.zone };
+  if (!def.stand && !(def.route.speed > 0)) out.push(`${def.id}: no speed`);
+  if (!def.stand && def.route.points.length < 2) out.push(`${def.id}: a route needs 2+ points`);
+  const worst = {};
+  for (const q of residentRoutePoints(def.route)) for (const k of keep) {
+    if (k.id === `table ${def.id}` && def.stand) continue; // the baker stands at his own table
+    const d = k.dist(q);
+    if (d < need[k.kind] && (!worst[k.id] || d < worst[k.id].d)) worst[k.id] = { d, q };
+  }
+  for (const [id, w] of Object.entries(worst)) out.push(`${def.id}: ${w.d.toFixed(2)} m from ${id} at (${w.q[0].toFixed(2)}, ${w.q[1].toFixed(2)})`);
+  return out;
 }

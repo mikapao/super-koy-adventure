@@ -1,0 +1,35 @@
+OK   the hub loads
+OK   hub gate 1: the interact button shows
+OK   gate 1 -> candy-s1
+OK   spoke 1: the end gate button shows
+OK   spoke 1 end gate -> the hub
+OK   hub gate 2: the interact button shows
+OK   gate 2 -> candy-s2
+OK   spoke 2: the end gate button shows
+OK   spoke 2 end gate -> the hub
+OK   hub gate 3: the interact button shows
+OK   gate 3 -> candy-s3
+OK   spoke 3: the end gate button shows
+OK   spoke 3 end gate -> the hub
+OK   hub gate 4: the interact button shows
+OK   gate 4 -> candy-s4
+OK   spoke 4: the end gate button shows
+OK   spoke 4 end gate -> the hub
+OK   hub gate 5: the interact button shows
+OK   gate 5 -> candy-s5
+OK   spoke 5: the end gate button shows
+OK   spoke 5 end gate -> the hub
+play segment candy frames 74..105: 0 shader links 
+play segment candy-s1 frames 143..222: 0 shader links 
+play segment candy frames 242..276: 0 shader links 
+play segment candy-s2 frames 278..359: 0 shader links 
+play segment candy frames 373..411: 0 shader links 
+play segment candy-s3 frames 427..510: 0 shader links 
+play segment candy frames 528..564: 0 shader links 
+play segment candy-s4 frames 572..649: 0 shader links 
+play segment candy frames 667..709: 0 shader links 
+play segment candy-s5 frames 719..788: 0 shader links 
+play segment candy frames 800..now: 0 shader links 
+OK   0 shader links during play over 11 play segments (80 links in all, all at loads)
+exceptions: none
+all OK
