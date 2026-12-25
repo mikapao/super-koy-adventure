@@ -1,0 +1,29 @@
+OK   the instructions open on a start from the beginning
+OK   line 1: "Gunakan joystick untuk menerbangkan balon: geser ke atas, bawah, kiri, atau kanan."
+OK   touch: the jump / shoot / interact buttons are hidden (stick only)
+OK   line 2: "Hindari permen yang melayang. Ikuti jejak permata untuk jalan yang aman!"
+OK   the two buttons: ["Ulangi","Lanjut"]
+OK   Ulangi: the first line again (no buttons yet)
+OK   Enter = Lanjut: the instructions close, the cloud 3-2-1 starts
+OK   one Ulangi counted
+OK   the balloon waits during the 3-2-1
+OK   Terbang!: the balloon flies
+OK   flying: s 26.5
+section 1: s 74.83, obstacles on 16, hints []
+section 2: s 624, obstacles on 7, hints []
+section 3: s 1145.17, obstacles on 5, hints []
+section 4: s 1691, obstacles on 9, hints []
+OK   a hazard triangle on the gumball ahead: [{"id":"s2-g10-gumball1","part":0,"eta":1.08,"rate":2.74}]
+OK   a bump: bumps 1, hearts 2
+OK   checkpoint crossed: cp 0, saved {"stage":"candy-sky","index":0,"gems":[1,2,23,24,27,28,48,70,71],"gemTotal":85}
+OK   0 hearts: phase lost (the fade)
+OK   restart after checkpoint 1 with full hearts: s 566, hearts 3
+OK   the line: "Ayo coba lagi, Super Koy!"
+OK   the castle grows: scale 0.48 at the start, 1.00 in section 4 (real 415 m)
+OK   the clear menu: "Stage clear!\n\nYou found 11 of 85 gems!\n\nIstana Magic Puppupping segera hadir!\n\nBack to Dessert Town"
+OK   progress.dessert.skyDone saved
+OK   shader links: 26 at load, 0 in play (instructions, 3-2-1, every section, the guide + triangles, bumps, the restart, a checkpoint, the dock)
+OK   Back to Dessert Town: the hub
+OK   the hub: the touch buttons are back
+OK   Stages panel: Dessert Town -> Where ["Dessert Town - start fresh","Hub","Caramel Riverbank","Marshmallow Meadow","Cupcake Cliffs","Crumbly Biscuit Ruins","Candy Cane Sky-Bridge","Sky flight"]
+ALL OK (drive-phone)

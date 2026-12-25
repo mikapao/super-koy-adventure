@@ -2,6 +2,7 @@
 // materials of the zone, built once at the stage load (before the shader warm-up: every mesh exists from the start, enabled or not, so
 // nothing compiles in play: the first bump, checkpoint, gem and the dock included) and driven by main.js every frame through update().
 // The geometry is pure code (skyGeo.js, obstacleGeo.js, castleGeo.js, hints.js); the flight itself is src/logic/balloonFlight.js.
+// T156b: the depth-hint rings are gone; the flight-path guide + gem halos + hazard triangles (hints.js) are one mesh on matSkyGlow.
 //
 // Frame: one node `root` at the course line's start, turned by its yaw: its local x / y / z = the course's u / v / s (balloonCourse.js
 // toWorld). Everything but the sky dome hangs under it.
@@ -13,10 +14,11 @@
 //   matSkyGlaze  shiny candy: wrapped candies, gumballs, lollipop blades, canes, jelly beans, wall crystals, the basket's glaze cap
 //   matSkyCastle the castle and its dock: no fog (it is drawn up to castle.far m away)
 //   matSkyMist   the purple-green smoke round the castle and over section 4 (mistTex.js sprites, alpha blended, unlit, no fog)
-//   matSkyGlow   the depth-hint rings: unlit vertex colours with vertex alpha, alpha blended, no depth write, no fog
+//   matSkyGlow   the flight-path guide, the gem halos, the hazard triangles (T156b; T156: the depth-hint rings): unlit vertex colours with
+//                vertex alpha, alpha blended, no depth write, no fog, drawn over everything (rendering group 1: after the smoke too)
 //   matSkyGem    the sky gems and the sugar sparkles (gold, a bright specular)
 //   + matDessertCotton (balloon.js: the envelope)
-// Draw calls: instanced sources (one draw per kind in view), the walls / swarms / castle / smoke / rings / floor / dome one each.
+// Draw calls: instanced sources (one draw per kind in view), the walls / swarms / castle / smoke / guide / floor / dome one each.
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -36,7 +38,7 @@ import { obstacleMotion, BODY } from "../../logic/balloonCourse.js";
 import { skyDomeGeometry, cloudFloorGeometry, puffGeometry, archGeometry } from "./skyGeo.js";
 import { candyGeometry, gumballGeometry, blockGeometry, windmillHubGeometry, windmillBladeGeometry, caneGeometry, wallGeometry, gateBarGeometry, swarmGeometry, gemGeometry, sparkGeometry, colourIndex, OBSTACLE_COLOURS } from "./obstacleGeo.js";
 import { castleGeometry, castlePlace, smokePlan, smokeBuffers, fillSmoke, CASTLE } from "./castleGeo.js";
-import { hintRings, ringBuffers, fillRings, HINTS } from "./hints.js";
+import { guideBuffers, fillGuide } from "./hints.js";
 
 export const SKY_LOOK = {
   behind: 50,         // m: obstacles / clouds / gems stay switched on this far behind the balloon (the camera is ~28 m back)
@@ -45,6 +47,7 @@ export const SKY_LOOK = {
   koyLift: 0.42,      // m: Koy stands this much over the basket floor (her shoulders show over the 1.1 m rim from behind)
   floorDrift: 0.0035, // texture repeats per second: the cloud sea drifts slowly
   sparks: 36,
+  envelopeAlpha: 0.5,  // T156b follow-up: the envelope's skin is see-through in the sky (obstacles, gems and the way ahead show through it)
 };
 
 function meshFrom(scene, name, gb, material, { parent = null, updatable = false } = {}) {
@@ -81,7 +84,7 @@ export function buildSkyLook(scene, course, { low = false } = {}) {
   mistTex.name = "skyMistTex"; mistTex.wrapU = Texture.WRAP_ADDRESSMODE; mistTex.wrapV = Texture.CLAMP_ADDRESSMODE; mistTex.hasAlpha = true;
   textures.push(mistTex);
   const mistMat = mat("matSkyMist", (m) => { m.diffuseTexture = mistTex; m.useAlphaFromDiffuseTexture = true; m.diffuseColor = Color3.Black(); m.emissiveColor = Color3.White(); m.disableLighting = true; m.backFaceCulling = false; m.disableDepthWrite = true; m.transparencyMode = 2; m.fogEnabled = false; });
-  // (the rings lie on the balloon's own flight plane and are drawn over everything: never hidden by the envelope; no shader difference)
+  // (the guide and the hazard triangles are drawn over everything: never hidden by the envelope; a render state, no shader difference)
   const glowMat = mat("matSkyGlow", (m) => { m.diffuseColor = Color3.Black(); m.emissiveColor = Color3.White(); m.disableLighting = true; m.backFaceCulling = false; m.disableDepthWrite = true; m.transparencyMode = 2; m.fogEnabled = false; m.depthFunction = Constants.ALWAYS; });
   const gemMat = mat("matSkyGem", (m) => { m.diffuseColor = Color3.White(); m.emissiveColor = new Color3(0.4, 0.38, 0.32); m.specularColor = new Color3(1, 0.95, 0.8); m.specularPower = 64; });
   for (const m of [cloudMat, candyMat, glazeMat, castleMat, gemMat]) naturalMaterial(m);
@@ -179,23 +182,25 @@ export function buildSkyLook(scene, course, { low = false } = {}) {
   meshes.push(castle);
   let place0 = castlePlace(course, course.start.s);
 
-  // ---- smoke + hint rings (one CPU-filled mesh each) ----
+  // ---- smoke + the flight-path guide (one CPU-filled mesh each) ----
   const sPlan = smokePlan(course), sBuf = smokeBuffers(sPlan);
   fillSmoke(sPlan, 0, { ...castlePlace(course, course.start.s), size: course.castle.size }, [1, 0, 0], [0, 1, 0], sBuf, course.start.s, !!low); // (the sprite uvs are set here once)
   const smoke = new Mesh("sky-smoke", scene);
   { const vd = new VertexData(); vd.positions = sBuf.positions; vd.normals = sBuf.normals; vd.indices = sPlan.indices; vd.colors = sBuf.colors; vd.uvs = sBuf.uvs; vd.applyToMesh(smoke, true); }
   smoke.material = mistMat; smoke.hasVertexAlpha = true; smoke.isPickable = false; smoke.parent = root; smoke.alwaysSelectAsActiveMesh = true;
   meshes.push(smoke);
-  const rBuf = ringBuffers(HINTS.max + 1);
-  const rings = new Mesh("sky-hints", scene);
-  { const vd = new VertexData(); vd.positions = rBuf.positions; vd.normals = rBuf.normals; vd.indices = rBuf.indices; vd.colors = rBuf.colors; vd.applyToMesh(rings, true); }
-  rings.material = glowMat; rings.hasVertexAlpha = true; rings.isPickable = false; rings.parent = root; rings.alwaysSelectAsActiveMesh = true;
-  meshes.push(rings);
-  const ringMemo = new Map();
+  const gBuf = guideBuffers();
+  const guideMesh = new Mesh("sky-guide", scene);
+  { const vd = new VertexData(); vd.positions = gBuf.positions; vd.normals = gBuf.normals; vd.indices = gBuf.indices; vd.colors = gBuf.colors; vd.applyToMesh(guideMesh, true); }
+  guideMesh.material = glowMat; guideMesh.hasVertexAlpha = true; guideMesh.isPickable = false; guideMesh.parent = root; guideMesh.alwaysSelectAsActiveMesh = true;
+  guideMesh.renderingGroupId = 1; // (after everything else, the smoke included: the triangles are never painted over)
+  meshes.push(guideMesh);
+  const guideMemo = new Map();
+  let guideInfo = { trail: { len: 0, shown: 0 }, halos: [], triangles: [] };
 
   // ---- the balloon (the T154 model without its mooring ropes / pegs) ----
   const plan = { ...balloonPlan({ balloon: { x: 0, z: 0, door: 90 }, tier3: { top: 0 } }), moors: [], pegs: [] }; // (door bearing 90 = +z: the basket's door looks forward, away from the camera)
-  const balloon = buildBalloon(scene, plan, { opaque: candyMat, glaze: glazeMat, field: null, shadows: false });
+  const balloon = buildBalloon(scene, plan, { opaque: candyMat, glaze: glazeMat, field: null, shadows: false, envelopeAlpha: SKY_LOOK.envelopeAlpha });
   const bRoot = new TransformNode("sky-balloon", scene); bRoot.parent = root; // at the hit body's centre (it leans / pitches about it)
   const bModel = new TransformNode("sky-balloon-model", scene); bModel.parent = bRoot; bModel.position.y = -BODY.footBelow; // the basket's floor
   for (const m of balloon.meshes) { m.unfreezeWorldMatrix(); m.parent = bModel; m.isPickable = false; }
@@ -204,15 +209,15 @@ export function buildSkyLook(scene, course, { low = false } = {}) {
   materials.push(balloon.material); // (matDessertCotton: disposed by balloon.dispose)
 
   // ---- per frame ----
-  const camR = new Vector3(), camU = new Vector3(), tmpR = [1, 0, 0], tmpU = [0, 1, 0];
+  const camR = new Vector3(), camU = new Vector3(), tmpR = [1, 0, 0], tmpU = [0, 1, 0], camC = [0, 0, 0];
   let blinkOn = true, clock = 0, lowNow = !!low;
   const on = (x, want) => { if (x.on !== want) { x.on = want; return true; } return false; };
   const api = {
     root, koyAnchor, balloon, balloonRoot: bRoot, meshes, materials,
-    tris: { floor: floorGeo.tris, castle: CG.tris, smoke: sPlan.tris, rings: rBuf.tris, balloon: balloon.tris },
+    tris: { floor: floorGeo.tris, castle: CG.tris, smoke: sPlan.tris, guide: gBuf.tris, balloon: balloon.tris },
     setLow(v) { lowNow = !!v; },
-    /** The balloon at pose (balloonFlight.js flightPose) and every moving thing at course clock T. view: { f, pose, T, dt, t (wall clock), camera, collected (gem flags), hints (depthHints) }. */
-    update({ f, pose, T, dt, camera, collected, hints }) {
+    /** The balloon at pose (balloonFlight.js flightPose) and every moving thing at course clock T. view: { f, pose, T, dt, t (wall clock), camera, collected (gem flags), guide (balloonFlight.js flightGuide, or null: nothing shown) }. */
+    update({ f, pose, T, dt, camera, collected, guide }) {
       clock += dt;
       const s = f.s, near = (a, b) => b > s - SKY_LOOK.behind && a < s + draw + SKY_LOOK.extra;
       // the balloon: lean (top to +u) and pitch (nose up) about its centre, the wobble on the lean; the envelope sways a little more
@@ -251,13 +256,15 @@ export function buildSkyLook(scene, course, { low = false } = {}) {
         const yaw = L.yaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
         tmpR[0] = camR.x * c - camR.z * sn; tmpR[1] = camR.y; tmpR[2] = camR.x * sn + camR.z * c;
         tmpU[0] = camU.x * c - camU.z * sn; tmpU[1] = camU.y; tmpU[2] = camU.x * sn + camU.z * c;
-      }
+        const dx = camera.position.x - (L.x || 0), dz = camera.position.z - (L.z || 0); // the camera in the course frame [s, u, v]
+        camC[0] = dx * sn + dz * c; camC[1] = dx * c - dz * sn; camC[2] = camera.position.y - (L.y || 0);
+      } else { camC[0] = s - 38; camC[1] = pose.u; camC[2] = pose.v + 8.5; }
       fillSmoke(sPlan, clock, { ...place0, size: CG.size }, tmpR, tmpU, sBuf, s, lowNow);
       smoke.updateVerticesData("position", sBuf.positions, false, false);
       smoke.updateVerticesData("color", sBuf.colors, false, false);
-      fillRings(hints ? hintRings(f, hints, ringMemo, dt) : [], rBuf);
-      rings.updateVerticesData("position", rBuf.positions, false, false);
-      rings.updateVerticesData("color", rBuf.colors, false, false);
+      guideInfo = fillGuide(f, guide || null, guideMemo, { dt, clock, T, cam: camC, right: tmpR, up: tmpU, gemBob: (i) => 0.3 * Math.sin(clock * 1.8 + i * 1.7) }, gBuf);
+      guideMesh.updateVerticesData("position", gBuf.positions, false, false);
+      guideMesh.updateVerticesData("color", gBuf.colors, false, false);
       cloudTex.uOffset = 0.25 + ((clock * SKY_LOOK.floorDrift) % 1);
     },
     /** The balloon (+ Koy) shown or hidden (the soft blink after a bump). */
@@ -276,7 +283,7 @@ export function buildSkyLook(scene, course, { low = false } = {}) {
     floorTop: floorGeo.extent.top + (L.y || 0),
     info() {
       const count = (list) => list.filter((x) => x.on).length;
-      return { obstacles: count(obstacles), obstacleTotal: obstacles.length, clouds: count(clouds), arches: count(arches), gems: count(gems), sources: sources.size, castle: { ...place0 }, smoke: { tris: sPlan.tris, castle: sPlan.castle, wisps: sPlan.wisps, low: lowNow }, rings: ringMemo.size, materials: materials.map((m) => m.name), meshes: meshes.length, tris: api.tris };
+      return { obstacles: count(obstacles), obstacleTotal: obstacles.length, clouds: count(clouds), arches: count(arches), gems: count(gems), sources: sources.size, castle: { ...place0 }, smoke: { tris: sPlan.tris, castle: sPlan.castle, wisps: sPlan.wisps, low: lowNow }, guide: guideInfo, materials: materials.map((m) => m.name), meshes: meshes.length, tris: api.tris };
     },
     dispose() {
       for (const p of sparks) p.n.dispose();

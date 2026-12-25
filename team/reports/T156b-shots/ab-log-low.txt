@@ -1,0 +1,13 @@
+a-gumballs-level A-old: s 919 u -8 v 6 cam {"x":-4,"y":91.9,"z":891,"fov":1.0122909661567112} hazards [{"id":"s2-g14-gumball1","part":0,"eta":2.17,"rate":1.76},{"id":"s2-g14-gumball2","part":0,"eta":2.28,"rate":1.65}] guide {"len":26,"gems":[],"hit":true}
+a-gumballs-level B-new: s 919 u -8 v 6 cam {"x":-4,"y":83.6,"z":881,"fov":0.9424777960769379} hazards [{"id":"s2-g14-gumball1","part":0,"eta":2.17,"rate":1.76},{"id":"s2-g14-gumball2","part":0,"eta":2.28,"rate":1.65}] guide {"len":26,"gems":[],"hit":true}
+b-gumballs-under A-old: s 919 u -8 v 15 cam {"x":-4,"y":97.75,"z":891,"fov":1.0122909661567112} hazards [] guide {"len":30,"gems":[],"hit":false}
+b-gumballs-under B-new: s 919 u -8 v 15 cam {"x":-4,"y":91.25,"z":881,"fov":0.9424777960769379} hazards [] guide {"len":30,"gems":[],"hit":false}
+c-windmill A-old: s 597 u 4 v 4 cam {"x":2,"y":90.6,"z":569,"fov":1.0122909661567112} hazards [{"id":"s2-g9-windmill1","part":3,"eta":2.45,"rate":1.5}] guide {"len":28,"gems":[],"hit":true}
+c-windmill B-new: s 597 u 4 v 4 cam {"x":2,"y":81.9,"z":559,"fov":0.9424777960769379} hazards [{"id":"s2-g9-windmill1","part":3,"eta":2.45,"rate":1.5}] guide {"len":28,"gems":[],"hit":true}
+d-wall-hole A-old: s 1140 u -6 v 11 cam {"x":-3,"y":95.15,"z":1112,"fov":1.0122909661567112} hazards [{"id":"s3-g17-wall1","part":2,"eta":2.62,"rate":1.35}] guide {"len":28.8,"gems":[],"hit":true}
+d-wall-hole B-new: s 1140 u -6 v 11 cam {"x":-3,"y":87.85,"z":1102,"fov":0.9424777960769379} hazards [{"id":"s3-g17-wall1","part":2,"eta":2.62,"rate":1.35}] guide {"len":28.8,"gems":[],"hit":true}
+e-marshmallow A-old: s 232 u 0 v 0 cam {"x":0,"y":88,"z":204,"fov":1.0122909661567112} hazards [{"id":"s1-g4-marshmallow1","part":2,"eta":2,"rate":1.91}] guide {"len":22.75,"gems":[],"hit":true}
+e-marshmallow B-new: s 232 u 0 v 0 cam {"x":0,"y":78.5,"z":194,"fov":0.9424777960769379} hazards [{"id":"s1-g4-marshmallow1","part":2,"eta":2,"rate":1.91}] guide {"len":22.75,"gems":[],"hit":true}
+f-gems A-old: s 725.22 u 5 v 2 cam {"x":2.5,"y":89.3,"z":697.22,"fov":1.0122909661567112} hazards [] guide {"len":30,"gems":[32],"hit":false}
+f-gems B-new: s 725.22 u 5 v 2 cam {"x":2.5,"y":80.2,"z":687.22,"fov":0.9424777960769379} hazards [] guide {"len":30,"gems":[32],"hit":false}
+ALL OK (ab-low)

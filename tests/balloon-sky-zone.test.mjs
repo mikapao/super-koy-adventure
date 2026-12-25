@@ -1,12 +1,14 @@
 // T156: the balloon sky zone in the game (stage candy-sky, kind "flight"; design team/plans/balloon-sky-zone.md 2 / 3; the logic is T155's
 // tests/balloon-flight.test.mjs):
 //   - logic/camera.js FLIGHT_CAMERA on the phone (844 x 390), 16:9 and 4:3: the whole drawn balloon in view anywhere in its window, every part
-//     of the window 4 s ahead in view, the point straight ahead seen over the crown, the castle under the top of the screen at the start; the
-//     follow is partial and eased, the arrival view blends in;
+//     of the window 4 s ahead in view, the castle under the top of the screen at the start; T156b level camera: (almost) no down tilt, a thing
+//     at the balloon's height 0-3 s ahead shows at the balloon's own screen height (within a third of its drawn height; T156's camera: over
+//     its crown), a thing clear over / under the balloon shows over / under it; the follow is partial and eased, the arrival view blends in;
 //   - world/sky obstacleGeo.js: every obstacle drawing covers its hit shapes (balloonCourse.js localShapes) and is no fatter than them + give
 //     (but the candy wrappers along the candy and the cloud puffs round a wall's border); the wall's hole stays open;
 //   - castleGeo.js: castlePlace = castleView; the dock deck starts in front of the basket's stop (the glide never passes over it); the smoke;
-//   - hints.js: rings only within 3 s, fade in, warmth eases (no flash), the balloon's ring under the basket;
+//   - hints.js (T156b): the trail on the balloon's line up to the first hazard, halos on the gems she would get, hazard triangles (at most 3,
+//     a soft blink 1/s far -> 3/s near, never a hard step, gone at once when she steers away), the buffers;
 //   - skyGeo.js budgets; look.js in Babylon's NullEngine: 8 new materials (+ the balloon's cotton), never cloned, instanced sources, disposed;
 //   - progress.js skyDone + the candy-sky checkpoint, music.js sky.mp3 with the Dessert Town fallback, the sfx, the instructions script,
 //     main.js wiring (kind "flight", stick-only HUD, instructions Ulangi / Lanjut, the restart line, the end, dev invincible).
@@ -15,17 +17,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { prepareCourse, localShapes, OBSTACLE, BODY, castleView, toWorld } from "../src/logic/balloonCourse.js";
-import { createFlight, startFlight, stepFlight, depthHints, flightPose } from "../src/logic/balloonFlight.js";
+import { createFlight, startFlight, stepFlight, flightPose, flightGuide, blinkRate, GUIDE } from "../src/logic/balloonFlight.js";
 import { FLIGHT_CAMERA, flightCameraInit, stepFlightCamera } from "../src/logic/camera.js";
 import { candyGeometry, gumballGeometry, blockGeometry, windmillHubGeometry, windmillBladeGeometry, caneGeometry, wallGeometry, gateBarGeometry, swarmGeometry, gemGeometry } from "../src/world/sky/obstacleGeo.js";
 import { castlePlace, castleGeometry, dockLocal, smokePlan, smokeBuffers, fillSmoke } from "../src/world/sky/castleGeo.js";
 import { skyDomeGeometry, cloudFloorGeometry, puffGeometry, archGeometry, SKYZONE } from "../src/world/sky/skyGeo.js";
-import { hintRings, ringBuffers, fillRings, HINTS } from "../src/world/sky/hints.js";
+import { guideBuffers, fillGuide, triangleAlpha, warningTemplate, GUIDE_LOOK } from "../src/world/sky/hints.js";
 import { createProgress, getSkyDone, setSkyDone, saveCheckpoint, loadCheckpoint, resetDessert, recordGems, bestGems, FLIGHTS } from "../src/logic/progress.js";
 import { audioPaths, musicId } from "../src/audio/music.js";
 import { EXTRA_SOUNDS } from "../src/audio/sfx.js";
 import { stageEntries, SKY_FLIGHT } from "../src/ui/title.js";
 import { loadMikoyEnv } from "./babylon-node.mjs";
+import { balloonPlan } from "../src/world/dessert/hubPlan.js";
+const balloonPlanForTest = () => balloonPlan({ balloon: { x: 0, z: 0, door: 90 }, tier3: { top: 0 } });
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const json = JSON.parse(read("../public/stages/candy-sky.json"));
@@ -46,7 +50,7 @@ function project(cam, look, fovDeg, aspect, p) {
 const CASTLE_TOP = box(castleGeometry(course).geo.positions).mx[1]; // the flags' tips over the castle's centre (scale 1)
 const settled = (pose) => { let st = flightCameraInit(pose); for (let i = 0; i < 400; i++) st = stepFlightCamera(st, pose, 1 / 60).state; return stepFlightCamera(st, pose, 1 / 60); };
 
-test("FLIGHT_CAMERA: phone 844 x 390, 16:9, 4:3 - the drawn balloon, the window 4 s ahead and the castle in view; the way ahead over the crown", () => {
+test("FLIGHT_CAMERA: phone 844 x 390, 16:9, 4:3 - the drawn balloon, the window 4 s ahead and the castle in view", () => {
   assert.ok(CASTLE_TOP > 50 && CASTLE_TOP < 70);
   const W = course.window, Dw = BODY.drawn, A = 4 * course.speed;
   for (const aspect of [844 / 390, 16 / 9, 4 / 3]) {
@@ -56,12 +60,33 @@ test("FLIGHT_CAMERA: phone 844 x 390, 16:9, 4:3 - the drawn balloon, the window 
       // floor = 3.4 m over the centre, the crown 7.4 m over it) stays inside the screen
       for (const [du, dv] of [[-1.5, -Dw.down], [1.5, -Dw.down], [-Dw.halfW, 3.4], [Dw.halfW, 3.4], [0, Dw.up]]) { const q = P(du, dv); assert.ok(Math.abs(q.x) < 0.88 && Math.abs(q.y) < 0.88 && q.z > 0, `the drawn balloon at (${u}, ${v}) aspect ${aspect.toFixed(2)}: ${du}, ${dv} -> ${q.x.toFixed(2)}, ${q.y.toFixed(2)}`); }
       for (const wu of [-W.halfW, W.halfW]) for (const wv of [-W.halfH, W.halfH]) { const q = project(c.position, c.lookAt, FLIGHT_CAMERA.fov, aspect, { s: pose.s + A, u: wu, v: wv }); assert.ok(Math.abs(q.x) < 0.98 && Math.abs(q.y) < 0.98, `window corner ${wu}, ${wv} 4 s ahead (balloon at ${u}, ${v})`); }
-      const ahead = P(0, 0, A), crown = P(0, Dw.up);
-      assert.ok(ahead.y > crown.y + 0.02, `straight ahead 40 m is seen over the crown (balloon at ${u}, ${v}): ${ahead.y.toFixed(3)} vs ${crown.y.toFixed(3)}`);
       const castle = castlePlace(course, pose.s), top = project(c.position, c.lookAt, FLIGHT_CAMERA.fov, aspect, { s: castle.s, u: castle.u, v: castle.v + CASTLE_TOP * castle.scale });
       assert.ok(top.y < 0.9, `the castle's top under the screen's top at the start (balloon at ${u}, ${v}): ${top.y.toFixed(2)}`);
     }
   }
+});
+
+test("FLIGHT_CAMERA T156b level: no down tilt; a thing at the balloon's height 0-3 s ahead shows at the balloon's screen height, over / under shows over / under", () => {
+  const W = course.window, Dw = BODY.drawn, OLD = { ...FLIGHT_CAMERA, fov: 58, back: 28, up: 18, ahead: 20, lookUp: -1, follow: { u: 0.5, v: 0.65 } };
+  const tilt = (spec) => (Math.atan2(spec.up - spec.lookUp, spec.back + spec.ahead) * 180) / Math.PI;
+  assert.ok(Math.abs(tilt(FLIGHT_CAMERA)) <= 2, `tilt ${tilt(FLIGHT_CAMERA).toFixed(1)} degrees (T156: ${tilt(OLD).toFixed(1)})`);
+  const camAt = (spec, pose) => { let st = flightCameraInit(pose, spec); for (let i = 0; i < 400; i++) st = stepFlightCamera(st, pose, 1 / 60, spec).state; return stepFlightCamera(st, pose, 1 / 60, spec); };
+  // how far (in the balloon's own drawn heights on screen) a thing at the balloon's height x m ahead shows from the balloon's hit centre
+  const offBy = (spec, u, v, x, dv = 0) => {
+    const c = camAt(spec, { s: 300, u, v }), P = (du, dvv, ds) => project(c.position, c.lookAt, spec.fov, 844 / 390, { s: 300 + ds, u: u + du, v: v + dvv });
+    const h = P(0, Dw.up, 0).y - P(0, -Dw.down, 0).y;
+    return (P(0, dv, x).y - P(0, 0, 0).y) / h;
+  };
+  let worst = 0, worstOld = 0;
+  for (const u of [-W.halfW, 0, W.halfW]) for (const v of [-W.halfH, 0, W.halfH]) for (const x of [5, 10, 20, 30]) {
+    worst = Math.max(worst, Math.abs(offBy(FLIGHT_CAMERA, u, v, x))); worstOld = Math.max(worstOld, Math.abs(offBy(OLD, u, v, x)));
+    // clear over the hit body (its top 5.9 m over the centre) -> over the centre on screen; clear under it -> under
+    assert.ok(offBy(FLIGHT_CAMERA, u, v, x, 9) > 0 && offBy(FLIGHT_CAMERA, u, v, x, -9) < 0, `9 m over / under at (${u}, ${v}) ${x} m ahead`);
+  }
+  assert.ok(worst < 0.36, `at the balloon's height: within ${(worst * 100).toFixed(0)}% of its drawn height from its centre (T156: ${(worstOld * 100).toFixed(0)}%)`);
+  assert.ok(worstOld > 0.6, "(T156's camera showed it over the crown)");
+  // the hit centre's own line: a thing at the balloon's height beside it (x 0) shows exactly at its height
+  for (const v of [-W.halfH, 0, W.halfH]) assert.ok(Math.abs(offBy(FLIGHT_CAMERA, 0, v, 0, 0)) < 1e-9);
 });
 
 test("FLIGHT_CAMERA: follows the balloon's moves only partly and eased; exactly back m behind; the arrival view blends in", () => {
@@ -70,7 +95,7 @@ test("FLIGHT_CAMERA: follows the balloon's moves only partly and eased; exactly 
   assert.ok(r.state.u > 0 && r.state.u < 0.5 * 14 * 0.2, "eased: the first step follows only a little");
   for (let i = 0; i < 600; i++) { r = stepFlightCamera(st, { s: 10, u: 14, v: 12.5 }, 1 / 60); st = r.state; }
   assert.ok(Math.abs(st.u - FLIGHT_CAMERA.follow.u * 14) < 1e-3 && Math.abs(st.v - FLIGHT_CAMERA.follow.v * 12.5) < 1e-3, "settles at the partial follow");
-  assert.ok(FLIGHT_CAMERA.follow.u <= 0.65 && FLIGHT_CAMERA.follow.v <= 0.65, "about half");
+  assert.ok(FLIGHT_CAMERA.follow.u <= 0.65 && FLIGHT_CAMERA.follow.v < 1, "partial (sideways about half; T156b up-down 0.85: the level camera's height over the balloon stays nearly the same)");
   assert.equal(r.position.s, 10 - FLIGHT_CAMERA.back);
   let e = r.state;
   for (let i = 0; i < 600; i++) { r = stepFlightCamera(e, { s: 2140, u: 0, v: -2 }, 1 / 60, FLIGHT_CAMERA, 1); e = r.state; }
@@ -183,31 +208,86 @@ test("smoke: the castle puffs ring the castle, the section-4 wisps stay outside 
   assert.ok(shown <= Math.ceil(P.puffs.length / 2) + 1, `Low: about half (${shown} of ${P.puffs.length})`);
 });
 
-// ---- the depth hints ----
-test("hint rings: only obstacles within 3 s, at most 4 + the balloon's ring under the basket, fade in, warmth eases (no flash)", () => {
+// ---- T156b: the flight-path guide, gem halos, hazard triangles (hints.js) ----
+const STEP = 1 / 60;
+const view = (f, clock, dt = STEP) => ({ dt, clock, T: f.s / course.speed, cam: [f.s - FLIGHT_CAMERA.back, f.u, f.v + FLIGHT_CAMERA.up], right: [1, 0, 0], up: [0, 1, 0], gemBob: () => 0 });
+const sparkCentres = (B, n) => { const out = []; for (let k = 0; k < n; k++) { const o = k * 9; if (B.colors[o * 4 + 3] > 0) out.push([B.positions[o * 3 + 2], B.positions[o * 3], B.positions[o * 3 + 1]]); } return out; };
+
+test("guide: the trail runs straight ahead on the balloon's exact line up to the first hazard; it follows a steer at once", () => {
   const gum = course.obstacles.find((o) => o.type === "gumball"), f = createFlight(course); startFlight(f);
-  f.s = gum.s - 60; f.u = gum.u; f.v = gum.v;
-  const memo = new Map();
-  let rings = hintRings(f, depthHints(f, HINTS.secs), memo, 1 / 60);
-  assert.ok(rings.filter((r) => r.kind === "obstacle").length === 0, "6 s away: no obstacle ring");
-  f.s = gum.s - 25;
-  let lastWarm = 0, lastA = 0, lastGlow = 0, maxJump = 0;
-  for (let i = 0; i < 60; i++) {
-    rings = hintRings(f, depthHints(f, HINTS.secs), memo, 1 / 60);
-    const r = rings.find((x) => x.id === gum.id);
-    assert.ok(r, "the gumball's ring");
-    maxJump = Math.max(maxJump, Math.abs(r.a - lastA), Math.abs(r.a * r.warm - lastGlow)); // what shows: its alpha and its warm glow
-    lastWarm = r.warm; lastA = r.a; lastGlow = r.a * r.warm;
+  f.s = gum.s - 26; f.u = gum.u; f.v = gum.v;
+  const B = guideBuffers(), memo = new Map();
+  let g = flightGuide(f), info = fillGuide(f, g, memo, view(f, 1), B);
+  assert.ok(g.hit && Math.abs(g.len - 26) < 1e-6, `the trail ends at the gumball's middle (${g.len.toFixed(1)} m)`);
+  let pts = sparkCentres(B, GUIDE_LOOK.sparks);
+  assert.ok(pts.length >= 10 && info.trail.shown === pts.length, `${pts.length} sparkles`);
+  for (const p of pts) assert.ok(p[0] > f.s && p[0] <= f.s + g.len && Math.abs(p[1] - f.u) < 1e-4 && Math.abs(p[2] - f.v) < 1e-4, "on the balloon's line, before the hazard");
+  f.u = gum.u + 12; g = flightGuide(f); info = fillGuide(f, g, memo, view(f, 1 + STEP), B);
+  pts = sparkCentres(B, GUIDE_LOOK.sparks);
+  assert.ok(!g.hazards.some((h) => h.id === gum.id) && pts.every((p) => Math.abs(p[1] - f.u) < 1e-4), "steered: the trail moved with her the same frame, the gumball's triangle gone");
+  assert.ok(Math.max(...pts.map((p) => p[0] - f.s)) > g.len - 4, "the trail reaches further now");
+  info = fillGuide(f, null, memo, view(f, 2), B);
+  assert.equal(sparkCentres(B, GUIDE_LOOK.sparks).length, 0, "no guide (the 3-2-1, the glide): nothing shown");
+  assert.equal(info.triangles.length + info.halos.length, 0);
+});
+
+test("guide: a gem on the line gets a soft gold halo; a gem aside or collected does not", () => {
+  const g0 = course.gems.find((g) => g.s > 300), i = g0.i, f = createFlight(course); startFlight(f);
+  f.s = g0.s - 20; f.u = g0.u; f.v = g0.v;
+  const B = guideBuffers(), memo = new Map();
+  let info;
+  for (let k = 0; k < 30; k++) info = fillGuide(f, flightGuide(f), memo, view(f, k * STEP), B);
+  assert.ok(info.halos.includes(i), `gem ${i} haloed`);
+  f.u = g0.u + 12; for (let k = 0; k < 30; k++) info = fillGuide(f, flightGuide(f), memo, view(f, 1 + k * STEP), B);
+  assert.ok(!info.halos.includes(i), "moved aside: the halo fades out");
+  f.u = g0.u; f.gems.collected[i] = true;
+  info = fillGuide(f, flightGuide(f), memo, view(f, 2), B);
+  assert.ok(!info.halos.includes(i), "collected: no halo");
+});
+
+test("hazard triangles: at most 3; blink slowly far, fast near (3/s cap), a soft wave (no hard step); gone the frame she steers away", () => {
+  const gum = course.obstacles.find((o) => o.type === "gumball"), f = createFlight(course); startFlight(f);
+  const B = guideBuffers(), memo = new Map();
+  assert.equal(B.triangles, GUIDE.max); assert.equal(GUIDE.max, 3);
+  // far: ~3 s before the touch -> about 1 blink/s
+  f.s = gum.s - 34; f.u = gum.u; f.v = gum.v;
+  let info = fillGuide(f, flightGuide(f), memo, view(f, 0), B), t = info.triangles.find((x) => x.id === gum.id);
+  assert.ok(t && t.eta > 2.6 && t.rate < 1.4, `far: eta ${t && t.eta.toFixed(2)}, ${t && t.rate.toFixed(2)} blinks/s`);
+  // fly at it (held place, the real flight) and watch the wave: it speeds up, never above 3/s, changes softly frame to frame
+  let maxStep = 0, last = t.wave, maxRate = 0, n = 0;
+  while (n++ < 400) {
+    stepFlight(f, { x: 0, y: 0 }, STEP, { invincible: true });
+    const g = flightGuide(f); if (!g.hazards.some((h) => h.id === gum.id)) break;
+    info = fillGuide(f, g, memo, view(f, n * STEP), B); t = info.triangles.find((x) => x.id === gum.id);
+    maxStep = Math.max(maxStep, Math.abs(t.wave - last)); last = t.wave; maxRate = Math.max(maxRate, t.rate);
+    assert.ok(info.triangles.length <= 3);
   }
-  assert.ok(memo.get(gum.id).a < HINTS.alpha + 1e-9, "never brighter than its alpha");
-  assert.ok(lastWarm > 0.9, "straight at it: warm");
-  assert.ok(maxJump < 0.1, `no flash: per-frame change ${maxJump.toFixed(3)}`);
-  const bal = rings.find((x) => x.kind === "balloon");
-  assert.ok(bal && Math.abs(bal.v - (f.v - BODY.footBelow - HINTS.under)) < 1e-9 && bal.u === f.u && bal.warm > 0.3, "the balloon's ring under the basket turns warm too");
-  assert.ok(rings.filter((r) => r.kind === "obstacle").length <= HINTS.max);
-  const B = ringBuffers(); fillRings(rings, B);
-  assert.equal(B.positions.length, (HINTS.max + 1) * HINTS.seg * 3 * 3);
-  assert.equal(B.tris, (HINTS.max + 1) * HINTS.seg * 4);
+  assert.ok(maxRate > 2.9 && maxRate <= 3 + 1e-9, `near: ${maxRate.toFixed(2)} blinks/s (the cap)`);
+  assert.ok(maxStep <= Math.PI * 3 * STEP + 1e-6, `a soft fade: at most ${maxStep.toFixed(3)} per frame`);
+  for (let p = 0; p <= 1; p += 0.01) assert.ok(triangleAlpha(p) >= 0 && triangleAlpha(p) <= 1);
+  assert.equal(triangleAlpha(0), 0, "a new triangle fades in from its low point");
+  // steer away: gone that frame (no fade-out), the trail clear
+  const f2 = createFlight(course); startFlight(f2); f2.s = gum.s - 20; f2.u = gum.u; f2.v = gum.v;
+  info = fillGuide(f2, flightGuide(f2), memo, view(f2, 10), B);
+  assert.ok(info.triangles.some((x) => x.id === gum.id));
+  f2.u = gum.u + 12;
+  info = fillGuide(f2, flightGuide(f2), memo, view(f2, 10 + STEP), B);
+  assert.ok(!info.triangles.some((x) => x.id === gum.id) && ![...memo.keys()].some((k) => k.includes(gum.id)), "gone at once");
+  // readable at 30 m: about the same size on screen near and far (and a bit bigger as the crash comes)
+  const tpl = warningTemplate(), Bf = guideBuffers();
+  assert.ok(tpl.verts.some((v) => v[6] === "glow") && tpl.indices.length / 3 < 80, `the template: ${tpl.indices.length / 3} tris`);
+  const f3 = createFlight(course); startFlight(f3); f3.s = gum.s - 32; f3.u = gum.u; f3.v = gum.v;
+  const far = fillGuide(f3, flightGuide(f3), new Map(), view(f3, 0), Bf).triangles[0];
+  const tFar = FLIGHT_CAMERA.fov, screen = (tri) => tri.size / (2 * Math.hypot(tri.at[0] - (f3.s - FLIGHT_CAMERA.back), tri.at[1] - f3.u, tri.at[2] - (f3.v + FLIGHT_CAMERA.up)) * Math.tan((tFar * Math.PI) / 360));
+  assert.ok(screen(far) > 0.09 && screen(far) < 0.2, `~30 m ahead the triangle is ${(screen(far) * 100).toFixed(0)}% of the screen's height`);
+});
+
+test("guide buffers: one mesh, fixed slots (26 sparkles, 6 halos, 3 triangles) under 1,200 triangles", () => {
+  const B = guideBuffers();
+  assert.equal(B.positions.length, B.nv * 3); assert.equal(B.colors.length, B.nv * 4);
+  assert.ok(Math.max(...B.indices) < B.nv && B.tris < 1200, `${B.tris} tris, ${B.nv} vertices`);
+  assert.deepEqual([B.sparks, B.halos, B.triangles], [GUIDE_LOOK.sparks, GUIDE_LOOK.halos, GUIDE.max]);
+  assert.ok(blinkRate(3) <= 1.0001 && blinkRate(0) === 3);
 });
 
 // ---- budgets ----
@@ -234,18 +314,32 @@ test("NullEngine: buildSkyLook = 8 new materials + the balloon's cotton, never c
   assert.deepEqual(names, ["matDessertCotton", "matSkyCandy", "matSkyCastle", "matSkyCloud", "matSkyDome", "matSkyGem", "matSkyGlaze", "matSkyGlow", "matSkyMist"].sort());
   assert.equal(scene.materials.indexOf(scene.getMaterialByName("matSkyDome")), 0, "the dome's material first (painted before the far castle)");
   assert.equal(scene.getMaterialByName("matSkyCastle").fogEnabled, false, "the castle without fog");
-  assert.equal(scene.getMaterialByName("matSkyGlow").depthFunction, 519, "the hint rings are drawn over everything (ALWAYS)");
+  assert.equal(scene.getMaterialByName("matSkyGlow").depthFunction, 519, "the guide + hazard triangles are drawn over everything (ALWAYS)");
+  assert.equal(scene.getMeshByName("sky-guide").renderingGroupId, 1, "after the smoke too");
+  assert.equal(scene.getMeshByName("sky-hints"), null, "the T156 rings are gone");
+  // T156b follow-up: the envelope's skin see-through (vertex alpha, its own matDessertCotton: alpha 1, no clone), the rig solid
+  const envM = scene.getMeshByName("dessert-balloon-envelope"), col = envM.getVerticesData("color");
+  let skin = 0, solid = 0; for (let i = 3; i < col.length; i += 4) { if (Math.abs(col[i] - 0.5) < 1e-6) skin++; else if (col[i] === 1) solid++; }
+  assert.ok(envM.hasVertexAlpha && envM.material.alpha === 1 && skin > 1000 && solid >= 1200 && skin + solid === col.length / 4, `skin ${skin} at 50%, rig ${solid} solid`);
+  assert.equal(look.balloon.info().envelopeAlpha, 0.5);
   const inst = scene.meshes.filter((m) => m.sourceMesh), src = new Set(inst.map((m) => m.sourceMesh));
   assert.ok(inst.length > 300 && src.size < 30, `instanced: ${inst.length} instances of ${src.size} sources`);
   assert.ok([...src].every((m) => !m.isEnabled(false)), "the sources themselves never draw");
   assert.ok(!scene.meshes.some((m) => /balloon-basket/.test(m.name) && m.getTotalVertices() === 0));
   const f = createFlight(course); startFlight(f);
   for (let i = 0; i < 120; i++) stepFlight(f, { x: 0.3, y: 0 }, 1 / 60, { invincible: true });
-  look.update({ f, pose: flightPose(f), T: f.s / course.speed, dt: 1 / 60, camera: null, collected: f.gems.collected, hints: depthHints(f, 3) });
+  look.update({ f, pose: flightPose(f), T: f.s / course.speed, dt: 1 / 60, camera: null, collected: f.gems.collected, guide: flightGuide(f) });
   const info = look.info();
   assert.ok(info.obstacles > 0 && info.obstacles < info.obstacleTotal, `only the next stretch is on: ${info.obstacles} of ${info.obstacleTotal}`);
   assert.ok(look.balloonRoot.position.z === f.s && look.balloonRoot.rotation.z < 0, "the balloon at its pose, leaning into the move");
   look.setBalloonShown(false); look.setBalloonShown(true);
+  // the hub's balloon (built without envelopeAlpha) stays fully solid, also next to the sky's
+  const { buildBalloon } = await import("../src/world/dessert/balloon.js");
+  const hubB = buildBalloon(scene, { ...balloonPlanForTest(), moors: [], pegs: [] }, { opaque: scene.getMaterialByName("matSkyCandy"), glaze: scene.getMaterialByName("matSkyGlaze"), shadows: false });
+  const hubEnv = hubB.meshes.find((m) => /envelope/.test(m.name)), hc = hubEnv.getVerticesData("color");
+  assert.ok(!hubEnv.hasVertexAlpha && hubB.material !== look.balloon.material && hubB.material.alpha === 1 && [...hc].every((x, i) => i % 4 !== 3 || x === 1), "the hub balloon: solid, its own material");
+  assert.equal(hubB.info().envelopeAlpha, 1);
+  hubB.dispose();
   look.dispose();
   assert.equal(scene.materials.length, 0, "every material disposed");
   assert.equal(scene.meshes.length, m0, "every mesh disposed");
@@ -305,6 +399,10 @@ test("main.js wiring: kind flight, stick-only touch, instructions only from the 
   assert.match(src, /introWanted: cp < 0 && !endZone && !devOpts\.skipStory/);
   assert.match(src, /story\.instructions\(script, \{ picture: SKY_STICK_SVG \}\)/);
   assert.match(src, /stepFlight\(F\.f, i, h, \{ invincible: devOpts\.invincible \}\)/);
+  assert.match(src, /const guide = f\.phase === "flying" \? F\.FL\.flightGuide\(f\) : null;/, "T156b: the guide only while flying");
+  assert.doesNotMatch(src, /depthHints\(/, "T156b: no more depth-hint rings");
+  assert.match(src, /mx: st\.x, my: st\.y, mz: st\.z, feetY: -1e6, radius: SKY_SEE\.radius/, "T156b follow-up: passed obstacles between the camera and the balloon dither away");
+  assert.match(src, /SEE_THROUGH\.radius = SKY_SEE\.groundRadius/, "the ground stages' see-through radius back on leaving");
   assert.match(src, /saveCheckpoint\(progress, stage\.id, e\.index, f\.gems\.collected/);
   assert.match(src, /const SKY_AGAIN = "Ayo coba lagi, Super Koy!";/);
   assert.match(src, /setSkyDone\(progress, true\)/);

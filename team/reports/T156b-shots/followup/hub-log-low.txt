@@ -1,0 +1,9 @@
+OK   the hub loaded
+OK   the hub's balloon envelope solid: {"alpha":false,"mat":1}
+OK   dev panel: Sky flight CP1
+OK   the sky zone after the hub: flying
+OK   the sky envelope see-through (vertex alpha), its material alpha 1, the hub's gone: {"alpha":true,"mat":1,"n":1}
+links: 45 before the flight flew, 0 after (frame 84 on)
+OK   0 shader compiles in play after hub -> sky 
+OK   a bump happened in that stretch
+ALL OK (hub-low)

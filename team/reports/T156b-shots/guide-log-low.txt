@@ -1,0 +1,7 @@
+OK   a gem on the guide gets a halo: [32] (guide {"len":30,"gems":[32],"hit":false})
+OK   far: 2.87 s, 1.12 blinks/s
+far waves 0.80 -> 0.32
+OK   near: 0.77 s, 3.00 blinks/s (cap 3)
+near waves 0.23 -> 0.13
+OK   steered away: no triangle, the full trail ([])
+ALL OK (guide-low)

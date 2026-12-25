@@ -239,18 +239,26 @@ export function blendCameraTargets(a, b, w) {
 }
 
 // ---- T156: the balloon sky zone's flight camera (stage candy-sky; design team/plans/balloon-sky-zone.md 2.3) ----
-// Behind the balloon and above it, looking forward and a little down: the obstacles ahead are seen over the envelope, the balloon sits in the
-// lower middle. It follows the balloon's sideways / up-down moves only partly (follow.u / follow.v of them, eased over `damping`), so a move
-// reads clearly on screen; along the course it keeps exactly `back` m behind (the speed is constant). Numbers checked for the phone (844 x 390),
-// 16:9 and 4:3 in tests/balloon-sky-zone.test.mjs: with the balloon anywhere in its window (balloonCourse.js: the window limits the balloon's
-// centre; the drawing reaches BODY.drawn beyond it) the whole drawn balloon is in view, every part of the window 4 s (40 m) ahead is in view,
-// the point straight ahead of the balloon 40 m away is seen over its crown, and the castle at the start sits under the top of the screen.
+// T156b LEVEL CAMERA (owner 2026-12-25: "hard to tell if I am above / under the gems / obstacles"). T156 sat 18 m up and looked down over the
+// envelope: a thing at the balloon's own height 30 m ahead showed about 10 m (in balloon metres) ABOVE the balloon on screen, over its crown.
+// Now the camera sits just over the crown (up 8.5 m over the hit centre; the crown is 7.4 m) and looks dead level (lookUp = up: no tilt), a
+// bit further back with a narrower view, so the balloon is smaller and in the lower middle (its crown just under the horizon) and the sky
+// over it is free. A thing at the balloon's height 1-3 s ahead now shows within the envelope's height on screen (2-5 m over the hit centre
+// instead of 10), a thing over the balloon shows over it, a thing well under it shows under it.
+// It follows the balloon's sideways / up-down moves only partly (follow.u / follow.v, eased over `damping`): sideways half (a move reads
+// clearly), up-down 0.85 (T156: 0.65): with a level camera the camera's height over the balloon is what bends the above / below reading,
+// so it should stay nearly the same (8.5 m over the centre in the middle of the window, 6.6 at its top, 10.4 at its bottom); a climb still
+// moves the balloon a little on screen. Along the course it keeps exactly `back` m behind (the speed is constant). Numbers checked for the
+// phone (844 x 390), 16:9 and 4:3 in tests/balloon-sky-zone.test.mjs: with the balloon anywhere in its window (balloonCourse.js: the
+// window limits the balloon's centre; the drawing reaches BODY.drawn beyond it) the whole drawn balloon is in view and every part of the
+// window 4 s (40 m) ahead is in view. The way straight ahead at the balloon's height is behind the envelope from here: the flight-path guide
+// and the hazard triangles (world/sky/hints.js) are drawn over it.
 // `end` (0..1, eased by the caller's 0 -> 1 at the glide into the dock) blends to the arrival view: further back, lower, looking up ahead at the
 // castle and its dock. Pure: the course frame (s along the line, u right, v up); main.js maps it to the world (balloonCourse.js toWorld).
 export const FLIGHT_CAMERA = {
-  fov: 58,                        // degrees (vertical)
-  back: 28, up: 18, ahead: 20, lookUp: -1,
-  follow: { u: 0.5, v: 0.65 },
+  fov: 54,                        // degrees (vertical)
+  back: 38, up: 8.5, ahead: 60, lookUp: 8.5, // lookUp = up: level (T156: back 28, up 18, ahead 20, lookUp -1, fov 58: 21.6 degrees down)
+  follow: { u: 0.5, v: 0.85 },
   damping: 3.5,                   // 1/s: the follow eases this fast
   end: { back: 34, up: 7, ahead: 80, lookUp: 24, rate: 0.7 }, // the arrival view; rate = 1/s of the blend's ease
   minZ: 0.5, maxZ: 800,           // the castle is drawn up to castle.far (520) m away

@@ -9,6 +9,10 @@
 //                            pivot is the rim's centre, it sways and breathes slowly (balloonSway); casts (a decor caster).
 // Everything is built with the hub look, before the shader warm-up (it compiles every scene mesh, enabled or not; and the decor casters'
 // depth shaders), and starts hidden: setVisible(true) at story step 5 only switches meshes on (no shader compile when it appears).
+// T156b follow-up: buildBalloon(..., { envelopeAlpha }) < 1 (the sky flight only; every buildBalloon makes its own matDessertCotton, so the
+// hub's balloon, built without it, stays fully solid): the envelope's skin (and its throat / tufts) is drawn see-through with that vertex
+// alpha, the rig (mouth ring, load ropes, burner) stays solid; set once at build time, before the shader warm-up (its blend shader is
+// warmed with the zone: no compile in play).
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -41,9 +45,16 @@ export function createCottonMaterial(scene) {
 }
 
 /** The balloon's meshes for hub.balloon `b`. o: { opaque, glaze (the hub's materials), field (the hub's AO field, or null), shadows (true:
- *  receive / cast) }. Returns { meshes, material, setVisible(on), visible(), update(t) (the sway, only while visible), info(), dispose() }. */
-export function buildBalloon(scene, b, { opaque, glaze, field = null, shadows = true } = {}) {
+ *  receive / cast), envelopeAlpha (1 = solid, the hub; T156b: < 1 = the sky flight's see-through envelope skin) }. Returns { meshes, material, setVisible(on), visible(), update(t) (the sway, only while visible), info(), dispose() }. */
+export function buildBalloon(scene, b, { opaque, glaze, field = null, shadows = true, envelopeAlpha = 1 } = {}) {
   const bk = basketGeometry(b), env = envelopeGeometry(b.door);
+  const seeThroughSkin = envelopeAlpha < 1;
+  if (seeThroughSkin) { // the skin's vertices = every vertex before the rig's (the rig is built last: its triangles are the last counts.balloonRig)
+    const I = env.geo.indices, rigTris = env.counts.balloonRig || 0;
+    let rigStart = env.geo.positions.length / 3;
+    for (let k = I.length - rigTris * 3; k < I.length; k++) rigStart = Math.min(rigStart, I[k]);
+    for (let v = 0; v < rigStart; v++) env.geo.colors[v * 4 + 3] = envelopeAlpha;
+  }
   if (field) { const cache = new Map(); bakeAO(bk.geo, field, cache); bakeAO(bk.glaze, field, cache); } // (fresh arrays: the geometry is built here)
   const cotton = createCottonMaterial(scene);
   const meshOf = (name, gb, material, frozen) => {
@@ -62,6 +73,7 @@ export function buildBalloon(scene, b, { opaque, glaze, field = null, shadows = 
   glazeMesh.metadata = { track: true };
   const envelope = meshOf("dessert-balloon-envelope", env.geo, cotton.material, false);
   envelope.position.set(b.pivot.x, b.pivot.y, b.pivot.z);
+  if (seeThroughSkin) envelope.hasVertexAlpha = true; // (blended; the material itself is untouched: alpha 1, never cloned)
   if (shadows) { shadowReceiver(basket); shadowDecorCaster(basket); shadowDecorCaster(envelope); }
   const meshes = [basket, glazeMesh, envelope];
   let on = false, swayT = 0, swayAmp = 1;
@@ -75,7 +87,7 @@ export function buildBalloon(scene, b, { opaque, glaze, field = null, shadows = 
     visible() { return on && meshes.every((m) => m.isEnabled(false)); },
     /** The calm sway at time t (s); only while shown. T156: amp = the sway's size (1 = the hub's; the sky flight: a little more). */
     update(t, amp = 1) { swayT = t; swayAmp = amp; if (on) apply(t); },
-    info() { return { on: api.visible(), tris: api.tris, basketTris: bk.tris, envelopeTris: env.tris, meshes: meshes.map((m) => m.name), materials: [...new Set(meshes.map((m) => m.material.name))], material: cotton.material.name, sway: { rx: envelope.rotation.x, rz: envelope.rotation.z, sy: envelope.scaling.y } }; },
+    info() { return { on: api.visible(), tris: api.tris, basketTris: bk.tris, envelopeTris: env.tris, meshes: meshes.map((m) => m.name), materials: [...new Set(meshes.map((m) => m.material.name))], material: cotton.material.name, envelopeAlpha: seeThroughSkin ? envelopeAlpha : 1, sway: { rx: envelope.rotation.x, rz: envelope.rotation.z, sy: envelope.scaling.y } }; },
     dispose() { for (const m of meshes) if (!m.isDisposed()) m.dispose(); cotton.material.dispose(); for (const t of cotton.textures) t.dispose(); },
   };
   api.setVisible(false);

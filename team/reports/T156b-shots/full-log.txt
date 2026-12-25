@@ -1,0 +1,4 @@
+full flight: 267 s wall, flight time 217 s, bumps 0, gems 85 / 85
+OK   the auto-pilot through the real game: 0 bumps, every gem
+OK   shader links in play: 0
+ALL OK (full)

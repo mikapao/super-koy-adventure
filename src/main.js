@@ -85,6 +85,7 @@ import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, ste
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { hubGateAt, spokeOfGate, spokeOf, glowFlags, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
 import { PALETTES, resolveTheme } from "./world/themes.js";
+const SKY_SEE = { behind: 5, radius: 9, groundRadius: SEE_THROUGH.radius }; // T156b: the sky flight's see-through segment (m behind the balloon, radius m) and the ground stages' radius
 
 // Menus and HUD use the neonHearts palette through CSS variables (see ui.css).
 {
@@ -409,7 +410,7 @@ async function boot() {
       cam.minZ = 0.1;
       nearShadows.setEnabled(graphics === "high");
       shadow.scaling.setAll(1); shadowMat.alpha = config.world.shadowAlpha; blobAlpha = config.world.shadowAlpha;
-      SEE_THROUGH.feetY = 0;
+      SEE_THROUGH.feetY = 0; SEE_THROUGH.radius = SKY_SEE.groundRadius; // T156b: the ground stages' see-through radius back
     }
     if (!keepMusic) music.stop(); // T137g: hub <-> spoke keeps the shared Dessert Town track (it resumes where it was)
     bossMusic.fadeOut(0.3); wolfMusic.fadeOut(0.3); bossMusicOn = false;
@@ -897,7 +898,7 @@ async function boot() {
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
       // T156: the balloon sky zone (shots / tests): its state, the auto-pilot (the T155 bot's stick through the real game), a jump to a course
       // point (s, u, v), hold (the flight stands still: obstacles run on the course clock, so everything stands still)
-      flight: () => (flight ? { phase: flight.phase, fphase: flight.f.phase, s: +flight.f.s.toFixed(2), u: +flight.f.u.toFixed(2), v: +flight.f.v.toFixed(2), cp: flight.f.cp, hearts: flight.f.health.hearts, bumps: flight.f.bumps, lost: flight.f.lost, found: flight.f.gems.found, total: flight.f.gems.defs.length, time: +flight.f.time.toFixed(2), repeats: flight.repeats, auto: !!flight.auto, hold: !!flight.hold, look: flight.look.info(), skyDone: getSkyDone(progress), countdown: skyCount.shown(), checkpoint: loadCheckpoint(progress), stickOnly: (document.getElementById("btn-jump") || {}).style?.display === "none", hints: flight.lastHints || [], camera: { x: cam.position.x, y: cam.position.y, z: cam.position.z, fov: cam.fov } } : null),
+      flight: () => (flight ? { phase: flight.phase, fphase: flight.f.phase, s: +flight.f.s.toFixed(2), u: +flight.f.u.toFixed(2), v: +flight.f.v.toFixed(2), cp: flight.f.cp, hearts: flight.f.health.hearts, bumps: flight.f.bumps, lost: flight.f.lost, found: flight.f.gems.found, total: flight.f.gems.defs.length, time: +flight.f.time.toFixed(2), repeats: flight.repeats, auto: !!flight.auto, hold: !!flight.hold, look: flight.look.info(), skyDone: getSkyDone(progress), countdown: skyCount.shown(), checkpoint: loadCheckpoint(progress), stickOnly: (document.getElementById("btn-jump") || {}).style?.display === "none", hints: flight.lastHints || [], guide: flight.lastGuide || null, camera: { x: cam.position.x, y: cam.position.y, z: cam.position.z, fov: cam.fov } } : null),
       flightAuto: (on) => { if (flight) flight.auto = on ? { dt: 1 / 60 } : null; },
       flightPlace: (sv, u = 0, v = 0) => { if (flight) { const f = flight.f; f.s = sv; f.u = u; f.v = v; f.vu = f.vv = f.pu = f.pv = 0; flight.cam = null; } },
       flightHold: (on) => { if (flight) flight.hold = !!on; },
@@ -2337,16 +2338,21 @@ async function boot() {
   }
   function flightFrameLook(dt) {
     const F = flight, f = F.f, pose = F.FL.flightPose(f);
-    const hints = f.phase === "flying" ? F.FL.depthHints(f, 3) : [];
-    F.lastHints = hints.map((h) => ({ id: h.id, eta: +h.eta.toFixed(2), overlap: h.overlap }));
+    const guide = f.phase === "flying" ? F.FL.flightGuide(f) : null; // T156b: the flight-path guide + hazard triangles (T156: depth-hint rings)
+    F.lastHints = guide ? guide.hazards.map((h) => ({ id: h.id, part: h.part, eta: +h.eta.toFixed(2), rate: +F.FL.blinkRate(h.eta).toFixed(2) })) : [];
+    F.lastGuide = guide ? { len: +guide.len.toFixed(2), gems: guide.gems.slice(), hit: guide.hit } : null;
     // the camera (course frame -> world)
     const r = stepFlightCamera(F.cam || flightCameraInit(pose), { s: pose.s, u: pose.u, v: pose.v }, F.cam ? dt : 0, FLIGHT_CAMERA, f.phase === "glide" || f.phase === "done" ? 1 : 0);
     F.cam = r.state;
     const cp = F.BC.toWorld(F.course, r.position.s, r.position.u, r.position.v), cl = F.BC.toWorld(F.course, r.lookAt.s, r.lookAt.u, r.lookAt.v);
     cam.position.set(cp.x, cp.y, cp.z); camLook.set(cl.x, cl.y, cl.z); cam.setTarget(camLook);
     cam.computeWorldMatrix(true);
-    Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: cam.position.x, my: cam.position.y, mz: cam.position.z, feetY: 1e6 }); // (nothing dithers away in the sky)
-    F.look.update({ f, pose, T: f.s / F.course.speed, dt, camera: cam, collected: f.gems.collected, hints });
+    // T156b follow-up (Commander-approved see-through): what she has already passed and that stands between the camera and the balloon
+    // dithers away (the light plugin on every sky material: the segment camera -> SKY_SEE.behind m behind the balloon's centre, SKY_SEE.radius
+    // round it; the balloon itself, the arches round the line and everything ahead of her stay)
+    const st = F.BC.toWorld(F.course, pose.s - SKY_SEE.behind, pose.u, pose.v + pose.bob);
+    Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: st.x, my: st.y, mz: st.z, feetY: -1e6, radius: SKY_SEE.radius });
+    F.look.update({ f, pose, T: f.s / F.course.speed, dt, camera: cam, collected: f.gems.collected, guide });
     F.look.setBalloonShown(!pose.blink || Math.floor(gameTime * 8) % 3 !== 0); // the soft blink after a bump (1.5 s, no damage)
     // the balloon's round shadow on the cloud sea
     const w = F.BC.toWorld(F.course, pose.s, pose.u, 0);

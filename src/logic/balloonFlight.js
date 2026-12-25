@@ -9,7 +9,12 @@
 //                                            hearts, phase "ready", the collected gems kept
 //   flightPose(f)                            what the renderer draws: { x, y, z (the hit centre), foot { x, y, z }, yaw, lean, pitch, bob,
 //                                            wobble, blink, ... }
-//   depthHints(f, secs)                      the glow-ring data for the obstacles within `secs` (design 2.4)
+//   depthHints(f, secs)                      the glow-ring data for the obstacles within `secs` (design 2.4; T156, the renderer uses
+//                                            flightGuide since T156b)
+//   flightGuide(f)                           T156b: what the balloon meets if she holds her place: the flight-path guide's length, the
+//                                            obstacle parts she would hit (time to contact, where on the part) and the gems she would get
+//   partPoint(o, part, local, t)             T156b: a point fixed on an obstacle part (local = flightGuide's hazard.local) at course time t
+//   blinkRate(eta)                           T156b: the hazard triangle's blinks per second (1 at ~3 s, 3 at under 0.8 s; never faster)
 //   autopilot(f, memo)                       the test bot's stick: follows the gem line with a child-like stick (rate-limited, <= 1)
 //   flightInput({ keys, stick, pad })        touch stick / WASD / arrows / pad left stick + d-pad -> the one { x, y } (y > 0 = up)
 //   gemsBefore(course, cp)                   gem indices before checkpoint cp's arch (a Stages-panel / dev jump, T79 style)
@@ -25,7 +30,7 @@
 // the glide lasts 2 (stopS - glideS) / speed s), then "done".
 import { createHealth, hazardHit, refill } from "./health.js";
 import { createGemState } from "./gems.js";
-import { BODY, balloonCaps, contact, obstaclesNear, toWorld, shapesAt, obstacleMotion, capShapeClear } from "./balloonCourse.js";
+import { BODY, OBSTACLE, balloonCaps, contact, obstaclesNear, toWorld, shapesAt, localShapes, obstacleMotion, capShapeClear, segSeg } from "./balloonCourse.js";
 
 export const FLIGHT = {
   steerMax: 8,          // m/s on the u-v plane at full stick
@@ -247,6 +252,98 @@ export function depthHints(f, secs = 3) {
     out.push({ id: o.id, type: o.type, eta: Math.max(0, ds) / C.speed, ds, u: o.u + mo.du, v: o.v + mo.dv, near, overlap });
   }
   return out;
+}
+
+// ---- T156b: the flight-path guide and the hazard triangles (design 2.4; owner 2026-12-25: "hard to tell if I am above / under") ----
+// The prediction holds the balloon where it is (its hit centre at f.u / f.v, no lean: a held stick-free line) and flies it straight on along
+// the course line, sampling exactly where stepFlight would test it (every speed / 60 m from f.s) against each obstacle's T155 hit shapes at
+// the course clock of that sample (s / speed: a turning blade or a bobbing gumball is where it will be when the balloon gets there). Every
+// obstacle PART (one hit shape) the balloon would touch within GUIDE.secs is a hazard: { id, type, part (its shape index), eta (s to the first
+// touch), ds (m), at [s, u, v] (the course point on the part nearest the balloon at that touch: on a capsule's axis, on a box's front face),
+// local (the same point in the part's own frame: partPoint() keeps a triangle on the moving part) }. The nearest GUIDE.max are returned. The
+// guide's trail runs from the balloon to the first hazard's point (or GUIDE.secs ahead); gems: the not-collected gems she would pick up on the
+// way (gemCheck's rule at the gem's s), before the first touch.
+export const GUIDE = {
+  secs: 3,          // s ahead: the trail's length (secs x speed) and the hazard look-ahead
+  max: 3,           // hazard triangles at once (the nearest)
+  merge: 5,         // m: hazard points of one obstacle closer than this (u-v) are one triangle (the first touch): a windmill's hub + blade
+  slowEta: 3, fastEta: 0.8, // s: the blink is slowRate at slowEta and further, fastRate at fastEta and nearer, linear between
+  slowRate: 1, fastRate: 3, // blinks per second (3 = the photosensitivity cap: never faster)
+};
+
+/** Blinks per second of a hazard triangle eta s before the crash: rises as it comes closer, never above GUIDE.fastRate (3/s). */
+export function blinkRate(eta, G = GUIDE) {
+  const k = clamp((G.slowEta - (Number.isFinite(eta) ? eta : G.slowEta)) / (G.slowEta - G.fastEta), 0, 1);
+  return Math.min(G.fastRate, G.slowRate + (G.fastRate - G.slowRate) * k);
+}
+
+// the transform shapesAt() gives part k of obstacle o at course time t: local [ds, du, dv] -> course [S + ds, U + ru, V + rv]
+function partXform(o, k, t) {
+  const base = o._local || (o._local = localShapes(o)), sh = base[k], mo = obstacleMotion(o, t);
+  const turn = sh.k === "cap" && sh.tag === "turn";
+  let U = o.u + mo.du;
+  if (sh.k === "box" && (sh.tag === -1 || sh.tag === 1)) U += sh.tag * (mo.gap / 2 + sh.h[1] + OBSTACLE.give);
+  return { S: o.s, U, V: o.v + mo.dv, ca: turn ? Math.cos(mo.angle) : 1, sa: turn ? Math.sin(mo.angle) : 0 };
+}
+/** A point fixed on part `part` of obstacle o (local: in the part's frame, flightGuide's hazard.local) at course time t: [s, u, v]. */
+export function partPoint(o, part, local, t) {
+  const X = partXform(o, part, t);
+  return [X.S + local[0], X.U + local[1] * X.ca - local[2] * X.sa, X.V + local[1] * X.sa + local[2] * X.ca];
+}
+function toPartLocal(o, part, p, t) {
+  const X = partXform(o, part, t), du = p[1] - X.U, dv = p[2] - X.V;
+  return [p[0] - X.S, du * X.ca + dv * X.sa, -du * X.sa + dv * X.ca];
+}
+
+/** T156b: what the balloon meets if she holds her place (see GUIDE above): { len (m: the trail from the balloon's centre), hazards (nearest
+ *  first, at most G.max), gems (json indices), hit (true: the trail ends at a hazard) }. */
+export function flightGuide(f, G = GUIDE) {
+  const C = f.course, V = C.speed, step = V / 60, s0 = f.s, u = f.u, v = f.v, ahead = G.secs * V;
+  const all = [];
+  let firstS = Infinity; // the balloon's s at its first touch
+  for (const o of C.obstacles) {
+    if (o.s0 - C.reach > s0 + ahead) break;
+    if (o.s1 + C.reach < s0) continue;
+    const sa = Math.max(s0, o.s0 - C.reach), sb = Math.min(o.s1 + C.reach, s0 + ahead);
+    const done = new Set(), still = !o.motion || o.motion.kind === "static";
+    let shapes = still ? shapesAt(o, 0) : null;
+    for (let i = Math.max(0, Math.ceil((sa - s0) / step - 1e-9)); ; i++) {
+      const s = s0 + i * step;
+      if (s > sb + 1e-9) break;
+      const t = s / V, caps = balloonCaps(s, u, v);
+      if (!still) shapes = shapesAt(o, t);
+      for (let k = 0; k < shapes.length; k++) {
+        if (done.has(k)) continue;
+        const sh = shapes[k];
+        for (const bc of caps) {
+          const q = capShapeClear(bc, sh);
+          if (q.clear >= 0) continue;
+          let at;
+          if (sh.k === "cap") at = segSeg(bc.a, bc.b, sh.a, sh.b).c2;
+          else at = [sh.lo[0], q.pu, q.pv];
+          done.add(k);
+          if (all.some((h) => h.o === o && Math.hypot(h.at[1] - at[1], h.at[2] - at[2]) < G.merge)) break; // (one triangle for one spot)
+          all.push({ id: o.id, type: o.type, part: k, eta: (s - s0) / V, ds: s - s0, s, at, local: toPartLocal(o, k, at, t), o });
+          if (s < firstS) firstS = s;
+          break;
+        }
+      }
+      if (done.size === shapes.length) break;
+    }
+  }
+  all.sort((a, b) => a.eta - b.eta || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.part - b.part));
+  const hazards = all.slice(0, G.max);
+  const first = all[0] || null;
+  const len = first ? clamp(first.at[0] - s0, 0, ahead) : ahead;
+  const gems = [], G2 = f.gems, reach = f.F.gemReach, gemEnd = Math.min(s0 + ahead, firstS);
+  for (let i = 0; i < G2.defs.length; i++) {
+    const g = G2.defs[i];
+    if (G2.collected[i] || g.s < s0 || g.s > gemEnd) continue;
+    for (const bc of balloonCaps(g.s, u, v)) {
+      if (capShapeClear(bc, { k: "cap", a: [g.s, g.u, g.v], b: [g.s, g.u, g.v], r: 0 }).clear <= reach) { gems.push(i); break; }
+    }
+  }
+  return { len, hazards, gems, hit: !!first };
 }
 
 export const BOT = {

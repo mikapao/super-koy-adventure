@@ -1,5 +1,6 @@
 // T155: the balloon sky zone's pure logic (src/logic/balloonFlight.js + balloonCourse.js) and its course file public/stages/candy-sky.json
 // (made by team/reports/T155-shots/tools/make-sky.mjs). The full bot runs are tests/stages/balloon-sky.test.mjs.
+// T156b: flightGuide (the flight-path guide's hazards / gems), partPoint, blinkRate.
 // Run: node --test tests/balloon-flight.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +11,7 @@ import {
 } from "../src/logic/balloonCourse.js";
 import {
   FLIGHT, createFlight, startFlight, stepFlight, restartFlight, flightPose, depthHints, flightInput, gemsBefore, autopilot, spawnPoint,
+  GUIDE, flightGuide, partPoint, blinkRate,
 } from "../src/logic/balloonFlight.js";
 
 const JSON_SKY = JSON.parse(readFileSync(new URL("../public/stages/candy-sky.json", import.meta.url), "utf8"));
@@ -323,6 +325,93 @@ test("depth hints: obstacles within 3 s, where they cross the balloon's plane, o
   assert.ok(h[0].near && Number.isFinite(h[0].near.u), "nearest point given");
   f.s = 35; f.u = 0;
   assert.deepEqual(depthHints(f, 3).map((x) => x.id), ["far"], "passed ones drop out (once out of the balloon's reach)");
+});
+
+// ---------------------------------------------------------------- T156b: the flight-path guide ----------------------------------------------------------------
+
+// a ghost flight: the balloon held at (u, v) flown straight on for secs (no push, no lean): every obstacle it touches, in touch order
+function ghostTouches(course, s0, u, v, secs = GUIDE.secs) {
+  const out = [];
+  for (let i = 0; i * (course.speed / 60) <= secs * course.speed + 1e-9; i++) {
+    const s = s0 + i * (course.speed / 60);
+    for (const o of obstaclesNear(course, s)) if (!out.includes(o.id) && contact(balloonCaps(s, u, v), [o], s / course.speed).clear < 0) out.push(o.id);
+  }
+  return out;
+}
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+test("flightGuide: marks exactly the obstacles the held balloon would hit within 3 s (the real course, 600 spots), the first = stepFlight's first bump", () => {
+  const C = prepareCourse(JSON_SKY), r = rng(156), all = { ...GUIDE, max: 99 };
+  let withHits = 0, checked = 0;
+  for (let n = 0; n < 600; n++) {
+    const s0 = 30 + r() * 2060, u = (r() * 2 - 1) * 14, v = (r() * 2 - 1) * 12.5;
+    if (contact(balloonCaps(s0, u, v), obstaclesNear(C, s0), s0 / C.speed).clear < 0.05) continue; // (not already touching)
+    const f = flying(C); f.s = s0; f.u = u; f.v = v;
+    const g = flightGuide(f, all), ids = [...new Set(g.hazards.map((h) => h.id))];
+    assert.deepEqual(ids.sort(), ghostTouches(C, s0, u, v).sort(), `spot ${s0.toFixed(1)}, ${u.toFixed(1)}, ${v.toFixed(1)}`);
+    for (const h of g.hazards) assert.ok(h.eta >= 0 && h.eta <= GUIDE.secs + 1e-9 && Math.abs(h.ds - h.eta * C.speed) < 1e-9);
+    // stepFlight (no stick, she holds her place) bumps into the first one, at its time
+    let bump = null;
+    for (let i = 0; i < 3 * 60 && !bump; i++) for (const e of stepFlight(f, { x: 0, y: 0 }, DT, { invincible: true })) if (e.type === "bump") { bump = { id: e.obstacle, t: i * DT + DT }; break; }
+    if (g.hazards.length) { withHits++; assert.ok(bump && bump.id === g.hazards[0].id && Math.abs(bump.t - g.hazards[0].eta) < 0.02, `first bump ${JSON.stringify(bump)} vs ${g.hazards[0].id} at ${g.hazards[0].eta.toFixed(3)}`); }
+    else assert.equal(bump, null, "no hazard: no bump in 3 s");
+    checked++;
+  }
+  assert.ok(checked > 400 && withHits > 60, `${checked} spots, ${withHits} with a hazard ahead`);
+});
+
+test("flightGuide: steering out of the way clears it; one triangle per spot, the nearest 3; the trail ends at the first hazard", () => {
+  const C = mini({ obstacles: [
+    { id: "gum", type: "gumball", s: 25, u: 0, v: 0, size: { r: 3 }, motion: { kind: "static" } },
+    { id: "mill", type: "windmill", s: 60, u: 30, v: 0, size: { blades: 3, len: 16, bladeR: 1.6, hubR: 2.8, post: 0, postR: 1 }, motion: { kind: "spin", rate: 0.2, phase: 0 } },
+    { id: "w1", type: "wall", s: 22, u: -40, v: 0, size: { w: 20, h: 20, depth: 3, hole: { u: 0, v: 0, w: 4, h: 4 } }, motion: { kind: "static" } },
+  ] });
+  const f = flying(C);
+  let g = flightGuide(f);
+  assert.deepEqual(g.hazards.map((h) => h.id), ["gum"]);
+  const h = g.hazards[0];
+  near(h.at[0], 25, 1e-9, "the mark on the gumball's middle (its axis)"); near(h.eta, (25 - Math.sqrt((3 - OBSTACLE.give + 2.8) ** 2 - 1.7 ** 2)) / 10, 0.02, "time to contact (the envelope capsule's foot 1.7 m over the centre)");
+  near(g.len, 25, 1e-9, "the trail runs up to the hazard"); assert.equal(g.hit, true);
+  f.u = 7; g = flightGuide(f);
+  assert.deepEqual(g.hazards, [], "steered out of the way: nothing"); near(g.len, GUIDE.secs * 10, 1e-9, "the full 3 s trail"); assert.equal(g.hit, false);
+  // a windmill hub + its blades at one spot: one triangle; a part on the move keeps its mark (partPoint)
+  f.s = 30; f.u = 30; f.v = 0; g = flightGuide(f);
+  assert.equal(g.hazards.length, 1, `one triangle for the hub spot: ${JSON.stringify(g.hazards.map((x) => [x.part, x.at]))}`);
+  const o = C.obstacles.find((x) => x.id === "mill");
+  const ang = 0.2 * 5.6; // blade 0's angle when the balloon reaches the windmill (s 56..60)
+  f.s = 50; f.u = 30 + 9 * Math.cos(ang); f.v = 9 * Math.sin(ang); g = flightGuide(f); // in a blade's sweep: the blade that will be there
+  const bl = g.hazards.find((x) => x.id === "mill");
+  assert.ok(bl && bl.part >= 1, "a blade marked");
+  const then = partPoint(o, bl.part, bl.local, bl.s / 10);
+  for (let k = 0; k < 3; k++) near(then[k], bl.at[k], 1e-9, "partPoint at the touch time = the mark");
+  const now = partPoint(o, bl.part, bl.local, f.s / 10), sh = shapesAt(o, f.s / 10)[bl.part];
+  const segD = (p, a, b) => { const d = [b[1] - a[1], b[2] - a[2]], L = d[0] ** 2 + d[1] ** 2, t = Math.max(0, Math.min(1, ((p[1] - a[1]) * d[0] + (p[2] - a[2]) * d[1]) / L)); return Math.hypot(p[1] - a[1] - d[0] * t, p[2] - a[2] - d[1] * t); };
+  assert.ok(segD(now, sh.a, sh.b) < 1e-6 && Math.hypot(now[1] - then[1], now[2] - then[2]) > 0.5, "now: on the same blade where it is now (it turns)");
+  // at most GUIDE.max, nearest first
+  const many = mini({ obstacles: [0, 1, 2, 3, 4].map((k) => ({ id: `g${k}`, type: "gumball", s: 12 + k * 5, u: 0, v: 0, size: { r: 3 }, motion: { kind: "static" } })) });
+  const fm = flying(many), gm = flightGuide(fm);
+  assert.deepEqual(gm.hazards.map((x) => x.id), ["g0", "g1", "g2"]);
+});
+
+test("flightGuide gems: the ones she collects if she holds this line, before the first touch (stepFlight agrees)", () => {
+  const C = mini({ gems: [{ s: 12, u: 0, v: 0 }, { s: 18, u: 3, v: 1 }, { s: 22, u: 10, v: 0 }, { s: 40, u: 0, v: 0 }, { s: 23, u: 0, v: 0 }, { s: 28, u: 0, v: 0 }], obstacles: [
+    { id: "gum", type: "gumball", s: 32, u: 0, v: 0, size: { r: 3 }, motion: { kind: "static" } },
+  ] });
+  const f = flying(C), g = flightGuide(f);
+  assert.deepEqual(g.gems, [0, 1, 4], "on the line (the body's reach), not 10 m aside, not past the touch (s 28: the gumball is hit at ~26.8)");
+  const got = [];
+  for (let i = 0; i < 120; i++) for (const e of stepFlight(f, { x: 0, y: 0 }, DT, { invincible: true })) { if (e.type === "gem") got.push(e.index); if (e.type === "bump") i = 999; }
+  assert.deepEqual(got.sort(), [0, 1, 4]);
+  const f2 = flying(C); f2.gems.collected[0] = true; f2.gems.found = 1;
+  assert.deepEqual(flightGuide(f2).gems, [1, 4], "collected ones are not marked");
+});
+
+test("blinkRate: about 1 blink/s 3 s away, faster as it comes closer, 3/s under 0.8 s and never faster", () => {
+  near(blinkRate(3), 1, 1e-9); near(blinkRate(5), 1, 1e-9); near(blinkRate(0.8), 3, 1e-9); near(blinkRate(0), 3, 1e-9); near(blinkRate(-1), 3, 1e-9);
+  let last = 0;
+  for (let eta = 4; eta >= -0.5; eta -= 0.01) { const r = blinkRate(eta); assert.ok(r >= last - 1e-12 && r <= 3 + 1e-12, `eta ${eta.toFixed(2)}: ${r}`); last = r; }
+  assert.ok(blinkRate(NaN) === 1 && blinkRate(Infinity) === 1, "no number: slow");
+  assert.equal(GUIDE.fastRate, 3, "the photosensitivity cap");
 });
 
 test("input: touch stick, WASD, arrows, pad stick (dead zone) and d-pad all give the same { x, y }, up = up", () => {
