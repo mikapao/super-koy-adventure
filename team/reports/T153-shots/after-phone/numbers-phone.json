@@ -1,0 +1,70 @@
+{
+ "views": {
+  "gate-S1": {
+   "dc": 44,
+   "tris": 47300
+  },
+  "gate-S2": {
+   "dc": 46,
+   "tris": 53924
+  },
+  "gate-S3": {
+   "dc": 47,
+   "tris": 53368
+  },
+  "gate-S4": {
+   "dc": 47,
+   "tris": 50416
+  },
+  "gate-S5": {
+   "dc": 44,
+   "tris": 51024
+  },
+  "west-S1-S3": {
+   "dc": 60,
+   "tris": 63588
+  },
+  "plaza-S1": {
+   "dc": 51,
+   "tris": 60278
+  },
+  "hub-1-courtyard": {
+   "dc": 60,
+   "tris": 63354
+  },
+  "hub-5-gate1": {
+   "dc": 46,
+   "tris": 47684
+  }
+ },
+ "start": {
+  "done": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "glowing": [],
+  "smoke": {
+   "on": true,
+   "gates": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "low": false,
+   "tris": 200,
+   "puffs": 100,
+   "material": "matDessertMist"
+  }
+ },
+ "links": {
+  "total": 30,
+  "inPlay": 0,
+  "sample": []
+ },
+ "exceptions": []
+}

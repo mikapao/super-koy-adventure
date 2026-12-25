@@ -27,7 +27,7 @@ import { hubSkyGeometry, SKY } from "./hubSky.js"; // T134c: the sky dome, cloud
 import { waferImage, waferUV } from "./waferTex.js"; // T134c: the wafer emboss
 import { rockImage, ROCK } from "./rockTex.js"; // T134g: the painted bulging rock (river banks, the courtyard's side walls)
 import { spongeImage, spongeUV, SPONGE } from "./spongeTex.js"; // T144: the baked chocolate sponge (the cake drum, the column)
-import { riverMistPlan, fillMist, mistBuffers, mistExtents, fountainTintGeometry, POOL_TINT } from "./riverMist.js"; // T145: the polluted river's mist and swirl tint (T146: and the fountain pool's)
+import { riverMistPlan, fillMist, mistBuffers, mistExtents, fountainTintGeometry, POOL_TINT, gateSmokePlan, fillGateSmoke, gateSmokeExtents } from "./riverMist.js"; // T145: the polluted river's mist and swirl tint (T146: and the fountain pool's; T153: the unfinished gates' smoke)
 import { mistImage } from "./mistTex.js";
 export { newGeo, HILLS, BANK };
 
@@ -858,16 +858,19 @@ export function buildHubLook(scene, stage) {
   { const ex = mistExtents(mistPlan); mist.setBoundingInfo(new BoundingInfo(new Vector3(...ex.min), new Vector3(...ex.max))); }
   mist.computeWorldMatrix(true); mist.freezeWorldMatrix();
   // the puffs face the camera as it is drawn: filled in onBeforeCameraRender (after every onBeforeRender observer has placed the camera)
-  const mistTick = (cam = scene.activeCamera) => {
-    if (!mist.isEnabled(false)) return;
+  const camVecs = (cam) => {
     if (cam) { cam.getDirectionToRef(Vector3.RightReadOnly, camRight); cam.getDirectionToRef(Vector3.UpReadOnly, camUp); }
     rightArr[0] = camRight.x; rightArr[1] = camRight.y; rightArr[2] = camRight.z; upArr[0] = camUp.x; upArr[1] = camUp.y; upArr[2] = camUp.z;
+  };
+  const mistTick = (cam = scene.activeCamera) => {
+    if (!mist.isEnabled(false)) return;
+    camVecs(cam);
     fillMist(mistPlan, mistClock, rightArr, upArr, mistBuf, mistLow);
     mist.updateVerticesData("position", mistBuf.positions, false, false);
     mist.updateVerticesData("color", mistBuf.colors, false, false);
     mist.updateVerticesData("uv", mistBuf.uvs, false, false);
   };
-  const mistCam = scene.onBeforeCameraRenderObservable.add((cam) => { if (cam === scene.activeCamera) mistTick(cam); });
+  const mistCam = scene.onBeforeCameraRenderObservable.add((cam) => { if (cam === scene.activeCamera) { mistTick(cam); smokeTick(cam); } }); // (T153: and the gates' smoke)
   // T146: the fountain pool's polluted swirl: the river's tint band on the same material (no new shader), its own small mesh (culled with the
   // fountain, not with the river), turning slowly; built here before the shader warm-up and switched with the mist (clean = off)
   const FO = stage.hub.props.fountain, FTG = fountainTintGeometry(FO.scale || 1);
@@ -879,8 +882,36 @@ export function buildHubLook(scene, stage) {
   poolTint.hasVertexAlpha = true;
   poolTint.isPickable = false;
   poolTint.position.set(FO.x, stage.hub.tiers[1].top + FTG.y, FO.z);
+  // T153: the pollution smoke on the unfinished spoke gates (riverMist.js gateSmokePlan): ONE more mesh on the same material (no new shader;
+  // the same vertex layout as the river's mist: positions, normals, colours with alpha, uvs), all 5 gates in its buffers, refilled per camera
+  // like the river's wisps. A gate whose spoke is done folds its puffs (setGlow drives both: smoke exactly where no glow shows); with every
+  // gate done the mesh is off. Built here before the shader warm-up; switching is only data / setEnabled: no shader compile.
+  const smokePlan = gateSmokePlan(stage.hub), smokeBuf = mistBuffers(smokePlan), smokeOn = smokePlan.gates.map(() => true);
+  let smokeLow = false;
+  fillGateSmoke(smokePlan, 0, smokeOn, rightArr, upArr, smokeBuf, smokeLow);
+  const smoke = new Mesh("dessert-gate-smoke", scene);
+  { const vd = new VertexData();
+    vd.positions = smokeBuf.positions; vd.normals = smokeBuf.normals; vd.colors = smokeBuf.colors; vd.uvs = smokeBuf.uvs; vd.indices = smokePlan.indices;
+    vd.applyToMesh(smoke, true); }
+  smoke.material = mistMat;
+  smoke.hasVertexAlpha = true;
+  smoke.isPickable = false;
+  { const ex = gateSmokeExtents(smokePlan); smoke.setBoundingInfo(new BoundingInfo(new Vector3(...ex.min), new Vector3(...ex.max))); }
+  smoke.computeWorldMatrix(true); smoke.freezeWorldMatrix();
+  const smokingIds = () => (smoke.isEnabled(false) ? smokePlan.gates.filter((g, i) => smokeOn[i]).map((g) => g.id) : []);
+  function smokeTick(cam = scene.activeCamera) {
+    if (!smoke.isEnabled(false)) return;
+    camVecs(cam);
+    fillGateSmoke(smokePlan, mistClock, smokeOn, rightArr, upArr, smokeBuf, smokeLow);
+    smoke.updateVerticesData("position", smokeBuf.positions, false, false);
+    smoke.updateVerticesData("color", smokeBuf.colors, false, false);
+    smoke.updateVerticesData("uv", smokeBuf.uvs, false, false);
+  }
   let glowCount = 0;
-  const lights = (list) => { glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; }); };
+  const lights = (list) => {
+    glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; smokeOn[i] = !gl.on; }); // T153: smoke where no glow
+    smoke.setEnabled(smokeOn.some(Boolean)); smokeTick();
+  };
   // the loops: one u offset for every glaze surface, the lollipops' spin (7 s a turn, staggered)
   let clock = 0;
   const loop = scene.onBeforeRenderObservable.add(() => {
@@ -898,22 +929,24 @@ export function buildHubLook(scene, stage) {
       for (const gl of gateGlows) if (gl.on) gl.motes.rotation.z = clock * 0.22 + gl.spin;
     }
   });
-  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters, mist, poolTint];
+  const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters, mist, poolTint, smoke];
   return {
-    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, poolTintTris: FTG.tris, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, poolTintTris: FTG.tris, smokeTris: smokePlan.tris, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
     setGlow(list) { lights(Array.isArray(list) ? list : []); },
     /** T137e: which gates glow now (ids of the enabled halos), for tests and the debug hook. */
     glowing() { return gateGlows.filter((g) => g.on && g.halo.isEnabled(false)).map((g) => g.id); },
+    /** T153: which gates smoke now (ids: the spokes not done, set with setGlow: exactly the gates that do not glow). */
+    smoking() { return smokingIds(); },
     /** T145: the river clean (true: today's chocolate, no mist / tint) or polluted (false, the default); live, no shader compile. */
     setRiverClean(on) { mistClean = on === true; mist.setEnabled(!mistClean); poolTint.setEnabled(!mistClean); if (!mistClean) mistTick(); }, // (T146: the fountain pool's swirl too)
     riverClean() { return mistClean; },
     /** T145: Graphics Low = every other wisp left out. */
-    setMistLow(on) { mistLow = on === true; mistTick(); },
+    setMistLow(on) { mistLow = on === true; smokeLow = mistLow; mistTick(); smokeTick(); }, // (T153: and fewer gate smoke puffs)
     /** T145: the mist's numbers for tests / the debug hook. */
-    mistInfo() { return { on: mist.isEnabled(false), pool: poolTint.isEnabled(false), low: mistLow, tris: mistPlan.tris, wisps: mistPlan.wisps.length, verts: mistPlan.nVerts, material: mistMat.name, clock: mistClock }; },
+    mistInfo() { return { on: mist.isEnabled(false), pool: poolTint.isEnabled(false), low: mistLow, tris: mistPlan.tris, wisps: mistPlan.wisps.length, verts: mistPlan.nVerts, material: mistMat.name, clock: mistClock, gateSmoke: { on: smoke.isEnabled(false), gates: smokingIds(), low: smokeLow, tris: smokePlan.tris, puffs: smokePlan.puffs.length, material: smoke.material.name } }; }, // (T153)
     setCogs(a) { cogA.rotation.z = a; cogB.rotation.z = -a * (0.7 / 0.48); helix.rotation.y = -a * 0.6; },
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);

@@ -177,7 +177,7 @@ export const KINDS = {
   cliffs: { hover: ["lights"], surface: ["cream", "tunnel"], wall: ["body", "endwall", "slot", "pitwall", "ledge", "parapet"] },
   ruins: { hover: [], surface: ["crumbs"], wall: ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth"] },
   sky: { hover: ["cloud", "floatCloud"], surface: [], wall: [] },
-  hub: { hover: ["lollipopDisc", "riverMist"], surface: ["tier1", "tier2", "tier3", "terrain", "river", "streaks", "rapidsWater", "fallsWater", "foamWater", "slideSyrup", "fountainSyrup"], wall: [] },
+  hub: { hover: ["lollipopDisc", "riverMist", "gateSmoke"], surface: ["tier1", "tier2", "tier3", "terrain", "river", "streaks", "rapidsWater", "fallsWater", "foamWater", "slideSyrup", "fountainSyrup"], wall: [] },
 };
 // the geo channels of a look item's build(opaque, glaze, recv, sugar, glow, biscuit)
 const CHANNELS = ["opaque", "glaze", "recv", "sugar", "glow", "biscuit"];
@@ -316,6 +316,7 @@ async function loadHub(id, json) {
   if (geo.cupWafer) addGeo(geo.cupWafer, "wafer"); if (geo.ringSponge) addGeo(geo.ringSponge, "sponge"); // (T146: the fountain's waffle cup and biscuit ring)
   addGeo(land.geo, "land"); addGeo(river.geo, "land"); addGeo(river.glaze, "glaze", glazeName); addGeo(river.rock, "rock");
   { const { riverMistGeometry } = await mod("src/world/dessert/riverMist.js"); addGeo(riverMistGeometry(hub), "mist"); } // T145: the polluted river's mist + swirl tint (hover-tagged: it floats on / over the water on purpose)
+  { const { gateSmokeGeometry } = await mod("src/world/dessert/riverMist.js"); addGeo(gateSmokeGeometry(hub), "mist"); } // T153: the pollution smoke on the unfinished gates (hover-tagged: it floats in / over the arches on purpose)
   // the moving parts at rest (the lift cup at the bottom, the jelly, the cogs) are colliders' looks: left out; the lollipop discs turn (hover)
   for (const l of geo.lollies) { hover.lollipopDisc = (hover.lollipopDisc || 0) + 1; }
   // the cookie cogs at their axles (they turn in place: the axle caps sit on them)
@@ -542,6 +543,7 @@ export async function auditStage(id, S0 = null) {
   const clipSeen = new Set();
   for (const part of parts) {
     if (part.tag === "ground" || part.tag === "piece" || part.tag === "structure" || part.tag === "surface") continue;
+    if (part.kind === "gateSmoke") continue; // T153: the gates' pollution smoke is see-through and has no collider: she walks through it on purpose
     const b = part.box, near = walkAt.filter((w) => b[0] <= w.box[2] && b[3] >= w.box[0] && b[2] <= w.box[3] && b[5] >= w.box[1]);
     if (!near.length) continue;
     let worst = null;
@@ -604,6 +606,7 @@ export async function auditStage(id, S0 = null) {
       for (const l of G.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
         const a = l[i], b = l[j], pa = parts[soup.O[a]], pb = parts[soup.O[b]];
         if (pa === pb || (pa.tag === "ground" && pb.tag === "ground")) continue;
+        if (pa.kind === "gateSmoke" && pb.kind === "gateSmoke") continue; // T153: the smoke's puffs are blended without depth write: they cannot flicker against each other
         if (soup.cols[a] === soup.cols[b] && (pa.channel || pa.src) === (pb.channel || pb.src)) continue; // (one colour, one material: no flicker)
         if (list2.includes(a) && list2.includes(b)) continue;
         const pk = a < b ? a * 1e7 + b : b * 1e7 + a; if (done.has(pk)) continue; done.add(pk);

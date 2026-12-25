@@ -1,0 +1,136 @@
+{
+ "views": {
+  "gate-S1": {
+   "dc": 45,
+   "tris": 47492,
+   "dcOff": 44,
+   "trisOff": 47292
+  },
+  "gate-S2": {
+   "dc": 46,
+   "tris": 53924,
+   "dcOff": 45,
+   "trisOff": 53724
+  },
+  "gate-S3": {
+   "dc": 47,
+   "tris": 53368,
+   "dcOff": 46,
+   "trisOff": 53168
+  },
+  "gate-S4": {
+   "dc": 47,
+   "tris": 50416,
+   "dcOff": 46,
+   "trisOff": 50022
+  },
+  "gate-S5": {
+   "dc": 44,
+   "tris": 51024,
+   "dcOff": 43,
+   "trisOff": 50824
+  },
+  "courtyard-all": {
+   "dc": 34,
+   "tris": 63295,
+   "dcOff": 62,
+   "trisOff": 68978
+  },
+  "north-S3-S4-S5": {
+   "dc": 57,
+   "tris": 67226,
+   "dcOff": 56,
+   "trisOff": 67026
+  },
+  "west-S1-S3": {
+   "dc": 60,
+   "tris": 63588,
+   "dcOff": 59,
+   "trisOff": 63388
+  },
+  "plaza-S1": {
+   "dc": 51,
+   "tris": 60278,
+   "dcOff": 50,
+   "trisOff": 60078
+  },
+  "hub-1-courtyard": {
+   "dc": 60,
+   "tris": 63354,
+   "dcOff": 59,
+   "trisOff": 63154
+  },
+  "hub-2-plaza": {
+   "dc": 60,
+   "tris": 63028,
+   "dcOff": 59,
+   "trisOff": 62828
+  },
+  "hub-3-tier2": {
+   "dc": 59,
+   "tris": 62864,
+   "dcOff": 57,
+   "trisOff": 62472
+  },
+  "hub-4-tier3": {
+   "dc": 55,
+   "tris": 62410,
+   "dcOff": 55,
+   "trisOff": 62432
+  },
+  "hub-5-gate1": {
+   "dc": 46,
+   "tris": 47684,
+   "dcOff": 45,
+   "trisOff": 47484
+  },
+  "hub-6-corner": {
+   "dc": 54,
+   "tris": 61158,
+   "dcOff": 53,
+   "trisOff": 60958
+  },
+  "hub-7-wafer-close": {
+   "dc": 56,
+   "tris": 63220,
+   "dcOff": 55,
+   "trisOff": 63020
+  },
+  "hub-8-overview": {
+   "dc": 63,
+   "tris": 64778,
+   "dcOff": 62,
+   "trisOff": 64578
+  }
+ },
+ "start": {
+  "done": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "glowing": [],
+  "smoke": {
+   "on": true,
+   "gates": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "low": false,
+   "tris": 200,
+   "puffs": 100,
+   "material": "matDessertMist"
+  }
+ },
+ "links": {
+  "total": 30,
+  "inPlay": 0,
+  "sample": []
+ },
+ "exceptions": []
+}

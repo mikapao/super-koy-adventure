@@ -1,0 +1,80 @@
+{
+ "views": {
+  "gate-S1": {
+   "dc": 74,
+   "tris": 54951
+  },
+  "gate-S2": {
+   "dc": 76,
+   "tris": 64577
+  },
+  "gate-S3": {
+   "dc": 77,
+   "tris": 59867
+  },
+  "gate-S4": {
+   "dc": 77,
+   "tris": 59065
+  },
+  "gate-S5": {
+   "dc": 72,
+   "tris": 57139
+  },
+  "courtyard-all": {
+   "dc": 35,
+   "tris": 63863
+  },
+  "pair-S1-S3": {
+   "dc": 80,
+   "tris": 69015
+  },
+  "hub-1-courtyard": {
+   "dc": 88,
+   "tris": 70061
+  },
+  "hub-2-plaza": {
+   "dc": 90,
+   "tris": 71187
+  },
+  "hub-3-tier2": {
+   "dc": 88,
+   "tris": 70955
+  },
+  "hub-4-tier3": {
+   "dc": 85,
+   "tris": 72679
+  },
+  "hub-5-gate1": {
+   "dc": 77,
+   "tris": 60135
+  },
+  "hub-6-corner": {
+   "dc": 82,
+   "tris": 68023
+  },
+  "hub-7-wafer-close": {
+   "dc": 86,
+   "tris": 70871
+  },
+  "hub-8-overview": {
+   "dc": 91,
+   "tris": 71485
+  }
+ },
+ "start": {
+  "done": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "glowing": []
+ },
+ "links": {
+  "total": 30,
+  "inPlay": 0,
+  "sample": []
+ },
+ "exceptions": []
+}

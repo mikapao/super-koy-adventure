@@ -199,3 +199,134 @@ export function fountainTintGeometry(scale = 1) {
   for (let k = 0; k < T.n; k++) for (let j = 0; j < 2; j++) { const a = k * 3 + j, b = a + 3; indices.push(a, b, a + 1, a + 1, b, b + 1); }
   return { positions, normals, colors, uvs, indices, tris: indices.length / 3, y: T.y };
 }
+
+// ---- T153: the pollution smoke on the hub's unfinished spoke gates ----
+// The river's smoke (the same puff sprites of mistTex.js, lime with a touch of lilac) on every hub spoke gate whose spoke is not done
+// (progress dessert.done): hubGeo.js draws it as ONE more mesh (dessert-gate-smoke, all 5 gates in its buffers) on the same material
+// (matDessertMist: no new shader), refilled each frame like the river's wisps; a gate that is done folds its puffs to nothing (its T137e glow
+// shows instead: look.setGlow drives both), and with every gate done the mesh is off. Per gate, in the stone gate's local frame (gate.js:
+// +x = the right as she walks up, +z = outward along the spoke, the floor at y 0.72 (the gate is sunk), the arch centre (0, 2.8, 0.65), its
+// opening 1.0 m round, its stones out to 1.57 m):
+//   haze:    a few wide, flat puffs lying at the foot of the gate (their tops ~0.3 m over the floor), breathing slowly;
+//   pillar:  wisps that curl up the faces of both pillars and follow the arch's stones round to its top (outside the opening);
+//   through: two faint wisps rising through the opening (thin: the view through the arch stays clear);
+//   plume:   bigger puffs rising from the keystone into the sky (readable from across the courtyard).
+// Kept clear: the T146 name post (local x 2.7; its board from x 2.0, 1.31-1.93 m over the floor): nothing reaches past board.x within the
+// board's heights, nor past postX lower down; the opening (|x| <= 0.75 up to the arch centre, then 0.75 m round it) only ever sees a low
+// density. Calm: slow loops (7.5-10.5 s), alpha changes over seconds, no flashing. Graphics Low: only the puffs marked true in the `low` lists show (10 of 20 per gate).
+export const GATE_SMOKE = {
+  floorY: 0.72, cy: 2.8, cz: 0.65, archR: 1.38, openR: 1.0,
+  board: { y0: 1.2, y1: 2.4, x: 1.95 }, postX: 2.45, // over the floor (m) / local x
+  life: [7.5, 10.5],
+  haze: { x: [-1.15, -0.4, 0.4, 1.15], z: [-0.55, 0.55, -0.35, 0.75], low: [false, true, true, false], r: [0.9, 1.1], sq: 0.3, a: [0.45, 0.55], lift: 0.04 },
+  pillar: { n: 8, z: [-0.62, 0.62, -0.62, 0.62], low: [true, true, false, false, true, true, false, false], r: [0.48, 0.7], sq: 0.8, a: [0.65, 0.78], y0: 0.3, arc: 1.35, curl: [0.1, 0.12] },
+  through: { n: 2, low: [true, false], r: [0.42, 0.62], sq: 0.85, a: [0.16, 0.2], y0: 0.35, y1: 3.5, curl: 0.22 },
+  plume: { n: 6, low: [true, false, true, false, true, false], r: [1.0, 1.6], sq: 0.8, a: [0.6, 0.72], y0: 4.15, y1: 7.6, curl: 0.3 },
+  green: [0.5, 0.88, 0.22], lilac: [0.66, 0.4, 0.95], lilacEvery: 3,
+};
+
+/** The plan (cached per gate list): { gates: [{ id, goal }], puffs: [{ g (gate index), kind, k, ... }], nVerts, indices, tris }. */
+const SMOKE_PLANS = new WeakMap();
+export function gateSmokePlan(hub) {
+  const gates = hub.gates;
+  if (SMOKE_PLANS.has(gates)) return SMOKE_PLANS.get(gates);
+  const G = GATE_SMOKE, puffs = [];
+  gates.forEach((gt, g) => {
+    const rnd = rng(15300 + g * 97), lerp = (r) => r[0] + rnd() * (r[1] - r[0]);
+    const add = (kind, k, o) => puffs.push({ g, kind, k, sprite: Math.floor(rnd() * MIST_TEX.sprite.n), sway: rnd() * 6.283, spin0: rnd() * 6.283, life: lerp(G.life), ...o });
+    G.haze.x.forEach((x, k) => add("haze", k, { x0: x, z0: G.cz + G.haze.z[k], r0: lerp(G.haze.r), a0: lerp(G.haze.a), phase: rnd(), onLow: G.haze.low[k] }));
+    for (let k = 0; k < G.pillar.n; k++) add("pillar", k, { side: k % 2 ? 1 : -1, z0: G.cz + G.pillar.z[k >> 1], r0: lerp(G.pillar.r), a0: lerp(G.pillar.a), phase: (k >> 1) / (G.pillar.n / 2) + (k % 2) * 0.125 + 0.05 * rnd(), onLow: G.pillar.low[k] });
+    const thLife = lerp(G.life); // (one loop length for both: they stay half a loop apart and never overlap in the opening)
+    for (let k = 0; k < G.through.n; k++) add("through", k, { z0: G.cz + (k ? 0.2 : -0.2), r0: lerp(G.through.r), a0: lerp(G.through.a), phase: k / G.through.n, onLow: G.through.low[k], life: thLife });
+    for (let k = 0; k < G.plume.n; k++) add("plume", k, { z0: G.cz + (rnd() - 0.5) * 0.3, r0: lerp(G.plume.r), a0: lerp(G.plume.a), phase: k / G.plume.n + 0.05 * rnd(), onLow: G.plume.low[k] });
+  });
+  puffs.forEach((p, i) => { p.i = i; p.col = i % G.lilacEvery === 1 ? G.lilac : G.green; }); // 1 in 3 lilac, the rest lime
+  const indices = [];
+  for (let k = 0; k < puffs.length; k++) { const a = 4 * k; indices.push(a, a + 1, a + 2, a, a + 2, a + 3); }
+  const plan = { gates: gates.map((gt) => ({ id: gt.id, goal: gt.goal })), puffs, nVerts: 4 * puffs.length, indices, tris: indices.length / 3, perGate: puffs.length / Math.max(1, gates.length) };
+  SMOKE_PLANS.set(gates, plan);
+  return plan;
+}
+
+/** One smoke puff at time t (s) in its gate's local frame: { lx, ly, lz, r (half width), sq (height / width), a (alpha), spin }; ly over goal.y. */
+export function gateSmokeAt(p, t) {
+  const G = GATE_SMOKE, F = G.floorY;
+  const tt = t / p.life + p.phase, age = tt - Math.floor(tt), w = 2 * Math.PI;
+  const env = smooth(age / 0.25) * smooth((1 - age) / 0.4); // (a fade in / out takes 2-4 s)
+  let lx, ly, lz, r, sq, a;
+  if (p.kind === "haze") { // lying at the foot: no loop, a slow breath and a slight drift
+    lx = p.x0 + 0.15 * Math.sin((w * t) / (p.life * 1.7) + p.sway); lz = p.z0 + 0.1 * Math.cos((w * t) / (p.life * 2.1) + p.sway);
+    ly = F + G.haze.lift; sq = G.haze.sq;
+    r = p.r0 * (0.95 + 0.05 * Math.sin((w * t) / p.life + p.sway));
+    a = p.a0 * (0.75 + 0.25 * Math.sin((w * t) / p.life + p.phase * w));
+  } else if (p.kind === "pillar") { // up the pillar's face, then round the arch's stones (radius archR about its centre) to the top
+    const P = G.pillar, L1 = G.cy - (F + P.y0), L2 = G.archR * P.arc, d = age * (L1 + L2);
+    const c = Math.sin(w * age * 1.5 + p.sway);
+    if (d < L1) { lx = p.side * G.archR; ly = F + P.y0 + d; } else { const th = (d - L1) / G.archR; lx = p.side * G.archR * Math.cos(th); ly = G.cy + G.archR * Math.sin(th); }
+    lx += p.side * P.curl[0] * c; lz = p.z0 + P.curl[1] * Math.cos(w * age * 1.5 + p.sway);
+    r = p.r0 * (0.6 + 0.6 * age); sq = P.sq; a = p.a0 * env;
+  } else if (p.kind === "through") { // faint, up through the opening, gone before the arch's stones
+    const T = G.through;
+    lx = T.curl * Math.sin(w * age + p.sway); lz = p.z0 + 0.15 * Math.cos(w * age + p.sway); ly = F + T.y0 + age * (T.y1 - F - T.y0);
+    r = p.r0 * (0.7 + 0.4 * age); sq = T.sq; a = p.a0 * env;
+  } else { // plume: from the keystone up into the sky
+    const P = G.plume;
+    lx = P.curl * Math.sin(w * age * 0.8 + p.sway); lz = p.z0 + 0.2 * Math.sin(w * age * 0.6 + p.sway); ly = P.y0 + age * (P.y1 - P.y0);
+    r = p.r0 * (0.55 + 0.6 * age); sq = P.sq; a = p.a0 * env;
+  }
+  // the name post stays clear: within the board's heights nothing past board.x, lower down nothing past postX
+  const bot = ly - r * sq - F, top = ly + r * sq - F;
+  r = Math.min(r, G.postX - Math.abs(lx));
+  if (bot < G.board.y1 && top > G.board.y0) r = Math.min(r, G.board.x - Math.abs(lx));
+  return { lx, ly, lz, r: Math.max(0, r), sq, a, spin: 0.15 * Math.sin(p.spin0 + 0.3 * t) };
+}
+
+/** Gate-local (lx, ly, lz) -> world [x, y, z] (gate.js gateWorld: right = (cos yaw, -sin yaw), outward = (sin yaw, cos yaw)). */
+export function gateLocalToWorld(goal, lx, ly, lz) {
+  const s = Math.sin(goal.yaw || 0), c = Math.cos(goal.yaw || 0);
+  return [goal.x + c * lx + s * lz, goal.y + ly, goal.z - s * lx + c * lz];
+}
+
+/**
+ * Fills the smoke mesh's buffers for time t (s): on = [bool x gates] (true = the gate smokes: its spoke is not done), right / up = the
+ * camera's unit vectors, low = Graphics Low. A gate that is off (and on Low the puffs not kept: onLow false) folds its quads to its centre, alpha 0.
+ * out = mistBuffers-shaped { positions, colors, uvs } for plan.nVerts.
+ */
+export function fillGateSmoke(plan, t, on, right, up, out, low = false) {
+  const P = out.positions, C = out.colors, U = out.uvs, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let k = 0; k < plan.puffs.length; k++) {
+    const p = plan.puffs[k], goal = plan.gates[p.g].goal, v0 = 4 * k, uv = spriteUV(p);
+    const S = gateSmokeAt(p, t);
+    const hide = !(on && on[p.g]) || (low && !p.onLow) || S.a <= 0.002 || S.r <= 0;
+    const c3 = gateLocalToWorld(goal, S.lx, S.ly, S.lz), r = hide ? 0 : S.r, cs = Math.cos(S.spin), sn = Math.sin(S.spin);
+    for (let j = 0; j < 4; j++) {
+      const lx = corners[j][0] * cs - corners[j][1] * sn, ly = corners[j][0] * sn + corners[j][1] * cs, ax = lx * r, ay = ly * r * S.sq, v = v0 + j;
+      P[v * 3] = c3[0] + right[0] * ax + up[0] * ay; P[v * 3 + 1] = c3[1] + right[1] * ax + up[1] * ay; P[v * 3 + 2] = c3[2] + right[2] * ax + up[2] * ay;
+      C[v * 4] = p.col[0]; C[v * 4 + 1] = p.col[1]; C[v * 4 + 2] = p.col[2]; C[v * 4 + 3] = hide ? 0 : S.a;
+      U[v * 2] = uv[j][0]; U[v * 2 + 1] = uv[j][1];
+    }
+  }
+  return out;
+}
+
+/** The extents of everything the smoke mesh can draw (all gates): { min: [x, y, z], max }. */
+export function gateSmokeExtents(plan) {
+  const G = GATE_SMOKE, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  const rIn = G.postX + 0.2, zr = [G.cz - 1.8, G.cz + 1.8];
+  for (const { goal } of plan.gates) for (const lx of [-rIn, rIn]) for (const lz of zr) for (const ly of [G.floorY - 0.5, G.plume.y1 + 1.4]) {
+    const q = gateLocalToWorld(goal, lx, ly, lz);
+    for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], q[i]); max[i] = Math.max(max[i], q[i]); }
+  }
+  return { min, max };
+}
+
+/** The smoke at rest (t, every gate smoking, a camera looking north) as a kit-style geo for the structure audit (part "gateSmoke": hover). */
+export function gateSmokeGeometry(hub, t = 0, right = [1, 0, 0], up = [0, 1, 0]) {
+  const plan = gateSmokePlan(hub), b = fillGateSmoke(plan, t, plan.gates.map(() => true), right, up, mistBuffers(plan)), P = b.positions, indices = [];
+  for (let k = 0; k < plan.indices.length; k += 3) { // (the folded puffs' triangles left out: no area)
+    const [i, j, l] = [plan.indices[k], plan.indices[k + 1], plan.indices[k + 2]];
+    const u = [P[j * 3] - P[i * 3], P[j * 3 + 1] - P[i * 3 + 1], P[j * 3 + 2] - P[i * 3 + 2]], w = [P[l * 3] - P[i * 3], P[l * 3 + 1] - P[i * 3 + 1], P[l * 3 + 2] - P[i * 3 + 2]];
+    if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 1e-8) indices.push(i, j, l);
+  }
+  return { positions: Array.from(P), normals: Array.from(b.normals), colors: Array.from(b.colors), uvs: Array.from(b.uvs), indices, part: "gateSmoke", tris: plan.tris };
+}

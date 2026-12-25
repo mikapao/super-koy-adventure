@@ -1,0 +1,47 @@
+{
+ "views": {
+  "gate-S3": {
+   "dc": 78,
+   "tris": 60067
+  },
+  "gate-S4": {
+   "dc": 80,
+   "tris": 59499
+  },
+  "north-S3-S4-S5": {
+   "dc": 90,
+   "tris": 74147
+  }
+ },
+ "start": {
+  "done": [
+   false,
+   false,
+   false,
+   true,
+   false
+  ],
+  "glowing": [
+   "S4"
+  ],
+  "smoke": {
+   "on": true,
+   "gates": [
+    "S1",
+    "S2",
+    "S3",
+    "S5"
+   ],
+   "low": false,
+   "tris": 200,
+   "puffs": 100,
+   "material": "matDessertMist"
+  }
+ },
+ "links": {
+  "total": 30,
+  "inPlay": 0,
+  "sample": []
+ },
+ "exceptions": []
+}

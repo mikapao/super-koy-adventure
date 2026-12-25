@@ -1,0 +1,180 @@
+{
+ "views": {
+  "gate-S1": {
+   "dc": 76,
+   "tris": 55343
+  },
+  "gate-S2": {
+   "dc": 77,
+   "tris": 64777
+  },
+  "gate-S3": {
+   "dc": 78,
+   "tris": 60067
+  },
+  "gate-S4": {
+   "dc": 78,
+   "tris": 59265
+  },
+  "gate-S5": {
+   "dc": 73,
+   "tris": 57339
+  },
+  "courtyard-all": {
+   "dc": 36,
+   "tris": 64063
+  },
+  "north-S3-S4-S5": {
+   "dc": 88,
+   "tris": 73925
+  },
+  "west-S1-S3": {
+   "dc": 91,
+   "tris": 71881
+  },
+  "plaza-S1": {
+   "dc": 80,
+   "tris": 67671
+  },
+  "hub-1-courtyard": {
+   "dc": 89,
+   "tris": 70261
+  },
+  "hub-2-plaza": {
+   "dc": 91,
+   "tris": 71387
+  },
+  "hub-3-tier2": {
+   "dc": 89,
+   "tris": 71155
+  },
+  "hub-4-tier3": {
+   "dc": 86,
+   "tris": 72879
+  },
+  "hub-5-gate1": {
+   "dc": 77,
+   "tris": 55535
+  },
+  "hub-6-corner": {
+   "dc": 83,
+   "tris": 68223
+  },
+  "hub-7-wafer-close": {
+   "dc": 87,
+   "tris": 71071
+  },
+  "hub-8-overview": {
+   "dc": 92,
+   "tris": 71685
+  }
+ },
+ "start": {
+  "done": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "glowing": [],
+  "smoke": {
+   "on": true,
+   "gates": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "low": false,
+   "tris": 200,
+   "puffs": 100,
+   "material": "matDessertMist"
+  }
+ },
+ "switches": [
+  {
+   "action": "done",
+   "r": "clicked",
+   "done": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "glowing": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "smoke": []
+  },
+  {
+   "action": "reset",
+   "r": "clicked",
+   "done": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "glowing": [],
+   "smoke": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ]
+  },
+  {
+   "action": "done",
+   "r": "clicked",
+   "done": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "glowing": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "smoke": []
+  },
+  {
+   "action": "reset",
+   "r": "clicked",
+   "done": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "glowing": [],
+   "smoke": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ]
+  }
+ ],
+ "links": {
+  "total": 32,
+  "inPlay": 0,
+  "sample": []
+ },
+ "exceptions": []
+}

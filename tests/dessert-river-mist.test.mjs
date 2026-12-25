@@ -184,7 +184,7 @@ test("audit geometry: hover-tagged riverMist (the structure audit skips it), no 
   assert.equal(g.part, "riverMist");
   assert.ok(g.indices.length / 3 <= plan.tris && g.indices.length > 0);
   const aud = src("../team/reports/T142-shots/tools/audit.mjs");
-  assert.ok(/hub: \{ hover: \["lollipopDisc", "riverMist"\]/.test(aud) && /addGeo\(riverMistGeometry\(hub\), "mist"\)/.test(aud), "the audit builds it, hover-tagged");
+  assert.ok(/hub: \{ hover: \["lollipopDisc", "riverMist"[,\]]/.test(aud) && /addGeo\(riverMistGeometry\(hub\), "mist"\)/.test(aud), "the audit builds it, hover-tagged");
 });
 
 // ---- the material and the mesh ----
