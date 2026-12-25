@@ -14,9 +14,15 @@ export function musicId(stageId) {
   return typeof stageId === "string" && /^candy(-s\d+)?$/.test(stageId) ? "candy" : stageId;
 }
 
+// T156: the balloon sky zone (candy-sky) plays public/audio/candy/sky.mp3 when the owner adds one, else the Dessert Town music
+// (audio/candy/bgm.mp3, the T137g track) - audioPaths gives that as `fallback` (createMusic loads it when the first file is missing).
+export const MUSIC_FILES = { "candy-sky": { bgm: "candy/sky.mp3", fallback: "candy/bgm.mp3" } };
+
 export function audioPaths(stageId, base = "/") {
   if (typeof stageId !== "string" || !/^[a-z0-9_-]+$/i.test(stageId)) return null;
   if (stageId === "title") return { bgm: `${base}audio/title/title.mp3`, ambience: null }; // T58: title screen music, no ambience
+  const own = MUSIC_FILES[stageId];
+  if (own) return { bgm: `${base}audio/${own.bgm}`, fallback: `${base}audio/${own.fallback}`, ambience: null }; // T156
   return { bgm: `${base}audio/${stageId}/bgm.mp3`, ambience: `${base}audio/${stageId}/ambience.mp3` };
 }
 
@@ -107,6 +113,7 @@ export function createMusic(sfx, base = "/") {
       if (!ctx) return;
       const buffers = await Promise.all(TRACKS.map(([k]) => load(paths[k], ctx)));
       if (my !== token) return;
+      if (!buffers[0] && paths.fallback) { buffers[0] = await load(paths.fallback, ctx); if (my !== token) return; } // T156: sky.mp3 missing -> the Dessert Town track
       tracks = TRACKS.map(([, vol], i) => {
         const gain = ctx.createGain();
         gain.gain.value = 0;

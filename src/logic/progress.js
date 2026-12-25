@@ -7,7 +7,10 @@ export const STAGE_ORDER = ["forest", "snow", "candy"];
 // T135: the Dessert Town spokes (stage files candy-s1..s5.json). Not stages of their own in the unlock order (nextStage / unlock /
 // cleared use STAGE_ORDER only), but their gem counts and the one saved checkpoint are kept like a stage's.
 export const SUBSTAGES = ["candy-s1", "candy-s2", "candy-s3", "candy-s4", "candy-s5"];
-const SAVE_IDS = [...STAGE_ORDER, ...SUBSTAGES]; // ids that may hold gems / the checkpoint
+// T156: the balloon sky zone from Dessert Town to Magic Puppupping's castle (stage file candy-sky.json, kind "flight"): not a stage of the unlock
+// order either; its gem count and the one saved checkpoint (its 3 checkpoint clouds) are kept like a spoke's.
+export const FLIGHTS = ["candy-sky"];
+const SAVE_IDS = [...STAGE_ORDER, ...SUBSTAGES, ...FLIGHTS]; // ids that may hold gems / the checkpoint
 const DESSERT_KEYS = 5;
 export const STORAGE_KEY = "superKoyAdventure.progress";
 
@@ -68,9 +71,10 @@ function save(p) {
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
-    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true || p.dessert.story > 0)) { // T135; T137e: done; T145: riverClean (only when true); T152: story
+    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true || p.dessert.story > 0 || p.dessert.skyDone === true)) { // T135; T137e: done; T145: riverClean (only when true); T152: story; T156: skyDone
       data.dessert = { keys: p.dessert.keys.slice(), done: p.dessert.done.slice(), introSeen: p.dessert.introSeen };
       if (p.dessert.riverClean === true) data.dessert.riverClean = true;
+      if (p.dessert.skyDone === true) data.dessert.skyDone = true; // T156
       if (Number.isInteger(p.dessert.story) && p.dessert.story !== legacyStory(p.dessert)) data.dessert.story = p.dessert.story; // T152: only when the old fields alone would load a different step
     }
     if (p.checkpoint) {
@@ -181,12 +185,13 @@ export function resetVillageQuests(p) {
 // Nothing in the game sets it yet but the dev panel (the boss fight will).
 // T152: + story: the Dessert Town story step (DESSERT_STORY_MAX = 4; see below). introSeen is kept in step with it (introSeen = story >= 1).
 // T154: + step 5 (DESSERT_STORY_MAX = 5): the balloon scene after all 5 spokes; old saves keep their T152 mapping (at most step 4).
+// T156: + skyDone: the balloon flight (candy-sky) reached the castle's landing dock at least once (for the castle stage later; only when true).
 function validDessert(d) {
   const keys = Array.from({ length: DESSERT_KEYS }, (_, i) => !!d && Array.isArray(d.keys) && d.keys[i] === true);
   const done = Array.from({ length: DESSERT_KEYS }, (_, i) => keys[i] || (!!d && Array.isArray(d.done) && d.done[i] === true));
   const old = { keys, done, introSeen: !!d && d.introSeen === true };
   const story = !!d && Number.isInteger(d.story) && d.story >= 0 && d.story <= DESSERT_STORY_MAX ? d.story : legacyStory(old);
-  return { keys, done, introSeen: story >= 1, riverClean: !!d && d.riverClean === true, story };
+  return { keys, done, introSeen: story >= 1, riverClean: !!d && d.riverClean === true, story, skyDone: !!d && d.skyDone === true };
 }
 // T152: the step an old save (no `story` field) loads as: intro not seen = 0; intro seen = 1 (the baker is next), or 4 (the whole chain done)
 // when a key was found or a spoke was finished, so a player who already played is not sent back through the scenes.
@@ -253,13 +258,24 @@ export function setDessertRiverClean(p, on) {
   save(p);
   return d.riverClean;
 }
+/** T156: has the balloon flight reached the castle's landing dock (stage candy-sky finished)? */
+export function getSkyDone(p) {
+  return dessertOf(p).skyDone === true;
+}
+/** T156: records the balloon flight as finished (or not: the dev / a fresh start) and saves. Returns the new value. */
+export function setSkyDone(p, on = true) {
+  const d = dessertOf(p);
+  d.skyDone = on === true;
+  save(p);
+  return d.skyDone;
+}
 /** T147: Dessert Town from scratch (the Stages panel's big Dessert Town button): no spoke done, no keys, the intro story again, the river
- *  polluted, and a saved checkpoint in Dessert Town (the hub or a spoke) forgotten. Other stages, unlocks, quests and every best gem count
+ *  polluted, the sky flight not done (T156), and a saved checkpoint in Dessert Town (the hub, a spoke or the sky flight) forgotten. Other stages, unlocks, quests and every best gem count
  *  are kept. Saves; returns true when there was Dessert Town progress to clear. */
 export function resetDessert(p) {
   const d = dessertOf(p);
-  const cpHere = !!p.checkpoint && (p.checkpoint.stage === "candy" || SUBSTAGES.includes(p.checkpoint.stage));
-  const had = cpHere || d.keys.some(Boolean) || d.done.some(Boolean) || d.introSeen || d.riverClean === true;
+  const cpHere = !!p.checkpoint && (p.checkpoint.stage === "candy" || SUBSTAGES.includes(p.checkpoint.stage) || FLIGHTS.includes(p.checkpoint.stage)); // T156: + the sky flight
+  const had = cpHere || d.keys.some(Boolean) || d.done.some(Boolean) || d.introSeen || d.riverClean === true || d.skyDone === true;
   p.dessert = validDessert(null);
   if (cpHere) p.checkpoint = null;
   save(p);

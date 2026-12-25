@@ -1,0 +1,10 @@
+OK   ?cp=2: no instructions (phase count)
+OK   ?cp=2: s 1106, cp 1, gems 47 = 47 before it
+OK   Esc during the 3-2-1: paused, the count waits
+OK   Resume: the 3-2-1 again, then it flies
+OK   cannot get hurt: bumps 1, hearts 3
+OK   the Continue line: "Dessert Town - Sky flight - checkpoint 3"
+OK   Continue: after checkpoint 3 (s 1646), the 5 saved gems, no instructions (count)
+OK   ?cp=end: the glide into the dock, the coming-soon menu
+OK   shader links in play: 0
+ALL OK (dev)

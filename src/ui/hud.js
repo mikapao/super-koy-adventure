@@ -124,6 +124,11 @@ export function createHud({ max = 3, onPause, onResume, onTitle, isMuted = () =>
     // T102: screen position of the fishing-spot badge, or null to hide it
     setFishMark(p) { if (!p) { fishMark.style.display = "none"; return; } fishMark.style.display = "flex"; fishMark.style.left = `${Math.round(p.x)}px`; fishMark.style.top = `${Math.round(p.y)}px`; },
     setQuests(rows) { questList.setRows(rows); }, // T100: rows from logic/quests.js questRows(), or null to hide the list
+    // T156: the sky flight's touch controls: the left joystick only (the jump / shoot / interact buttons of index.html are hidden; the pause
+    // button stays). on = false puts them back as they were.
+    setStickOnly(on) {
+      for (const id of ["btn-jump", "btn-shoot", "btn-interact"]) { const b = typeof document !== "undefined" && document.getElementById(id); if (b) b.style.display = on ? "none" : ""; }
+    },
     showPause() { showSound(); showGfx(); screen.style.display = "flex"; menu.open(); },
     hidePause() { screen.style.display = "none"; menu.close(); },
   };

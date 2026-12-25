@@ -123,7 +123,9 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
   tag.append(tagName, tagAlias);
   const text = el("div", "story-text");
   const next = el("span", "story-next", "▼");
-  box.append(tag, text, next);
+  const art = el("div", "story-art"); // T156: a small picture beside the text (the sky flight's instructions: the joystick and its arrows)
+  art.style.display = "none";
+  box.append(tag, art, text, next);
   const choicesBox = el("div", "story-choices"); // T103: answer buttons under the question
   choicesBox.style.display = "none";
   const errPanel = el("div", "story-errors");
@@ -238,7 +240,8 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
   }
 
   // ---- dialog ----
-  async function say(step, cast) {
+  // hold = false (T156): the line is shown in full and say() returns at once, without waiting for the next tap (buttons come next).
+  async function say(step, cast, hold = true) {
     const narrator = step.who === NARRATOR; // built-in, always wins over a cast entry: no name tag at all
     const who = narrator ? { name: "", alias: "", color: "#ffd54a" } : cast[step.who] || { name: step.who, alias: "", color: "#ffd54a" };
     box.classList.toggle("narrator", narrator);
@@ -260,9 +263,31 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
       if (await waitPress(wordDelay(step.text.split(/\s+/)[i] || "") * 1000)) break; // a tap shows the rest at once
     }
     for (const s of spans) s.classList.add("on");
+    if (!hold) return;
     next.style.visibility = "visible";
     await waitPress(); // the next tap goes on
     next.style.visibility = "hidden";
+  }
+  // T156: a row of big buttons under the last line (no "Selesai" button): resolves with the index picked; Enter / Space / pad A = the focused
+  // one (focus starts on `focus`), Esc / pad B = `focus` too, the arrow keys / d-pad move the focus, a digit picks that button.
+  function buttons(labels, focus = labels.length - 1) {
+    next.style.visibility = "hidden";
+    choicesBox.textContent = "";
+    const list = labels.map((label, k) => {
+      const b = el("button", "story-choice", String(label));
+      b.dataset.choice = String(k);
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); choose(k); });
+      b.addEventListener("keydown", (e) => e.preventDefault());
+      choicesBox.append(b);
+      return b;
+    });
+    list.forEach((b, k) => b.classList.toggle("focus", k === focus));
+    choicesBox.style.display = "flex";
+    box.classList.add("asking");
+    return new Promise((resolve) => {
+      choice = { resolve: (i) => resolve(i < 0 ? focus : i), count: labels.length, focus, buttons: list };
+      edges.reset();
+    }).finally(() => { choice = null; choicesBox.style.display = "none"; choicesBox.textContent = ""; box.classList.remove("asking"); });
   }
 
   // T103: a question in the box (shown at once, not word by word) with big answer buttons. opts: { who, text, choices: [string], cast, disabled: [index],
@@ -361,6 +386,27 @@ export function createStory({ base = "/", sfx, fader, shared = {} }) {
       begin();
       try { for (const st of lines) await say(st, script.cast); }
       finally { box.classList.remove("on"); end(); root.classList.remove("talk"); }
+    },
+    // T156: instructions in the dialog box over the live game (the sky flight): the `say` lines word by word (a tap goes on), `picture` (HTML,
+    // e.g. an inline SVG) beside the text, and under the last line two buttons: again (shows the lines again from the first) and go (closes).
+    // Keyboard / pad: the usual confirm (Enter / Space / A) = go. Resolves with { repeats } (how many times "again" was picked).
+    async instructions(script, { picture = "", again = "Ulangi", go = "Lanjut" } = {}) {
+      if (!script) return { repeats: 0 };
+      if (script.errors && script.errors.length) { for (const m of script.errors) console.error(`[Super Koy] story script: ${m}`); return { repeats: 0 }; }
+      const lines = script.steps.filter((s) => s.type === "say");
+      if (!lines.length) return { repeats: 0 };
+      root.classList.add("talk");
+      begin();
+      art.innerHTML = picture; art.style.display = picture ? "" : "none"; box.classList.toggle("with-art", !!picture);
+      let repeats = 0;
+      try {
+        for (;;) {
+          for (let i = 0; i < lines.length; i++) await say(lines[i], script.cast, i < lines.length - 1);
+          if ((await buttons([again, go], 1)) !== 0) break;
+          repeats++;
+        }
+      } finally { box.classList.remove("on", "with-art"); art.style.display = "none"; art.innerHTML = ""; end(); root.classList.remove("talk"); }
+      return { repeats };
     },
     // T103: the dialog box stays open over the live game while `run({ ask, note })` plays a quiz; resolves with run's result.
     async quiz(run) {

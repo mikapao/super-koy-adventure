@@ -64,8 +64,8 @@ export function buildBalloon(scene, b, { opaque, glaze, field = null, shadows = 
   envelope.position.set(b.pivot.x, b.pivot.y, b.pivot.z);
   if (shadows) { shadowReceiver(basket); shadowDecorCaster(basket); shadowDecorCaster(envelope); }
   const meshes = [basket, glazeMesh, envelope];
-  let on = false, swayT = 0;
-  const apply = (t) => { const s = balloonSway(t); envelope.rotation.x = s.rx; envelope.rotation.z = s.rz; envelope.scaling.y = s.sy; };
+  let on = false, swayT = 0, swayAmp = 1;
+  const apply = (t) => { const s = balloonSway(t); envelope.rotation.x = s.rx * swayAmp; envelope.rotation.z = s.rz * swayAmp; envelope.scaling.y = s.sy; }; // (T156: the sky flight sways it amp x more)
   apply(0);
   const api = {
     meshes, material: cotton.material,
@@ -73,8 +73,8 @@ export function buildBalloon(scene, b, { opaque, glaze, field = null, shadows = 
     /** Shown (story step 5) or not (no mesh drawn); live, only setEnabled. */
     setVisible(v) { on = v === true; for (const m of meshes) m.setEnabled(on); if (on) apply(swayT); },
     visible() { return on && meshes.every((m) => m.isEnabled(false)); },
-    /** The calm sway at time t (s); only while shown. */
-    update(t) { swayT = t; if (on) apply(t); },
+    /** The calm sway at time t (s); only while shown. T156: amp = the sway's size (1 = the hub's; the sky flight: a little more). */
+    update(t, amp = 1) { swayT = t; swayAmp = amp; if (on) apply(t); },
     info() { return { on: api.visible(), tris: api.tris, basketTris: bk.tris, envelopeTris: env.tris, meshes: meshes.map((m) => m.name), materials: [...new Set(meshes.map((m) => m.material.name))], material: cotton.material.name, sway: { rx: envelope.rotation.x, rz: envelope.rotation.z, sy: envelope.scaling.y } }; },
     dispose() { for (const m of meshes) if (!m.isDisposed()) m.dispose(); cotton.material.dispose(); for (const t of cotton.textures) t.dispose(); },
   };

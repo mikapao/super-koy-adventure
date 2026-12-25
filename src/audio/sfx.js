@@ -56,6 +56,12 @@ export const EXTRA_SOUNDS = {
   // T139: a Spoke 4 crumble tile / span: a soft crunchy "crumble" (quick low triangle ticks sliding down) when it starts to shake and as it drops
   crumble: [N(0, 64, 0.07, 0.22, "triangle", 57), N(0.06, 60, 0.07, 0.2, "triangle", 52), N(0.12, 57, 0.1, 0.18, "triangle", 48), N(0.12, 76, 0.05, 0.05, "sine", 70)],
   crystalDone: [N(0, 72, 0.9, 0.3, "sine"), N(0.07, 76, 0.9, 0.3, "sine"), N(0.14, 79, 0.9, 0.3, "sine"), N(0.21, 84, 1.1, 0.32, "sine"), N(0.21, 96, 0.8, 0.1, "sine")],
+  // T156: the balloon sky zone. boing = a bump into a candy (soft and round, never harsh: a low sine springing up and back down twice, a faint
+  // octave over it); puff = a soft little cloud puff at the window's edge; whoosh = the take-off (a soft rising sweep, T157 at the hub; the
+  // flight's start after the 3-2-1).
+  boing: [N(0, 50, 0.16, 0.32, "sine", 62), N(0.12, 62, 0.2, 0.26, "sine", 55), N(0.3, 57, 0.18, 0.16, "sine", 60), N(0, 74, 0.14, 0.05, "sine", 86)],
+  puff: [N(0, 79, 0.12, 0.1, "sine", 72), N(0.03, 84, 0.12, 0.06, "triangle", 77)],
+  whoosh: [N(0, 55, 0.5, 0.16, "sine", 67), N(0.12, 62, 0.55, 0.12, "sine", 74), N(0.25, 67, 0.6, 0.08, "triangle", 79)],
 };
 
 // T78: the boss sounds need noise, so they are parameter tables (not note lists). Times in seconds, pitches in Hz.

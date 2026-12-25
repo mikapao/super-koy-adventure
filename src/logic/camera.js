@@ -237,3 +237,35 @@ export function blendCameraTargets(a, b, w) {
   const k = Math.max(0, Math.min(1, w || 0)), L = (p, q) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k });
   return { position: L(a.position, b.position), lookAt: L(a.lookAt, b.lookAt) };
 }
+
+// ---- T156: the balloon sky zone's flight camera (stage candy-sky; design team/plans/balloon-sky-zone.md 2.3) ----
+// Behind the balloon and above it, looking forward and a little down: the obstacles ahead are seen over the envelope, the balloon sits in the
+// lower middle. It follows the balloon's sideways / up-down moves only partly (follow.u / follow.v of them, eased over `damping`), so a move
+// reads clearly on screen; along the course it keeps exactly `back` m behind (the speed is constant). Numbers checked for the phone (844 x 390),
+// 16:9 and 4:3 in tests/balloon-sky-zone.test.mjs: with the balloon anywhere in its window (balloonCourse.js: the window limits the balloon's
+// centre; the drawing reaches BODY.drawn beyond it) the whole drawn balloon is in view, every part of the window 4 s (40 m) ahead is in view,
+// the point straight ahead of the balloon 40 m away is seen over its crown, and the castle at the start sits under the top of the screen.
+// `end` (0..1, eased by the caller's 0 -> 1 at the glide into the dock) blends to the arrival view: further back, lower, looking up ahead at the
+// castle and its dock. Pure: the course frame (s along the line, u right, v up); main.js maps it to the world (balloonCourse.js toWorld).
+export const FLIGHT_CAMERA = {
+  fov: 58,                        // degrees (vertical)
+  back: 28, up: 18, ahead: 20, lookUp: -1,
+  follow: { u: 0.5, v: 0.65 },
+  damping: 3.5,                   // 1/s: the follow eases this fast
+  end: { back: 34, up: 7, ahead: 80, lookUp: 24, rate: 0.7 }, // the arrival view; rate = 1/s of the blend's ease
+  minZ: 0.5, maxZ: 800,           // the castle is drawn up to castle.far (520) m away
+};
+/** A fresh camera state for the balloon at pose { s, u, v } (snapped). */
+export function flightCameraInit(pose, spec = FLIGHT_CAMERA) {
+  return { u: spec.follow.u * (pose.u || 0), v: spec.follow.v * (pose.v || 0), e: 0 };
+}
+/** One step: state from flightCameraInit (or the last call), pose = the balloon's centre { s, u, v }, end = the arrival blend's target 0..1.
+ *  Returns { state, position: { s, u, v }, lookAt: { s, u, v } }. */
+export function stepFlightCamera(state, pose, dt, spec = FLIGHT_CAMERA, end = 0) {
+  const st = state || flightCameraInit(pose, spec), k = 1 - Math.exp(-spec.damping * Math.max(0, dt || 0));
+  const u = st.u + (spec.follow.u * (pose.u || 0) - st.u) * k, v = st.v + (spec.follow.v * (pose.v || 0) - st.v) * k;
+  const E = spec.end, ke = 1 - Math.exp(-E.rate * Math.max(0, dt || 0)), e = st.e + ((end > 0 ? Math.min(1, end) : 0) - st.e) * ke;
+  const w = e * e * (3 - 2 * e), mix = (a, b) => a + (b - a) * w;
+  const back = mix(spec.back, E.back), up = mix(spec.up, E.up), ahead = mix(spec.ahead, E.ahead), lookUp = mix(spec.lookUp, E.lookUp);
+  return { state: { u, v, e }, position: { s: pose.s - back, u, v: v + up }, lookAt: { s: pose.s + ahead, u, v: v + lookUp } };
+}

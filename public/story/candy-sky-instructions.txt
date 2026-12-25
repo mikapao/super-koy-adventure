@@ -1,0 +1,8 @@
+# T156 DRAFT: the instructions at the start of the balloon sky zone (stage candy-sky, the flight from Dessert Town to Magic Puppupping's castle).
+# The team's placeholder lines; the owner rewrites them. They show in the gold dialog box over the game (with a small joystick picture),
+# word by word; after the last line two buttons: Ulangi (the lines again from the first) and Lanjut (close; then the cloud 3-2-1).
+# Only on a start from the beginning (not after a checkpoint restart or Continue). The [scene] line below is not shown: it only keeps the
+# script checker (npm test) happy. Keep each line under 140 characters.
+[scene forest_scene01]
+narrator: Gunakan joystick untuk menerbangkan balon: geser ke atas, bawah, kiri, atau kanan.
+narrator: Hindari permen yang melayang. Ikuti jejak permata untuk jalan yang aman!

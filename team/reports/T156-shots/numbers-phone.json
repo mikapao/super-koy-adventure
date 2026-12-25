@@ -1,0 +1,134 @@
+{
+ "1": [
+  {
+   "s": 79.5,
+   "dc": 46,
+   "tris": 30161,
+   "meshes": 99,
+   "fps": 3,
+   "obstacles": 16,
+   "clouds": 28,
+   "gems": 13
+  },
+  {
+   "s": 257.33,
+   "dc": 45,
+   "tris": 29025,
+   "meshes": 99,
+   "fps": 4,
+   "obstacles": 15,
+   "clouds": 29,
+   "gems": 11
+  },
+  {
+   "s": 467.5,
+   "dc": 51,
+   "tris": 30851,
+   "meshes": 81,
+   "fps": 4,
+   "obstacles": 9,
+   "clouds": 28,
+   "gems": 13
+  }
+ ],
+ "2": [
+  {
+   "s": 657.67,
+   "dc": 49,
+   "tris": 29561,
+   "meshes": 84,
+   "fps": 4,
+   "obstacles": 7,
+   "clouds": 27,
+   "gems": 11
+  },
+  {
+   "s": 796.5,
+   "dc": 48,
+   "tris": 32289,
+   "meshes": 83,
+   "fps": 5,
+   "obstacles": 10,
+   "clouds": 30,
+   "gems": 11
+  },
+  {
+   "s": 979.17,
+   "dc": 51,
+   "tris": 36627,
+   "meshes": 84,
+   "fps": 4,
+   "obstacles": 9,
+   "clouds": 28,
+   "gems": 11
+  }
+ ],
+ "3": [
+  {
+   "s": 1176.17,
+   "dc": 51,
+   "tris": 35523,
+   "meshes": 88,
+   "fps": 4,
+   "obstacles": 5,
+   "clouds": 29,
+   "gems": 9
+  },
+  {
+   "s": 1314.83,
+   "dc": 52,
+   "tris": 34181,
+   "meshes": 85,
+   "fps": 2,
+   "obstacles": 6,
+   "clouds": 29,
+   "gems": 11
+  },
+  {
+   "s": 1519.67,
+   "dc": 55,
+   "tris": 35135,
+   "meshes": 90,
+   "fps": 4,
+   "obstacles": 6,
+   "clouds": 27,
+   "gems": 9
+  }
+ ],
+ "4": [
+  {
+   "s": 1719.17,
+   "dc": 52,
+   "tris": 32321,
+   "meshes": 88,
+   "fps": 4,
+   "obstacles": 9,
+   "clouds": 29,
+   "gems": 9
+  },
+  {
+   "s": 1865.67,
+   "dc": 49,
+   "tris": 30313,
+   "meshes": 76,
+   "fps": 5,
+   "obstacles": 8,
+   "clouds": 27,
+   "gems": 9
+  },
+  {
+   "s": 2102,
+   "dc": 40,
+   "tris": 22721,
+   "meshes": 47,
+   "fps": 5,
+   "obstacles": 0,
+   "clouds": 15,
+   "gems": 2
+  }
+ ],
+ "links": {
+  "total": 26,
+  "inPlay": 0
+ }
+}

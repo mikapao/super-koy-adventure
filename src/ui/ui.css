@@ -331,3 +331,20 @@
   #ui .dev-box .btn { min-width: 44px; min-height: 44px; font-size: 15px; padding: 0 10px; }
   #ui .dev-panel .btn.dev-close-x { width: 46px; height: 46px; min-width: 46px; font-size: 21px; }
 }
+
+/* T156: the sky flight's instructions (the gold dialog box with a small joystick picture beside the text) and the cloud 3-2-1 */
+#ui .story-art { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); width: 3.4em; height: 3.4em; pointer-events: none; }
+#ui .story-art svg { width: 100%; height: 100%; display: block; }
+#ui .story-box.with-art { padding-left: calc(30px + 3.9em); }
+#ui .story-box.with-art.asking .story-art { top: 22px; transform: none; }
+#ui .sky-count { position: fixed; left: 50%; top: 19%; z-index: 30; transform: translate(-50%, -50%) scale(.85); opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .35s ease; }
+#ui .sky-count.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#ui .sky-count-cloud { position: relative; width: 168px; height: 96px; }
+#ui .sky-count-cloud i { position: absolute; border-radius: 50%; background: #fffdf8; box-shadow: 0 6px 16px rgba(176, 80, 122, .18); }
+#ui .sky-count-cloud i:nth-child(1) { left: 0; top: 34px; width: 70px; height: 58px; }
+#ui .sky-count-cloud i:nth-child(2) { left: 34px; top: 4px; width: 86px; height: 86px; }
+#ui .sky-count-cloud i:nth-child(3) { left: 96px; top: 26px; width: 72px; height: 66px; }
+#ui .sky-count-cloud i:nth-child(4) { left: 20px; top: 50px; width: 128px; height: 44px; border-radius: 22px; }
+#ui .sky-count-num { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-46%); text-align: center; font: 900 52px/1 system-ui, sans-serif; color: #c86a9a; text-shadow: 0 2px 0 #fff; }
+#ui .sky-count-num.word { font-size: 30px; }
+@media (max-height: 460px) { #ui .sky-count { top: 18%; } #ui .sky-count-cloud { width: 126px; height: 72px; transform-origin: 0 0; } #ui .sky-count-cloud i { transform: scale(.75); transform-origin: 0 0; } #ui .sky-count-cloud i:nth-child(1) { left: 0; top: 26px; } #ui .sky-count-cloud i:nth-child(2) { left: 26px; top: 3px; } #ui .sky-count-cloud i:nth-child(3) { left: 72px; top: 20px; } #ui .sky-count-cloud i:nth-child(4) { left: 15px; top: 38px; } #ui .sky-count-num { font-size: 40px; } #ui .sky-count-num.word { font-size: 23px; } }

@@ -17,7 +17,7 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow, stepCameraZone, zoneCameraSpec, blendCameraTargets } from "./logic/camera.js";
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow, stepCameraZone, zoneCameraSpec, blendCameraTargets, FLIGHT_CAMERA, flightCameraInit, stepFlightCamera } from "./logic/camera.js"; // (T156: + the sky flight camera)
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook, onWindDeck } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step)
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown, getSkyDone, setSkyDone } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step)
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -74,6 +74,7 @@ import { createBossMusic } from "./audio/bossMusic.js";
 import { createStageClear } from "./ui/stageClear.js";
 import { createPadEdges, requestFullscreenLandscape } from "./ui/util.js";
 import { createSplash } from "./ui/splash.js";
+import { createCountdown } from "./ui/countdown.js"; // T156: the sky flight's cloud 3-2-1
 import "./ui/ui.css";
 import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShaders, buildPiece, SEE_THROUGH, HIDDEN_LAYER, LIGHT_FX, totemSpot, totemPiece, TOTEM_DIST, applyStageLight } from "./world/pieces.js";
 import { chunkSamplePieces } from "./world/chunks.js";
@@ -173,7 +174,8 @@ async function boot() {
   renderInfo.setShadows(nearShadows);
   function setGraphics(g, save) {
     graphics = g;
-    nearShadows.setEnabled(g === "high");
+    nearShadows.setEnabled(g === "high" && !(stage && stage.kind === "flight")); // T156: the sky flight has no real shadows (the balloon's blob only)
+    if (stage && stage.kind === "flight" && stage.look) stage.look.setLow(g === "low");
     if (stage && stage.kind === "hub" && stage.look && stage.look.setMistLow) stage.look.setMistLow(g === "low"); // T145: fewer river wisps on Low
     if (save) { saveGraphics(storage, g); autoLow = null; }
   }
@@ -261,6 +263,10 @@ async function boot() {
   let windZones = null, windStreaks = null, windInfo = { look: 0, push: 0, sheltered: false, zone: -1, phase: "calm" }; // T112: the stage's wind zones (logic/wind.js), the streak mesh, and what the wind is doing now (debug)
   let pitFade = false; // T117: a pit fall is showing its fade (undone at the respawn or when the ride is reset)
   let keyGot = false; // T135: the spoke's key was picked up this run (recorded at the end gate)
+  // T156: the balloon sky zone (stage kind "flight", candy-sky): { FL (logic/balloonFlight.js), BC (logic/balloonCourse.js), course, f (the flight),
+  // look (world/sky/look.js), loop (its fixed step), cam (the flight camera state), phase ("intro" | "count" | "wait" | "fly" | "lost" | "end"),
+  // hurtT / cheerT (Koy's pose), auto (?stats bot memo), hold }; null in every other stage
+  let flight = null;
   let hubRun = null; // T133: the Dessert Town hub rides ({ lift, ride: null | { kind: "bounce" | "slide", t, start }, drumT, squashT, hold }); null in the other stages
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
@@ -308,7 +314,7 @@ async function boot() {
     devPanel = createDevPanel({
       options: devOpts,
       onOptions: () => saveDevOpts(storage, devOpts),
-      loadInfo: async (id) => { const j = await fetchStage(id); if (j && j.kind === "hub") return { checkpoints: 0, spawns: Object.keys(assembleHub(j).spawns) }; const a = assembleStage(j); return { checkpoints: (a.checkpoints || []).length, wolf: !!a.wolfLake }; }, // T128: wolf = the Ice Wolf arena buttons; T133: spawns = the hub's spawn spots
+      loadInfo: async (id) => { const j = await fetchStage(id); if (j && j.kind === "flight") return { checkpoints: (j.checkpoints || []).length }; if (j && j.kind === "hub") return { checkpoints: 0, spawns: Object.keys(assembleHub(j).spawns) }; const a = assembleStage(j); return { checkpoints: (a.checkpoints || []).length, wolf: !!a.wolfLake }; }, // T128: wolf = the Ice Wolf arena buttons; T133: spawns = the hub's spawn spots
       onGo: (id, spec) => {
         if (busy) return false;
         startStage(id, { skipStory: true, checkpoint: spec.checkpoint ?? -1, endZone: !!spec.endZone, rawId: id === "snow", wolfRound: spec.wolfRound || 1, spawn: spec.spawn || null });
@@ -385,8 +391,9 @@ async function boot() {
   }
   const clearScreen = createStageClear({
     onNext: () => { const n = nextStage(stage.id); if (n) { if (!busy) clearCheckpoint(progress, n); startStage(n); } else leaveToTitle(); },
-    onTitle: () => leaveToTitle(),
+    onTitle: () => { if (stage && stage.kind === "flight" && stage.returnTo) flightToHub(); else leaveToTitle(); }, // T156: the sky flight's clear menu goes back to Dessert Town
   });
+  const skyCount = createCountdown(); // T156
 
   function setState(s) {
     state = s;
@@ -394,6 +401,16 @@ async function boot() {
   }
 
   function unloadStage({ keepMusic = false } = {}) {
+    if (flight) { // T156: Koy out of the basket first (the look's dispose would take her node with it), the touch buttons back, the camera / shadows as before
+      skyCount.cancel();
+      player.parent = null; player.position.set(0, half, 0); player.rotation.set(0, 0, 0);
+      flight = null;
+      hud.setStickOnly(false);
+      cam.minZ = 0.1;
+      nearShadows.setEnabled(graphics === "high");
+      shadow.scaling.setAll(1); shadowMat.alpha = config.world.shadowAlpha; blobAlpha = config.world.shadowAlpha;
+      SEE_THROUGH.feetY = 0;
+    }
     if (!keepMusic) music.stop(); // T137g: hub <-> spoke keeps the shared Dessert Town track (it resumes where it was)
     bossMusic.fadeOut(0.3); wolfMusic.fadeOut(0.3); bossMusicOn = false;
     if (enemies) { enemies.dispose(); enemies = null; }
@@ -537,6 +554,7 @@ async function boot() {
     title.hide();
     clearScreen.hide();
     hud.hidePause();
+    if (data.kind === "flight") { await startFlightStage(id, data, { startCp, endZone, savedGems, savedGemTotal, musicReady }); return; } // T156: the balloon sky zone
     stage = buildStage(scene, data, config.player);
     if (id === "village") { fishMeterKeep = 0; resetVillageQuests(progress); } // owner 2026-12-16: every village start is a fresh visit (elder talk + quests again, Koy in her dress)
     applyOutfit(); // T123: dress / winter jacket for this stage (every route into a stage comes through here)
@@ -746,6 +764,8 @@ async function boot() {
 
   function pause() {
     if (state !== "playing" || talkIdx >= 0 || fishOn) return; // T96: not while a villager talks (T102: nor while fishing: Selesai / Esc closes it)
+    if (flight && flight.phase === "intro") return; // T156: not while the instructions are open (Lanjut closes them)
+    if (flight && flight.phase === "count") { skyCount.cancel(); flight.phase = "wait"; } // T156: the 3-2-1 starts again after Resume
     setState("paused");
     music.fadeOut();
     bossMusic.pause(); wolfMusic.pause();
@@ -757,6 +777,7 @@ async function boot() {
     takeShootPress(); // drop a Shoot tap made while paused (T39 review)
     setState("playing");
     if (bossMusicOn) { bossMusic.resume(); wolfMusic.resume(); } else music.resume();
+    if (flight && flight.phase === "wait") beginFlightCountdown(); // T156
   }
 
   // Esc toggles pause while playing (the pause menu handles Esc itself while it is open).
@@ -874,6 +895,12 @@ async function boot() {
       hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
       riverClean: (on) => { if (on !== undefined) applyRiverClean(setDessertRiverClean(progress, on === true)); return { saved: getDessertRiverClean(progress), mist: stage && stage.look && stage.look.mistInfo ? stage.look.mistInfo() : null }; }, // T145: the hub river (shots / tests)
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
+      // T156: the balloon sky zone (shots / tests): its state, the auto-pilot (the T155 bot's stick through the real game), a jump to a course
+      // point (s, u, v), hold (the flight stands still: obstacles run on the course clock, so everything stands still)
+      flight: () => (flight ? { phase: flight.phase, fphase: flight.f.phase, s: +flight.f.s.toFixed(2), u: +flight.f.u.toFixed(2), v: +flight.f.v.toFixed(2), cp: flight.f.cp, hearts: flight.f.health.hearts, bumps: flight.f.bumps, lost: flight.f.lost, found: flight.f.gems.found, total: flight.f.gems.defs.length, time: +flight.f.time.toFixed(2), repeats: flight.repeats, auto: !!flight.auto, hold: !!flight.hold, look: flight.look.info(), skyDone: getSkyDone(progress), countdown: skyCount.shown(), checkpoint: loadCheckpoint(progress), stickOnly: (document.getElementById("btn-jump") || {}).style?.display === "none", hints: flight.lastHints || [], camera: { x: cam.position.x, y: cam.position.y, z: cam.position.z, fov: cam.fov } } : null),
+      flightAuto: (on) => { if (flight) flight.auto = on ? { dt: 1 / 60 } : null; },
+      flightPlace: (sv, u = 0, v = 0) => { if (flight) { const f = flight.f; f.s = sv; f.u = u; f.v = v; f.vu = f.vv = f.pu = f.pv = 0; flight.cam = null; } },
+      flightHold: (on) => { if (flight) flight.hold = !!on; },
       dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), story: getDessertStory(progress), storyNpc: dessertStoryNpc(getDessertStory(progress), getDessertDone(progress)), marks: marksShown, balloon: stage && stage.look && stage.look.balloonInfo ? { ...stage.look.balloonInfo(), colliders: !!stage.balloonOn, pieces: stage.hub && stage.hub.balloon ? stage.hub.balloon.pieces.length : 0 } : null, checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
     };
   }
@@ -2134,6 +2161,205 @@ async function boot() {
     busy = false;
   }
 
+  // ---- T156: the balloon sky zone (stage kind "flight": public/stages/candy-sky.json; design team/plans/balloon-sky-zone.md 2) ----
+  // The rules are logic/balloonFlight.js (T155: auto-forward, steering, the window, hits, hearts, gems, checkpoints, the glide to the dock); the
+  // look world/sky/look.js; the camera logic/camera.js stepFlightCamera. Koy stands in the basket (the player node hangs under it). Touch: the
+  // left joystick only (the other buttons hidden, pause stays); keys WASD / arrows; pad left stick + d-pad (balloonFlight.js flightInput).
+  // A start from the beginning shows the instructions (the gold box, Ulangi / Lanjut), every start / restart the cloud 3-2-1. 0 hearts: a gentle
+  // fade, back after the last checkpoint cloud with full hearts and "Ayo coba lagi, Super Koy!". The dock: the stage-clear menu with the
+  // coming-soon line (gems found / total, no Next) -> back to Dessert Town; progress dessert.skyDone saved. No score, no timer on screen.
+  const SKY_AGAIN = "Ayo coba lagi, Super Koy!";
+  const SKY_SOON = "Istana Magic Puppupping segera hadir!";
+  const SKY_STICK_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="20" fill="rgba(255,247,220,.16)" stroke="#ffe27a" stroke-width="3"/><circle cx="32" cy="32" r="9.5" fill="#fff6dc" stroke="#b9801c" stroke-width="2.5"/><path d="M32 2 L40 11 L24 11 Z M32 62 L40 53 L24 53 Z M2 32 L11 24 L11 40 Z M62 32 L53 24 L53 40 Z" fill="#ffd54a" stroke="#9a5b0a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  async function startFlightStage(id, data, { startCp = -1, endZone = false, savedGems = null, savedGemTotal = 0, musicReady = null } = {}) {
+    const [FL, BC, SKY] = await Promise.all([import("./logic/balloonFlight.js"), import("./logic/balloonCourse.js"), import("./world/sky/look.js")]);
+    const course = BC.prepareCourse(data), L = data.look || {}, nCp = course.checkpoints.length;
+    let theme = resolveTheme(data.theme || "dessert");
+    theme = { ...theme, sky: Array.isArray(L.sky) && L.sky.length === 2 ? L.sky : theme.sky, ...(L.fog && L.fog.color ? { fog: L.fog.color, fogMode: "exp2", fogDensity: L.fog.density ?? 0.0055 } : {}), light: { ...theme.light, ...(L.light || {}) } };
+    const look = SKY.buildSkyLook(scene, course, { low: graphics === "low" });
+    const gemDefs = (data.gems || []).map((g) => ({ x: g.x, y: g.y, z: g.z }));
+    stage = {
+      id, name: data.name, kind: "flight", theme, returnTo: data.returnTo || null, course, look,
+      checkpoints: [], gemDefs, rail: [[0, 0, 0], [0, 0, 1]], spawn: { x: 0, y: 0, z: 0 }, pieces: [], killY: -Infinity,
+      update() {}, chunkCounts: () => null, decorCounts: () => null, tris: look.tris, dispose() { look.dispose(); },
+    };
+    renderInfo.setStage(stage);
+    applyTheme(theme, scene);
+    applyStageLight(scene, theme.light, L.naturalLight || null, nearShadows); // T143 light block (no real shadows here)
+    nearShadows.setEnabled(false);
+    cam.fov = (FLIGHT_CAMERA.fov * Math.PI) / 180; cam.minZ = FLIGHT_CAMERA.minZ; cam.maxZ = FLIGHT_CAMERA.maxZ;
+    // where it starts: the beginning (cp -1), just after a checkpoint cloud (Continue / the dev jumps), or (dev End zone) 12 m before the glide
+    let cp = startCp >= 0 && startCp < nCp ? startCp : -1;
+    if (endZone) cp = nCp - 1;
+    let collected = cp >= 0 ? FL.gemsBefore(course, cp) : [];
+    if (savedGems && cp >= 0 && savedGemTotal === gemDefs.length) collected = savedGems; // T80: Continue restores exactly the saved gems
+    const f = FL.createFlight(course, { cp, collected });
+    if (endZone && course.end) { f.s = course.end.glideS - 12; f.u = 0; f.v = 0; }
+    flight = { FL, BC, course, f, look, loop: createLoop({ fixedDt: 1 / 60 }), cam: null, phase: "ready", hurtT: 0, cheerT: 0, auto: null, hold: false, repeats: 0, introWanted: cp < 0 && !endZone && !devOpts.skipStory, lastHints: [] };
+    applyOutfit();
+    player.parent = look.koyAnchor; player.position.set(0, half, 0); player.rotation.set(0, 0, 0); // facing +s: her back to the camera
+    player.setEnabled(true);
+    mikoy.setState("idle");
+    hud.setHearts(f.health.hearts);
+    hud.setGems(f.gems.found, gemDefs.length);
+    hud.show();
+    hud.setStickOnly(true);
+    Object.assign(shooter, createShooter()); gameTime = 0; // (T126: the clock and the shooter go back to 0 together)
+    flightFrameLook(0); // the first frame's look and camera (snapped)
+    const loading = stage;
+    const warm = await warmShaders(scene, { shadows: nearShadows, samples: [] });
+    if (new URLSearchParams(location.search).has("stats")) console.log(`[Super Koy] shaders warmed: ${warm.checks} checks in ${warm.ms} ms${warm.pending ? ` (${warm.pending} not ready)` : ""}`);
+    if (stage !== loading) { busy = false; return; }
+    if (musicReady) await Promise.race([musicReady, new Promise((r) => setTimeout(r, 8000))]);
+    if (stage !== loading) { busy = false; return; }
+    setState("playing");
+    await nextFrames(3);
+    logT("start: ready (flight)");
+    fader.showLoading(false);
+    music.play();
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+    if (stage !== loading || !flight) return;
+    if (flight.introWanted) {
+      flight.phase = "intro";
+      let script = null;
+      try { script = await loadStory("candy-sky-instructions", import.meta.env.BASE_URL); } catch (e) { script = null; }
+      if (stage !== loading || !flight) return;
+      if (script && script.steps.length) { const r = await story.instructions(script, { picture: SKY_STICK_SVG }); if (flight) flight.repeats = r.repeats; }
+      if (stage !== loading || !flight) return;
+    }
+    beginFlightCountdown();
+  }
+  // The cloud 3-2-1 (the balloon waits: everything stands still, the obstacles run on the course clock); "Terbang!" = it flies.
+  function beginFlightCountdown() {
+    const F = flight;
+    if (!F) return;
+    if (state !== "playing") { F.phase = "wait"; return; }
+    F.phase = "count";
+    skyCount.run({ onTick: (n) => {
+      if (flight !== F || F.phase !== "count") return;
+      if (n > 0) sfx.button();
+      else { sfx.whoosh(); if (F.FL.startFlight(F.f)) F.phase = "fly"; }
+    } });
+  }
+  function flightToHub() {
+    if (busy || !stage || !stage.returnTo) return;
+    const r = stage.returnTo;
+    clearScreen.hide();
+    startStage(r.stage, { skipStory: true, spawn: r.spawn || null });
+  }
+  function flightEvent(e) {
+    const F = flight, f = F.f;
+    if (e.type === "gem") {
+      const g = f.gems.defs[e.index];
+      sfx.gem(); F.look.burst(g.s, g.u, g.v, 8, 4);
+      hud.setGems(f.gems.found, f.gems.defs.length);
+    } else if (e.type === "bump") {
+      sfx.boing(); F.look.burst(e.at.s + 2, e.at.u - e.dir.u * 3, e.at.v - e.dir.v * 3, 12, 6);
+      hud.setHearts(f.health.hearts);
+      F.hurtT = 0.6;
+      if (statLog) statLog(`[sky] bump ${e.obstacle} (${e.result}, hearts ${e.hearts})`);
+    } else if (e.type === "edge") {
+      sfx.puff(); F.look.burst(f.s + 3, f.u + (e.axis === "u" ? e.side * 4.5 : 0), f.v + (e.axis === "v" ? e.side * (e.side > 0 ? 7.5 : 6.5) : 0), 5, 3);
+    } else if (e.type === "checkpoint") {
+      const c = F.course.checkpoints[e.index];
+      sfx.checkpoint();
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; F.look.burst(c.s, (c.u || 0) + Math.cos(a) * c.r, (c.v || 0) + Math.sin(a) * c.r, 5, 5); }
+      saveCheckpoint(progress, stage.id, e.index, f.gems.collected.map((on, i) => (on ? i : -1)).filter((i) => i >= 0), f.gems.defs.length); // T80: with the gems found so far
+      F.cheerT = 1.4;
+      if (statLog) statLog(`[sky] checkpoint ${e.index + 1}`);
+    } else if (e.type === "lost") { flightLost(); }
+    else if (e.type === "glide") { F.cheerT = 99; if (statLog) statLog("[sky] glide into the dock"); }
+    else if (e.type === "done") { flightDone(); }
+  }
+  async function flightLost() {
+    const F = flight;
+    F.phase = "lost";
+    if (statLog) statLog(`[sky] all hearts lost: back after checkpoint ${F.f.cp + 1}`);
+    await new Promise((r) => setTimeout(r, 500));
+    if (flight !== F) return;
+    busy = true;
+    await fader.fadeOut(FADE_MS);
+    if (flight !== F) { busy = false; return; }
+    F.FL.restartFlight(F.f);
+    F.cam = null; F.hurtT = 0; F.cheerT = 0;
+    hud.setHearts(F.f.health.hearts);
+    flightFrameLook(0);
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+    if (flight !== F) return;
+    showBanner(SKY_AGAIN);
+    beginFlightCountdown();
+  }
+  async function flightDone() {
+    const F = flight;
+    F.phase = "end";
+    await new Promise((r) => setTimeout(r, 900));
+    if (flight !== F) return;
+    busy = true;
+    music.fadeOut(1.2);
+    await fader.fadeOut(FADE_MS);
+    if (flight !== F) { busy = false; return; }
+    const found = F.f.gems.found, total = F.f.gems.defs.length;
+    setSkyDone(progress, true);
+    recordGems(progress, stage.id, found);
+    clearCheckpoint(progress, stage.id);
+    if (statLog) statLog(`[sky] at the dock: ${found} / ${total} gems, ${F.f.bumps} bumps`);
+    setState("clear");
+    sfx.clear();
+    clearScreen.show({ hasNext: false, gemsFound: found, gemsTotal: total, soon: SKY_SOON, back: "Back to Dessert Town" });
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+  }
+  // One frame of the flight: input -> the fixed steps -> the look, the camera, Koy, the balloon's blob shadow on the cloud sea.
+  function flightFrame(dt) {
+    const F = flight;
+    const inp = readInput();
+    takeShootPress(); takeInteractPress(); takeCamTurn(); // (no shot / jump / interact / camera turn in the sky)
+    let pad = null;
+    try { const g = navigator.getGamepads ? [...navigator.getGamepads()].find((x) => x && x.connected) : null; if (g) pad = { axes: [0, 0], buttons: g.buttons }; } catch (e) { pad = null; } // (the d-pad; readInput has the stick)
+    let input = F.FL.flightInput({ stick: { x: inp.x, y: inp.y }, pad });
+    if (F.auto) { F.auto.dt = 1 / 60; input = F.FL.autopilot(F.f, F.auto); }
+    if (botInput) input = botInput(input);
+    gameTime += dt;
+    if (!F.hold && (F.f.phase === "flying" || F.f.phase === "glide")) {
+      F.loop.frame(dt, input, (i, h) => {
+        if (flight !== F || (F.f.phase !== "flying" && F.f.phase !== "glide")) return;
+        if (F.auto) i = F.FL.autopilot(F.f, F.auto);
+        for (const e of F.FL.stepFlight(F.f, i, h, { invincible: devOpts.invincible })) { flightEvent(e); if (flight !== F) return; }
+      });
+    }
+    if (flight !== F) return;
+    F.hurtT = Math.max(0, F.hurtT - dt); if (F.cheerT < 50) F.cheerT = Math.max(0, F.cheerT - dt);
+    flightFrameLook(dt);
+  }
+  function flightFrameLook(dt) {
+    const F = flight, f = F.f, pose = F.FL.flightPose(f);
+    const hints = f.phase === "flying" ? F.FL.depthHints(f, 3) : [];
+    F.lastHints = hints.map((h) => ({ id: h.id, eta: +h.eta.toFixed(2), overlap: h.overlap }));
+    // the camera (course frame -> world)
+    const r = stepFlightCamera(F.cam || flightCameraInit(pose), { s: pose.s, u: pose.u, v: pose.v }, F.cam ? dt : 0, FLIGHT_CAMERA, f.phase === "glide" || f.phase === "done" ? 1 : 0);
+    F.cam = r.state;
+    const cp = F.BC.toWorld(F.course, r.position.s, r.position.u, r.position.v), cl = F.BC.toWorld(F.course, r.lookAt.s, r.lookAt.u, r.lookAt.v);
+    cam.position.set(cp.x, cp.y, cp.z); camLook.set(cl.x, cl.y, cl.z); cam.setTarget(camLook);
+    cam.computeWorldMatrix(true);
+    Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: cam.position.x, my: cam.position.y, mz: cam.position.z, feetY: 1e6 }); // (nothing dithers away in the sky)
+    F.look.update({ f, pose, T: f.s / F.course.speed, dt, camera: cam, collected: f.gems.collected, hints });
+    F.look.setBalloonShown(!pose.blink || Math.floor(gameTime * 8) % 3 !== 0); // the soft blink after a bump (1.5 s, no damage)
+    // the balloon's round shadow on the cloud sea
+    const w = F.BC.toWorld(F.course, pose.s, pose.u, 0);
+    shadow.setEnabled(true);
+    shadow.position.set(w.x, F.look.floorTop + 0.25, w.z);
+    shadow.scaling.setAll(8.2);
+    shadowMat.alpha = 0.2;
+    sparkles.update(dt);
+    // Koy in the basket: cheering at a checkpoint and on the glide in, a little flinch at a bump, else idle
+    mikoy.setState(F.hurtT > 0 ? "hurt" : F.cheerT > 0 ? "jump" : "idle");
+    mikoy.update(dt, 0);
+  }
+
   // T112: once per frame in a stage with wind: the streaks and the whoosh follow the strongest zone near Mikoy (a lee does not hide the
   // streaks, it only halves the whoosh); `windInfo` is for the ?stats debug read-out.
   function updateWind() {
@@ -2251,6 +2477,7 @@ async function boot() {
     const pressed = padEdges.poll();
     if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
+    if (stage.kind === "flight") { flightFrame(dt); return; } // T156: the balloon sky zone runs its own frame
     loop.frame(dt, readInput(), physicsStep);
     { const turned = takeCamTurn(); if (stage.kind === "area" || stage.kind === "hub" || (wolfRun && wolfCamOn()) || (zoneCam && zoneCam.w > 0)) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera; T139b: in a camera zone she may turn it)
     if (state !== "playing") return;

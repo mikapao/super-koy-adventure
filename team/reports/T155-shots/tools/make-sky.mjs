@@ -191,7 +191,7 @@ const json = {
   look: {
     drawDistance: DRAW, cloudFloorY: 0,
     sky: ["#F7B8D2", "#FFE6C6"],
-    fog: { color: "#F8DCD6", density: 0.0055 },
+    fog: { color: "#F8DCD6", density: 0.0048 },
     light: { sunDir: [-0.4, -0.75, 0.5], sunColor: "#FFE6CC", sunIntensity: 0.72, sky: "#FFE8F2", ground: "#F2C9C0", hemiIntensity: 0.5, rimColor: "#D9DEFF", rimIntensity: 0.3 },
     naturalLight: { sunColor: "#FFE4C8", sunIntensity: 0.52, sky: "#F5ECFF", ground: "#FAD3B6", hemiIntensity: 0.45, rimDir: [0.35, -0.45, 0.82], rimColor: "#DCE3FF", rimIntensity: 0.16, selfLight: 0.8, dapple: false, shadow: false },
     smokeFrom: SECTIONS[3].s0,
