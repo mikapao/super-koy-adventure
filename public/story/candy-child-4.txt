@@ -1,7 +1,8 @@
-# T151 DRAFT dialog for the Dessert Town resident "child-4 (Macaron Child, Tier 1, sad by the fountain)" (the team's placeholder lines; the owner rewrites them). Talk: stand near the
-# resident in the hub and press the interact button / E / Enter / pad Y. Only the dialog lines are shown (in the gold box over the game);
-# the [scene] line below is not shown, it only keeps the script checker (npm test) happy. Keep each line under 140 characters.
+# T152 DRAFT dialog for the Dessert Town resident "child-4 (Macaron Child, Tier 1, sad by the fountain)", used at story step 4 (after the elder's scene: everyone knows Super Koy; saving Dessert Town from Magic Puppupping's poison, the 5 candy keys).
+# The team's placeholder lines; the owner rewrites them. Talk: stand near the resident in the hub and press the interact button / E /
+# Enter / pad Y. Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps
+# the script checker (npm test) happy. Keep each line under 140 characters. Files per resident: see public/story/README.md.
 [scene forest_scene01]
-candy_girl: Air mancurnya dulu manis dan wangi...
-candy_girl: Sekarang cokelatnya gelap karena sihir Akamin. Kakak bisa menolong kami?
+candy_girl: Super Koy! Kakak mau membuat air mancurnya manis lagi?
+candy_girl: Racun ungu Magic Puppupping membuat cokelatnya pahit. Kakak bisa menolong kami?
 mikha: Tentu! Aku akan menemukan kelima kunci permen!

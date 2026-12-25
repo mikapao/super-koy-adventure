@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import {
   STORAGE_KEY, createProgress, completeStage, recordGems, saveCheckpoint, loadCheckpoint, setSnowMapUnlocked, collectKey, markSpokeDone,
   getDessertKeys, getDessertDone, markDessertIntroSeen, dessertIntroSeen, setDessertRiverClean, getDessertRiverClean, bestGems, isUnlocked,
-  getVillageQuests, resetDessert,
+  getVillageQuests, resetDessert, getDessertStory, setDessertStory,
 } from "../src/logic/progress.js";
 import { introWanted } from "../src/logic/dessertKeys.js";
 
@@ -43,6 +43,7 @@ test("T147 resetDessert: every Dessert Town flag goes back to a first visit (no 
   assert.deepEqual(getDessertKeys(p), [false, false, false, false, false]);
   assert.deepEqual(getDessertDone(p), [false, false, false, false, false]);
   assert.equal(dessertIntroSeen(p), false);
+  assert.equal(getDessertStory(p), 0, "T152: the story chain starts again (not arrived)");
   assert.equal(introWanted("candy", dessertIntroSeen(p)), true, "the hub's intro story plays again");
   assert.equal(getDessertRiverClean(p), false, "the river is polluted again");
   assert.equal(loadCheckpoint(p), null, "the spoke checkpoint is forgotten (Continue shows nothing for it)");
@@ -52,7 +53,19 @@ test("T147 resetDessert: every Dessert Town flag goes back to a first visit (no 
   const again = createProgress(st); // a reload reads the fresh state
   assert.deepEqual(getDessertDone(again), [false, false, false, false, false]);
   assert.equal(dessertIntroSeen(again), false);
+  assert.equal(getDessertStory(again), 0);
   assert.equal(loadCheckpoint(again), null);
+});
+
+test("T152 resetDessert: a story step part-way (or done) goes back to 0 and stays 0 after a reload", () => {
+  for (const n of [1, 2, 3, 4]) {
+    const st = fakeStorage(), p = createProgress(st);
+    setDessertStory(p, n);
+    assert.equal(resetDessert(p), true, `step ${n} counts as progress`);
+    assert.equal(getDessertStory(p), 0);
+    assert.equal(getDessertStory(createProgress(st)), 0);
+    assert.equal(JSON.parse(st.getItem(STORAGE_KEY)).dessert, undefined);
+  }
 });
 
 test("T147 resetDessert: other stages, unlocks, the snow map, the village quests and every best gem count are untouched", () => {

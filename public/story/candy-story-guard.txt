@@ -1,0 +1,28 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music forest-a]         play public/audio/story/forest-a.mp3 (keeps going over scenes); [music off] stops it
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- Dessert Town story, scene 3 of 4 (T152): the owner's pictures dessert-town-intro04 + 05. ----
+# The dialog below is a DRAFT by the team; the owner may rewrite every line.
+# It plays when Mikoy talks to guard-3 (the Marshmallow Guard at the top of the drawbridge, Tier 2) after the baker's scene (story step 2 -> 3).
+# The guard does not know her yet. He tells her about Magic Puppupping and sends her up to the Wafer Elder.
+
+[scene dessert-town-intro04]
+mikha: Permisi, Pak Penjaga! Kata Paman Koki, Bapak tahu kenapa sungai cokelatnya jadi ungu.
+mallow_guard: Hmm? Seorang pendatang kecil sampai di sini? Baiklah, dengarkan baik-baik.
+mallow_guard: Ada badut sihir bernama Magic Puppupping. Dia terbang di atas kota kami.
+mallow_guard: Dari istana terbangnya, dia menuangkan sihir ungu ke sungai cokelat. Sejak itu semuanya jadi pahit.
+mikha: Jahat sekali! Aku mau menolong. Apa yang bisa kulakukan?
+
+[scene dessert-town-intro05]
+narrator: Penjaga marshmallow mengajak Mikha berjalan di teras kue. Awan ungu melayang di atas sungai.
+mallow_guard: Kalau kamu sungguh mau menolong, temuilah Tetua Wafer di puncak kota, dekat ceri raksasa.
+messenger: Biar aku yang mengabari Tetua Wafer! Ada pendatang kecil yang mau menolong kita!
+mallow_guard: Naiklah Lift Sundae ke puncak. Tetua Wafer tahu apa yang harus dilakukan.
+mikha: Baik! Aku naik ke puncak sekarang!
+[wait 1]

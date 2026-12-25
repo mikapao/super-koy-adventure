@@ -156,7 +156,7 @@ test("yield + solid: a walker stops for Mikoy in its way and goes on when she le
   assert.ok(Math.abs(Math.hypot(pv.x, pv.z) - (NPC.radius + 0.3)) < 1e-9);
 });
 
-test("talk scripts: public/story/candy-<id>.txt for every resident, parses with the cast, the type's speaker, 1-4 short lines; cast names from the sheets", () => {
+test("talk scripts: public/story/candy-<id>.txt (+ T152 candy-<id>-step1..3) for every resident, parses with the cast, the type's speaker, 1-4 short lines; cast names from the sheets", () => {
   const dir = new URL("../public/story/", import.meta.url);
   const cast = parseCast(readFileSync(new URL("cast.txt", dir), "utf8"));
   assert.deepEqual(cast.errors, []);
@@ -164,14 +164,18 @@ test("talk scripts: public/story/candy-<id>.txt for every resident, parses with 
   for (const [k, n] of Object.entries(names)) assert.equal(cast.cast[k] && cast.cast[k].name, n, k);
   for (const d of defs) {
     assert.equal(d.script, `candy-${d.id}`);
-    const file = new URL(`${d.script}.txt`, dir);
-    assert.ok(existsSync(file), d.script);
-    const res = parseScript(readFileSync(file, "utf8"), cast.cast);
-    assert.deepEqual(res.errors, [], d.script);
-    const says = res.steps.filter((s) => s.type === "say");
-    assert.ok(says.length >= 1 && says.length <= 4, d.script);
-    assert.equal(says[0].who, SPEAKER[d.type], `${d.script}: the resident speaks first`);
-    for (const sy of says) { assert.ok([SPEAKER[d.type], "mikha"].includes(sy.who), `${d.script}: ${sy.who}`); assert.ok(sy.text.length <= 140, `${d.script}: ${sy.text.length} chars`); }
+    // T152: + the per-step talks (steps 0-3: candy-<id>-step1..3, except the step whose talk is that resident's story scene)
+    const steps = ["step1", "step2", "step3"].filter((v) => !(d.id === "guard-3" && v === "step2") && !(d.id === "elder" && v === "step3"));
+    for (const name of [d.script, ...steps.map((v) => `${d.script}-${v}`)]) {
+      const file = new URL(`${name}.txt`, dir);
+      assert.ok(existsSync(file), name);
+      const res = parseScript(readFileSync(file, "utf8"), cast.cast);
+      assert.deepEqual(res.errors, [], name);
+      const says = res.steps.filter((s) => s.type === "say");
+      assert.ok(says.length >= 1 && says.length <= 4, name);
+      assert.equal(says[0].who, SPEAKER[d.type], `${name}: the resident speaks first`);
+      for (const sy of says) { assert.ok([SPEAKER[d.type], "mikha"].includes(sy.who), `${name}: ${sy.who}`); assert.ok(sy.text.length <= 140, `${name}: ${sy.text.length} chars`); }
+    }
   }
   // the intro keeps working with the renamed cast
   const intro = parseScript(readFileSync(new URL("candy-intro.txt", dir), "utf8"), cast.cast);

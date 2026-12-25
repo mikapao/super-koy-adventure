@@ -1,0 +1,26 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music forest-a]         play public/audio/story/forest-a.mp3 (keeps going over scenes); [music off] stops it
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- Dessert Town story, scene 4 of 4 (T152): the owner's pictures dessert-town-intro06 + 07. ----
+# The dialog below is a DRAFT by the team; the owner may rewrite every line.
+# It plays when Mikoy talks to the Wafer Elder by the giant cherry (Tier 3) after the guard's scene (story step 3 -> 4).
+# The elder learns her name: from now on everybody in town knows Super Koy.
+
+[scene dessert-town-intro06]
+candy_elder: Ah, kamu pasti pendatang kecil yang mau menolong kami. Siapa namamu, Nak?
+mikha: Namaku Mikha. Tapi teman-temanku memanggilku Super Koy!
+candy_elder: Super Koy! Nama yang hebat. Lihatlah istana terbang di sana. Itulah istana Magic Puppupping.
+candy_elder: Jalan ke istana itu tertutup gerbang ajaib. Gerbang itu hanya terbuka dengan lima kunci permen.
+candy_elder: Kunci-kunci itu tersembunyi di lima jalan di sekitar kota. Maukah kamu mencarinya?
+mikha: Mau! Aku janji akan menemukan kelima kuncinya dan membersihkan sungai cokelat kalian!
+
+[scene dessert-town-intro07]
+narrator: Super Koy menatap sungai cokelat yang berkelok menuju istana terbang Magic Puppupping.
+mikha: Tunggu aku, Kota Permen. Petualangan dimulai!
+[wait 1]

@@ -4,7 +4,13 @@ Each stage can show pictures with dialog before it starts (`forest-intro.txt`) a
 (`forest-outro.txt`). Files: `forest-intro`, `forest-outro`, `snow-intro`, `snow-outro`, `candy-intro`,
 `candy-outro`, `ending`. A file that is missing or has no lines shows nothing.
 Dessert Town (T135): `candy-intro` plays only the **first** time Mikoy enters the hub (a saved flag; later visits and every
-spoke gate play no story). The spokes (`candy-s1` ... `candy-s5`) have no intro or outro: their end gate goes straight back to the hub.
+spoke gate play no story).
+Dessert Town story chain (T152): the owner's 7 pictures are split over 4 scenes and a saved story step (0..4):
+`candy-intro` (picture 01, the first hub visit: step 0 -> 1), `candy-story-baker` (02-03, talking to the Gingerbread Baker at step 1 -> 2),
+`candy-story-guard` (04-05, talking to `guard-3` at the top of the chocolate drawbridge on Tier 2 at step 2 -> 3) and `candy-story-elder`
+(06-07, talking to the Wafer Elder by the giant cherry at step 3 -> 4). A small gold star floats over the one to talk to next (none after the
+elder). Talking to them at another step gives their normal lines. The villain who poisoned the river is Magic Puppupping (cast key `puppupping`).
+The `?dev` panel's "Dessert story" row sets the step (0-4) for testing. The spokes (`candy-s1` ... `candy-s5`) have no intro or outro: their end gate goes straight back to the hub.
 `forest-boss` (T70) plays once when Mikoy reaches the bear at the end of the forest, before the fight (pictures forest_boss01-03; dialog to come).
 
 ## Writing a script
@@ -71,6 +77,13 @@ painted on the board itself is in `src/world/dessert/hubPlan.js` / `dessertKeys.
 
 ## Dessert Town residents (T151, `candy-<who>[-n].txt`)
 The 13 residents of the hub talk from their own file (stand near one and press the talk button). The lines are a team DRAFT: rewrite them freely.
+T152: what they say follows the story step. `candy-<who>-step1.txt` (steps 0-1: Mikha is a stranger, they point to the baker by the fountain),
+`candy-<who>-step2.txt` (step 2: still a stranger, they point to guard-3 at the top of the chocolate drawbridge), `candy-<who>-step3.txt`
+(step 3: still a stranger, they point up to the Wafer Elder) and `candy-<who>.txt` (step 4: everybody knows Super Koy and cheers her on).
+The baker has no step-1 talk at step 1, guard-3 none at step 2 and the elder none at step 3: those talks are the story scenes (so there is no
+`candy-guard-3-step2` or `candy-elder-step3`; `candy-baker-step1` is used at step 0). At step 4 five residents have one more file for when "their"
+spoke is finished: `candy-messenger-1-done` (Caramel Riverbank), `candy-guard-2-done` (Marshmallow Meadow), `candy-guard-4-done` (Cupcake Cliffs),
+`candy-messenger-2-done` (Crumbly Biscuit Ruins), `candy-guard-5-done` (Candy Cane Sky-Bridge). A missing file falls back to `candy-<who>.txt`.
 Tier 1: `candy-baker` (the Gingerbread Baker at his baking table by the fountain), `candy-guard-1` (at the end of the entry bridge), `candy-guard-2`
 (beside the gate to Marshmallow Meadow), `candy-messenger-1` (walks between the bridge and the east gate), `candy-child-1` and `candy-child-2` (playing
 tag on the north side), `candy-child-3` (with her pinwheel beside the baker), `candy-child-4` (sad, by the fountain). Tier 2: `candy-guard-3` (at the top

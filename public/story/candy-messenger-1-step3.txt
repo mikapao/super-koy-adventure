@@ -1,0 +1,7 @@
+# T152 DRAFT dialog for the Dessert Town resident "messenger-1 (Frosting Messenger, Tier 1, walking between the bridge and the east gate)", used at story step 3 (after guard-3's scene, before the elder's: a stranger still; the hint points up to the Wafer Elder by the giant cherry).
+# The team's placeholder lines; the owner rewrites them. Talk: stand near the resident in the hub and press the interact button / E /
+# Enter / pad Y. Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps
+# the script checker (npm test) happy. Keep each line under 140 characters. Files per resident: see public/story/README.md.
+[scene forest_scene01]
+messenger: Pesan dari puncak! Tetua Wafer ingin bertemu pendatang yang mau menolong.
+messenger: Naiklah ke lantai kedua, lalu naik Lift Sundae ke puncak kue.

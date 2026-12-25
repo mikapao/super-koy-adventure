@@ -25,6 +25,8 @@ ice_wolf = Acicot | Raja Serigala Kutub | #8fd8ff
 puppupping = Magic Puppupping | Badut Sihir | #ff5a6e
 
 # Dessert Town intro (public/story/candy-intro.txt, owner key art dessert-town-intro01..07). Draft names: the owner may rename.
+# T152: the 7 pictures are split over 4 scenes: candy-intro (01), candy-story-baker (02-03), candy-story-guard (04-05), candy-story-elder (06-07).
+# The one who poisoned the chocolate river is Magic Puppupping (key puppupping above), whose flying castle floats over Dessert Town.
 # T151: the same keys speak for the hub residents (public/story/candy-<who>[-n].txt); names as on the owner's character sheets.
 baker       = Gingerbread Baker | Koki Kue Jahe   | #d9925a
 candy_girl  = Macaron Child     | Anak Makaron    | #ff8fb0

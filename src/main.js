@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert } from "./logic/progress.js";
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute } from "./logic/progress.js"; // T152: the Dessert Town story chain
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -317,6 +317,7 @@ async function boot() {
       onQuest: (action) => devQuest(action), // T100
       onSpokes: (action) => { if (action === "riverPolluted" || action === "riverClean") return applyRiverClean(setDessertRiverClean(progress, action === "riverClean")) ? (action === "riverClean" ? "River clean (saved)" : "River polluted (saved)") : "Saved: the hub shows it next time"; // T145
         setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
+      onDessertStory: (n) => { const v = setDessertStory(progress, n); return `Dessert story step ${v} (saved${stage && stage.kind === "hub" ? ", live in the hub" : ""})`; }, // T152: stars + talks follow at once
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -872,7 +873,7 @@ async function boot() {
       hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
       riverClean: (on) => { if (on !== undefined) applyRiverClean(setDessertRiverClean(progress, on === true)); return { saved: getDessertRiverClean(progress), mist: stage && stage.look && stage.look.mistInfo ? stage.look.mistInfo() : null }; }, // T145: the hub river (shots / tests)
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
-      dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
+      dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), story: getDessertStory(progress), storyNpc: dessertStoryNpc(getDessertStory(progress)), marks: marksShown, checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
     };
   }
 
@@ -1395,6 +1396,7 @@ async function boot() {
   // (the hint floats over the nearest villager); a press stops that villager (it turns to face her, nods) and opens its dialog (the
   // story box over the live game, lines from public/story/village-<type>[-<n>].txt); closing it lets the villager walk on.
   let talkHintIdx = -1, marksShown = false; // T105: the villager showing the talk hint (no star over it); are quest stars on screen
+  const HUB_MARK_FAR = 70; // T152: m, the Dessert Town story star's view distance (the whole hub)
   function updateTalk() {
     talkHintIdx = -1;
     if (talkIdx >= 0) return true; // a dialog is open: no button
@@ -1433,16 +1435,23 @@ async function boot() {
   // shows the talk hint, during dialogs and minigames, behind the camera, or > 30 m away.
   function updateQuestMarks() {
     const pts = [];
-    if (villagers && stage && stage.kind === "area" && state === "playing" && !busy && talkIdx < 0 && !fishOn && !memCur) {
-      const q = getVillageQuests(progress);
-      const want = [];
-      if (q.stage === "questsActive") for (const id of QUEST_IDS) { if (q.quests[id].state !== "thanked") want.push(QUEST_DEFS[id].giver); }
-      else if (q.stage === "allDone") want.push(ELDER);
-      for (const g of want) {
-        const i = villagers.list.findIndex((v) => v.type === g.type && v.copy === g.copy);
+    if (villagers && stage && (stage.kind === "area" || stage.kind === "hub") && state === "playing" && !busy && talkIdx < 0 && !fishOn && !memCur) {
+      const want = []; // indices into villagers.list
+      if (stage.kind === "area") {
+        const q = getVillageQuests(progress);
+        const givers = [];
+        if (q.stage === "questsActive") for (const id of QUEST_IDS) { if (q.quests[id].state !== "thanked") givers.push(QUEST_DEFS[id].giver); }
+        else if (q.stage === "allDone") givers.push(ELDER);
+        for (const g of givers) want.push(villagers.list.findIndex((v) => v.type === g.type && v.copy === g.copy));
+      } else { // T152: Dessert Town: one star over the resident whose talk plays the next story scene (baker / guard-3 / elder; none at step 4)
+        const id = dessertStoryNpc(getDessertStory(progress));
+        if (id) want.push(villagers.list.findIndex((v) => v.id === id));
+      }
+      const far = stage.kind === "hub" ? HUB_MARK_FAR : 30; // T152: the hub star shows from anywhere in town (it guides her up the tiers)
+      for (const i of want) {
         if (i < 0 || i === talkHintIdx) continue;
         const v = villagers.list[i];
-        if (Math.hypot(v.x - pos.x, v.z - pos.z) > 30) continue;
+        if (stage.kind === "hub" ? Math.hypot(v.x - pos.x, v.y - pos.y, v.z - pos.z) > far : Math.hypot(v.x - pos.x, v.z - pos.z) > far) continue;
         const h = villagers.headPoint(i), sp = toScreen({ x: h.x, y: h.y + 0.55, z: h.z });
         if (sp) pts.push(sp);
       }
@@ -1459,17 +1468,20 @@ async function boot() {
     villagers.startTalk(i);
     gateUi(false);
     takeShootPress();
-    const route = stage && stage.kind === "area" ? routeTalk(getVillageQuests(progress), v.type, v.copy, v.script) : { kind: "normal", script: v.script, after: null };
-    const scene = route.kind === "elder-first" || route.kind === "elder-done";
+    const hubRoute = stage && stage.kind === "hub" ? dessertTalkRoute(getDessertStory(progress), v.id, v.script, getDessertDone(progress)) : null; // T152: the story scene or the step's talk file
+    const route = stage && stage.kind === "area" ? routeTalk(getVillageQuests(progress), v.type, v.copy, v.script) : hubRoute ? { kind: hubRoute.kind === "scene" ? "dessert-scene" : "normal", script: hubRoute.script, after: null, next: hubRoute.next } : { kind: "normal", script: v.script, after: null };
+    let scene = route.kind === "elder-first" || route.kind === "elder-done" || route.kind === "dessert-scene";
     let script = null;
     try { script = await loadStory(route.script || v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
     if (!script || (route.script !== v.script && !script.steps.length && !script.errors.length)) { // a missing quest script: the everyday lines
+      if (route.kind === "dessert-scene") scene = false; // T152: no scene file: the resident's own lines, as a talk (no step change)
       try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
     }
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
     let applied = false; // T123: the elder's first talk applies its result under the black screen (the outfit swap is not seen)
-    if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script, route.kind === "elder-first" && stage && stage.kind === "area" ? () => { applied = true; applyTalkResult(route.after, route.quest); } : null);
-    else if (scene && hasLines) { /* dev Skip story: straight to the result */ }
+    const storyNext = () => { if (route.kind === "dessert-scene" && stage && stage.kind === "hub") setDessertStory(progress, route.next); }; // T152: the next step (the star moves on) under the black screen
+    if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script, route.kind === "elder-first" && stage && stage.kind === "area" ? () => { applied = true; applyTalkResult(route.after, route.quest); } : route.kind === "dessert-scene" ? storyNext : null);
+    else if (scene && hasLines) { storyNext(); /* dev Skip story: straight to the result */ }
     else if (hasLines && route.kind === "giver-progress" && route.quest === "cook") { try { await runCooking(); } catch (e) { console.error("[Super Koy] cooking failed", e); } } // T104
     else if (hasLines && route.kind === "giver-progress" && route.quest === "maths") { try { await runMathsQuiz(script.cast); } catch (e) { console.error("[Super Koy] quiz failed", e); } } // T103
     else if (hasLines) { try { await story.talk(script); } catch (e) { console.error("[Super Koy] dialog failed", e); } }

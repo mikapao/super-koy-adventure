@@ -68,9 +68,10 @@ function save(p) {
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
-    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true)) { // T135; T137e: done; T145: riverClean (only when true)
+    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true || p.dessert.story > 0)) { // T135; T137e: done; T145: riverClean (only when true); T152: story
       data.dessert = { keys: p.dessert.keys.slice(), done: p.dessert.done.slice(), introSeen: p.dessert.introSeen };
       if (p.dessert.riverClean === true) data.dessert.riverClean = true;
+      if (Number.isInteger(p.dessert.story) && p.dessert.story !== legacyStory(p.dessert)) data.dessert.story = p.dessert.story; // T152: only when the old fields alone would load a different step
     }
     if (p.checkpoint) {
       data.checkpoint = { stage: p.checkpoint.stage, index: p.checkpoint.index };
@@ -178,13 +179,22 @@ export function resetVillageQuests(p) {
 // T137e: + done: [bool x 5], spoke n was left through its end gate at least once (the hub gate glows). A found key counts as done (old saves).
 // T145: + riverClean: the hub's chocolate river is clean again (false = polluted: green mist + a purple / green swirl tint; the default).
 // Nothing in the game sets it yet but the dev panel (the boss fight will).
+// T152: + story: the Dessert Town story step (DESSERT_STORY_MAX = 4; see below). introSeen is kept in step with it (introSeen = story >= 1).
 function validDessert(d) {
   const keys = Array.from({ length: DESSERT_KEYS }, (_, i) => !!d && Array.isArray(d.keys) && d.keys[i] === true);
   const done = Array.from({ length: DESSERT_KEYS }, (_, i) => keys[i] || (!!d && Array.isArray(d.done) && d.done[i] === true));
-  return { keys, done, introSeen: !!d && d.introSeen === true, riverClean: !!d && d.riverClean === true };
+  const old = { keys, done, introSeen: !!d && d.introSeen === true };
+  const story = !!d && Number.isInteger(d.story) && d.story >= 0 && d.story <= DESSERT_STORY_MAX ? d.story : legacyStory(old);
+  return { keys, done, introSeen: story >= 1, riverClean: !!d && d.riverClean === true, story };
+}
+// T152: the step an old save (no `story` field) loads as: intro not seen = 0; intro seen = 1 (the baker is next), or 4 (the whole chain done)
+// when a key was found or a spoke was finished, so a player who already played is not sent back through the scenes.
+function legacyStory(d) {
+  if (!d.introSeen) return 0;
+  return d.keys.some(Boolean) || d.done.some(Boolean) ? DESSERT_STORY_MAX : 1;
 }
 function dessertOf(p) {
-  if (!p.dessert || !Array.isArray(p.dessert.keys) || p.dessert.keys.length !== DESSERT_KEYS || !Array.isArray(p.dessert.done) || p.dessert.done.length !== DESSERT_KEYS) p.dessert = validDessert(p.dessert);
+  if (!p.dessert || !Array.isArray(p.dessert.keys) || p.dessert.keys.length !== DESSERT_KEYS || !Array.isArray(p.dessert.done) || p.dessert.done.length !== DESSERT_KEYS || !Number.isInteger(p.dessert.story)) p.dessert = validDessert(p.dessert);
   return p.dessert;
 }
 /** T137e: the 5 "spoke completed" flags (a copy; a found key counts as done). */
@@ -224,9 +234,10 @@ export function collectKey(p, n) {
 export function dessertIntroSeen(p) {
   return dessertOf(p).introSeen;
 }
-export function markDessertIntroSeen(p) {
+export function markDessertIntroSeen(p) { // T152: = story step 1 (never lowers a later step)
   const d = dessertOf(p);
-  if (d.introSeen) return;
+  if (d.story >= 1) return;
+  d.story = 1;
   d.introSeen = true;
   save(p);
 }
@@ -252,4 +263,48 @@ export function resetDessert(p) {
   if (cpHere) p.checkpoint = null;
   save(p);
   return had;
+}
+
+// ---- T152: the Dessert Town story chain ----
+// The owner's 7 intro pictures are split over 4 scenes: picture 01 on the first hub visit (candy-intro, step 0 -> 1), 02-03 when Mikoy talks
+// to the Gingerbread Baker (step 1 -> 2), 04-05 when she talks to guard-3 at the top of the drawbridge (2 -> 3), 06-07 when she talks to the
+// Wafer Elder (3 -> 4). Steps 0-3: the residents do not know her yet; step 4: everyone knows Super Koy.
+export const DESSERT_STORY_MAX = 4;
+/** The talk scenes in order: at `step`, talking to the resident `npc` plays `script` (full-screen pictures) and then sets `next`. */
+export const DESSERT_SCENES = [
+  { step: 1, npc: "baker", script: "candy-story-baker", next: 2 },
+  { step: 2, npc: "guard-3", script: "candy-story-guard", next: 3 },
+  { step: 3, npc: "elder", script: "candy-story-elder", next: 4 },
+];
+/** Step 4: residents next to (or talking about) one spoke say a "-done" line once that spoke is finished (resident id -> spoke n). */
+export const DESSERT_SPOKE_TALK = { "messenger-1": 1, "guard-2": 2, "guard-4": 3, "messenger-2": 4, "guard-5": 5 };
+/** The saved story step 0..4. */
+export function getDessertStory(p) {
+  return dessertOf(p).story;
+}
+/** Sets the story step (0..4; clamped, whole numbers only) and saves; introSeen follows (step >= 1). Returns the new step. */
+export function setDessertStory(p, n) {
+  const d = dessertOf(p);
+  const v = Math.max(0, Math.min(DESSERT_STORY_MAX, Math.round(Number(n) || 0)));
+  d.story = v;
+  d.introSeen = v >= 1;
+  save(p);
+  return v;
+}
+/** The resident id whose talk plays the next scene at this step (the one with the gold star), or null (step 0: the intro first; step 4: done). */
+export function dessertStoryNpc(step) {
+  const s = DESSERT_SCENES.find((x) => x.step === step);
+  return s ? s.npc : null;
+}
+/** What talking to resident `id` (its own script `script`, e.g. "candy-baker") does at story `step`:
+ *  { kind: "scene", script, next } for the scene this step waits for, else { kind: "normal", script } with the step's talk file:
+ *  steps 0-3 `<script>-step<1..3>` (step 0 uses step 1's file: nobody knows her yet), step 4 `<script>` (she is Super Koy), or `<script>-done`
+ *  for the residents of DESSERT_SPOKE_TALK whose spoke is finished (`done` = getDessertDone). A missing file falls back to `<script>` in main.js. */
+export function dessertTalkRoute(step, id, script, done = null) {
+  const s = DESSERT_SCENES.find((x) => x.step === step);
+  if (s && s.npc === id) return { kind: "scene", script: s.script, next: s.next };
+  if (step < DESSERT_STORY_MAX) return { kind: "normal", script: `${script}-step${Math.max(1, step)}` };
+  const n = DESSERT_SPOKE_TALK[id];
+  if (n && Array.isArray(done) && done[n - 1]) return { kind: "normal", script: `${script}-done` };
+  return { kind: "normal", script };
 }

@@ -1,0 +1,7 @@
+# T152 DRAFT dialog for the Dessert Town resident "guard-3 (Marshmallow Guard, Tier 2, at the top of the drawbridge)", used at story step 3 (after guard-3's scene, before the elder's: a stranger still; the hint points up to the Wafer Elder by the giant cherry).
+# The team's placeholder lines; the owner rewrites them. Talk: stand near the resident in the hub and press the interact button / E /
+# Enter / pad Y. Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps
+# the script checker (npm test) happy. Keep each line under 140 characters. Files per resident: see public/story/README.md.
+[scene forest_scene01]
+mallow_guard: Sudah bertemu Tetua Wafer? Naiklah Lift Sundae di sisi timur ke puncak kota.
+mallow_guard: Beliau menunggumu di dekat ceri raksasa.

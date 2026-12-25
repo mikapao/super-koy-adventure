@@ -1,0 +1,29 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music forest-a]         play public/audio/story/forest-a.mp3 (keeps going over scenes); [music off] stops it
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- Dessert Town story, scene 2 of 4 (T152): the owner's pictures dessert-town-intro02 + 03. ----
+# The dialog below is a DRAFT by the team; the owner may rewrite every line.
+# It plays when Mikoy talks to the Gingerbread Baker by the fountain after the arrival scene (story step 1 -> 2).
+# The baker does not know her yet. He sends her to guard-3 at the top of the chocolate drawbridge (Tier 2).
+
+[scene dessert-town-intro02]
+narrator: Mikha sampai di air mancur es krim yang besar di tengah halaman wafer.
+narrator: Tapi cokelat yang mengalir dari air mancur itu gelap keunguan, dan baunya tidak manis.
+mikha: Hmm... cokelatnya kenapa, ya?
+
+[scene dessert-town-intro03]
+narrator: Di dekat meja kue, seorang koki kue jahe dan seorang anak kecil tampak sedih.
+mikha: Halo, Paman Koki! Kenapa kalian sedih?
+baker: Oh, halo, anak kecil. Kamu pendatang, ya? Maaf, kota kami sedang susah.
+baker: Sejak sungai cokelat jadi ungu, semua kueku terasa pahit.
+candy_girl: Aku rindu kue cokelat yang manis...
+mikha: Kasihan... Siapa yang tahu kenapa sungainya jadi ungu?
+baker: Tanyalah penjaga marshmallow di lantai kedua. Dia berjaga di atas jembatan cokelat.
+baker: Lompatlah di drum jeli besar dekat jembatan masuk. Drum itu melontarkanmu ke jembatan cokelat!
+mikha: Terima kasih, Paman! Aku ke sana sekarang!

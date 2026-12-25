@@ -1,0 +1,60 @@
+OK   an old save (intro seen + key 1) loads as step 4 (got 4)
+OK   Dessert Town - start fresh: the arrival scene plays
+intro first line: Mikha melewati gerbang batu yang berhias krim merah muda.
+OK   picture 01 with its first line (dessert-town-intro01-1920.jpg)
+intro pictures: dessert-town-intro01-1920.jpg; lines 6
+OK   the arrival scene shows only picture 01
+OK   the hub loads after the arrival scene
+OK   step 1 after the arrival, the star waits over baker
+OK   step 1: one star (1), over baker at screen (422, 172)
+OK   the talk opens with child-3 (child-3)
+child-3 before: Lihat kincir anginku! Warnanya pelangi! / Paman Koki di sebelahku sedang sedih. Kakak mau menyapanya?
+OK   child-3 at step 1: a stranger, points to the baker
+OK   the talk opens with child-3 (child-3)
+OK   the talk opens with baker (baker)
+OK   the talk button shows at the baker
+OK   talking to the baker at step 1 plays picture 02
+OK   the star is gone while the scene plays
+scene 2 first line: Mikha sampai di air mancur es krim yang besar di tengah halaman wafer.
+scene 2 pictures: dessert-town-intro02-1920.jpg | dessert-town-intro03-1920.jpg
+OK   scene 2 = pictures 02 + 03
+OK   step 2, the star moves to guard-3
+OK   the talk opens with baker (baker)
+OK   the baker again at step 2: his normal talk (Sudah tahu jalannya, Nak? Lompatlah di drum jeli besar di dekat jembatan masuk.)
+OK   the elder at step 2: normal talk, no scene (Kamu ingin tahu apa yang terjadi? Penjaga di atas jembatan cokelat akan menjelaskannya.)
+OK   step 2: one star (1), over guard-3 at screen (422, 159)
+OK   the talk opens with guard-3 (guard-3)
+OK   talking to guard-3 at step 2 plays picture 04
+scene 3 pictures: dessert-town-intro04-1920.jpg | dessert-town-intro05-1920.jpg
+OK   scene 3 = pictures 04 + 05
+OK   step 3, the star moves to elder
+OK   step 3: one star (1), over elder at screen (422, 160)
+OK   the talk opens with elder (elder)
+OK   talking to the elder at step 3 plays picture 06
+OK   scene 4 = pictures 06 + 07
+OK   step 4: no star anywhere
+OK   the talk opens with child-3 (child-3)
+child-3 after: Super Koy! Kincir anginku berputar untukmu! / Super Koy! Kincir anginku berputar untukmu! / Paman Koki bilang kue cokelat akan manis lagi kalau sungainya bersih.
+OK   child-3 at step 4 knows Super Koy
+OK   saved: {"keys":[false,false,false,false,false],"done":[false,false,false,false,false],"introSeen":true,"story":4}
+OK   dev Step 2: "Dessert story step 2 (saved, live in the hub)", the star over guard-3 again
+OK   dev Step 0: "Dessert story step 0 (saved, live in the hub)", no star
+OK   0 shader links in play (30 at the load)
+OK   no exceptions 
+ALL CHECKS PASSED
+
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [13:22:25]: Babylon.js v7.54.3 - WebGL2
+debug: [vite] connecting...
+debug: [vite] connected.
+log: BJS - [13:22:25]: Babylon.js v7.54.3 - WebGL2
+log: [Super Koy] t=2015ms boot: tap (keydown), audio running
+log: [Super Koy] t=2357ms boot: title ready, fade in
+log: [Super Koy] t=3088ms boot: title visible
+log: [Super Koy] t=5028ms start: fade out
+log: [Super Koy] t=5762ms start: story
+log: [Super Koy] t=24519ms start: loading
+log: [Super Koy] shaders warmed: 487 checks in 6815 ms
+log: [Super Koy] t=37301ms start: ready
+log: [Super Koy] t=38034ms start: fade in done

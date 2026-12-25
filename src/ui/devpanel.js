@@ -11,9 +11,10 @@ import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Desse
 //   onUnlockAll(), onReset(), getFps(), onClose()
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 //   onSpokes(action) -> status text  (T137e: "done" | "reset"; T145: "riverPolluted" | "riverClean", the hub's chocolate river)
+//   onDessertStory(step) -> status text  (T152: sets the saved Dessert Town story step 0..4; live in the hub)
 // }
 // Returns { open(), close(), isOpen() }.
-export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null }) {
+export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null, onDessertStory = null }) {
   const screen = el("div", "screen dev-panel");
   screen.style.display = "none";
   const box = el("div", "dev-box");
@@ -148,7 +149,24 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
     spokeSection.append(line, spokeMsg);
   }
 
-  box.append(goSection, ...(onQuest ? [questSection] : []), ...(onSpokes ? [spokeSection] : []), toggles, actions, close);
+  // ---- T152: Dessert Town story step (0 not arrived, 1 intro seen, 2 baker scene done, 3 guard scene done, 4 elder scene done) ----
+  const storySection = el("div", "dev-section");
+  const storyBtns = [];
+  const storyMsg = el("div", "dev-msg", "");
+  if (onDessertStory) {
+    storySection.append(el("h3", null, "Dessert story"));
+    const line = el("div", "dev-line");
+    for (let n = 0; n <= 4; n++) {
+      const b = el("button", "btn gold dev-action", `Step ${n}`);
+      b.dataset.story = String(n);
+      b.addEventListener("click", () => { storyMsg.textContent = onDessertStory(n) || ""; });
+      line.append(b);
+      storyBtns.push(b);
+    }
+    storySection.append(line, storyMsg);
+  }
+
+  box.append(goSection, ...(onQuest ? [questSection] : []), ...(onSpokes ? [spokeSection] : []), ...(onDessertStory ? [storySection] : []), toggles, actions, close);
   // Always-visible close button in the screen's top-right corner (the box scrolls on phones, so "Close" can be off screen).
   const closeX = el("button", "btn gold dev-close-x", "✕");
   closeX.setAttribute("aria-label", "Close dev tools");
@@ -174,7 +192,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
 
   const menu = createMenu(
     screen,
-    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...spokeBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
+    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...spokeBtns, ...storyBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
     () => { if (confirming) setConfirm(false); else closePanel(); },
   );
 
