@@ -29,6 +29,7 @@ import { rockImage, ROCK } from "./rockTex.js"; // T134g: the painted bulging ro
 import { spongeImage, spongeUV, SPONGE } from "./spongeTex.js"; // T144: the baked chocolate sponge (the cake drum, the column)
 import { riverMistPlan, fillMist, mistBuffers, mistExtents, fountainTintGeometry, POOL_TINT, gateSmokePlan, fillGateSmoke, gateSmokeExtents } from "./riverMist.js"; // T145: the polluted river's mist and swirl tint (T146: and the fountain pool's; T153: the unfinished gates' smoke)
 import { mistImage } from "./mistTex.js";
+import { buildBalloon } from "./balloon.js"; // T154: the giant cotton-candy balloon on Tier 3 (story step 5)
 export { newGeo, HILLS, BANK };
 
 // The palette and the flat-shaded builder live in kit.js (T134); DESSERT is the palette (names -> [r, g, b]).
@@ -545,7 +546,8 @@ export function hubGeometry(hub) {
   // their own geos: buildHubLook merges them into the dessert-wafer / dessert-sponge meshes (the floor's planar wafer uvs and the cake walls'
   // sponge rows stay as they are)
   const cupWafer = newGeo(counts, { uv: true }), ringSponge = newGeo(counts, { uv: true });
-  const decor = hubDecor(hub, { g, glaze, wafer: cupWafer, sponge: ringSponge, counts });
+  // T154: the floor bits keep off the balloon's basket, pegs and ropes (shown from story step 5: no sprinkle under its floor or in its wall)
+  const decor = hubDecor(hub.balloon ? { ...hub, pieces: (hub.pieces || []).concat(hub.balloon.keepOff) } : hub, { g, glaze, wafer: cupWafer, sponge: ringSponge, counts });
 
   const pivots = { helix: { x: L.x, y: 0, z: L.z }, jelly: { x: D.x, y: 0.2, z: D.z }, cabin: { x: L.x, z: L.z }, cogA: { x: liftTop.cogs[0].x, y: axleY, z: cogZ }, cogB: { x: liftTop.cogs[1].x, y: axleY, z: cogZ } };
 
@@ -644,11 +646,13 @@ export function buildHubLook(scene, stage) {
   const hubTris = geo.tris;
   appendGeo(geo.glaze, river.glaze); appendGeo(geo.rock, river.rock); appendGeo(land.geo, river.geo); // T134g: the rock banks join dessert-rock
   appendGeo(geo.wafer, geo.cupWafer); appendGeo(geo.sponge, geo.ringSponge); // T146: the fountain's waffle cup and biscuit ring (no new mesh)
+  let aoHub = null; // T154: the field, kept for the balloon's basket
   { // T143: baked AO (on copies of the colours: hubGeometry's own arrays are what the tests read) and the prop casters
     const parts = [geo.static, geo.glaze, geo.wafer, geo.rock, geo.sponge]; // (T144: the sponge walls keep their AO)
     for (const p of parts) p.colors = p.colors.slice();
     const field = aoField(parts), cache = new Map();
     for (const p of parts) bakeAO(p, field, cache);
+    aoHub = field;
   }
   const castTiles = splitGeo(castGeo([geo.static, geo.glaze, geo.wafer, geo.rock, geo.sponge], new Set(LOOK_LIGHT.hub.cast)), LOOK_LIGHT.hub.tile);
   const skyCols = Array.isArray(stage.sky) && stage.sky.length === 2 ? stage.sky : ["#F3A6C6", "#FFDCC0"];
@@ -907,6 +911,9 @@ export function buildHubLook(scene, stage) {
     smoke.updateVerticesData("color", smokeBuf.colors, false, false);
     smoke.updateVerticesData("uv", smokeBuf.uvs, false, false);
   }
+  // T154: the giant balloon on Tier 3 (balloon.js): 3 meshes on the opaque / glaze materials and its own matDessertCotton, built here before the
+  // shader warm-up and hidden; setBalloon(true) at story step 5 only switches them on (main.js applyBalloon; the colliders join the world there)
+  const balloon = stage.hub.balloon ? buildBalloon(scene, stage.hub.balloon, { opaque: mat, glaze: glazeMat, field: aoHub }) : null;
   let glowCount = 0;
   const lights = (list) => {
     glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; smokeOn[i] = !gl.on; }); // T153: smoke where no glow
@@ -923,6 +930,7 @@ export function buildHubLook(scene, stage) {
     glazeTex.uOffset = u < 1e-4 ? 1e-4 : u;
     for (const l of lollies) l.mesh.rotation.z = (l.phase + clock / l.spin) * 2 * Math.PI;
     clouds.rotation.y = clock * SKY.driftRate; // T134c: the high clouds drift
+    if (balloon) balloon.update(clock); // T154: the envelope's calm sway (only while it is shown)
     if (glowCount) { // T137e: the finished gates pulse (~2 s a breath) and their motes turn about the arch
       const e = 0.62 + 0.3 * Math.sin((clock * 2 * Math.PI) / 2);
       glowMat.emissiveColor.set(e, e, e);
@@ -931,7 +939,7 @@ export function buildHubLook(scene, stage) {
   });
   const meshes = [...skyMeshes, main, glaze, wafer, rockMesh, spongeMesh, landMesh, jelly, cabin, cogA, cogB, helix, ...lollies.map((l) => l.mesh), ...gateGlows.flatMap((g) => [g.halo, g.motes]), ...casters, mist, poolTint, smoke];
   return {
-    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, poolTintTris: FTG.tris, smokeTris: smokePlan.tris, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
+    meshes, materials: [skyMat, mat, waferMat, rockMat, spongeMat, glazeMat, glowMat, mistMat], mistTris: mistPlan.tris, poolTintTris: FTG.tris, smokeTris: smokePlan.tris, balloonTris: balloon ? balloon.tris : 0, casterTris: castTiles.reduce((n, t) => n + t.geo.tris, 0), glowTris: (GG.haloTris + GG.moteTris) * gateGlows.length, tris: hubTris + land.tris + river.tris + sky.tris, hubTris, landTris: land.tris, riverTris: river.tris, skyTris: sky.tris, counts: geo.counts,
     setJelly(sy) { jelly.scaling.y = sy; },
     setCabin(y) { cabin.position.y = y; },
     /** T137e: the gates that glow: list = [bool x 5] in gate order (false = plain). */
@@ -948,6 +956,13 @@ export function buildHubLook(scene, stage) {
     /** T145: the mist's numbers for tests / the debug hook. */
     mistInfo() { return { on: mist.isEnabled(false), pool: poolTint.isEnabled(false), low: mistLow, tris: mistPlan.tris, wisps: mistPlan.wisps.length, verts: mistPlan.nVerts, material: mistMat.name, clock: mistClock, gateSmoke: { on: smoke.isEnabled(false), gates: smokingIds(), low: smokeLow, tris: smokePlan.tris, puffs: smokePlan.puffs.length, material: smoke.material.name } }; }, // (T153)
     setCogs(a) { cogA.rotation.z = a; cogB.rotation.z = -a * (0.7 / 0.48); helix.rotation.y = -a * 0.6; },
+    /** T154: the giant balloon shown (story step 5) or not (no mesh drawn); live, no shader compile. The colliders are main.js's. */
+    setBalloon(on) { if (balloon) balloon.setVisible(on === true); },
+    balloonOn() { return !!balloon && balloon.visible(); },
+    /** T154: the balloon's numbers for tests / the debug hook (null: the stage file has none). */
+    balloonInfo() { return balloon ? balloon.info() : null; },
+    balloonMaterial: balloon ? balloon.material : null, // (not in `materials`: the hub's own 8)
+    balloonMeshes: balloon ? balloon.meshes : [],
     dispose() {
       scene.onBeforeRenderObservable.remove(loop);
       scene.onBeforeCameraRenderObservable.remove(mistCam); // T145
@@ -957,6 +972,7 @@ export function buildHubLook(scene, stage) {
       waferBump.dispose(); rockBump.dispose(); // T143
       spongeMat.dispose(); spongeTex.dispose(); spongeBump.dispose(); // T144
       mistMat.dispose(); mistTex.dispose(); // T145 (the mist mesh is in meshes)
+      if (balloon) balloon.dispose(); // T154 (its meshes, matDessertCotton and its two textures)
     },
   };
 }

@@ -351,3 +351,4 @@
 | 2026-12-25 | T152 Coder (Opus) start | - | - |
 | 2026-12-25 | T152 Commander review | - | - |
 | 2026-12-25 | T153 Commander review | - | - |
+| 2026-12-25 16:43 | T154 delegation (balloon) | 23% | 4% |

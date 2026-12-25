@@ -1,0 +1,7 @@
+# T154 DRAFT dialog for the Dessert Town resident "elder (Wafer Elder, Tier 3, by the giant cherry)", used at story step 5 (after the balloon scene: the giant cotton-candy balloon stands on Tier 3).
+# The team's placeholder lines; the owner rewrites them. Talk: stand near the resident in the hub and press the interact button / E /
+# Enter / pad Y. Only the dialog lines are shown (in the gold box over the game); the [scene] line below is not shown, it only keeps
+# the script checker (npm test) happy. Keep each line under 140 characters. Files per resident: see public/story/README.md.
+[scene forest_scene01]
+candy_elder: Super Koy, balon permen kapas kita sudah siap di puncak ini, di seberang ceri raksasa.
+candy_elder: Masuklah ke keranjang kue keju stroberinya. Tak lama lagi balon itu terbang ke istana Magic Puppupping!

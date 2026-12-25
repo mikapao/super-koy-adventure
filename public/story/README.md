@@ -10,7 +10,10 @@ Dessert Town story chain (T152): the owner's 7 pictures are split over 4 scenes 
 `candy-story-guard` (04-05, talking to `guard-3` at the top of the chocolate drawbridge on Tier 2 at step 2 -> 3) and `candy-story-elder`
 (06-07, talking to the Wafer Elder by the giant cherry at step 3 -> 4). A small gold star floats over the one to talk to next (none after the
 elder). Talking to them at another step gives their normal lines. The villain who poisoned the river is Magic Puppupping (cast key `puppupping`).
-The `?dev` panel's "Dessert story" row sets the step (0-4) for testing. The spokes (`candy-s1` ... `candy-s5`) have no intro or outro: their end gate goes straight back to the hub.
+T154: step 5. Once all 5 spokes are done the star is back over the Wafer Elder at step 4; talking to her plays `candy-story-balloon` (pictures
+`dessert-town-balloon01` + `02`, placeholders for now: the owner's key art replaces them with the same names) and the step is 5: the giant
+cotton-candy balloon now stands on Tier 3 (and on every later visit; the fresh start removes it again). An old save at step 4 stays at 4.
+The `?dev` panel's "Dessert story" row sets the step (0-5) for testing. The spokes (`candy-s1` ... `candy-s5`) have no intro or outro: their end gate goes straight back to the hub.
 `forest-boss` (T70) plays once when Mikoy reaches the bear at the end of the forest, before the fight (pictures forest_boss01-03; dialog to come).
 
 ## Writing a script
@@ -84,6 +87,7 @@ The baker has no step-1 talk at step 1, guard-3 none at step 2 and the elder non
 `candy-guard-3-step2` or `candy-elder-step3`; `candy-baker-step1` is used at step 0). At step 4 five residents have one more file for when "their"
 spoke is finished: `candy-messenger-1-done` (Caramel Riverbank), `candy-guard-2-done` (Marshmallow Meadow), `candy-guard-4-done` (Cupcake Cliffs),
 `candy-messenger-2-done` (Crumbly Biscuit Ruins), `candy-guard-5-done` (Candy Cane Sky-Bridge). A missing file falls back to `candy-<who>.txt`.
+T154: at step 5 (the balloon) the elder says `candy-elder-step5` (she points to the balloon); everybody else keeps their step-4 talk.
 Tier 1: `candy-baker` (the Gingerbread Baker at his baking table by the fountain), `candy-guard-1` (at the end of the entry bridge), `candy-guard-2`
 (beside the gate to Marshmallow Meadow), `candy-messenger-1` (walks between the bridge and the east gate), `candy-child-1` and `candy-child-2` (playing
 tag on the north side), `candy-child-3` (with her pinwheel beside the baker), `candy-child-4` (sad, by the fountain). Tier 2: `candy-guard-3` (at the top

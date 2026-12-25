@@ -1,0 +1,2 @@
+viewer: 3605 tris
+ALL CHECKS PASSED

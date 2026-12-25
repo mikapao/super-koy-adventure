@@ -1,0 +1,8 @@
+near: {"on":{"dc":52,"tris":56619},"off":{"dc":49,"tris":53014},"dDc":3,"dTris":3605}
+tier1: {"on":{"dc":29,"tris":53856},"off":{"dc":26,"tris":50251},"dDc":3,"dTris":3605}
+courtyard: {"on":{"dc":28,"tris":53664},"off":{"dc":25,"tris":50059},"dDc":3,"dTris":3605}
+bridge: {"on":{"dc":41,"tris":60396},"off":{"dc":38,"tris":56791},"dDc":3,"dTris":3605}
+basket: {"on":{"dc":56,"tris":62925},"off":{"dc":53,"tris":59320},"dDc":3,"dTris":3605}
+elder: {"on":{"dc":58,"tris":64405},"off":{"dc":54,"tris":60596},"dDc":4,"dTris":3809}
+shader links: 32 total, 0 in play (Step 4 / 5 clicked 12 times)
+ALL CHECKS PASSED

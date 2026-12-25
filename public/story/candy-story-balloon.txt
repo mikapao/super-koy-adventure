@@ -1,0 +1,27 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.ps1)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music forest-a]         play public/audio/story/forest-a.mp3 (keeps going over scenes); [music off] stops it
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- Dessert Town story, scene 5 (T154): the giant balloon. Pictures dessert-town-balloon01 + 02. ----
+# The two pictures are PLACEHOLDERS (shots of the game with a small "placeholder" note): the owner's key art replaces them with the same file
+# names (public/keyarts/dessert-town-balloon01.jpeg / 02.jpeg, then python3 scripts/story-art.py --force for the -1920 copies).
+# The dialog below is a DRAFT by the team; the owner may rewrite every line.
+# It plays when Mikoy talks to the Wafer Elder on Tier 3 once all 5 spokes are done (story step 4 -> 5; the gold star is over the elder).
+# Under the black screen after it the giant balloon appears on Tier 3 (it stays there on every later visit).
+
+[scene dessert-town-balloon01]
+candy_elder: Super Koy! Kamu sudah menyelesaikan kelima jalan dan membawa pulang kunci permen. Terima kasih, Nak!
+mikha: Sama-sama, Tetua! Sekarang aku bisa pergi ke istana terbang Magic Puppupping?
+candy_elder: Istana itu tinggi sekali di langit. Untuk sampai ke sana, kamu perlu sesuatu yang bisa terbang.
+
+[scene dessert-town-balloon02]
+narrator: Di puncak Kota Permen, sebuah balon udara raksasa dari permen kapas biru sudah menunggu.
+candy_elder: Lihatlah! Balon permen kapas kami. Keranjangnya kue keju stroberi buatan Paman Koki.
+candy_elder: Balon ini bisa terbang sampai ke istana terbang Magic Puppupping.
+mikha: Wah, besar sekali! Tunggu aku, Magic Puppupping. Aku datang!
+[wait 1]

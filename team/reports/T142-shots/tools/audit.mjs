@@ -177,7 +177,7 @@ export const KINDS = {
   cliffs: { hover: ["lights"], surface: ["cream", "tunnel"], wall: ["body", "endwall", "slot", "pitwall", "ledge", "parapet"] },
   ruins: { hover: [], surface: ["crumbs"], wall: ["body", "endwall", "pitwall", "courtwall", "pier", "step", "column", "plinth"] },
   sky: { hover: ["cloud", "floatCloud"], surface: [], wall: [] },
-  hub: { hover: ["lollipopDisc", "riverMist", "gateSmoke"], surface: ["tier1", "tier2", "tier3", "terrain", "river", "streaks", "rapidsWater", "fallsWater", "foamWater", "slideSyrup", "fountainSyrup"], wall: [] },
+  hub: { hover: ["lollipopDisc", "riverMist", "gateSmoke", "balloonEnvelope", "balloonRig"], surface: ["tier1", "tier2", "tier3", "terrain", "river", "streaks", "rapidsWater", "fallsWater", "foamWater", "slideSyrup", "fountainSyrup"], wall: [] },
 };
 // the geo channels of a look item's build(opaque, glaze, recv, sugar, glow, biscuit)
 const CHANNELS = ["opaque", "glaze", "recv", "sugar", "glow", "biscuit"];
@@ -317,6 +317,16 @@ async function loadHub(id, json) {
   addGeo(land.geo, "land"); addGeo(river.geo, "land"); addGeo(river.glaze, "glaze", glazeName); addGeo(river.rock, "rock");
   { const { riverMistGeometry } = await mod("src/world/dessert/riverMist.js"); addGeo(riverMistGeometry(hub), "mist"); } // T145: the polluted river's mist + swirl tint (hover-tagged: it floats on / over the water on purpose)
   { const { gateSmokeGeometry } = await mod("src/world/dessert/riverMist.js"); addGeo(gateSmokeGeometry(hub), "mist"); } // T153: the pollution smoke on the unfinished gates (hover-tagged: it floats in / over the arches on purpose)
+  // T154: the giant balloon on Tier 3 as at story step 5 (shown, its colliders in the pieces): the basket, its berries, mooring ropes and pegs
+  // stand (checked); the envelope and its rig (ropes, ring, burner) sway over it (hover-tagged, at rest); AUDIT_BALLOON=0 leaves it out
+  if (hub.balloon && process.env.AUDIT_BALLOON !== "0") {
+    const { balloonGeometry } = await mod("src/world/dessert/balloonGeo.js");
+    kit.TRACE.on = true;
+    let bg; try { bg = balloonGeometry(hub.balloon); } finally { kit.TRACE.on = false; }
+    addGeo(bg.basket, "opaque"); addGeo(bg.glaze, "glaze");
+    const P = [bg.pivot.x, bg.pivot.y, bg.pivot.z];
+    addGeo({ ...bg.envelope, positions: bg.envelope.positions.map((v, i) => v + P[i % 3]) }, "cotton");
+  }
   // the moving parts at rest (the lift cup at the bottom, the jelly, the cogs) are colliders' looks: left out; the lollipop discs turn (hover)
   for (const l of geo.lollies) { hover.lollipopDisc = (hover.lollipopDisc || 0) + 1; }
   // the cookie cogs at their axles (they turn in place: the axle caps sit on them)
@@ -326,7 +336,7 @@ async function loadHub(id, json) {
   // the stage pieces: drawn by the hub geometry itself (not by chunks): only as colliders here
   const { dessertSignGeometry } = await mod("src/world/signs.js");
   for (const sg of hub.signs || []) for (const tris of components(geoTris(dessertSignGeometry([sg])))) soup.addPart({ kind: "sign", tag: "stand", src: "sign", sign: sg }, tris);
-  return { id, json, stage, hub, soup, hover, ribbons: [], pieces: stage.pieces, look: "hub" };
+  return { id, json, stage, hub, soup, hover, ribbons: [], pieces: hub.balloon && process.env.AUDIT_BALLOON !== "0" ? stage.pieces.concat(hub.balloon.pieces) : stage.pieces, look: "hub" }; // (T154: + the balloon's colliders)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------

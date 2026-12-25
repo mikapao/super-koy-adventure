@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute } from "./logic/progress.js"; // T152: the Dessert Town story chain
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step)
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -79,7 +79,7 @@ import { buildLight, createNearShadows, shadowCaster, shadowReceiver, warmShader
 import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile, naturalShadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
-import { assembleHub, onDrum, atSlideTop, inShaft } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub
+import { assembleHub, onDrum, atSlideTop, inShaft, atBalloon, BALLOON } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub (T154: + the balloon)
 import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip, padBounce } from "./logic/hubRides.js"; // T133 (T137: padBounce, the spoke drums)
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { hubGateAt, spokeOfGate, spokeOf, glowFlags, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
@@ -149,6 +149,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "wolf") return wolfViewer(); // T124 dev viewer (the Ice Wolf Guardian)
   if (new URLSearchParams(location.search).get("model") === "enemy") return enemyViewer(); // T149 dev viewer (the walker looks)
   if (new URLSearchParams(location.search).get("model") === "resident") return residentViewer(); // T150 dev viewer (the Dessert Town residents)
+  if (new URLSearchParams(location.search).get("model") === "balloon") return balloonViewer(); // T154 dev viewer (the giant cotton-candy balloon)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -317,7 +318,7 @@ async function boot() {
       onQuest: (action) => devQuest(action), // T100
       onSpokes: (action) => { if (action === "riverPolluted" || action === "riverClean") return applyRiverClean(setDessertRiverClean(progress, action === "riverClean")) ? (action === "riverClean" ? "River clean (saved)" : "River polluted (saved)") : "Saved: the hub shows it next time"; // T145
         setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
-      onDessertStory: (n) => { const v = setDessertStory(progress, n); return `Dessert story step ${v} (saved${stage && stage.kind === "hub" ? ", live in the hub" : ""})`; }, // T152: stars + talks follow at once
+      onDessertStory: (n) => { const v = setDessertStory(progress, n); applyBalloon(); return `Dessert story step ${v} (saved${stage && stage.kind === "hub" ? ", live in the hub" : ""})`; }, // T152: stars + talks follow at once (T154: the balloon too: step 5)
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -564,7 +565,7 @@ async function boot() {
     camZones = stage.kind !== "area" && stage.kind !== "hub" && Array.isArray(data.cameraZones) && data.cameraZones.length ? data.cameraZones : null; // T139b
     zoneCam = null; zoneFocus = null;
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
-    if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); applyRiverClean(getDessertRiverClean(progress)); } // T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
+    if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); applyRiverClean(getDessertRiverClean(progress)); applyBalloon(); } // T154: the balloon from story step 5; T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
     if (stage.kind === "hub" && stage.hub.residents && stage.hub.residents.length && new URLSearchParams(location.search).get("residents") !== "0") { // T151: the Dessert Town residents (same interface as the villagers: talk, collision, debug), before the shader warm-up (dev ?residents=0: none, for before / after numbers)
@@ -873,7 +874,7 @@ async function boot() {
       hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
       riverClean: (on) => { if (on !== undefined) applyRiverClean(setDessertRiverClean(progress, on === true)); return { saved: getDessertRiverClean(progress), mist: stage && stage.look && stage.look.mistInfo ? stage.look.mistInfo() : null }; }, // T145: the hub river (shots / tests)
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
-      dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), story: getDessertStory(progress), storyNpc: dessertStoryNpc(getDessertStory(progress)), marks: marksShown, checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
+      dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), story: getDessertStory(progress), storyNpc: dessertStoryNpc(getDessertStory(progress), getDessertDone(progress)), marks: marksShown, balloon: stage && stage.look && stage.look.balloonInfo ? { ...stage.look.balloonInfo(), colliders: !!stage.balloonOn, pieces: stage.hub && stage.hub.balloon ? stage.hub.balloon.pieces.length : 0 } : null, checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
     };
   }
 
@@ -1444,7 +1445,7 @@ async function boot() {
         else if (q.stage === "allDone") givers.push(ELDER);
         for (const g of givers) want.push(villagers.list.findIndex((v) => v.type === g.type && v.copy === g.copy));
       } else { // T152: Dessert Town: one star over the resident whose talk plays the next story scene (baker / guard-3 / elder; none at step 4)
-        const id = dessertStoryNpc(getDessertStory(progress));
+        const id = dessertStoryNpc(getDessertStory(progress), getDessertDone(progress)); // (T154: the elder again at step 4 once all 5 spokes are done)
         if (id) want.push(villagers.list.findIndex((v) => v.id === id));
       }
       const far = stage.kind === "hub" ? HUB_MARK_FAR : 30; // T152: the hub star shows from anywhere in town (it guides her up the tiers)
@@ -1479,7 +1480,7 @@ async function boot() {
     }
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
     let applied = false; // T123: the elder's first talk applies its result under the black screen (the outfit swap is not seen)
-    const storyNext = () => { if (route.kind === "dessert-scene" && stage && stage.kind === "hub") setDessertStory(progress, route.next); }; // T152: the next step (the star moves on) under the black screen
+    const storyNext = () => { if (route.kind === "dessert-scene" && stage && stage.kind === "hub") { setDessertStory(progress, route.next); applyBalloon(); } }; // T152: the next step (the star moves on) under the black screen (T154: the balloon appears there at step 5)
     if (scene && hasLines && !devOpts.skipStory) await playTalkScene(script, route.kind === "elder-first" && stage && stage.kind === "area" ? () => { applied = true; applyTalkResult(route.after, route.quest); } : route.kind === "dessert-scene" ? storyNext : null);
     else if (scene && hasLines) { storyNext(); /* dev Skip story: straight to the result */ }
     else if (hasLines && route.kind === "giver-progress" && route.quest === "cook") { try { await runCooking(); } catch (e) { console.error("[Super Koy] cooking failed", e); } } // T104
@@ -1852,6 +1853,32 @@ async function boot() {
       if (statLog) statLog(`[hub] gate ${g.id} -> ${sp.id}`);
       setState("paused");
       startStage(sp.id, { skipStory: true });
+    }
+    return true;
+  }
+  // T154: the giant balloon on Tier 3 follows the saved story step (dessertBalloonShown: 5): its 3 meshes (look.setBalloon: only switched on,
+  // built before the shader warm-up) and its colliders (the basket wall, the pegs, the mooring ropes: hubPlan.js balloonPlan) in a world rebuilt
+  // with them (the lift cabin stays its mover; main drives its time every frame). Live: every hub load, the scene's black screen, the dev Step buttons.
+  function applyBalloon() {
+    if (!stage || stage.kind !== "hub" || !stage.hub.balloon || !stage.look) return;
+    const on = dessertBalloonShown(getDessertStory(progress));
+    stage.look.setBalloon(on);
+    if (!!stage.balloonOn === on) return;
+    stage.balloonOn = on;
+    stage.world = createWorld({ player: config.player, pieces: on ? stage.pieces.concat(stage.hub.balloon.pieces) : stage.pieces, movers: [stage.hub.lift.mover] });
+    if (statLog) statLog(`[hub] balloon ${on ? "shown" : "hidden"}`);
+  }
+  // T154: at the balloon (shown: inside the basket or next to it, grounded, playing) the interact button + hint (over the burner) show; a press
+  // (touch, E / Enter, pad Y) shows a gentle "coming soon" banner: the flight up to the flying castle is a later task (she stays in the hub).
+  const BALLOON_SOON = "Balon ke istana segera hadir!";
+  function updateBalloon() {
+    const b = stage && stage.kind === "hub" && stage.balloonOn ? stage.hub.balloon : null;
+    if (!b || !hubRun || hubRun.ride || state !== "playing" || busy || !stage.world.groundedAt(pos) || !atBalloon(b, pos)) return false;
+    gateUi(true, toScreen({ x: b.x, y: b.y + BALLOON.envelope.mouthY - 0.3, z: b.z }));
+    if (takeInteractPress()) {
+      sfx.button();
+      showBanner(BALLOON_SOON);
+      if (statLog) statLog("[hub] balloon: coming soon");
     }
     return true;
   }
@@ -2237,7 +2264,7 @@ async function boot() {
     if (wolfDemo) updateWolfDemo(dt); // T127
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss || !!wolfRun); return; } } // T128: the snow outro already played after the trial
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
-    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad() && !updateSlideTop() && !updateHubGate()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
+    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad() && !updateSlideTop() && !updateBalloon() && !updateHubGate()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") { updateWood(dt); playThanks(); } // T101; T126: a filled quest's thanks play at once
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);
@@ -2575,6 +2602,55 @@ async function gateViewer() {
 // world/dessert/sealGeo.js and its candy medallion; dark: the sparkle column over it, lit: the crystals round it), orthographic, on a plain light
 // background. view=sheet: dark (top row) and lit (bottom row) in the four views (team/art/seal-sheet.jpg). The column is drawn shorter here.
 // window.skaSeal = { tris: { pedestal, medallion, beam, crystals }, ready }.
+// T154 dev viewer ?model=balloon[&view=front|side|top|basket|sheet]: the giant cotton-candy balloon alone (basket on a plain floor at y 0, the
+// door toward the camera on "front"), orthographic, the hub's light block. sheet = front / side / top / a close-up of the basket in a row
+// (team/art/dessert-balloon-qa.jpg). The envelope stands still (no sway). window.skaBalloon = { tris, ... }.
+async function balloonViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "sheet";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  await import("@babylonjs/core/Engines/Extensions/engine.rawTexture");
+  const { buildBalloon } = await import("./world/dessert/balloon.js");
+  const { balloonPlan } = await import("./world/dessert/hubPlan.js");
+  scene.clearColor = Color4.FromHexString("#F7F3ECFF");
+  buildLight(scene, config.world);
+  let theme = resolveTheme("dessert");
+  const data = await (await fetch("stages/candy.json")).json();
+  if (data.light) theme = { ...theme, light: { ...theme.light, ...data.light } };
+  applyTheme(theme, scene);
+  applyStageLight(scene, theme.light, data.naturalLight || null, null);
+  scene.fogEnabled = false;
+  const mat = (name, e, spec, pw) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.White(); m.emissiveColor = new Color3(e, e, e); m.specularColor = new Color3(spec, spec, spec); m.specularPower = pw; return m; };
+  const opaque = mat("viewer-opaque", 0.4, 0, 8), glaze = mat("viewer-glaze", 0.62, 0.42, 28); // the hub's matDessertOpaque / matDessertGlaze numbers
+  const floorMat = mat("viewer-floor", 0.36, 0, 8); floorMat.diffuseColor = Color3.FromHexString("#FFF6E6");
+  const PI = Math.PI, plan = balloonPlan({ balloon: { x: 0, z: 0, door: 90 }, tier3: { top: 0 } }); // (door bearing 90 = toward +z: the camera)
+  // [turn about y, camera tilt, centre height, scale]
+  const V = { front: [0, 0.05, 6.9, 1], side: [PI / 2, 0.05, 6.9, 1], top: [0, PI / 2 - 0.001, 0, 1], basket: [-0.45, 0.42, 0.7, 1.8] };
+  const cells = view === "sheet" ? [["front", 14.6], ["side", 4.9], ["top", -4.9], ["basket", -14.6]] : [[V[view] ? view : "front", 0]]; // (the camera looks down -z: +x is on the left)
+  let tris = 0;
+  for (const [v, x] of cells) {
+    const [turn, tilt, cy, k] = V[v];
+    const tiltN = new TransformNode(`balloon-tilt-${v}`, scene); tiltN.position.set(x, 0, 0); tiltN.rotation.x = tilt;
+    const spin = new TransformNode(`balloon-spin-${v}`, scene); spin.parent = tiltN; spin.rotation.y = turn; spin.scaling.setAll(k); spin.position.y = -cy * k;
+    const b = buildBalloon(scene, plan, { opaque, glaze, shadows: false });
+    b.setVisible(true);
+    for (const m of b.meshes) { m.unfreezeWorldMatrix(); m.parent = spin; }
+    if (v === "basket") b.meshes[2].setEnabled(false); // (the close-up: the basket, its rig's feet and the pegs)
+    const floor = CreateDisc(`balloon-floor-${v}`, { radius: v === "top" ? 4.6 : v === "basket" ? 2.7 : 3.4, tessellation: 40 }, scene); floor.rotation.x = PI / 2; floor.position.y = -0.003; floor.parent = spin; floor.material = floorMat;
+    tris = b.tris;
+  }
+  const cam = new UniversalCamera("cam", new Vector3(0, 0, 60), scene);
+  cam.setTarget(new Vector3(0, 0, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.minZ = 0.1; cam.maxZ = 200;
+  const halfH = view === "sheet" ? 9.2 : view === "basket" ? 3.4 : 8.2;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; };
+  fit();
+  window.addEventListener("resize", fit);
+  window.skaBalloon = { tris, view, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
 async function sealViewer() {
   const q = new URLSearchParams(location.search);
   const view = q.get("view") || "front", litQ = q.get("lit") === "1";

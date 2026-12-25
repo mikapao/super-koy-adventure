@@ -72,6 +72,10 @@ export const HUB_DEFAULTS = {
   tree: { r: 0.4, h: 3.2, discY: 4.6, discR: 1.25, spin: 7 },
   border: { inset: 0.15, w: 1.8, d: 0.7, h: 0.6, cupR: 0.6, spacing: 4.9, margin: 2.2, gapBridge: 4.4, gapGate: 3.8, caneR: 0.2, caneH: 2.6, caneIn: 0.9 },
   steps: { gates: ["S1", "S2"], w: 4.4, depth: 0.85, drops: [0.34, 0.67] },
+  // T154: the giant cotton-candy hot air balloon on Tier 3 (shown from story step 5): the basket's centre, its door's bearing (degrees, from
+  // +x toward +z: the opening faces the elder and the Sundae Lift's gangplank). West-south-west of the cherry, clear of the elder, the lift,
+  // the S5 gate and the key pedestal; seen to the left of the cherry from the portal / bridge and straight ahead from the gangplank.
+  balloon: { x: -6.2, z: -4.2, door: 16 },
   killY: -2,
   clampR: 35,
 };
@@ -130,6 +134,77 @@ export function fountainRing(F) {
 // length (degrees) and their tops under the drawn top, the walk-on ramps' edge in from the chute's inner edge (her centre over the chute's
 // edge is on the chute: the T134d surface rule), the narrowest top that gets a walk-on ramp, the deck's slab, the canopy posts
 export const SLIDE_JOIN = { deckBack: 4, bankTop: 0.45, boxStep: 0.5, boxUnder: 0.05, rampIn: 0.25, minW: 0.12, deckIn: 0.3, deckSink: 0.009, deckH: 0.6, postOff: 0.9, postR: 0.14, plinth: 1.55, postH: 2.4 }; // (the posts' collider covers their plinth: kit.js canePost, t x 1.55)
+
+// T154: the giant hot air balloon (balloonGeo.js draws it from these numbers; balloon.js makes the meshes). Lengths in metres, bearings in
+// degrees RELATIVE TO THE DOOR (0 = the middle of the opening), heights over the Tier 3 top.
+//   basket: a strawberry cheesecake ring of n flat segments (20 degrees each); `gap` of them are left out round the door (3 = 60 degrees: a
+//     1.2 m opening, she is 0.7 m wide). ro / ri = the cheesecake wall's outer / inner apothem, h = the rim's top (glaze included), crust = the
+//     graham-cracker band at the foot (crustOut m proud of the wall), glazeH = the glaze cap (over = its overhang past both faces), floor = the
+//     crumb floor inside (0.025 m proud: she walks on the tier top under it, the T142 standing rule), sink = the foot under the tier top;
+//   berries: one whole strawberry on the rim over the middle of every wall segment (r, centre `lift` over the rim top: sunk in the glaze);
+//   ropes: the 4 candy-cane load ropes from the rim (at segment corners, between berries; their feet `sink` m into the rim) up to the mouth ring;
+//   envelope: the mouth `mouthY` over the tier top, `h` tall, R = the widest radius (7-9 m wide with its tufts), mouthR = the mouth ring;
+//   moor: 3 mooring ropes from the wall's outer face (attachY) to candy pegs `out` m from the basket's centre (peg stick + gumdrop knob);
+//     colliders: the peg (a disc round its knob) and 2 low boxes under each rope (she cannot walk through a rope);
+//   sway: the envelope's calm sway about the rim's centre (deg, two slow periods) and breath (y scale); the basket never moves;
+//   use: the interact reach round the basket's centre (inside it or next to it).
+export const BALLOON = {
+  basket: { n: 18, gap: 3, ro: 1.5, ri: 1.22, h: 1.1, crust: 0.3, crustOut: 0.035, glazeH: 0.1, over: 0.018, floor: 0.025, sink: 0.02 },
+  berries: { r: 0.13, lift: 0.055 },
+  ropes: { at: [70, 150, -150, -70], r: 0.045, sink: 0.06 },
+  envelope: { mouthY: 3.4, h: 10, R: 4.0, mouthR: 1.0, ringT: 0.09 },
+  moor: { at: [100, 180, -100], out: 2.4, attachY: 0.86, pegH: 0.3, pegT: 0.1, knobR: 0.11, ropeR: 0.04, boxW: 0.16 },
+  sway: { deg: 1.2, tx: 9.5, tz: 12.5, breathe: 0.006, tb: 6.5 },
+  use: { r: 2.6, dy: 1.3 },
+};
+const segBox = (bx, bz, y0, y1, beta, rIn, rOut, w, tag) => { // an obox whose local z runs outward along bearing beta (local x = the tangent)
+  const u = polar((rIn + rOut) / 2, beta);
+  return { type: "obox", x: bx + u.x, z: bz + u.z, y: (y0 + y1) / 2, h: y1 - y0, w, d: rOut - rIn, yaw: Math.atan2(Math.cos(beta * DEG), Math.sin(beta * DEG)), tag };
+};
+/** T154: the balloon's plan (pure) from hub.balloon { x, z, door } on the Tier 3 top: { x, z, y (the tier top), door, segs (the wall segments:
+ *  { k, bearing (world, its middle), b0, b1 }), wallAt (relative bearings of the wall segments' middles), pieces (the colliders, only in the world
+ *  from story step 5: main.js), keepOff (pieces + the basket's floor: the Tier 3 floor bits keep off it, hubDecor.js), pegs, moors ({ a, b }:
+ *  the mooring ropes' ends, world), ropeFeet (the load ropes' feet, world), pivot (the envelope's sway pivot: the rim's centre), use }, or null. */
+export function balloonPlan(H) {
+  const B = H.balloon;
+  if (!B || !Number.isFinite(B.x) || !Number.isFinite(B.z)) return null;
+  const K = BALLOON.basket, M = BALLOON.moor, door = num(B.door, 0), y = H.tier3.top;
+  const step = 360 / K.n, half = (K.gap - 1) / 2; // segment k's middle at door + k * step (k = 0 is the door's middle)
+  const segs = [];
+  for (let k = 0; k < K.n; k++) {
+    const rel = ((k + K.n / 2) % K.n) - K.n / 2; // -9 .. 8
+    if (Math.abs(rel) <= half) continue; // the door
+    const mid = door + rel * step;
+    segs.push({ k, rel: rel * step, bearing: mid, b0: mid - step / 2, b1: mid + step / 2 });
+  }
+  const roC = K.ro + K.crustOut, tan = Math.tan((step / 2) * DEG);
+  const pieces = segs.map((s) => segBox(B.x, B.z, y, y + K.h, s.bearing, K.ri, roC, 2 * roC * tan + 0.01, "balloon-wall"));
+  const pegs = [], moors = [];
+  for (const rel of M.at) {
+    const b = door + rel, u = polar(1, b);
+    const peg = { x: B.x + u.x * M.out, z: B.z + u.z * M.out, y, top: y + M.pegH, knob: { x: B.x + u.x * M.out, y: y + M.pegH + M.knobR * 0.55, z: B.z + u.z * M.out, r: M.knobR }, bearing: b };
+    pegs.push(peg);
+    const rA = K.ro - 0.06; // the rope's end inside the wall (under the glaze drips' reach), its other end in the knob
+    const a = [B.x + u.x * rA, y + M.attachY, B.z + u.z * rA], e = [peg.knob.x, peg.knob.y, peg.knob.z];
+    moors.push({ a, b: e, bearing: b });
+    pieces.push({ type: "disc", x: peg.x, z: peg.z, r: M.knobR + 0.01, y: y + (M.pegH + M.knobR * 1.55) / 2, h: M.pegH + M.knobR * 1.55, tag: "balloon-peg" });
+    const ropeY = (r) => a[1] + ((e[1] - a[1]) * (r - rA)) / (M.out - rA); // the rope's height at r m from the basket's centre
+    const rMid = (roC + M.out - M.knobR) / 2;
+    pieces.push(segBox(B.x, B.z, y, ropeY(roC) + M.ropeR, b, roC - 0.01, rMid, M.boxW, "balloon-rope"));
+    pieces.push(segBox(B.x, B.z, y, ropeY(rMid) + M.ropeR, b, rMid, M.out - M.knobR + 0.02, M.boxW, "balloon-rope"));
+  }
+  const RS = BALLOON.ropes, rimR = (K.ri + K.ro) / 2;
+  const ropeFeet = RS.at.map((rel) => { const u = polar(rimR, door + rel); return [B.x + u.x, y + K.h - RS.sink, B.z + u.z]; });
+  const keepOff = [{ type: "disc", x: B.x, z: B.z, r: roC + 0.15, y: y + K.h / 2, h: K.h, tag: "balloon-floor" }, ...pieces];
+  return {
+    x: B.x, z: B.z, y, door, segs, pieces, keepOff, pegs, moors, ropeFeet, rimR, roC,
+    pivot: { x: B.x, y: y + K.h, z: B.z }, use: { ...BALLOON.use },
+  };
+}
+/** T154: is she at the balloon (inside the basket or next to it, on its level)? b = hub.balloon. */
+export function atBalloon(b, feet) {
+  return !!b && Math.hypot(feet.x - b.x, feet.z - b.z) < b.use.r && Math.abs(feet.y - b.y) < b.use.dy;
+}
 
 /** Vertices [[x, z], ...] of a regular n-gon of circumradius r, the first vertex at bearing rot (degrees), counter-clockwise. */
 export function regularPoly(r, n, rot) {
@@ -430,6 +505,7 @@ export function assembleHub(json) {
       drum: { ...D, stepA, stepB, stepDir, macarons }, deck: { ...DK, frame: F, low: deckLow, top: deckTop, towers, landS }, bounce, lift, slide, gates, pedestals, signs,
       props, pieces, // T134: hubDecor.js keeps the floor bits off every collider footprint
       residents: hubResidentDefs(H), // T151: the 14 residents (hubResidents.js moves them; data: candy.json hub.residents)
+      balloon: balloonPlan(H), // T154: the giant balloon on Tier 3 (its colliders join the world only from story step 5: main.js applyBalloon)
     },
   };
 }

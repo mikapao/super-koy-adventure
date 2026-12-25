@@ -11,7 +11,7 @@ import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Desse
 //   onUnlockAll(), onReset(), getFps(), onClose()
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 //   onSpokes(action) -> status text  (T137e: "done" | "reset"; T145: "riverPolluted" | "riverClean", the hub's chocolate river)
-//   onDessertStory(step) -> status text  (T152: sets the saved Dessert Town story step 0..4; live in the hub)
+//   onDessertStory(step) -> status text  (T152: sets the saved Dessert Town story step 0..4; live in the hub; T154: + 5 = the balloon on Tier 3)
 // }
 // Returns { open(), close(), isOpen() }.
 export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null, onDessertStory = null }) {
@@ -149,14 +149,15 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
     spokeSection.append(line, spokeMsg);
   }
 
-  // ---- T152: Dessert Town story step (0 not arrived, 1 intro seen, 2 baker scene done, 3 guard scene done, 4 elder scene done) ----
+  // ---- T152: Dessert Town story step (0 not arrived, 1 intro seen, 2 baker scene done, 3 guard scene done, 4 elder scene done; T154: 5 the
+  // balloon scene done, the balloon stands on Tier 3) ----
   const storySection = el("div", "dev-section");
   const storyBtns = [];
   const storyMsg = el("div", "dev-msg", "");
   if (onDessertStory) {
     storySection.append(el("h3", null, "Dessert story"));
     const line = el("div", "dev-line");
-    for (let n = 0; n <= 4; n++) {
+    for (let n = 0; n <= 5; n++) {
       const b = el("button", "btn gold dev-action", `Step ${n}`);
       b.dataset.story = String(n);
       b.addEventListener("click", () => { storyMsg.textContent = onDessertStory(n) || ""; });

@@ -37,6 +37,7 @@
       { "id": "T3", "x": -6.4, "y": 28, "z": 5.2, "r": 0.9, "h": 1.2, "label": "" }
     ],
     "fountain": { "bearing": 38, "r": 26.1, "basinR": 3.4, "face": -61 },
+    "balloon": { "x": -6.2, "z": -4.2, "door": 16 },
     "trees": [
       { "bearing": -72, "r": 27.2 }, { "bearing": -38, "r": 27.4 }, { "bearing": 12, "r": 27.2 }, { "bearing": 68, "r": 27.2 },
       { "bearing": 118, "r": 26.6 }, { "bearing": 158, "r": 27.2 }, { "bearing": 172, "r": 22.9 }

@@ -1,0 +1,24 @@
+OK   step 4 + all spokes done: the star waits over elder
+OK   no balloon before step 5 (meshes false, colliders false)
+OK   one star on screen (1) at (438, 173)
+OK   the talk button shows at the elder
+OK   talking to the elder plays picture dessert-town-balloon01
+OK   the star is gone while the scene plays
+scene first line: Super Koy! Kamu sudah menyelesaikan kelima jalan dan membawa pulang kunci permen. Terima kasih, Nak!
+scene pictures: dessert-town-balloon01-1920.jpg | dessert-town-balloon02-1920.jpg; lines 8
+OK   the scene = pictures balloon01 + 02
+OK   step 5 after the scene, no star (step 5, star null)
+OK   the balloon is there: meshes true, colliders true (24 pieces, 3605 tris, materials matDessertOpaque / matDessertGlaze / matDessertCotton)
+OK   saved story 5
+OK   the elder at step 5 points to the balloon (Super Koy, balon permen kapas kita sudah siap di puncak ini, di seberang ceri raksasa.)
+OK   Koy stands in the basket on the tier top (-6.00, 28.00, -4.30)
+OK   the interact button shows in the basket
+OK   the coming-soon banner: "Balon ke istana segera hadir!" (still in the hub)
+OK   dev Step 4: the balloon goes, the star is back over the elder (Dessert story step 4 (saved, live in the hub))
+OK   dev Step 5: the balloon is back (Dessert story step 5 (saved, live in the hub))
+OK   shader links: 32 at load, 0 in play (the scene, the balloon appearing, Step 4 / 5)
+OK   a reload at step 5: the balloon is there from the start
+OK   the hub loads after the fresh start's arrival scene
+OK   the fresh start: step 1, no balloon (meshes false, colliders false)
+OK   no exceptions (0)
+ALL CHECKS PASSED
