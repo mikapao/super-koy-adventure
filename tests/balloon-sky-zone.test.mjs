@@ -279,7 +279,7 @@ test("hazard triangles: at most 3; blink slowly far, fast near (3/s cap), a soft
   const f3 = createFlight(course); startFlight(f3); f3.s = gum.s - 32; f3.u = gum.u; f3.v = gum.v;
   const far = fillGuide(f3, flightGuide(f3), new Map(), view(f3, 0), Bf).triangles[0];
   const tFar = FLIGHT_CAMERA.fov, screen = (tri) => tri.size / (2 * Math.hypot(tri.at[0] - (f3.s - FLIGHT_CAMERA.back), tri.at[1] - f3.u, tri.at[2] - (f3.v + FLIGHT_CAMERA.up)) * Math.tan((tFar * Math.PI) / 360));
-  assert.ok(screen(far) > 0.09 && screen(far) < 0.2, `~30 m ahead the triangle is ${(screen(far) * 100).toFixed(0)}% of the screen's height`);
+  assert.ok(screen(far) > 0.04 && screen(far) < 0.1, `~30 m ahead the triangle is ${(screen(far) * 100).toFixed(0)}% of the screen's height`); // owner 2026-12-25: half the T156b size
 });
 
 test("guide buffers: one mesh, fixed slots (26 sparkles, 6 halos, 3 triangles) under 1,200 triangles", () => {

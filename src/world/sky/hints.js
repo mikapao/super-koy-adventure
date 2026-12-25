@@ -29,7 +29,7 @@ export const GUIDE_LOOK = {
   halos: 6, haloSeg: 20,
   haloK: 0.035, haloMin: 1.5, haloBand: 0.32, haloAlpha: 0.75, haloRate: 9, // ring radius = haloK x distance (>= haloMin m); rate: ease 1/s
   haloCol: [1, 0.84, 0.3], haloInner: [1, 0.96, 0.72],
-  triK: 0.11, triMin: 2.6, triMax: 12, // a triangle's height (m) = triK x its distance from the camera: ~11% of the phone screen's height
+  triK: 0.055, triMin: 1.3, triMax: 6, // a triangle's height (m) = triK x its distance from the camera: ~5.5% of the phone screen's height (owner 2026-12-25: half the T156b size, it hid the balloon)
   triLift: 0.42,       // T156b follow-up: it stands just over the spot (its bottom edge ~0.07 of its size over it), so the object shows under it
   triNear: 0.15,       // it grows this much more as the crash comes (eta 3 -> 0)
   triPulse: 0.05,      // and swells this much with each blink
