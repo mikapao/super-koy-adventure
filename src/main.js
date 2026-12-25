@@ -148,6 +148,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "mikoy") return mikoyViewer(); // T123 dev viewer (dress / winter outfit)
   if (new URLSearchParams(location.search).get("model") === "wolf") return wolfViewer(); // T124 dev viewer (the Ice Wolf Guardian)
   if (new URLSearchParams(location.search).get("model") === "enemy") return enemyViewer(); // T149 dev viewer (the walker looks)
+  if (new URLSearchParams(location.search).get("model") === "resident") return residentViewer(); // T150 dev viewer (the Dessert Town residents)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -2401,6 +2402,117 @@ async function enemyViewer() {
   fit();
   window.addEventListener("resize", fit);
   window.skaEnemy = { tris, ready: true };
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T150 dev option ?model=resident&type=baker|guard|messenger|elder|child[&view=sheet|front|right|back|left|prop|lineup|lit][&pose=idle|walk|talk][&t=]
+// [&variant=<n>][&pass=1..4][&props=hand|apart][&fit=sheet]: the prompt's QA stage (team/art/dessert-npc-prompt.md Pass 4): off-white #F7F3EC, faint metric
+// lines at 0.0 / 0.5 / 1.0 / 1.5 m, orthographic. view=sheet (default; best at 1344 x 756): FRONT / RIGHT / BACK / LEFT + the PROP column laid
+// out like the owner's sheet team/art/dessert-npc-<type>-sheet.jpg (its ground row and pixels per metre: the model at its true height);
+// lineup: the five at the same scale with Mikoy; lit: the five in the Dessert Town natural light (candy.json) on a wafer-coloured floor.
+// The A-pose views show the props apart (PROP column, like the sheets); the single / lineup views show them in the hands (&props= overrides).
+// The console logs each pass's per-part triangles, total, height and bounds. window.skaResident = { type, tris, parts, audit, passes, warm, ready }.
+async function residentViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "sheet", type = q.get("type") || "baker", pass = Number(q.get("pass")) || 4, variant = Number(q.get("variant")) || 0;
+  const poseName = q.get("pose") || "idle", t = Number(q.get("t")) || (poseName === "walk" ? 0.9 : poseName === "talk" ? 0.6 : 0);
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { buildResident, buildPropMesh } = await import("./world/dessert/residents.js");
+  const { RESIDENT_TYPES, PART_BUDGET, RESIDENT_PROPS, residentGeometry, auditCharacter } = await import("./world/dessert/residentGeo.js");
+  const lit = view === "lit", lineup = view === "lineup" || lit, sheet = view === "sheet";
+  scene.clearColor = lit ? new Color4(0.98, 0.84, 0.86, 1) : Color4.FromHexString("#F7F3ECFF");
+  buildLight(scene, config.world);
+  let theme = resolveTheme("dessert");
+  if (lit) { // the hub's light block and natural light (the same calls a stage load makes)
+    const data = await (await fetch("stages/candy.json")).json();
+    if (data.light) theme = { ...theme, light: { ...theme.light, ...data.light } };
+    applyTheme(theme, scene);
+    applyStageLight(scene, theme.light, data.naturalLight || null, null);
+  } else { // the QA stage: the dessert theme with a neutral sky / ground light (no warm ground tint on the white beards and icing)
+    applyTheme(theme, scene);
+    const sky = scene.getLightByName("sky");
+    if (sky) { sky.diffuse = new Color3(1, 0.99, 0.97); sky.groundColor = new Color3(0.72, 0.71, 0.7); }
+  }
+  scene.fogEnabled = false;
+  // the owner's sheet layout: ground row, pixels per metre, the FRONT / RIGHT / BACK / LEFT column centres and the props' [column, sheet y (m), turn]
+  const L = {
+    baker: { g: 627, pxm: 328.7, cols: [245, 489, 761, 1032], props: [[1222, 0.68, [0, 0, 0]]] },
+    guard: { g: 636, pxm: 330, cols: [228, 470, 729, 998], props: [[1148, 0, [0, 0, 0]], [1238, 0.36, [0, 0, 0]]] },
+    messenger: { g: 630, pxm: 331, cols: [212, 477, 748, 1014], props: [[1212, 0.66, [0, 0, -0.45]]] },
+    elder: { g: 638, pxm: 340, cols: [214, 462, 721, 982], props: [[1207, 0, [0, 0, 0]]] },
+    child: { g: 639, pxm: 355, cols: [211, 454, 709, 967], props: [[1189, 0.16, [0, 0, 0]]] },
+  }[type] || null;
+  const PI = Math.PI, YAW = { front: 0, right: -PI / 2, back: PI, left: PI / 2 };
+  const lineMat = new StandardMaterial("viewer-lines", scene);
+  lineMat.disableLighting = true; lineMat.emissiveColor = new Color3(0.8, 0.79, 0.77); lineMat.specularColor = Color3.Black();
+  const made = [], g0 = residentGeometry(type, { variant, pass, props: "apart" });
+  let cam, halfH, camX = 0, camY = 0;
+  const labels = document.createElement("div");
+  labels.style.cssText = "position:fixed;inset:0;pointer-events:none;font:600 15px/1 system-ui,sans-serif;color:#2a2622;z-index:5";
+  document.body.appendChild(labels);
+  const label = (txt, x, y, o = "") => { const d = document.createElement("div"); d.textContent = txt; d.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,-50%);white-space:nowrap;${o}`; labels.appendChild(d); };
+  if (sheet || YAW[view] !== undefined || view === "prop") {
+    const pxm = L.pxm, H0 = 756;
+    halfH = H0 / 2 / pxm; camY = (L.g - H0 / 2) / pxm;
+    const wx = (px) => -(px - 672) / pxm; // screen right = -x (the camera looks down -z)
+    const cols = sheet ? ["front", "right", "back", "left"].map((v, i) => [v, L.cols[i]]) : YAW[view] !== undefined ? [[view, 672]] : [];
+    const propsMode = q.get("props") || "apart";
+    for (const [v, px] of cols) {
+      const r = buildResident(scene, type, { variant, pass, props: propsMode, name: `resident-${v}` });
+      r.root.position.x = wx(px); r.root.rotation.y = YAW[v];
+      if (q.get("fit") === "sheet") r.root.scaling.setAll(1 / r.geo.scale); // &fit=sheet: at the drawing's size (its overshoot), to compare outlines
+      r.pose(poseName, t); made.push(r);
+    }
+    if (sheet || view === "prop") L.props.forEach(([px, y, rot], k) => {
+      if (k >= g0.propMeshes.length) return;
+      const node = new TransformNode(`prop-${k}`, scene);
+      node.position.set(wx(sheet ? px : 672 + (k - (L.props.length - 1) / 2) * 110), y, 0); node.rotation.set(rot[0], rot[1], rot[2]);
+      buildPropMesh(scene, g0, k, { parent: node });
+      if (q.get("fit") === "sheet") { node.scaling.setAll(1 / g0.scale); node.position.y /= g0.scale; }
+    });
+    for (const y of [0, 0.5, 1.0, 1.5]) {
+      const b = CreateBox(`metric-${y}`, { width: 2 * halfH * 16 / 9 + 1, height: 1.6 / pxm, depth: 0.001 }, scene);
+      b.position.set(0, y, -3); b.material = lineMat; b.isPickable = false;
+    }
+    window.__residentLabels = () => { // DOM labels in screen pixels (the canvas is the window)
+      labels.textContent = "";
+      const sy = (y) => (window.innerHeight / 2) - (y - camY) * (window.innerHeight / (2 * halfH)), sx = (px) => window.innerWidth / 2 + (px - 672) * (window.innerHeight / H0);
+      for (const y of [0, 0.5, 1.0, 1.5]) label(`${y.toFixed(1)}M`, sx(48), sy(y) - 10, "font-size:13px;font-weight:500");
+      if (sheet) {
+        ["FRONT", "RIGHT", "BACK", "LEFT"].forEach((n, i) => label(n, sx(L.cols[i]), sy(0) + 30));
+        label(L.props.length > 1 ? "PROPS" : "PROP", sx(L.props.reduce((a, p) => a + p[0], 0) / L.props.length), sy(0) + 30);
+        label(`${({ baker: "GINGERBREAD BAKER", guard: "MARSHMALLOW GUARD", messenger: "FROSTING MESSENGER", elder: "WAFER ELDER", child: "MACARON CHILD" })[type]} - ${made[0].height.toFixed(2)}M | 3D QA (T150, ${made[0].tris} TRIS)`, sx(672), 52, "font-size:30px;font-weight:800");
+      }
+    };
+  } else { // lineup / lit: the five at the same scale (+ Mikoy for scale), props in the hands
+    const tilt = new TransformNode("res-tilt", scene); tilt.position.y = 0.75; tilt.rotation.x = lit ? 0.22 : 0.03;
+    const spin = new TransformNode("res-spin", scene); spin.parent = tilt; spin.position.y = -0.75; spin.rotation.y = lit ? -0.45 : 0;
+    RESIDENT_TYPES.forEach((ty, i) => {
+      const r = buildResident(scene, ty, { variant: ty === type ? variant : 0, pass, props: q.get("props") || "hand", parent: spin, name: `resident-${ty}` });
+      r.root.position.x = 1.4 - i * 0.75; r.pose(poseName, t); made.push(r);
+    });
+    const mikoy = createMikoy(scene, { pose: "idle" }); mikoy.update(1 / 60, 0); mikoy.root.parent = spin; mikoy.root.position.x = 2.2; // Mikoy (1.2 m) at the left end, for scale
+    if (lit) {
+      const floorMat = new StandardMaterial("viewer-floor", scene); floorMat.diffuseColor = Color3.FromHexString("#F0D6A8"); floorMat.specularColor = Color3.Black(); floorMat.emissiveColor = new Color3(0.32, 0.3, 0.28);
+      const floor = CreateDisc("viewer-floor", { radius: 6, tessellation: 40 }, scene); floor.rotation.x = PI / 2; floor.parent = spin; floor.material = floorMat;
+    }
+    halfH = 1.28; camY = 0.74; camX = 0.27;
+  }
+  cam = new UniversalCamera("cam", new Vector3(camX, camY, 30), scene);
+  cam.setTarget(new Vector3(camX, camY, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.minZ = 0.1; cam.maxZ = 80;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; if (window.__residentLabels) window.__residentLabels(); };
+  fit();
+  window.addEventListener("resize", fit);
+  // the prompt's structured log: every pass's per-part triangles, total, height and bounds, and the final audit
+  const passes = [1, 2, 3, 4].map((p) => { const g = residentGeometry(type, { variant, pass: p }); return { pass: p, tris: g.tris, parts: g.parts, height: +g.height.toFixed(4), bounds: g.bounds }; });
+  const fin = residentGeometry(type, { variant }), audit = auditCharacter(fin);
+  for (const p of passes) console.log(`[T150 ${type}] pass ${p.pass}: ${p.tris} tris, height ${p.height} m, bounds min ${p.bounds.min.map((v) => v.toFixed(3))} max ${p.bounds.max.map((v) => v.toFixed(3))}, parts ${JSON.stringify(p.parts)}`);
+  console.log(`[T150 ${type}] budget ${JSON.stringify(PART_BUDGET[type])} audit ${JSON.stringify(audit)}`);
+  const warm = await warmShaders(scene, {});
+  window.skaResident = { type, tris: fin.tris, parts: fin.parts, audit, passes, props: RESIDENT_PROPS[type].map(([i]) => i), draws: made.length, warm, linksAfterWarm: (window.__links || []).length, ready: true };
+  window.skaResidentDebug = { made }; // the shot tools pose them (bones only: no new shader)
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }
