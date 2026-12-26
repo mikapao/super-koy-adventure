@@ -8,12 +8,16 @@
 //   - balloon.js / hubGeo.js in Babylon's NullEngine: 3 meshes (3 draw calls), ONE new material (matDessertCotton), the hub's opaque / glaze
 //     materials shared, hidden until setBalloon(true), the sway moves only the envelope, disposed with the look;
 //   - progress.js dessertBalloonShown, main.js wiring (applyBalloon, the interact, the banner), the dev panel, the T142 audit tags.
+// T157 (the take-off): balloonGeo.js TAKEOFF / takeoffAt (lock, ropes, flame + whoosh, the rise, the fade, in that order; ease-in 8 m in 3 s),
+//   takeoffFeet (she hops over the rim / steps to the centre and rises with the basket), moorRopePoints / moorGeometry (the ropes come out of
+//   the wall and drop onto the tier by their pegs; same vertex count), the take-off meshes in the NullEngine (hidden; no new material; rise /
+//   drop / flame / back on the pegs), main.js (the confirm "Ya, terbang!" / "Nanti dulu", the take-off as a locked hub ride, the zone load).
 // Run: node --test tests/dessert-balloon.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assembleHub, balloonPlan, atBalloon, BALLOON, HUB_DEFAULTS, polyEdgeDist, polar, hubResidentDefs, residentRoutePoints } from "../src/world/dessert/hubPlan.js";
-import { basketGeometry, envelopeGeometry, balloonGeometry, balloonSway, swayPoint, envelopeProfile, BALLOON_COLOURS } from "../src/world/dessert/balloonGeo.js";
+import { basketGeometry, envelopeGeometry, balloonGeometry, balloonSway, swayPoint, envelopeProfile, BALLOON_COLOURS, TAKEOFF, takeoffAt, takeoffFeet, moorRopePoints, moorGeometry, flameGeometry } from "../src/world/dessert/balloonGeo.js";
 import { PALETTE, TRACE } from "../src/world/dessert/kit.js";
 import { createWorld } from "../src/world/collision.js";
 import { createController, step } from "../src/logic/controller.js";
@@ -241,7 +245,7 @@ test("NullEngine: 3 meshes (3 draw calls) on the hub's opaque / glaze materials 
   assert.ok(!scene.getMeshByName("dessert-balloon-envelope") && !scene.materials.some((m) => m.name === "matDessertCotton") && !scene.textures.some((t) => /dessertCotton/.test(t.name)), "disposed with the look");
 });
 
-test("main.js wiring: applyBalloon at every hub load, under the scene's black screen and from the dev Step buttons; the interact = the coming-soon banner; the viewer; the dev panel's Step 5; the audit's tags", () => {
+test("main.js wiring: applyBalloon at every hub load, under the scene's black screen and from the dev Step buttons; the interact (T157: the confirm); the viewer; the dev panel's Step 5; the audit's tags", () => {
   const src = read("../src/main.js");
   const fn = src.slice(src.indexOf("function applyBalloon()"), src.indexOf("function updateBalloon()"));
   assert.ok(fn.includes("dessertBalloonShown(getDessertStory(progress))") && fn.includes("stage.look.setBalloon(on)"), "meshes follow the step");
@@ -250,8 +254,8 @@ test("main.js wiring: applyBalloon at every hub load, under the scene's black sc
   assert.ok(src.includes("setDessertStory(progress, route.next); applyBalloon();"), "under the scene's black screen (storyNext)");
   assert.ok(/onDessertStory: \(n\) => \{ const v = setDessertStory\(progress, n\); applyBalloon\(\);/.test(src), "the dev Step buttons, live");
   const up = src.slice(src.indexOf("function updateBalloon()"), src.indexOf("// T137e: the hub gate of a spoke finished"));
-  assert.ok(up.includes("atBalloon(b, pos)") && up.includes("takeInteractPress()") && up.includes("showBanner(BALLOON_SOON)") && up.includes("stage.balloonOn"), "the interact near the basket shows the banner");
-  assert.match(src, /const BALLOON_SOON = "[^"]*segera hadir!";/);
+  assert.ok(up.includes("atBalloon(b, pos)") && up.includes("takeInteractPress()") && up.includes("askBalloon()") && up.includes("stage.balloonOn"), "the interact near the basket asks (T157; T154 showed a banner)");
+  assert.ok(!src.includes("BALLOON_SOON"), "T157: the coming-soon banner is gone");
   assert.ok(src.includes("!updateSlideTop() && !updateBalloon() && !updateHubGate()"), "in the interact chain");
   assert.ok(src.includes('get("model") === "balloon") return balloonViewer();'), "the ?model=balloon viewer");
   assert.ok(read("../src/ui/devpanel.js").includes("for (let n = 0; n <= 5; n++)"), "dev Step 0..5");
@@ -259,4 +263,141 @@ test("main.js wiring: applyBalloon at every hub load, under the scene's black sc
   assert.ok(audit.includes('"balloonEnvelope", "balloonRig"') && audit.includes("stage.pieces.concat(hub.balloon.pieces)"), "the audit draws it (envelope + rig hover-tagged) with its colliders");
   const hg = read("../src/world/dessert/hubGeo.js");
   assert.ok(hg.includes("hub.pieces || []).concat(hub.balloon.keepOff)"), "the Tier 3 floor bits keep off the basket");
+});
+
+// ---- T157: the take-off ----
+test("T157 timeline: lock (0) -> the ropes drop -> the flame grows + whoosh -> the rise (ease-in, 8 m in 3 s) -> the fade ~2.5 s into the rise", () => {
+  const T = TAKEOFF;
+  assert.equal(T.riseH, 8); assert.equal(T.riseT, 3); assert.equal(T.fadeAfter, 2.5);
+  assert.ok(T.ropes[0] > 0 && T.ropes[1] <= T.rise0 && T.flame[0] < T.rise0 && T.flame[1] <= T.rise0 + 0.3 && T.whoosh < T.rise0 && T.hop <= T.rise0, "the ropes are off and the burner roars before it lifts");
+  const p0 = takeoffAt(0);
+  assert.ok(p0.hop === 0 && p0.drop === 0 && p0.flame === 1 && p0.rise === 0 && !p0.whoosh && !p0.fade && p0.phase === "centre", "t 0: the lock, nothing has moved yet");
+  // the phases in order, each once
+  const seen = [];
+  for (let t = 0; t <= 5; t += 1 / 60) { const ph = takeoffAt(t).phase; if (seen[seen.length - 1] !== ph) seen.push(ph); }
+  assert.deepEqual(seen, ["centre", "ropes", "rise", "fade"]);
+  // the first moment of each: lock < ropes < whoosh < rise < fade
+  const first = (f) => { for (let t = 0; t <= 6; t += 1 / 120) if (f(takeoffAt(t))) return t; return Infinity; };
+  const tRopes = first((p) => p.drop > 0), tWhoosh = first((p) => p.whoosh), tRise = first((p) => p.rise > 0), tFade = first((p) => p.fade);
+  assert.ok(0 < tRopes && tRopes < tWhoosh && tWhoosh < tRise && tRise < tFade, `order ${[tRopes, tWhoosh, tRise, tFade].map((v) => v.toFixed(2))}`);
+  assert.ok(Math.abs(tFade - (T.rise0 + T.fadeAfter)) < 0.01, "the fade 2.5 s after the rise starts");
+  assert.ok(takeoffAt(T.ropes[1]).drop === 1 && takeoffAt(T.rise0).drop === 1, "the ropes lie on the tier before it lifts");
+  // the rise: 0 until rise0, ease-in (accelerating), riseH at riseT, on after it (no stop under the fade)
+  assert.ok(Math.abs(takeoffAt(T.rise0 + T.riseT).rise - 8) < 1e-9, "8 m in 3 s");
+  let last = 0, lastV = 0;
+  for (let t = T.rise0 + 0.05; t <= T.rise0 + T.riseT; t += 0.05) { const r = takeoffAt(t).rise, v = r - last; assert.ok(r > last && v >= lastV - 1e-9, `t ${t.toFixed(2)}: rising faster and faster`); last = r; lastV = v; }
+  assert.ok(takeoffAt(T.rise0 + T.riseT + 0.5).rise > 8, "still rising under the fade");
+  const atFade = takeoffAt(T.rise0 + T.fadeAfter).rise;
+  assert.ok(atFade > 4 && atFade < 8, `${atFade.toFixed(2)} m up when the fade starts (the whole balloon has left the tier)`);
+  // the flame: grows to ~flameMax, a soft flicker, never smaller than the rig's own
+  for (let t = 0; t <= 5; t += 0.01) { const f = takeoffAt(t).flame; assert.ok(f >= 1 - 1e-9 && f <= T.flameMax * (1 + T.flicker) + 1e-9); }
+  assert.ok(takeoffAt(T.flame[1] + 0.5).flame > T.flameMax * 0.85);
+  // the camera turn eases in and is done before the fade
+  assert.ok(takeoffAt(0).cam === 0 && takeoffAt(T.camT[1]).cam === 1 && T.camT[1] < T.rise0 + T.fadeAfter);
+});
+
+test("T157 her place: from beside the door she hops over the rim to the centre (or steps, from inside), then rises with the basket floor", () => {
+  const T = TAKEOFF, u = polar(2.1, b.door), outside = { x: b.x + u.x, y: b.y, z: b.z + u.z }, wallR = K.ro + K.crustOut;
+  let crossedHigh = true;
+  for (let t = 0; t <= T.hop; t += 1 / 120) {
+    const f = takeoffFeet(b, outside, takeoffAt(t)), r = Math.hypot(f.x - b.x, f.z - b.z);
+    if (r > K.ri - 0.35 && r < wallR + 0.35 && t > 0.02 && t < T.hop - 0.02) crossedHigh = crossedHigh && f.y > b.y + K.h - 0.6; // (over the rim's height: her body clears it)
+  }
+  assert.ok(crossedHigh, "over the wall, not through it");
+  const end = takeoffFeet(b, outside, takeoffAt(T.hop));
+  assert.ok(Math.hypot(end.x - b.x, end.z - b.z) < 1e-9 && Math.abs(end.y - b.y) < 1e-9 && !end.air, "centred on the tier top inside the basket");
+  assert.ok(takeoffFeet(b, outside, takeoffAt(T.hop / 2)).air, "the jump pose mid-hop");
+  const inside = { x: b.x + 0.5, y: b.y, z: b.z - 0.3 }, mid = takeoffFeet(b, inside, takeoffAt(T.hop / 2));
+  assert.ok(!mid.air && mid.y - b.y <= T.stepArc + 1e-9, "inside: a small step, no hop");
+  for (const t of [T.rise0 + 1, T.rise0 + 2.5, T.rise0 + 3.2]) { const p = takeoffAt(t), f = takeoffFeet(b, inside, p); assert.ok(Math.abs(f.y - (b.y + p.rise)) < 1e-9 && f.x === b.x && f.z === b.z, "she rises with the floor"); }
+});
+
+test("T157 mooring ropes: tied = from inside the wall to the knob; they slip out of the wall and drop onto the tier by their pegs; the same vertex count", () => {
+  const M = BALLOON.moor, wallR = K.ro + K.crustOut, ri = K.ri;
+  for (const mo of b.moors) {
+    const tied = moorRopePoints(b, mo, 0), down = moorRopePoints(b, mo, 1);
+    assert.deepEqual(tied[0], mo.a, "tied: its end inside the wall"); assert.deepEqual(tied[3], mo.b, "the knob end");
+    assert.deepEqual(down[3], mo.b, "the knob end never moves");
+    for (const p of down.slice(0, 3)) assert.ok(Math.abs(p[1] - (b.y + M.ropeR)) < 0.01, `dropped: lying on the tier top (${p[1].toFixed(3)})`);
+    const rEnd = Math.hypot(down[0][0] - b.x, down[0][2] - b.z);
+    assert.ok(rEnd > wallR + 0.05 && rEnd < M.out, `the loose end lies just outside the crust (${rEnd.toFixed(2)} m)`);
+    // on the way down the loose end never passes through the wall below the rim (it slips out first, then falls)
+    for (let d = 0; d <= 1; d += 0.02) {
+      const p = moorRopePoints(b, mo, d)[0], r = Math.hypot(p[0] - b.x, p[2] - b.z);
+      if (r < wallR + 0.02 && r > ri) assert.ok(Math.abs(p[1] - mo.a[1]) < 1e-9, `drop ${d.toFixed(2)}: inside the wall only at the tie (${r.toFixed(3)}, ${p[1].toFixed(3)})`);
+    }
+  }
+  const n = moorGeometry(b, 0).geo.positions.length;
+  for (const d of [0.1, 0.37, 0.8, 1]) assert.equal(moorGeometry(b, d).geo.positions.length, n, "same vertex count (the mesh only updates its positions)");
+  const full = basketGeometry(b), lift = basketGeometry(b, { moors: false });
+  assert.equal(lift.tris + moorGeometry(b, 0).tris, full.tris + 3 * 5 * 2, "the rising basket + the ropes / pegs = the tied basket (+ one rope segment each: 4 points)");
+  assert.ok(!(lift.counts.balloonMoor || 0) && !(lift.counts.balloonPeg || 0), "the rising basket has no ropes / pegs");
+  const fl = flameGeometry();
+  assert.ok(fl.tris <= 100 && Math.abs(fl.y - (BALLOON.envelope.mouthY - K.h + 0.2)) < 1e-9, "a small flame at the burner (the envelope frame)");
+});
+
+test("T157 NullEngine: the take-off meshes are built hidden with the hub (no new material), rise / drop / flame live, and back on the pegs", async () => {
+  const env = await loadMikoyEnv();
+  const { buildHubLook } = await import("../src/world/dessert/hubGeo.js");
+  const scene = new env.Scene(new env.NullEngine());
+  const look = buildHubLook(scene, stage);
+  const names = ["dessert-balloon-lift", "dessert-balloon-moor", "dessert-balloon-flame"], T = names.map((n) => scene.getMeshByName(n));
+  const [bk, gz, en] = ["dessert-balloon-basket", "dessert-balloon-glaze", "dessert-balloon-envelope"].map((n) => scene.getMeshByName(n));
+  assert.ok(T.every(Boolean) && names.every((n) => scene.meshes.filter((m) => m.name === n).length === 1), "3 take-off meshes, once each");
+  assert.equal(T[0].material, scene.getMaterialByName("matDessertOpaque")); assert.equal(T[1].material, scene.getMaterialByName("matDessertOpaque"));
+  assert.equal(T[2].material, look.balloonMaterial, "the flame on matDessertCotton");
+  assert.equal(T[2].parent, en, "the flame rides with the envelope");
+  assert.equal(scene.materials.length, 9, "no new material");
+  assert.equal(look.balloonMeshes.length, 3, "the balloon's own 3 meshes (the take-off ones apart)");
+  assert.ok(T.every((m) => !m.isEnabled(false)), "hidden at load");
+  assert.ok(T[0].receiveShadows && T[1].receiveShadows, "they receive the near shadow like the tied basket (set at creation: no variant later)");
+  look.setBalloon(true);
+  assert.ok(bk.isEnabled(false) && T.every((m) => !m.isEnabled(false)), "step 5: the tied basket, no take-off mesh");
+  const m0 = Array.from(T[1].getVerticesData(env.VertexBuffer.PositionKind));
+  const p = takeoffAt(TAKEOFF.rise0 + 2);
+  look.setBalloonTakeoff(p);
+  assert.ok(!bk.isEnabled(false) && T.every((m) => m.isEnabled(false)) && gz.isEnabled(false) && en.isEnabled(false), "the take-off: the tied basket off, the lift / ropes / flame on");
+  assert.ok(Math.abs(T[0].position.y - p.rise) < 1e-9 && Math.abs(gz.position.y - p.rise) < 1e-9 && Math.abs(en.position.y - (b.pivot.y + p.rise)) < 1e-9 && !gz.isWorldMatrixFrozen, "basket, glaze and envelope rise together");
+  const m1 = Array.from(T[1].getVerticesData(env.VertexBuffer.PositionKind));
+  assert.equal(m1.length, m0.length); assert.notDeepEqual(m1, m0, "the ropes dropped");
+  assert.ok(Math.abs(T[2].scaling.x - p.flame) < 1e-9 && p.flame > 3, "the flame grown");
+  const info = look.balloonTakeoffInfo();
+  assert.ok(info.on && info.drop === 1 && !info.tied && info.shown.length === 3 && look.balloonOn(), JSON.stringify(info));
+  look.setBalloonTakeoff(null);
+  assert.ok(bk.isEnabled(false) && T.every((m) => !m.isEnabled(false)) && gz.isWorldMatrixFrozen && gz.position.y === 0 && en.position.y === b.pivot.y, "back on its pegs");
+  const m2 = Array.from(T[1].getVerticesData(env.VertexBuffer.PositionKind));
+  assert.ok(m2.length === m0.length && m2.every((v, i) => Math.abs(v - m0[i]) < 1e-4), "the ropes tied again");
+  look.setBalloon(false);
+  assert.ok(!bk.isEnabled(false) && T.every((m) => !m.isEnabled(false)));
+  look.dispose();
+  assert.ok(names.every((n) => !scene.getMeshByName(n)), "disposed with the look");
+  // the sky flight's balloon (no take-off option) has none of them
+  const { buildBalloon } = await import("../src/world/dessert/balloon.js");
+  const s2 = new env.Scene(new env.NullEngine()), { StandardMaterial } = await import("@babylonjs/core/Materials/standardMaterial.js");
+  const bl = buildBalloon(s2, b, { opaque: new StandardMaterial("o", s2), glaze: new StandardMaterial("g", s2) });
+  assert.ok(bl.takeoffMeshes.length === 0 && bl.takeoffInfo() === null && !s2.getMeshByName("dessert-balloon-lift"));
+  bl.dispose();
+});
+
+test("T157 main.js: the confirm (Ya, terbang! / Nanti dulu), the take-off as a locked hub ride, the camera, the zone load; back in the hub after it", () => {
+  const src = read("../src/main.js");
+  assert.match(src, /const BALLOON_ASK = "Terbang ke istana Magic Puppupping\?", BALLOON_YES = "Ya, terbang!", BALLOON_LATER = "Nanti dulu";/);
+  const ask = src.slice(src.indexOf("async function askBalloon()"), src.indexOf("function startTakeoff()"));
+  assert.ok(ask.includes("story.quiz(") && ask.includes("choices: [BALLOON_YES], closeLabel: BALLOON_LATER") && ask.includes("if (pick === 0 && stage === at) startTakeoff();"), "Ya = the take-off; Nanti dulu / Esc (-1) = nothing");
+  assert.ok(src.includes("|| fishOn || balloonAsk) return;") && src.includes("talkIdx >= 0 || fishOn || balloonAsk) inp = {"), "no pause and she stands still while it asks");
+  const st = src.slice(src.indexOf("function startTakeoff()"), src.indexOf("function takeoffStep("));
+  assert.ok(st.includes('hubRun.ride = { kind: "takeoff"') && st.includes("hud.setStickOnly(true)") && st.includes('{ t: 0, ev: "lock"'), "lock: a hub ride (input locked), jump / shoot / interact hidden, the pause button stays");
+  const step = src.slice(src.indexOf("function takeoffStep("), src.indexOf("function takeoffCamera()"));
+  for (const k of ["takeoffAt(R.t)", "takeoffFeet(b, R.from, p)", "stage.look.setBalloonTakeoff(p)", "sfx.whoosh()", 'mark("ropes")', 'mark("rise")', 'mark("fade")', "startStage(BALLOON_ZONE, { skipStory: true })"]) assert.ok(step.includes(k), k);
+  assert.ok(step.indexOf('mark("fade")') < step.indexOf("startStage(BALLOON_ZONE"), "the fade, then the load (startStage fades, then loads)");
+  assert.match(src, /const BALLOON_ZONE = "candy-sky";/);
+  assert.ok(src.includes('if (R.kind === "takeoff") { takeoffStep(R, dt); return; }') && src.includes("if (takingOff()) { takeoffCamera(); return; }") && src.includes('hubRun.ride.kind === "takeoff" ? (hubRun.ride.air ? "jump" : "idle")'), "the ride step, the camera, the idle pose");
+  assert.ok(src.includes("|| takingOff(); // T111") && src.includes("else if (takingOff()) { takeInteractPress(); gateUi(false); }"), "no shot, no interact button while it rises");
+  assert.ok(src.includes("if (takeoffHud) { takeoffHud = false; hud.setStickOnly(false); }"), "the buttons come back when the hub unloads");
+  // the zone starts from the beginning with its instructions, and its end menu goes back to the hub's Tier 3 (rebuilt: the balloon on its pegs)
+  assert.ok(src.includes("introWanted: cp < 0 && !endZone && !devOpts.skipStory"), "a start from the beginning shows the instructions");
+  const sky = JSON.parse(read("../public/stages/candy-sky.json"));
+  assert.deepEqual({ stage: sky.returnTo.stage, spawn: sky.returnTo.spawn }, { stage: "candy", spawn: "t3" });
+  assert.ok(src.includes("startStage(r.stage, { skipStory: true, spawn: r.spawn || null });"), "flightToHub");
+  assert.ok(/whoosh: \[/.test(read("../src/audio/sfx.js")), "the soft whoosh");
 });

@@ -81,6 +81,7 @@ import { chunkSamplePieces } from "./world/chunks.js";
 import { loadGraphics, saveGraphics, createFpsWatch, isPhoneLike, shadowProfile, naturalShadowProfile } from "./settings.js";
 import { fetchStage, buildStage, applyTheme } from "./world/stage.js";
 import { assembleHub, onDrum, atSlideTop, inShaft, atBalloon, BALLOON } from "./world/dessert/hubPlan.js"; // T133: the Dessert Town hub (T154: + the balloon)
+import { TAKEOFF, takeoffAt, takeoffFeet } from "./world/dessert/balloonGeo.js"; // T157: the balloon's take-off from Tier 3 (timeline + her place)
 import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, stepLift, liftHeight, liftMoverTime, liftBlocked, slidePath, slideSlip, padBounce } from "./logic/hubRides.js"; // T133 (T137: padBounce, the spoke drums)
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { hubGateAt, spokeOfGate, spokeOf, glowFlags, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
@@ -299,6 +300,7 @@ async function boot() {
   let yaw = 0;
   let checkpoint = -1; // -1 = the stage spawn point
   let shootHeld = false;
+  let balloonAsk = false, takeoffHud = false, takeoffLog = []; // T157: the balloon's question is open; the take-off hid the touch buttons; its event log
   const safeGround = createSafeGround();
   let clockHold = false; // T120: ?stats shots only (debug.setGameTime holds the clock)
   let gameTime = 0; // seconds of unpaused play; drives the invulnerability timer
@@ -412,6 +414,7 @@ async function boot() {
       shadow.scaling.setAll(1); shadowMat.alpha = config.world.shadowAlpha; blobAlpha = config.world.shadowAlpha;
       SEE_THROUGH.feetY = 0; SEE_THROUGH.radius = SKY_SEE.groundRadius; // T156b: the ground stages' see-through radius back
     }
+    if (takeoffHud) { takeoffHud = false; hud.setStickOnly(false); } // T157: the touch buttons back (a quit to the title mid take-off; the zone hides them again itself)
     if (!keepMusic) music.stop(); // T137g: hub <-> spoke keeps the shared Dessert Town track (it resumes where it was)
     bossMusic.fadeOut(0.3); wolfMusic.fadeOut(0.3); bossMusicOn = false;
     if (enemies) { enemies.dispose(); enemies = null; }
@@ -764,7 +767,7 @@ async function boot() {
   }
 
   function pause() {
-    if (state !== "playing" || talkIdx >= 0 || fishOn) return; // T96: not while a villager talks (T102: nor while fishing: Selesai / Esc closes it)
+    if (state !== "playing" || talkIdx >= 0 || fishOn || balloonAsk) return; // T96: not while a villager talks (T102: nor while fishing: Selesai / Esc closes it; T157: nor while the balloon asks)
     if (flight && flight.phase === "intro") return; // T156: not while the instructions are open (Lanjut closes them)
     if (flight && flight.phase === "count") { skyCount.cancel(); flight.phase = "wait"; } // T156: the 3-2-1 starts again after Resume
     setState("paused");
@@ -893,6 +896,13 @@ async function boot() {
       setOutfit: (o) => mikoy.setOutfit(o), // T123 shots: swap in play (compile check)
       hub: () => (hubRun ? { ride: hubRun.ride ? { ...hubRun.ride } : null, lift: { phase: hubRun.lift.phase, k: hubRun.lift.k, y: liftHeight(hubRun.lift), rider: hubRun.lift.rider, armed: hubRun.lift.armed }, spawns: stage.spawns, drumT: hubRun.drumT, hold: hubRun.hold } : null), // T133
       hubRide: (kind) => (hubRun ? startHubRide(kind) : false), // T133 shots: start the bounce (she must stand on the drum) or the slide
+      // T157: the take-off (shots / tests): its state (the ride's clock and phase, the balloon's pose, the event log kept across the zone load), the
+      // confirm open or not; takeoff(true) = start it as "Ya, terbang!" would (she must be at the balloon, story step 5)
+      takeoff: (start = false) => {
+        if (start) return startTakeoff();
+        const R = hubRun && hubRun.ride && hubRun.ride.kind === "takeoff" ? hubRun.ride : null;
+        return { on: !!R, asking: balloonAsk, t: R ? +R.t.toFixed(3) : null, phase: R ? takeoffAt(R.t).phase : null, pose: R ? takeoffAt(R.t) : null, balloon: stage && stage.look && stage.look.balloonTakeoffInfo ? stage.look.balloonTakeoffInfo() : null, log: takeoffLog.slice(), stickOnly: takeoffHud };
+      },
       hubHold: (on) => { if (hubRun) hubRun.hold = !!on; }, // T133 shots: a ride (and a riding lift) stands still mid-way
       riverClean: (on) => { if (on !== undefined) applyRiverClean(setDessertRiverClean(progress, on === true)); return { saved: getDessertRiverClean(progress), mist: stage && stage.look && stage.look.mistInfo ? stage.look.mistInfo() : null }; }, // T145: the hub river (shots / tests)
       camYaw: (deg) => { areaYaw = { yaw: deg, target: deg }; }, // T133 shots: turn the area / hub camera (0 = looking north, 90 = east)
@@ -936,6 +946,7 @@ async function boot() {
   const caveCameraSpec = (spec) => (caveState && caveState.f > 0 ? { ...spec, lookHeight: spec.lookHeight + 1.7 * caveState.f, height: spec.height + 0.35 * caveState.f } : spec);
   function updateCamera(dt) {
     const pp = player.position;
+    if (takingOff()) { takeoffCamera(); return; } // T157: the hub camera pulls back and tilts up after the rising balloon
     if (stage.kind === "area" || stage.kind === "hub") { // T81: the fixed 3/4 camera (never turns; the see-through shader clears buildings in the way)
       const aspec = { ...AREA_CAMERA, ...(stage.kind === "hub" ? HUB_CAMERA : {}), ...(stage.camera || {}) }; // T133: the hub preset
       areaYaw = stepAreaYaw(areaYaw, camTurnIn, dt, aspec.turnDamping);
@@ -1067,7 +1078,7 @@ async function boot() {
     if (wolfRun) wolfRun.lock = wolfLock;
     const lockTarget = wolfLock || (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM) || (icicleRun && pickTarget(feet, yaw, icicleRun.targets, AIM)) || null; // the target the next shot would hit (T114: a hanging icicle when nothing else is in front)
     lockMarker.update(lockTarget, dt);
-    const sledding = !!sledRide && sledRide.phase === "riding"; // T111: on the sled: no shooting, enemies do not touch her (T132: bumps / pit falls hurt, see rideStep)
+    const sledding = (!!sledRide && sledRide.phase === "riding") || takingOff(); // T111: on the sled: no shooting, enemies do not touch her (T132: bumps / pit falls hurt, see rideStep; T157: nor in the rising balloon)
     const shootPress = takeShootPress();
     if (!sledding && shootTick(shooter, gameTime, shootHeld, shootPress)) {
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -1161,7 +1172,7 @@ async function boot() {
     hurtTime = Math.max(0, hurtTime - dt);
     shootTime = Math.max(0, shootTime - dt);
     if (sledRide && sledRide.phase === "riding") { mikoy.setState("sit"); mikoy.update(dt, 0); return; } // T111
-    if (hubRun && hubRun.ride) { mikoy.setState(hubRun.ride.kind === "slide" ? "sit" : hubRun.ride.t < stage.hub.bounce.time * 0.72 ? "jump" : "fall"); mikoy.update(dt, 0); return; } // T133
+    if (hubRun && hubRun.ride) { mikoy.setState(hubRun.ride.kind === "takeoff" ? (hubRun.ride.air ? "jump" : "idle") : hubRun.ride.kind === "slide" ? "sit" : hubRun.ride.t < stage.hub.bounce.time * 0.72 ? "jump" : "fall"); mikoy.update(dt, 0); return; } // T133 (T157: the take-off: idle in the basket, a hop over the rim)
     const speed = Math.hypot(ctrl.vx, ctrl.vz);
     let anim;
     if (hurtTime > 0) anim = "hurt";
@@ -1241,6 +1252,7 @@ async function boot() {
   // One fixed step of a bounce / slide: the pose comes from logic/hubRides.js; at the end she stands on the deck / on Tier 1.
   function hubRideStep(dt) {
     const R = hubRun.ride;
+    if (R.kind === "takeoff") { takeoffStep(R, dt); return; } // T157
     if (!hubRun.hold) R.t += dt;
     const p = R.kind === "bounce" ? bounceArc(stage.hub.bounce, R.t, R.start) : slidePath(stage.hub.slide, R.t);
     pos.x = p.x; pos.y = p.y; pos.z = p.z;
@@ -1268,7 +1280,7 @@ async function boot() {
   function physicsStep(inp, dt) {
     if (state !== "playing") return;
     if (botInput) inp = botInput(inp); // T128: ?stats drives only (a bot's stick / buttons through the real game)
-    if (talkIdx >= 0 || fishOn) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still
+    if (talkIdx >= 0 || fishOn || balloonAsk) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still (T157: also the balloon's question)
     if (!clockHold) gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     if (sledRide && sledRide.phase === "riding") { rideStep(inp, dt); return; } // T111: the sled rides itself; the stick steers, jump hops
@@ -1896,19 +1908,89 @@ async function boot() {
     stage.world = createWorld({ player: config.player, pieces: on ? stage.pieces.concat(stage.hub.balloon.pieces) : stage.pieces, movers: [stage.hub.lift.mover] });
     if (statLog) statLog(`[hub] balloon ${on ? "shown" : "hidden"}`);
   }
-  // T154: at the balloon (shown: inside the basket or next to it, grounded, playing) the interact button + hint (over the burner) show; a press
-  // (touch, E / Enter, pad Y) shows a gentle "coming soon" banner: the flight up to the flying castle is a later task (she stays in the hub).
-  const BALLOON_SOON = "Balon ke istana segera hadir!";
+  // T154: at the balloon (shown: inside the basket or next to it, grounded, playing) the interact button + hint (over the burner) show.
+  // T157: a press (touch, E / Enter, pad Y) asks in the gold dialog box "Terbang ke istana Magic Puppupping?" with the T103 answer buttons
+  // (story.quiz + ask): "Ya, terbang!" starts the take-off, "Nanti dulu" (also Esc / pad B) closes it and nothing happens. She stands still and
+  // there is no pause while it is open. The line is Koy's (her name tag): the box's narrator look has no buttons (story.js ask always tags).
+  const BALLOON_ASK = "Terbang ke istana Magic Puppupping?", BALLOON_YES = "Ya, terbang!", BALLOON_LATER = "Nanti dulu";
+  const BALLOON_ZONE = "candy-sky"; // the sky zone (T156): it starts from the beginning with its instructions
+  const KOY_CAST = { mikha: { name: "Mikha", alias: "Super Koy", color: "#ffd54a" } }; // (cast.txt's entry; used when it cannot be read)
   function updateBalloon() {
     const b = stage && stage.kind === "hub" && stage.balloonOn ? stage.hub.balloon : null;
     if (!b || !hubRun || hubRun.ride || state !== "playing" || busy || !stage.world.groundedAt(pos) || !atBalloon(b, pos)) return false;
+    if (balloonAsk) { takeInteractPress(); return true; } // (the button stays hidden while she is asked)
     gateUi(true, toScreen({ x: b.x, y: b.y + BALLOON.envelope.mouthY - 0.3, z: b.z }));
     if (takeInteractPress()) {
       sfx.button();
-      showBanner(BALLOON_SOON);
-      if (statLog) statLog("[hub] balloon: coming soon");
+      askBalloon();
     }
     return true;
+  }
+  async function askBalloon() {
+    if (balloonAsk) return;
+    balloonAsk = true;
+    gateUi(false);
+    const at = stage;
+    let pick = -1;
+    try {
+      let cast = KOY_CAST;
+      try { const sc = await loadStory("candy-elder-step5", import.meta.env.BASE_URL); if (sc && sc.cast && sc.cast.mikha) cast = sc.cast; } catch (e) { cast = KOY_CAST; }
+      if (stage === at && state === "playing") pick = await story.quiz(({ ask }) => ask({ who: "mikha", text: BALLOON_ASK, choices: [BALLOON_YES], closeLabel: BALLOON_LATER, cast }));
+    } catch (e) { console.error("[Super Koy] balloon question failed", e); pick = -1; }
+    finally { balloonAsk = false; }
+    takeInteractPress(); takeShootPress(); // taps made during the question are not for the world
+    if (statLog) statLog(`[hub] balloon: ${pick === 0 ? BALLOON_YES : BALLOON_LATER}`);
+    if (pick === 0 && stage === at) startTakeoff();
+  }
+  // T157: the take-off (balloonGeo.js TAKEOFF / takeoffAt: lock, the ropes drop, the flame grows + whoosh, the rise, the fade, the zone loads).
+  // It runs as a hub ride ("takeoff": input locked, no collision; the lift and the residents go on), on the game clock, so pause stops it
+  // (the pause button stays; the jump / shoot / interact buttons are hidden). The fade is startStage's own, with the rise still going under it.
+  // The hub balloon is rebuilt on its pegs at the next hub load (after the zone's end menu: back on Tier 3).
+  const takingOff = () => !!(hubRun && hubRun.ride && hubRun.ride.kind === "takeoff");
+  function startTakeoff() {
+    if (!hubRun || hubRun.ride || !stage || stage.kind !== "hub" || !stage.balloonOn || state !== "playing" || busy) return false;
+    const b = stage.hub.balloon, ch = stage.hub.cherry || { x: 0, z: 0 };
+    hubRun.ride = { kind: "takeoff", t: 0, from: { x: pos.x, y: pos.y, z: pos.z }, yaw0: yaw, face: Math.atan2(ch.x - b.x, ch.z - b.z), cam0: { x: cam.position.x, y: cam.position.y, z: cam.position.z }, look0: { x: camLook.x, y: camLook.y, z: camLook.z }, air: false, ropes: false, whoosh: false, rising: false, leaving: false };
+    ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false;
+    shootHeld = false;
+    gateUi(false);
+    hud.setStickOnly(true); takeoffHud = true;
+    takeoffLog = [{ t: 0, ev: "lock", at: Math.round(performance.now()) }]; // (at: the page clock, ms: the shot tools match the shader log to it)
+    stage.look.setBalloonTakeoff(takeoffAt(0));
+    if (statLog) statLog("[hub] balloon take-off: lock");
+    return true;
+  }
+  function takeoffStep(R, dt) {
+    if (!hubRun.hold) R.t += dt;
+    const b = stage.hub.balloon, p = takeoffAt(R.t), f = takeoffFeet(b, R.from, p);
+    pos.x = f.x; pos.y = f.y; pos.z = f.z;
+    ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false;
+    R.air = f.air; airTime = 0; wasAir = 0; wasJumping = false;
+    const e = p.hop * p.hop * (3 - 2 * p.hop);
+    yaw = R.yaw0 + angleDiff(R.yaw0, R.face) * e; player.rotation.y = yaw; // she turns to the cherry while she steps to the centre
+    player.position.set(pos.x, pos.y + half, pos.z);
+    stage.look.setBalloonTakeoff(p);
+    const mark = (ev) => { takeoffLog.push({ t: +R.t.toFixed(3), ev, at: Math.round(performance.now()) }); if (statLog) statLog(`[hub] balloon take-off: ${ev} (t ${R.t.toFixed(2)} s)`); };
+    if (!R.ropes && p.drop > 0) { R.ropes = true; mark("ropes"); for (const pg of b.pegs) sparkles.burst(pg.knob.x, pg.knob.y + 0.1, pg.knob.z, 4); }
+    if (!R.whoosh && p.whoosh) { R.whoosh = true; sfx.whoosh(); mark("whoosh"); }
+    if (!R.rising && p.rise > 0) { R.rising = true; mark("rise"); }
+    if (!R.leaving && p.fade && !busy) {
+      R.leaving = true;
+      mark("fade");
+      startStage(BALLOON_ZONE, { skipStory: true }); // (its own fade to black, then the load; the rise goes on under the fade)
+    }
+  }
+  // The camera: from where it was, it goes TAKEOFF.camBack m further back and camUp x the rise up, and its look moves from her to camLook m
+  // over the rising basket floor (TAKEOFF.camT): the whole balloon stays in view while it goes up.
+  function takeoffCamera() {
+    const R = hubRun.ride, b = stage.hub.balloon, p = takeoffAt(R.t), k = p.cam, c0 = R.cam0, l0 = R.look0;
+    const dx = c0.x - l0.x, dz = c0.z - l0.z, dl = Math.hypot(dx, dz) || 1, back = TAKEOFF.camBack * k;
+    cam.position.set(c0.x + (dx / dl) * back, c0.y + TAKEOFF.camUp * p.rise, c0.z + (dz / dl) * back);
+    const ty = b.y + p.rise + TAKEOFF.camLook;
+    camLook.set(l0.x + (b.x - l0.x) * k, l0.y + (ty - l0.y) * k, l0.z + (b.z - l0.z) * k);
+    cam.setTarget(camLook);
+    const pp = player.position;
+    Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
   }
   // T137e: the hub gate of a spoke finished for the first time lights up: its glow switches on and a small burst of sparkles goes up from the arch.
   function lightGateUp(n) {
@@ -2481,7 +2563,7 @@ async function boot() {
     frameDt = dt;
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
-    if (state === "playing" && talkIdx < 0 && !fishOn && pressed.includes(9)) pause();
+    if (state === "playing" && talkIdx < 0 && !fishOn && !balloonAsk && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     if (stage.kind === "flight") { flightFrame(dt); return; } // T156: the balloon sky zone runs its own frame
     loop.frame(dt, readInput(), physicsStep);
@@ -2497,6 +2579,7 @@ async function boot() {
     if (wolfDemo) updateWolfDemo(dt); // T127
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss || !!wolfRun); return; } } // T128: the snow outro already played after the trial
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
+    else if (takingOff()) { takeInteractPress(); gateUi(false); } // T157: no button while the balloon takes off
     else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad() && !updateSlideTop() && !updateBalloon() && !updateHubGate()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") { updateWood(dt); playThanks(); } // T101; T126: a filled quest's thanks play at once
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain

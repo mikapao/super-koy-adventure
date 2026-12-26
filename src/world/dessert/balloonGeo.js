@@ -31,7 +31,8 @@ const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---- the basket (world coordinates) ----
-export function basketGeometry(b) {
+// T157: o.moors = false leaves the mooring ropes and pegs out (the take-off's rising basket: moorGeometry draws them on their own).
+export function basketGeometry(b, { moors = true } = {}) {
   const K = BALLOON.basket, Bm = BALLOON.berries, M = BALLOON.moor, counts = {};
   const g = newGeo(counts), glaze = newGeo(counts, { uv: true });
   glaze.uvAt = () => FLAT_UV;
@@ -99,7 +100,7 @@ export function basketGeometry(b) {
     }
   });
   // the mooring ropes (a slight sag) and their candy pegs (a striped stick with a gumdrop knob)
-  b.moors.forEach((mo, i) => {
+  if (moors) b.moors.forEach((mo, i) => {
     g.part = "balloonMoor";
     const a = mo.a, e = mo.b, mid = [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2 - 0.05, (a[2] + e[2]) / 2];
     tubeAlong(g, [a, mid, e], M.ropeR, 5, BC.moor);
@@ -248,4 +249,81 @@ export function swayPoint(p, s) {
   { const c = Math.cos(s.rz), sn = Math.sin(s.rz); [x, y] = [x * c - y * sn, x * sn + y * c]; }
   { const c = Math.cos(s.rx), sn = Math.sin(s.rx); [y, z] = [y * c - z * sn, y * sn + z * c]; }
   return [x, y, z];
+}
+
+// ---- T157: the take-off (owner design team/plans/balloon-sky-zone.md 1) ----
+// At story step 5 she says "Ya, terbang!" in the basket: the controls lock, she steps / hops to the basket's centre (idle pose, facing the
+// cherry), the 3 mooring ropes come loose from the basket and drop to the ground by their pegs, the burner flame grows, a soft whoosh, then
+// the whole balloon (basket + envelope + Koy) rises with an ease-in (riseH m in riseT s) while the camera pulls back a little and tilts up
+// after it; fadeAfter s into the rise the screen fades to black and the sky zone (candy-sky) loads. Times in s from "Ya", lengths in m.
+//   hop: she moves to the centre in `hop` s (an arc of hopArc m when she starts at / outside the wall, else a small step);
+//   ropes: [start, end] of the ropes' drop; flame: [start, end] of the flame growing to flameMax x (a soft flicker on top; its centre goes
+//     flameLift m up per 1 x: it fills the mouth and shows under the ring, between the rim and the envelope, where it can be seen);
+//   whoosh: the sound; rise0: the rise starts; camera: from camT[0] to camT[1] the look moves from her to camLook m over the rising basket
+//   floor, the camera itself goes camBack m further back and camUp x the rise up.
+export const TAKEOFF = {
+  hop: 0.45, hopArc: 1.5, stepArc: 0.12,
+  ropes: [0.15, 0.85], flame: [0.3, 1.1], flameMax: 4.2, flameLift: 0.05, flicker: 0.06,
+  whoosh: 0.35, rise0: 0.9, riseT: 3, riseH: 8, fadeAfter: 2.5,
+  camT: [0.3, 2.2], camBack: 6, camUp: 0.4, camLook: 4.5,
+};
+/** T157: the take-off at t s after "Ya" (pure): { hop 0..1, drop 0..1 (the ropes), flame (its scale, 1 = the rig's own), rise (m), cam 0..1,
+ *  whoosh (the sound is due), fade (the fade to black is due), phase ("centre" | "ropes" | "rise" | "fade") }. */
+export function takeoffAt(t, T = TAKEOFF) {
+  const k = (a, b2) => smooth(a, b2, t);
+  const tr = Math.max(0, t - T.rise0);
+  const rise = tr <= T.riseT ? T.riseH * (tr / T.riseT) * (tr / T.riseT) : T.riseH + ((2 * T.riseH) / T.riseT) * (tr - T.riseT); // ease-in, then on at the end speed
+  const fl = k(T.flame[0], T.flame[1]);
+  const flame = 1 + (T.flameMax - 1) * fl + (fl > 0 ? T.flicker * T.flameMax * fl * Math.sin(t * 2 * Math.PI * 7.3) * Math.sin(t * 2 * Math.PI * 2.1 + 0.7) : 0);
+  const fade = t >= T.rise0 + T.fadeAfter;
+  return {
+    hop: Math.min(1, Math.max(0, t / T.hop)), drop: k(T.ropes[0], T.ropes[1]), flame, rise, cam: k(T.camT[0], T.camT[1]),
+    whoosh: t >= T.whoosh, fade, phase: fade ? "fade" : t >= T.rise0 ? "rise" : t >= T.ropes[0] ? "ropes" : "centre",
+  };
+}
+/** T157: where she stands during the take-off (pure). from = her feet at "Ya", b = hub.balloon, p = takeoffAt(t): { x, y, z (feet), air }. */
+export function takeoffFeet(b, from, p, T = TAKEOFF) {
+  const K = BALLOON.basket, r0 = Math.hypot(from.x - b.x, from.z - b.z), e = p.hop * p.hop * (3 - 2 * p.hop);
+  const arc = r0 > K.ri - 0.35 ? T.hopArc : r0 > 0.2 ? T.stepArc : 0; // at / outside the wall: a hop over the rim (1.1 m); inside: a small step
+  const lift = arc * Math.sin(Math.PI * p.hop) + (from.y - b.y) * (1 - e);
+  return { x: from.x + (b.x - from.x) * e, y: b.y + lift + p.rise, z: from.z + (b.z - from.z) * e, air: arc >= T.hopArc && p.hop > 0 && p.hop < 1 };
+}
+/** T157: a mooring rope's 4 points at drop 0..1 (pure): 0 = tied (from inside the wall to the peg's knob, a slight sag), 1 = come loose and
+ *  lying on the tier top from its knob toward the basket. The free end first slips out of the wall, then falls (ease-in). */
+export function moorRopePoints(b, mo, drop) {
+  const K = BALLOON.basket, M = BALLOON.moor, e = mo.b, a = mo.a, u = polar(1, mo.bearing), side = polar(1, mo.bearing + 90);
+  const lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+  const at = (r, y, s = 0) => [b.x + u.x * r + side.x * s, y, b.z + u.z * r + side.z * s];
+  const gy = b.y + M.ropeR + 0.004; // lying on the tier top
+  const up = [a, lerp(a, e, 1 / 3), lerp(a, e, 2 / 3), e];
+  up[1][1] -= 0.045; up[2][1] -= 0.045;
+  const rOut = K.ro + K.crustOut + 0.12; // the free end lies just outside the crust
+  const down = [at(rOut, gy, 0.05), at(rOut + (M.out - rOut) * 0.45, gy, -0.1), at(M.out - 0.16, gy, 0.06), e];
+  const k1 = smooth(0, 0.25, drop), k2 = smooth(0.25, 1, drop), fall = k2 * k2; // out of the wall, then the fall (gravity: ease-in)
+  const free = [a[0] + (down[0][0] - a[0]) * Math.max(k1, k2), a[1] + (gy - a[1]) * fall, a[2] + (down[0][2] - a[2]) * Math.max(k1, k2)];
+  const kd = smooth(0, 1, drop);
+  return [free, lerp(up[1], down[1], kd * kd), lerp(up[2], down[2], kd), e];
+}
+/** T157: the mooring ropes (at drop 0..1) and their pegs as one geometry (world, matDessertOpaque; the same vertex count for every drop: the
+ *  take-off mesh updates only its positions / normals). */
+export function moorGeometry(b, drop = 0) {
+  const K = BALLOON.basket, M = BALLOON.moor, counts = {}, g = newGeo(counts);
+  b.moors.forEach((mo, i) => {
+    g.part = "balloonMoor";
+    tubeAlong(g, moorRopePoints(b, mo, drop), M.ropeR, 5, BC.moor);
+    g.part = "balloonPeg";
+    const pg = b.pegs[i];
+    caneStick(g, [pg.x, b.y - K.sink, pg.z], [pg.x, pg.top, pg.z], M.pegT, BC.peg.map((c) => c), M.pegH / 2, 4);
+    ball(g, pg.knob.x, pg.knob.y, pg.knob.z, M.knobR, 6, BC.knob[i % BC.knob.length], { sy: 0.8 });
+  });
+  return { geo: g, counts, tris: g.indices.length / 3 };
+}
+/** T157: the burner's take-off flame (matDessertCotton, the envelope's frame; scaled up from 1 = just over the rig's own small flame): a
+ *  yellow teardrop, pointed at the top. Returns { geo, y (its centre over the pivot), tris }. */
+export function flameGeometry() {
+  const E = BALLOON.envelope, K = BALLOON.basket, counts = {}, g = newGeo(counts, { uv: true }), W = cottonWhiteUV();
+  g.uvAt = () => W; g.part = "balloonFlame";
+  blob(g, 0, 0, 0, 0.135, 8, 5, BC.flame, 1.75, (th) => ({ m: th < Math.PI / 2 ? 0.55 + 0.45 * Math.sin(th) : 1, dy: 0 })); // (a pointed top)
+  g.uvAt = null;
+  return { geo: g, counts, y: E.mouthY - K.h + 0.2, tris: g.indices.length / 3 };
 }

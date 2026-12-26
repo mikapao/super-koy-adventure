@@ -1,0 +1,41 @@
+OK   the hub at story step 5 with the balloon ({"story":5,"on":true})
+OK   take-off meshes hidden, the tied basket shown: {"on":false,"drop":0,"rise":0,"flame":1,"tris":561,"meshes":["dessert-balloon-lift","dessert-balloon-moor","dessert-balloon-flame"],"shown":[],"tied":true,"basketY":0,"envelopeY":29.1}
+OK   the interact button shows beside the basket
+numbers beside the basket (tied): {"dc":51,"tris":56427}
+OK   interact opens the confirm
+confirm: {"text":"Terbang ke istana Magic Puppupping?","who":"Mikha","yes":["Ya, terbang!"],"no":["Nanti dulu"]}
+OK   the question and its two buttons
+OK   the interact button is hidden while it asks
+OK   click Nanti dulu
+OK   Nanti dulu: closed, nothing happens ({"on":false,"asking":false,"stage":"candy"})
+OK   the interact button is back
+OK   interact opens the confirm again
+OK   Esc = Nanti dulu, no pause (state playing)
+OK   interact opens the confirm a third time
+OK   Ya, terbang! starts the take-off
+OK   the jump / shoot / interact buttons hidden (stick only), pause stays ([])
+OK   still playing (pause allowed)
+t 0.6: {"on":true,"drop":0.7084548104956275,"rise":0,"flame":2.0519563087763903,"tris":561,"meshes":["dessert-balloon-lift","dessert-balloon-moor","dessert-balloon-flame"],"shown":["dessert-balloon-lift","dessert-balloon-moor","dessert-balloon-flame"],"tied":false,"basketY":0,"envelopeY":29.1}
+OK   the ropes come loose and the flame grows before the rise (drop 0.71, flame 2.05)
+mid-rise t 2.783: {"on":true,"drop":1,"rise":3.152839506172816,"flame":4.1380251215315305,"tris":561,"meshes":["dessert-balloon-lift","dessert-balloon-moor","dessert-balloon-flame"],"shown":["dessert-balloon-lift","dessert-balloon-moor","dessert-balloon-flame"],"tied":false,"basketY":3.152839506172816,"envelopeY":32.25283950617282} camera {"x":11.270586476673554,"y":33.86113580246913,"z":-3.6349434205751527,"lx":-6.2,"ly":35.65283950617282,"lz":-4.2} {"basketY":3.152839506172816}
+OK   mid-rise: basket + envelope up 3.15 m, the 3 take-off meshes on
+OK   the camera looks up after it (look y 35.65)
+numbers mid-rise (held): {"dc":49,"tris":49787} (tied beside it: {"dc":51,"tris":56427})
+fade shot: held at t 3.392, the fader at 0.5
+OK   the fade starts
+OK   0 shader compiles from "Ya" to the end of the fade (14458 ms; 31 links before)
+OK   candy-sky loads and opens its instructions
+log: [{"t":0,"ev":"lock","at":24326},{"t":0.158,"ev":"ropes","at":24418},{"t":0.35,"ev":"whoosh","at":24710},{"t":0.908,"ev":"rise","at":28348},{"t":3.408,"ev":"fade","at":38084}]
+OK   the order: lock -> ropes -> whoosh -> rise -> fade -> load (0,1,2,3,4; the zone's 14 shader links all after the fade's end: 1643 ms after it began)
+OK   the stage loaded = candy-sky
+OK   from the beginning (cp -1, s 0)
+OK   the flight starts after Lanjut and the 3-2-1
+OK   the dock -> the clear menu
+OK   back in the hub
+OK   the balloon back on its pegs, colliders on, story 5, buttons back ({"tied":true,"on":true,"story":5})
+OK   the confirm again on the next visit
+OK   click Ya, terbang!
+OK   a second take-off starts
+OK   and loads the zone again
+OK   no exceptions (0)
+ALL CHECKS PASSED

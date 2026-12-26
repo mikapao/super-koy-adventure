@@ -913,7 +913,8 @@ export function buildHubLook(scene, stage) {
   }
   // T154: the giant balloon on Tier 3 (balloon.js): 3 meshes on the opaque / glaze materials and its own matDessertCotton, built here before the
   // shader warm-up and hidden; setBalloon(true) at story step 5 only switches them on (main.js applyBalloon; the colliders join the world there)
-  const balloon = stage.hub.balloon ? buildBalloon(scene, stage.hub.balloon, { opaque: mat, glaze: glazeMat, field: aoHub }) : null;
+  // T157: + its take-off meshes (the rising basket without the mooring ropes, the ropes + pegs, the growing flame: hidden until the take-off)
+  const balloon = stage.hub.balloon ? buildBalloon(scene, stage.hub.balloon, { opaque: mat, glaze: glazeMat, field: aoHub, takeoff: true }) : null;
   let glowCount = 0;
   const lights = (list) => {
     glowCount = 0; gateGlows.forEach((gl, i) => { gl.on = !!list[i]; gl.halo.setEnabled(gl.on); gl.motes.setEnabled(gl.on); if (gl.on) glowCount++; smokeOn[i] = !gl.on; }); // T153: smoke where no glow
@@ -961,6 +962,9 @@ export function buildHubLook(scene, stage) {
     balloonOn() { return !!balloon && balloon.visible(); },
     /** T154: the balloon's numbers for tests / the debug hook (null: the stage file has none). */
     balloonInfo() { return balloon ? balloon.info() : null; },
+    /** T157: the take-off pose ({ drop, flame, rise }: balloonGeo.js takeoffAt) or null (back on its pegs); live, no shader compile. */
+    setBalloonTakeoff(p) { if (balloon) balloon.setTakeoff(p); },
+    balloonTakeoffInfo() { return balloon ? balloon.takeoffInfo() : null; },
     balloonMaterial: balloon ? balloon.material : null, // (not in `materials`: the hub's own 8)
     balloonMeshes: balloon ? balloon.meshes : [],
     dispose() {
