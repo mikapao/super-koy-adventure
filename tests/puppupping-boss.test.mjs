@@ -1,0 +1,768 @@
+// Magic Puppupping's Magic Show rules in src/logic/puppuppingBoss.js (T159). Pure logic, stepped in Node. Nothing is drawn.
+// Run: node --test tests/puppupping-boss.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  PUPP, DEFAULT_PUPP_ARENA as DEF, createPuppBoss, startPuppBoss, restartPuppBoss, resetPuppBoss, updatePuppBoss, damagePuppBoss,
+  puppBar, puppRealFigure,
+} from "../src/logic/puppuppingBoss.js";
+
+const DT = 1 / 60;
+const RADIUS = 0.35; // Mikoy's radius (src/config.json)
+const WALK = 4; // m/s (src/config.json walkSpeed)
+const STAND = { x: 0, z: -3.5 }; // where the bots stand: the front middle of the stage
+
+// Seeded PRNG (mulberry32).
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const fresh = (seed = 1) => createPuppBoss(DEF, mulberry32(seed));
+const step = (b, feet) => updatePuppBoss(b, DT, feet, RADIUS);
+const at = (x, z, y = 0) => ({ x, y, z });
+
+// Step until pred(b) (or fail). Feet may be a function of b. Returns the events seen.
+function until(b, pred, feet, limit = 60 * 120) {
+  const events = [];
+  for (let i = 0; i < limit; i++) {
+    if (pred(b)) return events;
+    events.push(...step(b, typeof feet === "function" ? feet(b) : feet));
+  }
+  assert.ok(pred(b), "condition reached");
+  return events;
+}
+const types = (ev) => ev.map((e) => e.type);
+const count = (ev, type) => ev.filter((e) => e.type === type).length;
+
+function clampStage(x, z, margin = 0.6) {
+  const S = DEF.stage, lim = S.r - margin, dx = x - S.x, dz = z - S.z, d = Math.hypot(dx, dz);
+  return d <= lim ? { x, z } : { x: S.x + (dx / d) * lim, z: S.z + (dz / d) * lim };
+}
+
+/**
+ * A scripted player, 4 m/s. Stands at STAND; walks out of every stomp / sour zone (not the moon ball ring: it shoots the ball);
+ * Act 1: shoots the real figure once they pose; Act 2: shoots the moon ball after `think` s of seeing it; Act 3: shoots the strings;
+ * shoots her body while dizzy. `shotEvery` = s between shots, `think` = s it waits after a change before shooting.
+ */
+const lengths = (l) => {
+  const a = [...l.actAt, l.time];
+  return `${l.time.toFixed(1)} s game time (${(l.time / 60).toFixed(1)} min; acts ${a.slice(1).map((t, i) => (t - a[i]).toFixed(0)).join(" / ")} s incl. pauses)`;
+};
+
+function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt = (x) => x.phase === "defeated" } = {}) {
+  const feet = at(STAND.x, STAND.z);
+  const log = { time: 0, hits: [], events: [], results: [], bars: [], maxZones: 0, both: 0, actAt: [] };
+  let shotCd = 0, seen = 0, key = "";
+  const moveTo = (x, z) => {
+    const dx = x - feet.x, dz = z - feet.z, d = Math.hypot(dx, dz), s = Math.min(d, WALK * DT);
+    if (d > 1e-9) { feet.x += (dx / d) * s; feet.z += (dz / d) * s; }
+  };
+  let lastS = 0;
+  for (let i = 0; i < limit && !stopAt(b); i++) {
+    // what the player is looking at: a change restarts the reaction time
+    const k = `${b.phase}/${b.step}/${b.ball.active ? b.ball.dir : "-"}`;
+    if (k !== key || (b.ball.active && b.ball.s < lastS)) { key = k; seen = 0; }
+    lastS = b.ball.active ? b.ball.s : 0;
+    seen += DT;
+    shotCd -= DT;
+    const danger = b.zones.find((z) => z.source !== "ball" && Math.hypot(feet.x - z.x, feet.z - z.z) < z.r + 0.6);
+    if (danger) {
+      let dx = feet.x - danger.x, dz = feet.z - danger.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { dx = DEF.stage.x + 1 - danger.x; dz = DEF.stage.z - danger.z; d = Math.hypot(dx, dz) || 1; }
+      const to = clampStage(danger.x + (dx / d) * (danger.r + 1.3), danger.z + (dz / d) * (danger.r + 1.3));
+      moveTo(to.x, to.z);
+    } else if (!b.zones.some((z) => z.source !== "ball")) moveTo(STAND.x, STAND.z);
+    if (shotCd <= 0 && seen >= think) {
+      let t = null;
+      if (b.bodyTarget.alive) t = b.bodyTarget;
+      else if (b.phase === "act1") t = b.figures.find((f) => f.real && f.target.alive)?.target || null;
+      else if (b.phase === "act2" && b.ballTarget.alive) t = b.ballTarget;
+      else if (b.phase === "act3") t = b.targets.find((x) => x.kind === "puppet" && x.alive) || null;
+      if (t) { log.results.push(damagePuppBoss(b, t)); shotCd = shotEvery; }
+    }
+    const ev = step(b, feet);
+    log.time += DT;
+    for (const e of ev) {
+      log.events.push(e);
+      if (e.type === "hit") log.hits.push(e);
+      if (e.type === "actStart") log.actAt.push(log.time);
+    }
+    log.maxZones = Math.max(log.maxZones, b.zones.length);
+    if (b.ball.active && b.sour.active) log.both++;
+    log.bars.push(puppBar(b));
+  }
+  return log;
+}
+
+// Step a fresh fight (Act 1 round 1) to the pose, recording the swaps.
+function toPose(b, feet = at(STAND.x, STAND.z)) {
+  if (b.phase === "idle") startPuppBoss(b);
+  return until(b, (x) => x.phase === "act1" && x.step === "pose", feet);
+}
+
+// ---------- the arena ----------
+
+test("DEFAULT_PUPP_ARENA: a round stage 16 m across; slots and puppets on it, seats and the entrance off it", () => {
+  const S = DEF.stage, on = (p) => Math.hypot(p.x - S.x, p.z - S.z) < S.r;
+  assert.equal(S.r * 2, 16);
+  assert.equal(DEF.slots3.length, 3);
+  assert.equal(DEF.slots4.length, 4);
+  assert.ok([...DEF.slots3, ...DEF.slots4, DEF.home, DEF.float].every(on));
+  assert.equal(DEF.puppets.length, 3);
+  assert.equal(DEF.seats.length, 3);
+  assert.ok(DEF.puppets.every((p) => Math.hypot(p.x - S.x, p.z - S.z) + PUPP.puppetRadius < S.r), "puppets walk on the stage");
+  assert.ok(DEF.seats.every((p) => !on(p)), "seats are in the audience");
+  assert.ok(!on(DEF.entrance) && finite(DEF.entrance.heading));
+  assert.ok(DEF.float.y > 1.5);
+});
+function finite(v) { return typeof v === "number" && Number.isFinite(v); }
+
+// ---------- full fight ----------
+
+test("good player bot wins the whole fight with 0 hits; acts / rounds in order; bar 0 -> 1, never falls", () => {
+  const b = fresh();
+  const targets = b.targets.slice();
+  assert.equal(b.phase, "idle");
+  assert.equal(puppBar(b), 0);
+  startPuppBoss(b);
+  assert.equal(b.phase, "act1");
+  assert.equal(b.round, 1);
+  const log = playBot(b);
+  assert.equal(b.phase, "defeated");
+  assert.equal(b.her.pose, "friendly");
+  assert.deepEqual(log.hits, [], "a careful player is never hit");
+  const ev = log.events;
+  assert.deepEqual(ev.filter((e) => e.type === "roundStart").map((e) => [e.act, e.round]),
+    [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1]]);
+  assert.deepEqual(ev.filter((e) => e.type === "actStart").map((e) => e.act), [1, 2, 3]);
+  assert.deepEqual(ev.filter((e) => e.type === "actDone").map((e) => e.act), [1, 2, 3]);
+  assert.deepEqual(ev.filter((e) => e.type === "split").map((e) => e.figures), [3, 3, 4]);
+  assert.equal(count(ev, "dizzy"), 7, "3 + 3 + 1 dizzies");
+  assert.equal(count(ev, "bodyHit"), 7 * PUPP.dizzyHits);
+  assert.equal(count(ev, "pop"), 0, "it never shot a copy");
+  assert.equal(count(ev, "bat"), 0 + 1 + 2, "bats per rally 0, 1, 2");
+  assert.equal(count(ev, "ballHitsHer"), 3);
+  assert.ok(ev.filter((e) => e.type === "throw" && e.kind === "sour").length >= 2, "rallies 2 and 3 open with a sour ball");
+  assert.equal(count(ev, "stringCut"), 6);
+  assert.equal(count(ev, "puppetFreed"), 3);
+  assert.equal(count(ev, "tangled"), 1);
+  assert.equal(count(ev, "defeated"), 1);
+  assert.ok(count(ev, "stomp") >= 1, "the puppets stomped (and it dodged)");
+  assert.ok(log.maxZones <= 1, "never two red zones at once");
+  assert.equal(log.both, 0, "never a moon ball and a sour ball at once");
+  // identity kept, all targets dead at the end
+  assert.deepEqual(b.targets, targets);
+  assert.ok(b.targets.every((t) => !t.alive));
+  assert.equal(damagePuppBoss(b, b.bodyTarget), "ignored");
+  // the freed puppets walk on to their seats, then nothing more happens
+  const after = until(b, (x) => x.puppets.every((p) => p.state === "seated"), at(0, 0), 60 * 30);
+  assert.ok(after.every((e) => e.type === "puppetSeated"));
+  for (let i = 0; i < 600; i++) assert.deepEqual(step(b, at(0, 0)), []);
+  // bar
+  assert.equal(log.bars.at(-1), 1);
+  for (let i = 1; i < log.bars.length; i++) assert.ok(log.bars[i] >= log.bars[i - 1] - 1e-12, "bar never falls");
+  console.log(`  puppupping fight, good bot: ${lengths(log)}`);
+});
+
+test("a calm bot (a shot every 1.0 s, 1.2 s to react) also wins with 0 hits; game time logged", () => {
+  const b = fresh(3);
+  startPuppBoss(b);
+  const log = playBot(b, { shotEvery: 1.0, think: 1.2 });
+  assert.equal(b.phase, "defeated");
+  assert.deepEqual(log.hits, []);
+  console.log(`  puppupping fight, calm bot: ${lengths(log)}`);
+});
+
+test("a slow bot (a shot every 1.5 s, 1.5 s to react) also wins with 0 hits; game time logged", () => {
+  const b = fresh(4);
+  startPuppBoss(b);
+  const log = playBot(b, { shotEvery: 1.5, think: 1.5 });
+  assert.equal(b.phase, "defeated");
+  assert.deepEqual(log.hits, []);
+  console.log(`  puppupping fight, slow bot: ${lengths(log)}`);
+});
+
+test("deterministic with a seeded rng: two runs give the same events; another seed shuffles differently", () => {
+  const a = fresh(7), c = fresh(7), d = fresh(8);
+  startPuppBoss(a); startPuppBoss(c); startPuppBoss(d);
+  const la = playBot(a), lc = playBot(c), ld = playBot(d);
+  assert.deepEqual(la.events, lc.events);
+  assert.equal(la.time, lc.time);
+  const swaps = (l) => JSON.stringify(l.events.filter((e) => e.type === "swap"));
+  assert.notEqual(swaps(la), swaps(ld));
+});
+
+test("standing still, never shooting: Act 1 waits calmly forever (no attack, no timer, nothing locks up)", () => {
+  const b = fresh();
+  startPuppBoss(b);
+  const feet = at(STAND.x, STAND.z);
+  const ev = [];
+  for (let i = 0; i < 60 * 60 * 10; i++) ev.push(...step(b, feet)); // 10 minutes
+  assert.equal(b.phase, "act1");
+  assert.equal(b.round, 1);
+  assert.equal(b.step, "pose");
+  assert.equal(count(ev, "hit"), 0);
+  assert.equal(b.zones.length, 0);
+  assert.ok(b.figures.filter((f) => f.active).every((f) => f.target.alive), "every figure still waits to be shot");
+});
+
+test("standing still, never shooting: Acts 2 and 3 keep going calmly, every hit telegraphed by one red zone", () => {
+  for (const act of [2, 3]) {
+    const b = fresh(5);
+    startPuppBoss(b, act);
+    assert.equal(b.phase, `act${act}`);
+    const feet = at(STAND.x, STAND.z);
+    const age = { ball: 0, sour: 0, stomp: 0 };
+    let hits = 0, attacks = 0, maxZones = 0;
+    for (let i = 0; i < 60 * 60 * 5; i++) { // 5 minutes
+      const before = new Set(b.zones.map((z) => z.source));
+      const ev = step(b, feet);
+      for (const e of ev) {
+        if (e.type === "hit") {
+          hits++;
+          assert.ok(before.has(e.source), "a red zone showed before the hit");
+          const min = e.source === "stomp" ? PUPP.stompWindup : e.source === "sour" ? PUPP.sourFlight : 1.0;
+          assert.ok(age[e.source] >= min - 2 * DT, `${e.source} zone shown for ${age[e.source].toFixed(2)} s`);
+        }
+        if (e.type === "throw" || e.type === "stompWindup") attacks++;
+      }
+      for (const s of Object.keys(age)) age[s] = b.zones.some((z) => z.source === s) ? age[s] + DT : 0;
+      maxZones = Math.max(maxZones, b.zones.length);
+    }
+    assert.equal(b.phase, `act${act}`, "still the same act: nothing was shot");
+    assert.ok(attacks > 20, `act ${act}: she keeps attacking (${attacks})`);
+    assert.ok(hits > 10, `act ${act}: a still player is hit now and then (${hits})`);
+    assert.ok(maxZones <= 1);
+  }
+});
+
+// ---------- Act 1 ----------
+
+test("Act 1: the shuffle ends with every figure on a slot and the real one tracked through the swaps", () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const b = fresh(seed);
+    startPuppBoss(b);
+    for (const round of [1, 2, 3]) {
+      if (round > 1) {
+        // win the round quickly, then go on
+        damagePuppBoss(b, b.figures[puppRealFigure(b)].target);
+        for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, { kind: "body" });
+        until(b, (x) => x.phase === "act1" && x.round === round, at(0, -3));
+      }
+      assert.equal(b.step, "split");
+      const n = PUPP.figures[round - 1];
+      const slot = b.figures.slice(0, n).map((f) => f.slot); // slot of figure i
+      const ev = toPose(b);
+      const swaps = ev.filter((e) => e.type === "swap");
+      assert.equal(swaps.length, PUPP.swaps[round - 1], "the number of swaps for this round");
+      for (const s of swaps) {
+        assert.notEqual(s.sa, s.sb);
+        assert.equal(slot[s.fa], s.sa); assert.equal(slot[s.fb], s.sb);
+        slot[s.fa] = s.sb; slot[s.fb] = s.sa;
+      }
+      const slots = n >= 4 ? DEF.slots4 : DEF.slots3;
+      const act = b.figures.filter((f) => f.active);
+      assert.equal(act.length, n);
+      assert.deepEqual(act.map((f) => f.slot).sort(), [...Array(n).keys()], "one figure per slot");
+      for (const f of act) {
+        assert.equal(f.slot, slot[f.i], "tracked through the swaps");
+        assert.equal(f.x, slots[f.slot].x); assert.equal(f.z, slots[f.slot].z);
+      }
+      assert.equal(act.filter((f) => f.real).length, 1, "exactly one real figure");
+      assert.equal(puppRealFigure(b), 0);
+      assert.equal(b.her.x, b.figures[0].x);
+    }
+  }
+});
+
+test("Act 1: every swap moves along an arc at a calm speed, with a pause between swaps", () => {
+  for (const round of [1, 3]) {
+    const b = fresh(round);
+    startPuppBoss(b);
+    if (round === 3) {
+      for (const r of [1, 2]) {
+        toPose(b);
+        damagePuppBoss(b, b.figures[0].target);
+        for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
+        until(b, (x) => x.phase === "act1" && x.round === r + 1, at(0, -3));
+      }
+    }
+    until(b, (x) => x.step === "shuffle", at(0, -3));
+    const slots = round === 3 ? DEF.slots4 : DEF.slots3;
+    let swaps = 0, maxSpeed = 0, gap = 0, minGap = Infinity;
+    while (b.step === "shuffle") {
+      if (!b.swap.active) { gap += DT; step(b, at(0, -3)); continue; }
+      if (swaps > 0) minGap = Math.min(minGap, gap);
+      gap = 0;
+      swaps++;
+      const sw = b.swap, A = slots[sw.sa], B = slots[sw.sb], g = b.figures[sw.fa];
+      let px = g.x, pz = g.z, maxOff = 0;
+      while (b.swap.active) {
+        step(b, at(0, -3));
+        maxSpeed = Math.max(maxSpeed, Math.hypot(g.x - px, g.z - pz) / DT);
+        px = g.x; pz = g.z;
+        const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz);
+        maxOff = Math.max(maxOff, Math.abs((g.x - A.x) * dz - (g.z - A.z) * dx) / l / (l / 2));
+      }
+      assert.ok(maxOff > PUPP.arcK * 0.9, `an arc, not a straight line (${maxOff.toFixed(2)} x half the distance off)`);
+    }
+    assert.equal(swaps, PUPP.swaps[round - 1]);
+    assert.ok(maxSpeed < 5.5, `readable speed (${maxSpeed.toFixed(1)} m/s at most)`);
+    assert.ok(minGap >= PUPP.swapPause - 2 * DT, "a short pause between swaps");
+  }
+});
+
+test("Act 1: shots during the split and the shuffle are ignored; no attacks in Act 1", () => {
+  const b = fresh();
+  startPuppBoss(b);
+  const ev = [];
+  while (b.step !== "pose") {
+    for (const f of b.figures) {
+      assert.equal(f.target.alive, false);
+      assert.equal(damagePuppBoss(b, { kind: "figure", i: f.i }), "ignored");
+    }
+    assert.equal(damagePuppBoss(b, { kind: "body" }), "ignored");
+    ev.push(...step(b, at(0, -3)));
+  }
+  assert.ok(b.figures.every((f) => !f.popped));
+  assert.equal(count(ev, "dizzy") + count(ev, "pop") + count(ev, "hit"), 0);
+  assert.equal(b.zones.length, 0);
+});
+
+test("Act 1: a shot at a copy pops it (confetti + giggle, no heart); a shot at the real one: dizzy, the copies vanish", () => {
+  const b = fresh();
+  toPose(b);
+  const copies = b.figures.filter((f) => f.active && !f.real);
+  assert.equal(copies.length, 2);
+  assert.equal(damagePuppBoss(b, copies[0].target), "popped");
+  assert.equal(copies[0].popped, true);
+  assert.equal(copies[0].target.alive, false);
+  assert.equal(damagePuppBoss(b, copies[0].target), "ignored", "a popped copy is gone");
+  assert.equal(damagePuppBoss(b, { kind: "figure", i: copies[0].i }), "ignored");
+  let ev = step(b, at(0, -3));
+  assert.deepEqual(types(ev), ["pop", "giggle"]);
+  assert.equal(ev[0].i, copies[0].i);
+  assert.equal(b.her.anim, "laugh");
+  assert.equal(b.step, "pose", "the trick goes on");
+  assert.equal(damagePuppBoss(b, b.figures[0].target), "dizzy");
+  ev = step(b, at(0, -3));
+  assert.deepEqual(types(ev), ["copiesVanish", "dizzy"]);
+  assert.equal(b.step, "dizzy");
+  assert.equal(b.her.pose, "dizzy");
+  assert.equal(copies[1].shown, false);
+  assert.ok(b.figures.every((f) => !f.target.alive));
+  assert.equal(b.bodyTarget.alive, true);
+  assert.equal(b.bodyTarget.x, b.figures[0].x);
+  // the popped copy comes back for the next round
+  for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
+  until(b, (x) => x.phase === "act1" && x.round === 2, at(0, -3));
+  assert.ok(b.figures.slice(0, 3).every((f) => f.active && f.shown && !f.popped));
+});
+
+test("dizzy needs exactly 5 body hits, with no time limit", () => {
+  const b = fresh();
+  toPose(b);
+  assert.equal(damagePuppBoss(b, b.bodyTarget), "ignored", "not dizzy yet");
+  damagePuppBoss(b, b.figures[0].target);
+  for (let i = 0; i < 60 * 60 * 5; i++) step(b, at(0, -3)); // 5 minutes
+  assert.equal(b.step, "dizzy");
+  for (let i = 1; i < PUPP.dizzyHits; i++) {
+    assert.equal(damagePuppBoss(b, b.bodyTarget), "hit");
+    assert.equal(b.step, "dizzy");
+  }
+  assert.equal(PUPP.dizzyHits, 5);
+  assert.equal(damagePuppBoss(b, b.bodyTarget), "hit");
+  assert.equal(b.phase, "pause");
+  const ev = step(b, at(0, -3));
+  assert.deepEqual(ev.filter((e) => e.type === "bodyHit").map((e) => e.hits), [1, 2, 3, 4, 5]);
+  assert.ok(ev.some((e) => e.type === "roundDone" && e.act === 1 && e.round === 1));
+  assert.equal(damagePuppBoss(b, b.bodyTarget), "ignored");
+  // a short calm pause, then the next round
+  const t = b.time;
+  until(b, (x) => x.phase === "act1", at(0, -3));
+  assert.ok(Math.abs(b.time - 0) < 1e-9 && t < PUPP.roundPause);
+});
+
+// ---------- Act 2 ----------
+
+// Shoot every moon ball coming at her; walk out of the sour zones. Stops at the given step / phase.
+function act2Play(b, stopAt, feet = at(STAND.x, STAND.z)) {
+  const ev = [];
+  for (let i = 0; i < 60 * 300 && !stopAt(b); i++) {
+    if (b.ballTarget.alive && b.ball.s > 0.3) damagePuppBoss(b, b.ballTarget);
+    if (b.bodyTarget.alive) damagePuppBoss(b, b.bodyTarget);
+    const z = b.zones.find((q) => q.source === "sour");
+    const f = z && Math.hypot(feet.x - z.x, feet.z - z.z) < z.r + 0.5 ? at(z.x + z.r + 1.5, z.z) : feet;
+    ev.push(...step(b, f));
+  }
+  return ev;
+}
+
+test("Act 2: bats per rally 0, 1, 2, each bat a little faster (capped); the last return makes her dizzy", () => {
+  const b = fresh();
+  startPuppBoss(b, 2);
+  assert.equal(b.her.y, DEF.groundY + DEF.float.y, "she floats");
+  for (const rally of [1, 2, 3]) {
+    const ev = act2Play(b, (x) => x.step === "dizzy");
+    assert.equal(b.round, rally);
+    const bats = ev.filter((e) => e.type === "bat");
+    assert.equal(bats.length, PUPP.bats[rally - 1]);
+    assert.equal(count(ev, "return"), PUPP.bats[rally - 1] + 1);
+    assert.equal(count(ev, "ballHitsHer"), 1);
+    assert.equal(count(ev, "hit"), 0);
+    let last = PUPP.ballSpeed;
+    for (const e of bats) { assert.ok(e.speed > last - 1e-9 && e.speed <= PUPP.batSpeedMax); last = e.speed; }
+    assert.equal(b.ball.active, false);
+    // she sinks while dizzy, 5 hits end the rally
+    until(b, (x) => x.her.y <= DEF.groundY + PUPP.dizzyY + 1e-9, at(0, -3));
+    assert.equal(b.bodyTarget.y, b.her.y);
+    for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
+    if (rally < 3) until(b, (x) => x.phase === "act2" && x.round === rally + 1, at(0, -3));
+  }
+  assert.equal(b.phase, "pause");
+  assert.deepEqual(b.next, { act: 3, round: 1 });
+});
+
+test("Act 2: the bat speed stays capped and fair to shoot", () => {
+  let s = PUPP.ballSpeed;
+  for (let i = 0; i < 10; i++) s = Math.min(PUPP.batSpeedMax, s * PUPP.batSpeedUp);
+  assert.ok(PUPP.batSpeedMax <= 5, "slower than a walk (4 m/s) plus a bit");
+  assert.equal(s, PUPP.batSpeedMax);
+});
+
+test("Act 2: a moon ball that reaches Koy: one hit, it pops, she laughs and throws again after a pause (rally restarts)", () => {
+  const b = fresh();
+  startPuppBoss(b, 2);
+  const feet = at(STAND.x, STAND.z);
+  let ev = until(b, (x) => x.step === "ball", feet);
+  assert.deepEqual(ev.filter((e) => e.type === "throw").map((e) => e.kind), ["moon"]);
+  assert.equal(b.zones.length, 1);
+  assert.equal(b.zones[0].source, "ball");
+  ev = until(b, (x) => x.step === "wait", feet);
+  assert.deepEqual(ev.filter((e) => e.type === "hit"), [{ type: "hit", source: "ball" }]);
+  assert.equal(count(ev, "ballPop"), 1);
+  assert.equal(b.her.anim, "laugh");
+  assert.equal(b.ball.active, false);
+  assert.equal(b.zones.length, 0);
+  ev = until(b, (x) => x.step === "windup", feet);
+  assert.ok(b.time > 0);
+  ev = until(b, (x) => x.step === "ball", feet);
+  assert.equal(count(ev, "throw"), 1);
+  assert.equal(b.ball.batsLeft, PUPP.bats[0]);
+  assert.equal(b.round, 1, "still rally 1: the hit costs a heart, not progress");
+});
+
+test("Act 2: the ring follows Koy gently, then stays put; walking away dodges it (ballLand, no hit)", () => {
+  const b = fresh();
+  startPuppBoss(b, 2);
+  until(b, (x) => x.step === "ball", at(0, -3));
+  const r = b.ball.ring;
+  const walker = at(0, -3);
+  let px = r.x, pz = r.z, moved = 0, lockedMoves = 0;
+  const ev = [];
+  while (b.step === "ball") {
+    walker.x = Math.min(walker.x + WALK * DT, 6);
+    ev.push(...step(b, walker));
+    if (b.step !== "ball") break;
+    const d = Math.hypot(r.x - px, r.z - pz);
+    assert.ok(d <= PUPP.ringFollow * DT + 1e-9, "gently");
+    moved += d;
+    const left = ((1 - b.ball.s) * b.ball.len) / b.ball.speed;
+    if (left < PUPP.ringLock - DT && d > 0) lockedMoves++;
+    px = r.x; pz = r.z;
+  }
+  assert.ok(moved > 0.5, "it followed her");
+  assert.equal(lockedMoves, 0, "fixed in the last part");
+  assert.equal(count(ev, "hit"), 0);
+  assert.equal(count(ev, "ballLand"), 1);
+});
+
+test("Act 2: sour balls from rally 2: a shot bounces off; the zone is fixed; it hits only feet inside and low", () => {
+  // rally 1 never throws a sour ball
+  const b = fresh();
+  startPuppBoss(b, 2);
+  const ev1 = [];
+  for (let i = 0; i < 60 * 120; i++) ev1.push(...step(b, at(STAND.x, STAND.z))); // 2 min of moon balls hitting her
+  assert.ok(ev1.filter((e) => e.type === "throw").every((e) => e.kind === "moon"));
+  // rally 2 opens with a sour ball
+  for (const [y, dz, hit] of [[0, 0, 1], [0, PUPP.sourRadius + 0.2, 0], [1.6, 0, 0]]) {
+    const c = fresh();
+    startPuppBoss(c, 2);
+    act2Play(c, (x) => x.step === "dizzy");
+    for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(c, c.bodyTarget);
+    let ev = until(c, (x) => x.round === 2 && x.step === "sour", at(1, -2));
+    assert.ok(ev.some((e) => e.type === "throw" && e.kind === "sour" && e.x === 1 && e.z === -2), "zone where she stood");
+    assert.equal(c.ball.active, false, "never a moon ball at the same time");
+    assert.equal(damagePuppBoss(c, c.sourTarget), "bounced");
+    assert.equal(damagePuppBoss(c, { kind: "ball" }), "ignored");
+    const z = c.sour.zone, zx = z.x, zz = z.z;
+    ev = until(c, (x) => x.sour.landed, () => at(zx + 0.3, zz + dz, y)); // she moves a little: the zone stays
+    assert.equal(z.x, zx); assert.equal(z.z, zz);
+    assert.equal(ev[0].type, "bounce");
+    assert.equal(count(ev, "sourLand"), 1);
+    assert.equal(count(ev, "hit"), hit, `feet y ${y}, ${dz} m off`);
+    if (hit) assert.equal(ev.find((e) => e.type === "hit").source, "sour");
+    assert.equal(c.sourTarget.alive, false, "landed: no more a target");
+    ev = until(c, (x) => x.step === "wait", at(zx, zz));
+    assert.equal(count(ev, "hit"), 0, "no second hit while the zone lingers");
+    // the next throw is a moon ball (never two sour balls in a row)
+    ev = until(c, (x) => x.step === "ball" || x.step === "sour", at(-3, -3));
+    assert.equal(c.step, "ball");
+  }
+});
+
+test("Act 2: never two sour balls in a row, sour balls now and then, never two attacks at Koy at once", () => {
+  const b = fresh(11);
+  startPuppBoss(b, 2);
+  act2Play(b, (x) => x.step === "dizzy");
+  for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
+  until(b, (x) => x.round === 2 && x.phase === "act2", at(0, -3));
+  // dodge everything, shoot nothing: many fresh throws in rally 2
+  const kinds = [];
+  for (let i = 0; i < 60 * 60 * 4; i++) {
+    const z = b.zones[0], f = z ? at(z.x + z.r + 2 > 7 ? z.x - z.r - 2 : z.x + z.r + 2, z.z) : at(0, -3);
+    for (const e of step(b, f)) if (e.type === "throw") kinds.push(e.kind);
+    assert.ok(!(b.ball.active && b.sour.active));
+    assert.ok(b.zones.length <= 1);
+  }
+  assert.ok(kinds.length > 20);
+  for (let i = 1; i < kinds.length; i++) assert.ok(!(kinds[i] === "sour" && kinds[i - 1] === "sour"));
+  const sours = kinds.filter((k) => k === "sour").length;
+  assert.ok(sours >= 4 && sours < kinds.length / 2, `now and then (${sours} of ${kinds.length})`);
+});
+
+// ---------- Act 3 ----------
+
+test("Act 3: strings take 3 shots each; both cut frees the puppet; it walks to its seat and is out of the fight", () => {
+  const b = fresh();
+  startPuppBoss(b, 3);
+  assert.deepEqual(types(step(b, at(0, -3))), ["actStart", "roundStart"]);
+  assert.equal(b.her.pose, "pullStrings");
+  const pu = b.puppets[1];
+  const res = [];
+  for (let i = 0; i < 3; i++) res.push(damagePuppBoss(b, pu.strings[0].target));
+  assert.deepEqual(res, ["hit", "hit", "cut"]);
+  assert.equal(pu.strings[0].target.alive, false);
+  assert.equal(damagePuppBoss(b, pu.strings[0].target), "ignored");
+  assert.equal(damagePuppBoss(b, { kind: "puppet", p: 1, string: 0 }), "ignored");
+  assert.equal(pu.freed, false);
+  let ev = step(b, at(0, -3));
+  assert.deepEqual(ev.map((e) => [e.type, e.left]), [["stringHit", 2], ["stringHit", 1], ["stringCut", undefined]]);
+  damagePuppBoss(b, { kind: "puppet", p: 1, string: 1 });
+  damagePuppBoss(b, { kind: "puppet", p: 1, string: 1 });
+  assert.equal(damagePuppBoss(b, { kind: "puppet", p: 1, string: 1 }), "cut");
+  assert.equal(pu.freed, true);
+  ev = step(b, at(0, -3));
+  assert.deepEqual(types(ev), ["stringHit", "stringHit", "stringCut", "puppetFreed"]);
+  assert.equal(b.step, "show", "the other two still walk");
+  ev = until(b, () => pu.state === "seated", at(0, -6), 60 * 30);
+  assert.ok(ev.some((e) => e.type === "puppetSeated" && e.p === 1));
+  assert.equal(pu.x, DEF.seats[1].x); assert.equal(pu.z, DEF.seats[1].z);
+  // out of the fight: never stomps again, no targets
+  ev = [];
+  for (let i = 0; i < 60 * 60; i++) ev.push(...step(b, at(pu.x, pu.z + 3)));
+  assert.ok(ev.filter((e) => e.type === "stompWindup").every((e) => e.p !== 1));
+  assert.ok(pu.strings.every((s) => !s.target.alive));
+  assert.equal(pu.x, DEF.seats[1].x);
+});
+
+test("Act 3: puppets walk slowly round the stage; a stomp shows its red zone first and hits only feet inside and low", () => {
+  for (const [y, off, hit] of [[0, 0, 1], [0, PUPP.stompRadius + 0.2, 0], [1.6, 0, 0]]) {
+    const b = fresh();
+    startPuppBoss(b, 3);
+    const p0 = { x: b.puppets[0].x, z: b.puppets[0].z };
+    let ev = until(b, (x) => x.stomp.active, at(0, -3));
+    assert.ok(Math.hypot(b.puppets[2].x - DEF.puppets[2].x, b.puppets[2].z - DEF.puppets[2].z) > 0.5, "they walked");
+    assert.ok(Math.hypot(b.puppets[0].x - p0.x, b.puppets[0].z - p0.z) <= PUPP.puppetSpeed * b.time + 1e-6, "slowly");
+    const w = ev.find((e) => e.type === "stompWindup");
+    const st = b.stomp, pu = b.puppets[st.p];
+    assert.equal(w.p, st.p);
+    assert.equal(pu.state, "stompWindup");
+    assert.ok(Math.hypot(st.x - pu.x, st.z - pu.z) <= PUPP.stompReach + 1e-6, "near the puppet");
+    assert.deepEqual(b.zones.map((z) => z.source), ["stomp"]);
+    const sx = st.x, sz = st.z;
+    ev = until(b, (x) => x.stomp.state === "recover", at(sx + off, sz, y));
+    assert.equal(count(ev, "stomp"), 1);
+    assert.equal(count(ev, "hit"), hit, `feet y ${y}, ${off} m off`);
+    until(b, (x) => !x.stomp.active, at(sx + off, sz, y));
+    assert.equal(pu.state, "walk");
+  }
+});
+
+test("Act 3: only one stomp wind-up at a time; freeing the stomping puppet cancels its stomp", () => {
+  const b = fresh();
+  startPuppBoss(b, 3);
+  let max = 0;
+  for (let i = 0; i < 60 * 60 * 2; i++) {
+    step(b, at(0, -3));
+    max = Math.max(max, b.puppets.filter((p) => p.state === "stompWindup").length);
+  }
+  assert.equal(max, 1);
+  until(b, (x) => x.stomp.active && x.stomp.state === "windup", at(0, -3));
+  const p = b.stomp.p;
+  for (let s = 0; s < 2; s++) for (let i = 0; i < 3; i++) damagePuppBoss(b, { kind: "puppet", p, string: s });
+  assert.equal(b.stomp.active, false);
+  assert.equal(b.zones.length, 0);
+  const ev = step(b, at(0, -3));
+  assert.ok(types(ev).includes("stompCancel"));
+  assert.equal(count(ev, "stomp"), 0);
+  assert.ok(b.stompTimer > PUPP.stompEvery - 0.1, "the next stomp comes after the usual wait");
+});
+
+test("Act 3: all three freed -> the strings tangle her -> dizzy -> 5 hits -> defeated", () => {
+  const b = fresh();
+  startPuppBoss(b, 3);
+  for (let p = 0; p < 3; p++) for (let s = 0; s < 2; s++) for (let i = 0; i < 3; i++) damagePuppBoss(b, { kind: "puppet", p, string: s });
+  let ev = step(b, at(0, -3));
+  assert.equal(count(ev, "puppetFreed"), 3);
+  assert.equal(count(ev, "tangled"), 1);
+  assert.equal(b.step, "tangled");
+  assert.equal(b.her.pose, "tangled");
+  assert.equal(b.bodyTarget.alive, false);
+  assert.equal(b.zones.length, 0);
+  ev = until(b, (x) => x.step === "dizzy", at(0, -3));
+  assert.equal(count(ev, "dizzy"), 1);
+  assert.ok(b.t < 0.05 && b.time >= PUPP.tangleTime);
+  for (let i = 0; i < 4; i++) damagePuppBoss(b, b.bodyTarget);
+  assert.equal(b.phase, "act3");
+  damagePuppBoss(b, b.bodyTarget);
+  assert.equal(b.phase, "defeated");
+  ev = step(b, at(0, -3));
+  assert.deepEqual(types(ev).filter((t) => t !== "puppetSeated"), ["bodyHit", "bodyHit", "bodyHit", "bodyHit", "bodyHit", "roundDone", "actDone", "defeated"]);
+  assert.equal(puppBar(b), 1);
+  restartPuppBoss(b);
+  assert.equal(b.phase, "defeated", "restart does nothing once defeated");
+  resetPuppBoss(b);
+  assert.equal(b.phase, "defeated");
+});
+
+// ---------- restart / reset ----------
+
+test("restart from any act goes back to Act 1 round 1 with everything reset", () => {
+  for (const act of [1, 2, 3]) {
+    const b = fresh();
+    startPuppBoss(b);
+    playBot(b, { stopAt: (x) => x.phase === `act${act}` && x.t > 0.5 });
+    // mess things up in the act
+    if (act === 1) { toPose(b); damagePuppBoss(b, b.figures[1].target); }
+    if (act === 2) until(b, (x) => x.step === "ball", at(0, -3));
+    if (act === 3) {
+      damagePuppBoss(b, { kind: "puppet", p: 0, string: 0 });
+      for (let i = 0; i < 6; i++) damagePuppBoss(b, { kind: "puppet", p: 2, string: i >> 1 & 1 });
+      until(b, (x) => x.stomp.active, at(0, -3));
+    }
+    restartPuppBoss(b);
+    assert.equal(b.phase, "act1");
+    assert.equal(b.act, 1);
+    assert.equal(b.round, 1);
+    assert.equal(b.step, "split");
+    assert.equal(b.dizzyHits, 0);
+    assert.equal(b.ball.active, false);
+    assert.equal(b.sour.active, false);
+    assert.equal(b.stomp.active, false);
+    assert.equal(b.zones.length, 0);
+    assert.equal(b.stringShots, 0);
+    assert.ok(b.figures.slice(0, 3).every((f) => f.active && f.shown && !f.popped));
+    assert.ok(!b.figures[3].active);
+    b.puppets.forEach((pu, p) => {
+      assert.equal(pu.freed, false);
+      assert.equal(pu.state, "walk");
+      assert.equal(pu.x, DEF.puppets[p].x); assert.equal(pu.z, DEF.puppets[p].z);
+      assert.ok(pu.strings.every((s) => s.left === PUPP.stringShots));
+    });
+    assert.equal(b.her.y, DEF.groundY);
+    assert.equal(puppBar(b), 0);
+    const ev = step(b, at(0, -3));
+    assert.deepEqual(types(ev).slice(0, 4), ["restart", "actStart", "roundStart", "split"]);
+    assert.ok(b.targets.every((t) => !t.alive));
+    // and the fight can be won from there
+    const log = playBot(b);
+    assert.equal(b.phase, "defeated");
+    assert.deepEqual(log.hits, []);
+  }
+});
+
+test("resetPuppBoss goes idle (everything reset); restart in idle does nothing; startPuppBoss only from idle", () => {
+  const b = fresh();
+  restartPuppBoss(b);
+  assert.equal(b.phase, "idle");
+  assert.deepEqual(step(b, at(0, -3)), []);
+  startPuppBoss(b, 3);
+  damagePuppBoss(b, { kind: "puppet", p: 0, string: 0 });
+  startPuppBoss(b); // ignored: already fighting
+  assert.equal(b.phase, "act3");
+  resetPuppBoss(b);
+  assert.equal(b.phase, "idle");
+  assert.equal(b.stringShots, 0);
+  assert.ok(b.puppets.every((p) => p.strings.every((s) => s.left === PUPP.stringShots)));
+  assert.ok(b.targets.every((t) => !t.alive));
+  assert.equal(puppBar(b), 0);
+  assert.deepEqual(step(b, at(0, -3)), [], "the pending events are dropped");
+  for (let i = 0; i < 600; i++) assert.deepEqual(step(b, at(0, -3)), []);
+  startPuppBoss(b);
+  assert.equal(b.phase, "act1");
+});
+
+// ---------- bar / frames / bad input ----------
+
+test("puppBar: 0 idle, a third per act, steps up with dizzy hits and string shots, 1 at the end", () => {
+  const b = fresh();
+  assert.equal(puppBar(b), 0);
+  startPuppBoss(b);
+  assert.equal(puppBar(b), 0);
+  toPose(b);
+  damagePuppBoss(b, b.figures[0].target);
+  const d0 = puppBar(b);
+  assert.ok(d0 > 0);
+  damagePuppBoss(b, b.bodyTarget);
+  assert.ok(puppBar(b) > d0);
+  for (let i = 1; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
+  assert.ok(Math.abs(puppBar(b) - 1 / 9) < 1e-9);
+  const c = fresh();
+  startPuppBoss(c, 2);
+  assert.ok(Math.abs(puppBar(c) - 1 / 3) < 1e-9);
+  const e = fresh();
+  startPuppBoss(e, 3);
+  assert.ok(Math.abs(puppBar(e) - 2 / 3) < 1e-9);
+  damagePuppBoss(e, { kind: "puppet", p: 0, string: 0 });
+  assert.ok(puppBar(e) > 2 / 3 && puppBar(e) < 1);
+});
+
+test("long frames are cut to 0.1 s; NaN / negative dt and bad feet are safe", () => {
+  const b = fresh();
+  startPuppBoss(b);
+  step(b, at(0, -3)); // hand out the start events
+  const t0 = b.time;
+  updatePuppBoss(b, 5, at(0, -3), RADIUS);
+  assert.ok(Math.abs(b.time - t0 - 0.1) < 1e-9, "a 5 s frame counts as 0.1 s");
+  for (const dt of [NaN, -1, 0, undefined, Infinity]) {
+    const t = b.time;
+    assert.deepEqual(updatePuppBoss(b, dt, at(0, -3), RADIUS), []);
+    assert.equal(b.time, t);
+  }
+  // bad feet in every act: no throws, no hits, it keeps going
+  for (const act of [1, 2, 3]) {
+    const c = fresh();
+    startPuppBoss(c, act);
+    for (const feet of [null, undefined, {}, { x: NaN, y: 0, z: 0 }, { x: 0, y: NaN, z: 0 }]) {
+      for (let i = 0; i < 60 * 20; i++) {
+        const ev = updatePuppBoss(c, DT, feet, NaN);
+        assert.equal(count(ev, "hit"), 0);
+      }
+    }
+    assert.equal(c.phase, `act${act}`);
+    for (const v of [c.her.x, c.her.y, c.her.z, ...c.puppets.flatMap((p) => [p.x, p.z]), ...c.figures.flatMap((f) => [f.x, f.z])]) assert.ok(finite(v));
+  }
+  // bad targets
+  assert.equal(damagePuppBoss(b, null), "ignored");
+  assert.equal(damagePuppBoss(b, {}), "ignored");
+  assert.equal(damagePuppBoss(b, { kind: "figure", i: 99 }), "ignored");
+  assert.equal(damagePuppBoss(b, { kind: "puppet", p: 9, string: 0 }), "ignored");
+});
