@@ -72,7 +72,8 @@ function orbColours(m) {
   return out;
 }
 
-// createPuppupping(scene, { parent, name, props, pass }) -> { root, mesh, orb, skeleton, bones, pivots { name: Bone }, meshes, tris, height, geo, setPivot(name, [rx, ry, rz]) }
+// createPuppupping(scene, { parent, name, props, pass }) -> { root, mesh, orb, skeleton, bones, pivots { name: Bone }, meshes, tris, height, geo, setPivot(name, [rx, ry, rz]),
+//   applyPose(pose) (T160: a puppuppingPose.js pose) }
 // root: TransformNode boss_magic_puppupping_root at her feet with an identity transform (scale and grounding are baked in the buffers), facing
 // +Z; the caller sets position / rotation.y. props: "hand" (default: the wand in her right hand), "apart" (standing beside her), "none".
 export function createPuppupping(scene, { parent = null, name = null, props = "hand", pass = 4 } = {}) {
@@ -106,7 +107,15 @@ export function createPuppupping(scene, { parent = null, name = null, props = "h
   }
   const pivots = Object.fromEntries(g.bones.map((bn, i) => [bn, bones[i]]));
   const setPivot = (bn, r) => { const b = pivots[bn]; if (!b) throw new Error("no pivot " + bn); b.rotation = new Vector3(r[0], r[1], r[2]); }; // (the bone's rotation getter returns a copy: assign)
-  return { root, mesh, orb, skeleton, bones, pivots, meshes: orb ? [mesh, orb] : [mesh], tris: g.tris, height: g.height, geo: g, setPivot };
+  // T160: a pose from puppuppingPose.js ({ bones: { <pivot>: { x, y, z } }, offset: { x, y, z } }): every pivot's Euler angles (z, then x, then
+  // y) and the root bone's position = the offset (the root node stays where the caller put it). Bones only: no material or shader change.
+  const offset = new Vector3();
+  const applyPose = (pose) => {
+    for (const bn in pose.bones) { const b = pivots[bn], r = pose.bones[bn]; if (b) b.setYawPitchRoll(r.y, r.x, r.z); }
+    const o = pose.offset;
+    if (o) { offset.set(o.x, o.y, o.z); pivots[g.name].position = offset; }
+  };
+  return { root, mesh, orb, skeleton, bones, pivots, meshes: orb ? [mesh, orb] : [mesh], tris: g.tris, height: g.height, geo: g, setPivot, applyPose };
 }
 
 // buildWandMesh(scene, g, { parent }) -> { wand, orb }: plain (unskinned) meshes of the wand in its own frame (the QA sheet's PROP callout;

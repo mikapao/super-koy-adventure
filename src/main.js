@@ -2889,13 +2889,27 @@ async function residentViewer() {
 // with the wand and a bun wobble (the rig check; &pivots=1 poses any view the same way). lit: the Dessert Town hub light (candy.json) on a
 // wafer floor with Mikoy. &mikoy=1: Mikoy (1.2 m) beside her. &fit=sheet: at the drawing's size (its overshoot: 2.49 m), to compare outlines.
 // The console logs each pass's per-part triangles, total, height and bounds + the audit. window.skaPuppupping = { tris, parts, audit, passes, warm, ready }.
+// T160 poses (puppuppingPose.js; the wand in her hand): &pose=<state | laugh | bat>[&t=<s>][&time=<s>][&base=<state>] freezes a pose (a one-shot over
+// &base, default idle / float for bat; t = seconds into the state or the one-shot, time = the free-running clock, default t); &anim=1 plays the
+// poser live through every state and one-shot in turn; view=poses: the contact sheet of every pose (front and 3/4, labelled; floating poses
+// lifted 0.3 m); view=strip&pose=<throw | bat | laugh | dizzy | ...>: six frames of it in a row (3/4); &copies=4: 4 of her side by side in the
+// same pose (the Act 1 look). window.skaPuppupping also gets { materials, copies } (the two shared materials however many copies).
 async function puppuppingViewer() {
   const q = new URLSearchParams(location.search);
   const view = q.get("view") || "sheet", pass = Number(q.get("pass")) || 4, fitSheet = q.get("fit") === "sheet";
   const { Camera } = await import("@babylonjs/core/Cameras/camera");
   const { createPuppupping, buildWandMesh } = await import("./actors/boss/puppupping.js");
   const { puppuppingGeometry, auditCharacter, PART_BUDGET } = await import("./actors/boss/puppuppingGeo.js");
-  const lit = view === "lit", sheet = view === "sheet", pivotView = view === "pivot";
+  const PP = await import("./actors/boss/puppuppingPose.js");
+  const lit = view === "lit", sheet = view === "sheet" && !(Number(q.get("copies")) > 1), pivotView = view === "pivot", posesView = view === "poses", stripView = view === "strip";
+  // T160: the pose of the query (&pose / &t / &time / &base), or of a { pose, t, time, base } spec
+  const poseSpec = (o) => {
+    const name = o.pose, t = Number(o.t ?? 1), time = Number(o.time ?? t);
+    if (PP.ANIMS.includes(name)) return { state: o.base || (name === "bat" ? "float" : "idle"), t: 2, time, anim: name, animT: t };
+    return { state: name, t, time };
+  };
+  const qPose = q.get("pose"), live = q.get("anim") === "1", copies = Math.max(1, Math.min(8, Number(q.get("copies")) || 1));
+  const qSpec = qPose ? poseSpec({ pose: qPose, t: q.get("t") ?? (qPose === "throw" ? PUPP_RELEASE : 1), time: q.get("time") ?? undefined, base: q.get("base") }) : null;
   scene.clearColor = lit ? new Color4(0.98, 0.84, 0.86, 1) : Color4.FromHexString("#F7F3ECFF");
   buildLight(scene, config.world);
   let theme = resolveTheme("dessert");
@@ -2939,6 +2953,7 @@ async function puppuppingViewer() {
     const holder = new TransformNode(`pup-${v}`, scene); holder.position.set(x, y, 0); holder.rotation.y = YAW[v] ?? 0; holder.scaling.setAll(k);
     const r = createPuppupping(scene, { parent: holder, pass, props: propsMode, name: made.length ? `boss_magic_puppupping_root-${made.length}` : null });
     if (pivotView || q.get("pivots") === "1") pose(r);
+    if (qSpec) r.applyPose(PP.puppuppingPose(qSpec));
     made.push(r);
     if (withMikoy) { const m = createMikoy(scene, { pose: "idle" }); m.update(1 / 60, 0); m.root.parent = holder; m.root.position.x = -1.35; }
     return r;
@@ -2960,6 +2975,33 @@ async function puppuppingViewer() {
       label("PROP: CRESCENT", sx(WAND_COL.x), sy(670), `font-size:${Math.round(15 * sc)}px`); label(`MOON WAND (x${ws.toFixed(2)})`, sx(WAND_COL.x), sy(690), `font-size:${Math.round(15 * sc)}px`);
       label(`MAGIC PUPPUPPING - ${made[0].height.toFixed(2)}M | 8-VIEW 3D QA (T158d, ${made[0].tris} TRIS${pass < 4 ? ", PASS " + pass : ""})`, sx(672), sy(50), `font-size:${Math.round(28 * sc)}px;font-weight:800`);
     };
+  } else if (posesView || stripView) { // T160: the pose contact sheet (front + 3/4 per pose) or a strip of six frames of one pose
+    const cells = posesView ? POSE_SHEET : stripFrames(qPose || "throw"); // (the camera looks down -z: world +x is on the left of the picture)
+    const cols = posesView ? 4 : 6, cw = posesView ? 4.3 : 2.3, rh = 3.35, rows = Math.ceil(cells.length / cols);
+    const W2 = cols * cw, H2 = rows * rh;
+    cells.forEach((c, i) => {
+      const cx = W2 / 2 - cw * (i % cols + 0.5), gy = H2 / 2 - rh * (Math.floor(i / cols) + 1) + 0.45;
+      const spec = poseSpec(c), lift = ["float", "throw"].includes(spec.state) ? 0.3 : 0;
+      const views = posesView ? [["front", 1.05], ["q45", -1.05]] : [["q45", 0]];
+      for (const [v, dx] of views) {
+        const holder = new TransformNode(`pup-${i}-${v}`, scene); holder.position.set(cx + dx, gy + lift, 0); holder.rotation.y = YAW[v];
+        const r = createPuppupping(scene, { parent: holder, pass, props: "hand", name: `boss_magic_puppupping_root-${made.length}` });
+        r.applyPose(PP.puppuppingPose(spec)); made.push(r);
+      }
+      const line = CreateBox(`metric-cell-${i}`, { width: cw - 0.3, height: 1.6 / pxm, depth: 0.001 }, scene); line.position.set(cx, gy, -3); line.material = lineMat; line.isPickable = false;
+      c.at = [cx, gy];
+    });
+    halfH = Math.max(H2 / 2, W2 / 2 / (window.innerWidth / window.innerHeight)) + 0.05; camY = 0; // (the whole sheet / strip fits the window)
+    window.__pupLabels = () => {
+      labels.textContent = "";
+      const sc = window.innerHeight / (2 * halfH), sx = (x) => window.innerWidth / 2 - x * sc, sy = (y) => window.innerHeight / 2 - (y - camY) * sc;
+      for (const c of cells) label(c.label, sx(c.at[0]), sy(c.at[1]) + 16, `font-size:${Math.max(11, Math.round(0.2 * sc))}px`);
+      label(posesView ? `MAGIC PUPPUPPING - FIGHT POSES (T160)  front | 3/4` : `MAGIC PUPPUPPING - ${(qPose || "throw").toUpperCase()} (T160, 3/4)`, sx(0), sy(H2 / 2) + 14, `font-size:${Math.max(13, Math.round(0.26 * sc))}px;font-weight:800`);
+    };
+  } else if (copies > 1) { // T160: the Act 1 look: copies of her side by side in the same pose
+    for (let i = 0; i < copies; i++) addOne(q.get("view") && YAW[view] !== undefined ? view : "front", (i - (copies - 1) / 2) * 2.3, 0, "hand", false);
+    metric(0, 2.3 * copies + 4);
+    halfH = Math.max(1.5, (2.3 * copies) / 2 / (window.innerWidth / window.innerHeight) + 0.1); camY = 1.25;
   } else if (view === "prop") {
     const wn = new TransformNode("wand-prop", scene); buildWandMesh(scene, g0, { parent: wn });
     metric(0, 8, [0, 1]);
@@ -2973,17 +3015,18 @@ async function puppuppingViewer() {
     const spin = new TransformNode("pup-spin", scene); spin.parent = tilt; spin.position.y = -1.0; spin.rotation.y = -0.5;
     const r = createPuppupping(scene, { parent: spin, pass, props: q.get("props") || "hand" }); made.push(r);
     if (q.get("pivots") === "1") pose(r);
+    if (qSpec) r.applyPose(PP.puppuppingPose(qSpec));
     const m = createMikoy(scene, { pose: "idle" }); m.update(1 / 60, 0); m.root.parent = spin; m.root.position.x = -1.5;
     const floorMat = new StandardMaterial("viewer-floor", scene); floorMat.diffuseColor = Color3.FromHexString("#F0D6A8"); floorMat.specularColor = Color3.Black(); floorMat.emissiveColor = new Color3(0.32, 0.3, 0.28);
     const floor = CreateDisc("viewer-floor", { radius: 6, tessellation: 40 }, scene); floor.rotation.x = PI / 2; floor.parent = spin; floor.material = floorMat;
     halfH = 1.45; camY = 1.05; camX = -0.55;
   } else { // one view, centred, the wand beside her (or in her hand), Mikoy on request
     const v = YAW[view] !== undefined ? view : "front", withMikoy = q.get("mikoy") === "1";
-    addOne(v, withMikoy ? 0.55 : 0, 0, q.get("props") || "apart", withMikoy);
+    addOne(v, withMikoy ? 0.55 : 0, 0, q.get("props") || (qSpec || live ? "hand" : "apart"), withMikoy);
     metric(0, 12);
     halfH = 1.5 * k; camY = 1.25 * k;
   }
-  if (!sheet) window.__pupLabels = () => {
+  if (!sheet && !posesView && !stripView) window.__pupLabels = () => {
     labels.textContent = "";
     const sy = (y) => window.innerHeight / 2 - (y - camY) * (window.innerHeight / (2 * halfH));
     for (const y of view === "prop" ? [0, 1] : [0, 1, 2, 2.5]) if (!lit) label(`${y.toFixed(1)}M`, 40, sy(y) - 10, "font-size:14px;font-weight:500");
@@ -3000,11 +3043,44 @@ async function puppuppingViewer() {
   for (const p of passes) console.log(`[T158 puppupping] pass ${p.pass}: ${p.tris} tris, height ${p.height} m, bounds min ${p.bounds.min.map((v) => v.toFixed(3))} max ${p.bounds.max.map((v) => v.toFixed(3))}, parts ${JSON.stringify(p.parts)}`);
   console.log(`[T158 puppupping] budget ${JSON.stringify(PART_BUDGET)} audit ${JSON.stringify(audit)}`);
   const warm = await warmShaders(scene, {});
-  window.skaPuppupping = { tris: fin.tris, parts: fin.parts, audit, passes, draws: made.reduce((n, r) => n + r.meshes.length, 0), warm, linksAfterWarm: (window.__links || []).length, ready: true };
-  window.skaPuppuppingDebug = { made };
+  const materials = [...new Set(made.flatMap((r) => r.meshes.map((m) => m.material)))].map((m) => m.name);
+  // T160 &anim=1: the poser live through every state and one-shot in turn (one poser per figure, all in step)
+  const show = { i: 0, t: 0, time: 0, posers: live ? made.map(() => PP.createPuppuppingPoser()) : [] };
+  if (live) {
+    scene.onBeforeRenderObservable.add(() => {
+      const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+      show.t += dt; show.time += dt;
+      let step = LIVE_SHOW[show.i];
+      if (show.t >= step.d) { show.i = (show.i + 1) % LIVE_SHOW.length; show.t = 0; step = LIVE_SHOW[show.i]; }
+      const anim = step.anim && show.t >= (step.at || 0) && show.t < (step.at || 0) + step.len ? step.anim : "";
+      made.forEach((r, i) => r.applyPose(show.posers[i].step(dt, step.state, anim, show.time)));
+      show.label = step.state + (anim ? " + " + anim : "");
+    });
+  }
+  window.skaPuppupping = { tris: fin.tris, parts: fin.parts, audit, passes, draws: made.reduce((n, r) => n + r.meshes.length, 0), warm, linksAfterWarm: (window.__links || []).length, ready: true,
+    materials, copies: made.length, pose: qSpec, live };
+  window.skaPuppuppingDebug = { made, show, PP };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }
+
+// T160: the pose contact sheet (view=poses), the strips (view=strip&pose=), the live show (&anim=1); PUPP_RELEASE = the throw's release (PUPP.throwWindup)
+const PUPP_RELEASE = 1.0;
+const POSE_SHEET = [
+  { pose: "idle", label: "IDLE" }, { pose: "shuffle", t: 0.2, time: 0.2, label: "SHUFFLE (skip)" }, { pose: "pose", t: 1, label: "POSE (ta-da!)" }, { pose: "laugh", t: 0.6, label: "LAUGH (Hihihi!)" },
+  { pose: "float", label: "FLOAT (lifted 0.3 m)" }, { pose: "throw", t: 0.6, label: "THROW wind-up (t 0.6)" }, { pose: "throw", t: PUPP_RELEASE, label: "THROW release (t 1.0)" }, { pose: "bat", t: 0.25, label: "BAT (t 0.25)" },
+  { pose: "dizzy", t: 1, time: 0.9, label: "DIZZY" }, { pose: "tangled", label: "TANGLED" }, { pose: "pull", label: "PULL (strings)" }, { pose: "friendly", t: 1, time: 0.27, label: "FRIENDLY (wave)" },
+];
+function stripFrames(name) {
+  const T = { throw: [0, 0.3, 0.55, 0.8, 0.9, 1.0], bat: [0, 0.06, 0.1, 0.15, 0.22, 0.4], laugh: [0.1, 0.3, 0.5, 0.75, 1.0, 1.3], dizzy: [0, 0.6, 1.2, 1.8, 2.4, 3.0] }[name] || [0, 0.5, 1, 1.5, 2, 2.5];
+  const clocked = ["throw", "bat", "laugh"].includes(name); // t = seconds into the throw / the one-shot; else the free-running clock moves
+  return T.map((t) => (clocked ? { pose: name, t, time: 1, label: `t ${t.toFixed(2)} s` } : { pose: name, t: 1 + t, time: t, label: `time ${t.toFixed(1)} s` }));
+}
+const LIVE_SHOW = [
+  { state: "idle", d: 3 }, { state: "shuffle", d: 3 }, { state: "pose", d: 2.2 }, { state: "pose", d: 2.2, anim: "laugh", at: 0.2, len: 1.4 },
+  { state: "float", d: 2.2 }, { state: "throw", d: 1.0 }, { state: "float", d: 1.6 }, { state: "float", d: 1.4, anim: "bat", at: 0.4, len: 0.4 },
+  { state: "dizzy", d: 3.5 }, { state: "tangled", d: 3 }, { state: "pull", d: 3.5 }, { state: "friendly", d: 4 },
+];
 
 // T76 dev option ?model=gate[&view=front|back|right|left|q45|q315|top|bottom]: the stone gate alone on a plain light background,
 // orthographic camera, same 8 views as the reference sheet team/art/gate-sheet.jpg (front = the side Mikoy walks up to).
