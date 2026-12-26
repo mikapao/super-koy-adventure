@@ -356,3 +356,4 @@
 | 2026-12-25 19:34 | T156 delegation (sky zone) | 10% | 7% |
 | 2026-12-25 20:59 | T156b delegation (depth fix) | 39% | 11% |
 | 2026-12-26 03:00 | T157 delegate (coder) | 1% | 14% |
+| 2026-12-26 07:57 | T158 delegate (coder, Puppupping model) | 2% | 20% |
