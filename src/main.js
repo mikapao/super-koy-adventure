@@ -256,6 +256,7 @@ async function boot() {
   // breathWind (the whoosh level), friend, lock }
   let wolfRun = null;
   let botInput = null; // T128 (?stats drives only): fn(input) -> input
+  let puppDemo = null; // T162 dev preview (?stage=candy-castle&dev&cp=arena&puppdemo[&act=2|3]): { PB, fight, arena, bot, act, freeze, speed, still, drive, startIn, events, results } in the theatre; no hearts, no story
   let wolfDemo = null; // T127 dev preview (?stage=snow&dev&cp=arena&wolfdemo): { layout, fight, arena, bot, wolf, freeze, startIn } on the summit lake; no hearts, no story
   let gateOpenNow = false, gateDoorT = 0, gateWalked = false; // T100: the north gate (collision rebuilt without the door slab, leaves swung to gateDoorT 0..1), gateWalked = she already walked through
   let woodView = null, woodRun = null, woodSpots = null, woodTime = 0; // T101: the quest trees (meshes, run state, their spots)
@@ -438,6 +439,7 @@ async function boot() {
     if (sealView) { sealView.dispose(); sealView = null; } sealRun = null; archDoors = []; // T139
     if (arena) { arena.dispose(); arena = null; }
     if (wolfDemo) { wolfDemo.arena.dispose(); wolfDemo.wolf.dispose(); wolfDemo = null; } // T127
+    if (puppDemo) { puppDemo.arena.dispose(); puppDemo = null; } // T162
     if (wolfRun) { wolfRun.arena.dispose(); wolfRun.actor.dispose(); wolfRun = null; } // T128
     if (sledView) { sledView.dispose(); sledView = null; }
     sledRide = null; pitFade = false;
@@ -606,6 +608,13 @@ async function boot() {
       castleRun = { L: data.castle, look, open: getCastleDoor(progress), seq: null, asking: false, hud: false };
       look.setDoor(castleRun.open);
       applyCastleWorld();
+      const q = new URLSearchParams(location.search);
+      if (q.has("puppdemo") && data.arena) { // T162 dev preview: the Magic Show fight played by a scripted bot (built here, before the shader warm-up)
+        const [{ createPuppArena, createPuppDemoBot }, PB] = await Promise.all([import("./actors/boss/puppuppingArena.js"), import("./logic/puppuppingBoss.js")]);
+        if (stage !== built) { busy = false; return; }
+        const fight = PB.createPuppBoss(data.arena), act = Number(q.get("act")) === 2 || Number(q.get("act")) === 3 ? Number(q.get("act")) : 1;
+        puppDemo = { PB, fight, act, arena: createPuppArena(scene, data.arena, { sparkles, castle: look, seats: Array.isArray(data.seats) ? data.seats : [] }), bot: createPuppDemoBot(fight), freeze: false, still: false, speed: 1, startIn: 1.5, events: [], results: [] };
+      }
     }
     camZones = stage.kind !== "area" && stage.kind !== "hub" && Array.isArray(data.cameraZones) && data.cameraZones.length ? data.cameraZones : null; // T139b
     zoneCam = null; zoneFocus = null;
@@ -916,6 +925,7 @@ async function boot() {
       sledStart: () => (sledRide ? startRide(sledRide) : false),
       sledTo: (s) => { if (sledRide && sledRide.phase === "riding") sledRide.s = s; },
       teleport: (x, y, z) => { if (stage) { respawnAt({ x, y, z }); faceAlongRail(); } },
+      puppDemo: () => puppDemo, // T162: { PB, fight, arena, bot, act, freeze, still, speed, drive, events, results } (?puppdemo)
       wolfDemo: () => wolfDemo, // T127: { layout, fight, arena, bot, freeze, drive } (?wolfdemo)
       wolf: () => wolfRun, // T128: the real trial ({ fight, arena, layout, done, end, cam, lock, ... })
       wolfInfo: () => (wolfRun ? { phase: wolfRun.fight.phase, round: wolfRun.fight.round, state: wolfRun.fight.wolf.state, done: wolfRun.done, end: wolfRun.end, starting: wolfRun.starting, hearts: health.hearts, cam: wolfRun.cam ? { ...wolfRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), lock: wolfRun.lock ? wolfRun.lock.wolf : null, lamps: wolfRun.fight.lamps.map((l) => (l.lit ? 1 : 0)).join(""), melt: wolfRun.fight.melt, bar: wolfRun.WB.wolfBar(wolfRun.fight), bossMusic: wolfMusic.info(), stageMusic: music.info(), busy } : null),
@@ -2670,6 +2680,34 @@ async function boot() {
     D.arena.update(D.still ? 0 : dt, b, pos); // still = everything stands still (the shot tools; freeze alone keeps the poses moving)
   }
 
+  // T162 dev preview: the scripted bot plays Magic Puppupping's Magic Show (rules: logic/puppuppingBoss.js; visuals: actors/boss/puppuppingArena.js),
+  // like the ?wolfdemo one: it moves Koy itself (no physics), its shots hit the fight's targets at once (a star bolt flies for the look); hits cost
+  // nothing. freeze = the fight and the bot stand still; still = the visuals too (shot tools); speed = whole fight steps per frame; drive = false
+  // leaves Koy to the keyboard.
+  function updatePuppDemo(dt) {
+    const D = puppDemo, b = D.fight, PB = D.PB, sdt = Math.min(dt, 0.1);
+    if (b.phase === "idle") { D.startIn -= dt; if (D.startIn <= 0) { PB.startPuppBoss(b, D.act); D.arena.show(); } }
+    for (let k = 0; k < (D.freeze ? 0 : Math.max(1, D.speed | 0)); k++) if (b.phase !== "idle") {
+      if (D.drive !== false) {
+        const r = D.bot.step(sdt, pos);
+        pos.x = r.feet.x; pos.z = r.feet.z; pos.y = b.def.groundY;
+        player.position.set(pos.x, pos.y + half, pos.z);
+        ctrl.vx = ctrl.vz = 0;
+        if (r.face) { yaw = Math.atan2(r.face.x - pos.x, r.face.z - pos.z); player.rotation.y = yaw; }
+        for (const tg of r.shots) {
+          const fx = Math.sin(yaw), fz = Math.cos(yaw);
+          bolts.fire({ x: pos.x + fx * 0.5, y: pos.y + half, z: pos.z + fz * 0.5 }, fx, fz, { x: tg.x, y: tg.y + Math.min(1, (tg.height || 1) / 2), z: tg.z }, null);
+          sfx.shot(); shootTime = 0.3;
+          const res = PB.damagePuppBoss(b, tg);
+          D.results.push(res); if (D.results.length > 200) D.results.shift();
+          if (res === "bounced") D.arena.flash("sour"); else if (res === "dizzy" || (res === "hit" && tg.kind === "body")) D.arena.flash("body");
+        }
+      }
+      for (const ev of PB.updatePuppBoss(b, sdt, pos, config.player.radius)) { D.events.push({ t: +gameTime.toFixed(2), type: ev.type, act: b.act, round: b.round }); if (D.events.length > 300) D.events.shift(); }
+    }
+    D.arena.update(D.still ? 0 : dt, b, pos);
+  }
+
   // The walkable world = the stage pieces + the gate + the grown ice bridge segments + the doors still shut. Rebuilt only when that changes.
   // T128: + the Ice Wolf trial: the two lake seals while it runs, the standing pillars / the round's lamps (T130), the friendly wolf afterwards.
   // T139b: a lit seal's medallion sinks: the collision world with the lit medallions lower (rail stages; logic/seals.js sealWorldPieces)
@@ -2717,6 +2755,7 @@ async function boot() {
     updateCombat(dt);
     if (state !== "playing") return;
     if (wolfDemo) updateWolfDemo(dt); // T127
+    if (puppDemo) updatePuppDemo(dt); // T162
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss || !!wolfRun); return; } } // T128: the snow outro already played after the trial
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
     else if (takingOff()) { takeInteractPress(); gateUi(false); } // T157: no button while the balloon takes off

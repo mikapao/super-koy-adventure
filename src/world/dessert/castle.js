@@ -29,7 +29,7 @@ import { mistImage } from "./mistTex.js";
 import { keyGeometry } from "./keyGeo.js";
 import { buildBalloon } from "./balloon.js";
 import { skyDomeGeometry } from "../sky/skyGeo.js";
-import { castleGeometry, doorLeafGeometry, plaqueGlowGeometry, cauldronLiquid, bubbleGeometry, castleSmokePlan, castleSmokeBuffers, fillCastleSmoke, testMarkGeometry } from "./castleGeo.js";
+import { castleGeometry, doorLeafGeometry, plaqueGlowGeometry, cauldronLiquid, bubbleGeometry, castleSmokePlan, castleSmokeBuffers, fillCastleSmoke, testMarkGeometry, cauldronRim } from "./castleGeo.js";
 import { keyholeSpots, keyFlight, leafYaw, castleBalloon } from "./castlePlan.js";
 
 export const CASTLE_LOOK = { keyScale: 0.8, cloudDrift: 0.003, sway: 1 }; // (the keys a little smaller than the spokes' 1.25: each fits its plaque)
@@ -52,7 +52,8 @@ function meshOf(scene, name, g, material, { uvs = false, frozen = true, updatabl
  *   json = the stage file (json.castle = the layout, json.sky / json.fog = the sky's colours); low = Graphics Low (half the smoke);
  *   testMarks = also build the shot tools' red zone and round shadow (hidden until setTestMarks).
  * look: { update(dt, { camera }), setDoor(open (bool) | { keys, glow, open } (doorSeqAt) , from (Koy's chest)), setClean(on), clean(),
- *   setLow(on), setTestMarks(spec | null), balloon (balloon.js api), balloonPlan, info(), tris, dispose() }
+ *   setLow(on), setTestMarks(spec | null), balloon (balloon.js api), balloonPlan, info(), tris, dispose(),
+ *   mistMaterial (T162: matCastleMist, for the fight's cauldron steam), cauldronTop { x, y, z, r } (T162: the steam's anchor, the rim) }
  */
 export function buildCastleLook(scene, json, { low = false, testMarks = false } = {}) {
   const L = json.castle, materials = [], textures = [], meshes = [];
@@ -205,6 +206,8 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
   const tris = G.tris + balloon.tris + bub0.indices.length / 3 + sPlan.tris + 2 * 34 * 4;
   return {
     tris, plan: G, balloon, balloonPlan: bPlan, holes,
+    mistMaterial: mistMat, // T162: the fight's cauldron steam uses the same smoke material (no new shader)
+    cauldronTop: { x: L.cauldron.x, y: cauldronRim(L).y, z: L.cauldron.z, r: cauldronRim(L).r }, // T162: the steam rises from here
     update, setDoor,
     setClean(on) { clean = on === true; applyClean(); },
     clean: () => clean,
