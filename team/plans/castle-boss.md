@@ -1,0 +1,117 @@
+# Castle boss: Magic Puppupping's Magic Show
+
+Owner brainstorm 2026-12-26 ("let's brainstorm the boss fight: 1. bridging ideas between balloon challenge completion and boss
+fight, 2. mechanism of the Magic Puppupping fight, something along trickeries and puzzles").
+
+**Owner decision 2026-12-26:** "A+B+D, and act 1, act 3. replace act 2 with the send it back tricks".
+- Bridge: **A** arrival scene, **B** the 5 candy keys open the castle door, **D** the poison cauldron (no C trick-castle walk).
+- Fight: **Act 1** "Which one is real?", **Act 2** "Send it back", **Act 3** "The puppet show".
+
+Everything marked *(default)* is a Commander default the owner may change. Open questions are at the end.
+
+---
+
+## 1. From the dock to the arena
+
+### 1.1 The sky zone end (change to T156)
+Today the flight ends at the dock -> coming-soon menu -> hub. New: the balloon glides in to the dock -> fade -> the castle stage
+`candy-castle` loads (like the village cave -> Snow Mountain). `progress.dessert.skyDone` is still saved. The balloon stays
+moored at the castle dock in the castle stage.
+
+### 1.2 A: arrival scene (story `candy-castle-arrival.txt`, placeholder pictures until the owner's key art)
+- Plays the first time Koy arrives at the dock.
+- Puppupping pops up on a balcony, laughs, waves the crescent wand: "Hihihi! A guest! Welcome to my Magic Show!"
+- Her ribbon magic ties the balloon to the dock (gentle: nothing is popped), so Koy stays until the show is over.
+- She vanishes in purple-green smoke (the T145 / T153 smoke look).
+- Draft dialog by the team; the owner rewrites it.
+
+### 1.3 B: the castle door with 5 keyholes
+- A short candy pier from the dock to a big castle door with 5 keyholes, one per spoke key (the keys' colours / shapes from
+  `dessertKeys.js`).
+- Interact in front of the door: the 5 keys fly out of Koy one by one into their holes, each with a chime; the door swings open.
+  Controls are locked for those few seconds. Saved as `progress.dessert.castleDoor` *(default)*; later visits find it open.
+- Behind the door: a short candy hallway into the theatre (owner 2026-12-26: indoor theatre). A checkpoint at the dock and
+  one at the theatre entrance.
+
+### 1.4 D: the poison cauldron
+- The hub river's purple-green smoke rises up into the castle. In the arena's middle (or at the back of the stage) stands a
+  bubbling sour-candy cauldron: the source of the pollution.
+- On her defeat the cauldron clears (the smoke stops, sweet pink steam) and `progress.dessert.riverClean` is set (T145 flag).
+- Home: the outro scenes, then the balloon (untied) flies Koy home to a clean, happy hub (see 3).
+
+## 2. The fight: "Puppupping's Magic Show"
+
+### 2.1 The stage
+- **Owner 2026-12-26: an indoor theatre hall** inside the castle: a round stage floor, a big curtain at the back, spotlights,
+  the cauldron, and rows of seats with an audience of candy puppets (the T149 gummy / cupcake / candycorn walker models
+  sitting). Koy fights on the stage floor; the hall must stay bright enough to read every warning zone.
+- Puppupping and her copies are hidden until the fight starts (like the bear); the boss story (`candy-castle-boss.txt`) plays
+  the first time the fight starts in every stage load (T79 rule).
+- Music: `public/audio/story/castle-boss.mp3` if the owner adds one, else the forest boss music *(default)*.
+- A small progress bar over her (bear / wolf style) shows how the show goes.
+
+### 2.2 Shared rules
+- Seeing through a trick makes her **dizzy** (stars over her head, like the bear). While dizzy she waits until Koy lands
+  **5 shots** *(default)*; no time limit, calm.
+- A wrong guess costs nothing: a giggle ("Hihihi!"), confetti, and the trick goes on.
+- Only her clearly marked attacks cost **1 heart**: always with a red warning zone first.
+- All hearts lost: **restart from Act 1** at the theatre entrance (owner 2026-12-26, like the bear and the wolf; no story
+  replay).
+- After the last act: fade to black -> owner key art (`candy-castle-outro.txt`): she becomes a friend, like the bear and the
+  wolf. Draft reason: nobody ever came to her magic shows, she wanted the town to notice her.
+
+### 2.3 Act 1: Which one is real?
+- She splits into copies that shuffle round the stage (slow, readable moves), then stop and pose.
+- The real one's tell (**owner 2026-12-26: shadow only**): only she casts a shadow on the stage floor; the copies have none.
+  All of them glow the same. The shadow must read clearly under the spotlights (a dark round shadow under her, none under
+  the copies), checked on the phone.
+- Shooting a copy: it pops into confetti ("Hihihi, wrong one!"). Shooting the real one: she is dizzy -> 5 shots.
+- 3 rounds *(default)*: 3 copies, 3 copies with a longer shuffle, 4 copies.
+- No attacks in Act 1 *(default)*: it teaches "look closely".
+
+### 2.4 Act 2: Send it back
+- She floats above the stage and throws a slow glowing moon ball at Koy. Its target shows as a ring on the floor.
+- Koy shoots the ball: it flies back at her. If it reaches Koy instead: -1 heart.
+- Rallies get longer *(default)*: rally 1 = she is hit by the first return; rally 2 = she bats it back once more; rally 3 =
+  twice more. Each time the returned ball finally hits her: dizzy -> 5 shots. 3 rallies in all.
+- The trick *(default, from rally 2)*: now and then she throws a **sour ball** instead (green, wobbly, a different sound). It
+  cannot be sent back (a shot just bounces off); it lands on a red warning circle, so Koy steps out of it.
+
+### 2.5 Act 3: The puppet show
+- She pulls glowing strings attached to 3 big candy puppets (a giant gummy, cupcake and candycorn: the T149 walker models
+  scaled up). They stomp slowly round the stage; every stomp shows a red zone first (-1 heart).
+- Each puppet has 2 glowing strings, 3 shots each *(default)*. A puppet with both strings cut sits down in the audience and
+  cheers for Koy.
+- When all 3 are free, the loose strings snap back and tangle Puppupping: the last dizzy -> the final shots -> the end.
+
+### 2.6 Model notes
+- Puppupping is T158 (`src/actors/boss/puppupping.js`, 3,291 tris, 2.15 m). Act 1's copies = 3-4 more of her (instances or
+  extra meshes sharing her material; about 13,000 tris for 4, fine). The copies move in step, which helps the trick.
+- Poses needed: float idle, laugh, wave, throw, bat back, dizzy, pull strings, tangled, friendly. New `puppuppingPose.js`.
+- Never clone materials; every new material (moon ball, sour ball, strings, confetti, cauldron steam) gets the light plugin at
+  creation and is warmed before play: 0 shader compiles in play.
+
+## 3. After the fight (owner 2026-12-26: walk to the balloon)
+- Outro key art -> back to play in the theatre; the cauldron is clean, the friendly Puppupping waves; Koy walks back out to
+  the dock.
+- Interact at the dock balloon: it flies Koy home (fade) -> the hub with the clean river and a banner
+  ("Sungai cokelat bersih lagi!"); the residents' talks change to thank-you lines.
+
+## 4. Proposed tasks
+1. **T159** fight rules `src/logic/puppuppingBoss.js` + Node tests: acts, copies + shuffle + tell, ball rallies + sour ball,
+   puppets + strings + stomps, dizzy hits, hearts, restart.
+2. **T160** Puppupping poses (`puppuppingPose.js`) + copies, viewer `?model=puppupping&pose=...`.
+3. **T161** the castle stage `public/stages/candy-castle.json`: dock, pier, keyhole door + key fly-in, stair, theatre stage,
+   theatre hall, curtain, seats, cauldron; sky zone end -> castle; Stages panel "Castle"; dev `?stage=candy-castle&dev&cp=door|arena`.
+4. **T162** fight props: moon ball, sour ball, puppets + strings, confetti, cauldron clean / polluted.
+5. **T163** wiring: stories (arrival, boss, outro), music, bar, hearts / restart, ending -> `riverClean`, flight home, hub
+   banner, dev `&act=2|3`.
+
+## 5. Owner answers 2026-12-26
+1. All hearts lost: **restart from Act 1**.
+2. Arena: **indoor theatre hall**.
+3. Act 1 tell: **shadow only**.
+4. Ending: **walk to the balloon** and fly home to the clean hub.
+
+Still open (owner, later): key art and dialog for the arrival, boss and outro scenes (placeholders and team drafts until
+then); boss music.

@@ -308,3 +308,13 @@ Cause: the breath froze the first mirror on the beam, so the whole beam went dar
 Owner decisions: **light the lamps** (no mirror angles): shoot 3 moon-crystal lamps round the lake (4 in round 4); when all
 are lit the moonbeam shines on the wolf and melts the armour. **Breath = dodge only** (never touches lamps). **All hearts
 lost -> round 1, as now.** Task T130.
+
+## Dessert Town castle boss: Magic Puppupping's Magic Show (owner decisions 2026-12-26)
+- Owner: "A+B+D, and act 1, act 3. replace act 2 with the send it back tricks".
+- Bridge: sky zone end -> castle stage `candy-castle`; A arrival scene (she ties the balloon with ribbon magic), B the 5 candy
+  keys open the castle door, D the poison cauldron in the arena (clean on defeat -> `dessert.riverClean`). No trick-castle walk.
+- Fight: Act 1 "Which one is real?" (copies, the real one has a tell), Act 2 "Send it back" (shoot her moon ball back; sour
+  balls cannot be sent back), Act 3 "The puppet show" (shoot the strings of 3 candy puppets, then she is tangled).
+- Full design, defaults, proposed tasks T159-T163 and open questions: `team/plans/castle-boss.md`.
+- Owner answers 2026-12-26: all hearts lost -> restart from Act 1; arena = indoor theatre hall; Act 1 tell = shadow only;
+  ending = walk to the balloon, fly home to the clean hub.
