@@ -358,3 +358,4 @@
 | 2026-12-26 03:00 | T157 delegate (coder) | 1% | 14% |
 | 2026-12-26 07:57 | T158 delegate (coder, Puppupping model) | 2% | 20% |
 | 2026-12-26 08:48 | T158b delegate (coder, face profile) | 17% | 22% |
+| 2026-12-26 09:48 | T158c delegate (coder, 3 fit passes) | 25% | 23% |
