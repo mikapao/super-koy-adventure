@@ -69,7 +69,7 @@ const GREY = [0.78, 0.78, 0.78];
 // State: the current bone, part and uv mode. tri() writes one flat triangle (outward normal by the hint; Babylon's left-handed order a, c, b
 // like the residents) with its uv from the uv mode. uv modes:
 //   plain; front (planar front projection into a full-colour region: { region, cx, cy, r, min, offCol } for facets facing +z, else plain
-//   with offCol); grad ({ A, d, L }: v = along the axis, the arm gradient); bun ({ C, A, e1 }: spherical round the axis A, periodic u).
+//   with offCol); wrap (the face since T158b: like front, but u from the angle round the head, see uvOf); grad ({ A, d, L }: v = along the axis, the arm gradient); bun ({ C, A, e1 }: spherical round the axis A, periodic u).
 function makeBuilder(rng, parts, order, st) {
   let M = newMesh();
   const WHITE = [1, 1, 1];
@@ -79,6 +79,12 @@ function makeBuilder(rng, parts, order, st) {
     if (U.m === "front") {
       if (n[2] < (U.min ?? 0.25)) return { uv: [PLAIN_UV, PLAIN_UV, PLAIN_UV], col: U.offCol };
       const f = (p) => regionUV(U.region, 0.5 - (p[0] - U.cx) / (2 * U.r), 0.5 + (p[1] - U.cy) / (2 * U.r));
+      return { uv: [f(a), f(b), f(c)], white: true };
+    }
+    if (U.m === "wrap") { // T158b, the face: wrapped round the head (u from the angle round the vertical axis through U.c, v from the height): even
+      // texel density on the round face, so the features stay crisp on the cheeks and in profile instead of smearing across the side facets
+      if (n[2] < (U.min ?? 0.25)) return { uv: [PLAIN_UV, PLAIN_UV, PLAIN_UV], col: U.offCol };
+      const f = (p) => regionUV(U.region, 0.5 - (U.R * Math.atan2(p[0] - U.c[0], p[2] - U.c[2])) / (2 * U.r), 0.5 + (p[1] - U.cy) / (2 * U.r));
       return { uv: [f(a), f(b), f(c)], white: true };
     }
     if (U.m === "grad") { const f = (p) => regionUV("arm", 0.5, clamp01(dot(sub(p, U.A), U.d) / U.L)); return { uv: [f(a), f(b), f(c)], white: true }; }
@@ -167,10 +173,23 @@ function makeBuilder(rng, parts, order, st) {
 // Measured off the sheet's FRONT and RIGHT views (96.5 px per sheet metre, ground row 350): bun tops 2.49, bun centres x +-0.64 y 2.09 z -0.30
 // (r 0.40), hair crown 2.16, chin 0.95, head 1.26 wide, collar 0.75-0.9, crimson bodice to a zigzag hem at 0.48-0.57, charcoal pear 0.13-0.64
 // (0.71 wide, 0.63 deep), peg legs 0.25 wide at x +-0.19 below 0.15, arm tips at x +-0.64 y 0.52 (about 30 deg below horizontal).
-export const HEAD = { c: [0, 1.5, 0], rx: 0.54, ry: 0.555, rz: 0.5, kzB: 0.86, prof: [[-0.95, 0.56], [-0.8, 0.83], [-0.5, 0.96], [-0.15, 1.0], [0.25, 0.97], [0.6, 0.8], [0.88, 0.47]] };
-export const HAIR = { c: [0, 1.53, 0], rx: 0.645, ry: 0.63, gap: 0.025, rzF: 0.57, rzB: 0.64, cols: 12, rows: 4, crown: 22, rim: [[0, 1.53], [25, 1.52], [45, 1.42], [62, 1.16], [90, 1.1], [130, 1.04], [180, 1.0]] };
+// T158b: the head is no longer a plain spheroid with a flat front. HEAD.rings = [t (-1..1 of ry), k (the horizontal size: the FRONT view's
+// silhouette, as in T158), F (the front's depth on the centre line, fading out by cos^2 toward the sides: the side profile)], so the profile
+// runs forehead -> brow -> a slightly recessed eye band -> the nose bump (HEAD.nose, its own little faceted button) -> mouth -> a full
+// cheek / chin curving back under to the neck. cols = the column angles from the front (mirrored; dense on the face, sparse at the back
+// under the hair). plan = the front half's depth goes as cos(a)^plan (a rounder face in plan, so the eyes sit round the curve in profile);
+// cheek = a round bulge on the cheeks for the 3/4 views (0 at the front centre and at the sides: the front silhouette stays); eye = the
+// shallow eye sockets under the brow (k deep, over the angles a and the heights t).
+export const HEAD = { c: [0, 1.5, 0], rx: 0.54, ry: 0.555, rz: 0.5, kzB: 0.86,
+  rings: [[-0.97, 0.42, 1.3], [-0.88, 0.72, 1.2], [-0.74, 0.87, 1.11], [-0.58, 0.935, 1.045], [-0.4, 0.97, 0.985], [-0.2, 0.995, 1.01], [0.05, 0.99, 1.0], [0.38, 0.92, 1.0], [0.72, 0.7, 1.0]],
+  cols: [0, 24, 48, 72, 100, 140, 180], plan: 1.3, cheek: { k: 0.07, t: [-0.85, -0.35] }, eye: { k: 0.07, a: [8, 60], t: [-0.6, -0.2] },
+  nose: { y: 1.158, base: [0.056, 0.05], front: [0.043, 0.037], out: 0.042, tip: 0.064, drop: 0.01 } };
+// T158b: the rim of the hair shell (degrees from the front -> height): high round the face back to 75 deg (the hood opening reaches
+// mid-depth), then the hood edge drops behind the cheek to the jaw (105 deg) and stays low round the nape, as on the sheet's RIGHT / LEFT
+// views. lip: the shell's rim folds in to the skin (a hood edge with thickness; it also closes the gap so the hidden skull can be skipped).
+export const HAIR = { c: [0, 1.53, 0], rx: 0.645, ry: 0.63, gap: 0.025, rzF: 0.57, rzB: 0.64, cols: 12, rows: 4, crown: 22, rim: [[0, 1.53], [15, 1.53], [45, 1.56], [75, 1.5], [105, 1.03], [135, 1.0], [180, 0.99]], lip: 0.012 };
 export const BUN = { x: 0.64, y: 2.09, z: -0.3, r: 0.4 };
-export const FACE_BOX = { cx: 0, cy: 1.27, r: 0.5 };
+export const FACE_BOX = { cx: 0, cy: 1.27, r: 0.5, R: 0.48 }; // (R: the wrapped mapping u = R x the angle from the front; a little under the face's 0.53 radius so the eyes keep their T158 places from the front)
 export const BELLY_BOX = { cx: 0, cy: 0.39, r: 0.38 };
 const PIV = { torso: [0, 0.2, 0], head: [0, 0.93, 0], armR: [0.27, 0.74, 0], armL: [-0.27, 0.74, 0], legR: [0.19, 0.2, 0], legL: [-0.19, 0.2, 0] };
 const ARM = { down: 30, len: 0.455, rings: [[-0.04, 0.085], [0.1, 0.092], [0.22, 0.09], [0.32, 0.085], [0.4, 0.07]] };
@@ -178,6 +197,7 @@ export const HAND_T = 0.34; // the grip along the arm (sheet metres from the sho
 
 function buildBody(B, st, C) {
   const { part } = B;
+  let headPt = null; // the head's surface (set with the head below; the hair shell keeps its gap from it)
   const bunC = (s) => [s * BUN.x, BUN.y, BUN.z];
   // ---- legs (lower_body_legs): 8-sided tapered pegs, flat feet on y 0 ----
   part("lower_body_legs");
@@ -243,21 +263,53 @@ function buildBody(B, st, C) {
     hands[s] = L.at(HAND_T);
   }
   st.uv = { m: "plain" };
-  // ---- the head: 10 x 8 faceted oblate chibi spheroid (full cheeks), the painted face on its front ----
-  st.bone = BONE.head_pivot; part("head");
-  st.uv = { m: "front", region: "face", ...FACE_BOX, min: 0.25, offCol: C.peach }; st.nb = [0, 0.4, 0.22];
-  B.spheroid(HEAD.c, HEAD.rx, HEAD.ry, HEAD.rz, 10, 8, C.peach, { prof: HEAD.prof, kzB: HEAD.kzB });
-  st.uv = { m: "plain" }; st.nb = null;
-  // ---- crimson hair shell: 12 columns x 4 rows from a crown ring down to a rim that frames the face (high at the front, low at the sides / nape) ----
-  part("hair_shell");
+  // ---- crimson hair shell rim + the skin's radius (needed by the head: the skull hidden under the shell is skipped) ----
   const H = HAIR, rimY = (phi) => { const a = Math.abs(phi) / D2R; for (let i = 1; i < H.rim.length; i++) if (a <= H.rim[i][0]) { const [a0, y0] = H.rim[i - 1], [a1, y1] = H.rim[i]; return y0 + ((y1 - y0) * (a - a0)) / (a1 - a0); } return H.rim[H.rim.length - 1][1]; };
-  // the skin's horizontal radius toward phi at height y (the head profile, linear between its rings); the shell keeps H.gap outside it,
-  // so the round dome curves in to the nape without the face poking through
-  const skinR = (y, phi) => {
-    const t = (y - HEAD.c[1]) / HEAD.ry, P = [[-1, 0], ...HEAD.prof, [1, 0]];
-    let k = 0; for (let i = 1; i < P.length; i++) if (t <= P[i][0]) { k = P[i - 1][1] + ((P[i][1] - P[i - 1][1]) * (t - P[i - 1][0])) / (P[i][0] - P[i - 1][0]); break; }
-    return 1 / Math.hypot(Math.sin(phi) / (HEAD.rx * k || 1e-6), Math.cos(phi) / (HEAD.rz * (Math.cos(phi) < 0 ? HEAD.kzB : 1) * k || 1e-6));
+  // the shell's rim between its columns (its bottom edge is straight from column to column): linear in the angle between the column rims
+  const shellRimAt = (phi) => {
+    const step = (2 * Math.PI) / H.cols, u = (phi + Math.PI) / step - 0.5, i0 = Math.floor(u), f = u - i0;
+    const colPhi = (i) => (((i % H.cols) + H.cols) % H.cols + 0.5) * step - Math.PI;
+    return rimY(colPhi(i0)) * (1 - f) + rimY(colPhi(i0 + 1)) * f;
   };
+  // ---- the head: 12 columns x 9 rings (HEAD), the painted face on its front, a little faceted button nose ----
+  st.bone = BONE.head_pivot; part("head");
+  {
+    const Hd = HEAD, lerpTab = (tab, t, col, end) => { const P = [[-1, end], ...tab.map((r) => [r[0], r[col]]), [1, end]]; for (let i = 1; i < P.length; i++) if (t <= P[i][0]) return P[i - 1][1] + ((P[i][1] - P[i - 1][1]) * (t - P[i - 1][0])) / (P[i][0] - P[i - 1][0]); return end; };
+    const hump = (v, [v0, v1]) => (v <= v0 || v >= v1 ? 0 : Math.sin((Math.PI * (v - v0)) / (v1 - v0)) ** 2), bump = (t) => hump(t, Hd.cheek.t);
+    const socket = (a, t) => 1 - Hd.eye.k * hump(Math.abs(a) / D2R, Hd.eye.a) * hump(t, Hd.eye.t); // the eyes sit a little recessed under the brow
+    headPt = (a, t) => { // a = the angle from the front (+z) toward +x (her right), t = -1 (the bottom of the chin) .. 1 (the crown)
+      const k = lerpTab(Hd.rings, t, 1, 0), F = lerpTab(Hd.rings, t, 2, 1), ca = Math.cos(a), sa = Math.sin(a);
+      const fz = ca > 0 ? (1 + (F - 1) * ca * ca) * ca ** (Hd.plan - 1) : Hd.kzB, ch = (1 + Hd.cheek.k * Math.sin(2 * a) ** 2 * bump(t) * (ca > 0 ? 1 : 0)) * socket(a, t);
+      return [Hd.c[0] + sa * Hd.rx * k * ch, Hd.c[1] + t * Hd.ry, Hd.c[2] + ca * Hd.rz * k * fz * ch];
+    };
+    const A = [...Hd.cols, ...Hd.cols.slice(1, -1).reverse().map((d) => -d)].map((d) => d * D2R); // round the head: 0, 24 .. 180, -140 .. -24
+    const R = Hd.rings.map(([t]) => A.map((a) => headPt(a, t)));
+    const bot = [Hd.c[0], Hd.c[1] - Hd.ry, Hd.c[2]], top = [Hd.c[0], Hd.c[1] + Hd.ry, Hd.c[2]];
+    // skip the facets hidden under the hair (every corner above the shell's rim + a margin: the lip closes the gap below it)
+    const hidden = (...P) => P.every((p) => p[1] > shellRimAt(Math.atan2(p[0] - Hd.c[0], p[2] - Hd.c[2])) + 0.06);
+    const out = (a, b, c) => sub(avg([a, b, c]), Hd.c);
+    const T = (a, b, c) => { if (!hidden(a, b, c)) B.tri(a, b, c, C.peach, out(a, b, c)); };
+    st.uv = { m: "wrap", region: "face", ...FACE_BOX, c: Hd.c, min: 0.2, offCol: C.peach }; st.nb = [0, 0.4, 0.22];
+    const n = A.length;
+    for (let i = 0; i < n; i++) T(bot, R[0][i], R[0][(i + 1) % n]);
+    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; T(R[k][i], R[k][j], R[k + 1][j]); T(R[k][i], R[k + 1][j], R[k + 1][i]); }
+    for (let i = 0; i < n; i++) T(top, R[R.length - 1][i], R[R.length - 1][(i + 1) % n]);
+    // the button nose on the centre line between the eyes and the smile: a buried hexagon, a smaller front hexagon and a low faceted tip; its
+    // front takes the painted face (skin), its underside / sides a slightly darker skin and the real light (no normal lean): a soft shadow
+    const N = Hd.nose, tN = (N.y - Hd.c[1]) / Hd.ry, zs = headPt(0, tN)[2];
+    const hex = (cy, z, rx, ry) => [0, 1, 2, 3, 4, 5].map((i) => { const an = (i * Math.PI) / 3; return [Math.cos(an) * rx, cy + Math.sin(an) * ry, z]; });
+    const P0 = hex(N.y, zs - 0.025, N.base[0], N.base[1]), P1 = hex(N.y - N.drop * 0.5, zs + N.out, N.front[0], N.front[1]), tip = [0, N.y - N.drop, zs + N.tip];
+    st.uv = { m: "wrap", region: "face", ...FACE_BOX, c: Hd.c, min: 0.6, offCol: mul(C.peach, 0.94) }; st.nb = null;
+    const nc = [0, N.y, zs];
+    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; B.quad(P0[i], P0[j], P1[j], P1[i], C.peach, sub(avg([P0[i], P0[j], P1[j], P1[i]]), nc)); B.tri(P1[i], P1[j], tip, C.peach, sub(avg([P1[i], P1[j], tip]), nc)); }
+  }
+  st.uv = { m: "plain" }; st.nb = null;
+  // ---- crimson hair shell: 12 columns x 4 rows from a crown ring down to a rim that frames the face (high round the face, the hood edge
+  // dropping behind the cheek, low at the nape), its rim folding in to the skin ----
+  part("hair_shell");
+  // the skin's horizontal radius toward phi at height y (the head above, between its rings); the shell keeps H.gap outside it,
+  // so the round dome curves in to the nape without the face poking through
+  const skinR = (y, phi) => { const p = headPt(phi, Math.max(-1, Math.min(1, (y - HEAD.c[1]) / HEAD.ry))); return Math.hypot(p[0] - HEAD.c[0], p[2] - HEAD.c[2]); };
   const shellPt = (theta, phi) => {
     const cz = Math.cos(phi), y = H.c[1] + H.ry * Math.cos(theta);
     let x = H.rx * Math.sin(theta) * Math.sin(phi), z = (cz >= 0 ? H.rzF : H.rzB) * Math.sin(theta) * cz;
@@ -273,6 +325,9 @@ function buildBody(B, st, C) {
     }
     const rings = []; for (let k = 0; k <= rows; k++) rings.push(cols.map((c) => c[k]));
     B.loft(rings, C.crimson, { apexA: [[H.c[0], H.c[1] + H.ry, H.c[2]], C.crimson], hint: (q) => sub(avg(q), [H.c[0], H.c[1] - 0.15, H.c[2]]) });
+    // the lip: from each rim point in to just inside the skin a hair above it (the hood edge's thickness, seen from below / the 3/4 views)
+    const rim = rings[rows], inner = rim.map((p, i) => { const phi = ((i + 0.5) / n) * 2 * Math.PI - Math.PI, y = p[1] + H.lip, r = skinR(y, phi) * 0.95; return [H.c[0] + Math.sin(phi) * r, y, H.c[2] + Math.cos(phi) * r]; });
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, m = avg([rim[i], rim[j]]); B.quad(rim[i], rim[j], inner[j], inner[i], C.crimson, [m[0] * 0.3, -1, 0.35 + m[2] * 0.3]); }
   }
   // ---- giant twin buns: 12 x 8 faceted spheres high on the head, hearts / stars painted round them ----
   part("buns");
