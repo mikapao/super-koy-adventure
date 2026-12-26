@@ -3,6 +3,8 @@ import { SPOKES, spokeOf } from "../logic/dessertKeys.js"; // T135: the Dessert 
 
 // T156: the balloon sky zone of Dessert Town (stage file candy-sky.json, kind "flight"): listed under Dessert Town, its checkpoints saved for Continue.
 export const SKY_FLIGHT = { id: "candy-sky", name: "Sky flight" };
+// T161: Magic Puppupping's castle (stage file candy-castle.json): listed under Dessert Town after the sky flight, its checkpoints saved for Continue.
+export const CASTLE_ENTRY = { id: "candy-castle", name: "Castle" };
 
 export const STAGE_INFO = [
   { id: "forest", name: "Magical Forest", emoji: "🌲" },
@@ -15,7 +17,7 @@ export const STAGE_INFO = [
 //   Magical Forest: Start, Checkpoint 1..n
 //   Snow Mountain:  Village, then (only once the real snow map is ready, T98) Start, Checkpoint 1..n
 //   Dessert Town:   "Dessert Town - start fresh" (T147 onPlayFresh), Hub, the 5 spokes by name (each from its start), "Sky flight" (T156: the
-//                   balloon zone candy-sky from its start, with the instructions); no checkpoints
+//                   balloon zone candy-sky from its start, with the instructions), "Castle" (T161: candy-castle from its dock); no checkpoints
 // Entry: { value, label, kind: "play" | "at" | "fresh", stage, index? } (kind "at" = onPlayAt(stage, index)).
 export function stageEntries({ isUnlocked, hasSnowMap = () => false, counts = {} }) {
   const play = (stage, label) => ({ value: `play:${stage}`, label, kind: "play", stage });
@@ -32,6 +34,7 @@ export function stageEntries({ isUnlocked, hasSnowMap = () => false, counts = {}
       entries.push(play("candy", "Hub"));
       for (const sp of SPOKES) entries.push(play(sp.id, sp.name));
       entries.push(play(SKY_FLIGHT.id, SKY_FLIGHT.name)); // T156
+      entries.push(play(CASTLE_ENTRY.id, CASTLE_ENTRY.name)); // T161
     } else if (s.id === "snow") {
       entries.push(play("village", "Village"));
       if (hasSnowMap()) startAndCps("snow");
@@ -48,7 +51,7 @@ export function defaultEntry(groups, cont = null) {
   const firstOf = (g) => (g.entries.find((e) => e.kind !== "fresh") || g.entries[0] || {}).value || null;
   if (cont && cont.stage) {
     if (has(`play:${cont.stage}`)) return `play:${cont.stage}`;
-    const g = groups.find((x) => x.id === cont.stage || (x.id === "candy" && (spokeOf(cont.stage) || cont.stage === SKY_FLIGHT.id)));
+    const g = groups.find((x) => x.id === cont.stage || (x.id === "candy" && (spokeOf(cont.stage) || cont.stage === SKY_FLIGHT.id || cont.stage === CASTLE_ENTRY.id)));
     if (g) return firstOf(g);
   }
   return groups.length ? firstOf(groups[groups.length - 1]) : null;
@@ -182,7 +185,7 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFre
   function refresh() {
     if (panelOpen) { fill(); loadCounts(); } // T148: e.g. the dev panel's Unlock all
     const c = getContinue();
-    const spoke = c && (spokeOf(c.stage) || (c.stage === SKY_FLIGHT.id ? SKY_FLIGHT : null)); // T135: a Dessert Town spoke checkpoint (T156: or the sky flight's)
+    const spoke = c && (spokeOf(c.stage) || (c.stage === SKY_FLIGHT.id ? SKY_FLIGHT : c.stage === CASTLE_ENTRY.id ? CASTLE_ENTRY : null)); // T135: a Dessert Town spoke checkpoint (T156: or the sky flight's; T161: or the castle's)
     const place = c && (spoke ? STAGE_INFO.find((s) => s.id === "candy") : STAGE_INFO.find((s) => s.id === c.stage));
     hasContinue = !!place;
     contWrap.style.display = hasContinue ? "flex" : "none";

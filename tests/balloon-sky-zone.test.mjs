@@ -374,10 +374,11 @@ test("music: candy-sky plays audio/candy/sky.mp3, else the Dessert Town track (t
   }
 });
 
-test("Stages panel: Dessert Town -> Where ends with Sky flight (candy-sky from its start)", () => {
+test("Stages panel: Dessert Town -> Where has Sky flight (candy-sky from its start) just before Castle (T161), which ends the list", () => {
   const g = stageEntries({ isUnlocked: () => true, hasSnowMap: () => true }).find((x) => x.id === "candy");
-  const e = g.entries[g.entries.length - 1];
+  const e = g.entries[g.entries.length - 2], last = g.entries[g.entries.length - 1];
   assert.deepEqual([e.label, e.kind, e.stage], ["Sky flight", "play", "candy-sky"]);
+  assert.deepEqual([last.label, last.kind, last.stage], ["Castle", "play", "candy-castle"], "T161: the castle ends the list");
   assert.deepEqual(SKY_FLIGHT, { id: "candy-sky", name: "Sky flight" });
   assert.match(read("../src/ui/devpanel.js"), /SKY_FLIGHT\.id/, "the dev panel row (Start, CP1-3, End zone)");
 });

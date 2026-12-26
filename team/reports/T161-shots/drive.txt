@@ -1,0 +1,46 @@
+OK   the castle loads (?stage=candy-castle)
+OK   a fresh save: the door shut, no keys in ({"open":0,"keys":[0,0,0,0,0],"glow":0,"keysShown":0,"ringsLit":0,"leafY":[0,0]})
+OK   materials matCastleSky, matCastleOpaque, matCastleInner, matCastleGlaze, matCastleGlow, matCastleCloud, matCastleMist, matCastleBeam, matCastleMark, matDessertCotton
+spawn {"x":1,"y":0,"z":-171.4}; checkpoint {"stage":"candy-castle","index":0}
+numbers dock (spawn): {"fps":6,"dc":80,"tris":44951}
+shot team/reports/T161-shots/01-dock-balloon-castle.png
+shot team/reports/T161-shots/01b-dock-pier-castle-high.png
+shot team/reports/T161-shots/02-pier.png
+numbers pier: {"fps":12,"dc":75,"tris":41008}
+shot team/reports/T161-shots/02b-pier-side.png
+OK   in front of the door: the forecourt camera zone (door), the button's spot (near true)
+OK   the interact button shows at the door
+shot team/reports/T161-shots/03-door-shut.png
+numbers forecourt / door: {"fps":9,"dc":47,"tris":35233}
+OK   the shut door is solid: pushing north she stops at z -38.10 (the door at -37.6)
+OK   E starts the key sequence (seq {"t":0.364,"hold":false}, touch buttons hidden true)
+shot team/reports/T161-shots/04-keys-flying.png
+shot team/reports/T161-shots/04b-keys-in.png
+OK   controls locked during the sequence (the stick does not move her)
+shot team/reports/T161-shots/04c-door-swinging.png
+OK   the door opens: saved true, 5 keys in (5), 5 rings lit (5), leaves [-1.571,1.571]
+shot team/reports/T161-shots/05-door-open.png
+OK   walked through the open door into the hallway (z -27.85)
+shot team/reports/T161-shots/06-hallway.png
+numbers hallway: {"fps":9,"dc":46,"tris":34431}
+OK   the theatre camera zone at the entrance (hall)
+shot team/reports/T161-shots/07-theatre-from-entrance.png
+numbers theatre entrance: {"fps":9,"dc":43,"tris":32579}
+OK   checkpoint 2 (the entrance) is saved for Continue
+shot team/reports/T161-shots/08-theatre-stage-to-seats.png
+shot team/reports/T161-shots/09-theatre-from-above.png
+shot team/reports/T161-shots/10-cauldron-polluted.png
+shot team/reports/T161-shots/11-cauldron-clean.png
+OK   the cauldron switches to clean
+shot team/reports/T161-shots/12-phone-stage-marks.png
+numbers theatre stage: {"fps":10,"dc":41,"tris":32321}
+OK   0 shader links after the warm-up (load 30 links; the door sequence, the open door, the walk inside, the cauldron, the marks: 0)
+(links from the sequence start: 0)
+OK   reload at &cp=door
+OK   on a later visit the door is open (keys 5)
+shot team/reports/T161-shots/13-later-visit-door-open.png
+OK   dev: Castle door shut (saved, live)
+OK   &cp=arena
+OK   &cp=arena: on the stage floor ({"x":0,"y":0.27999999999999997,"z":-4.5})
+logs: no errors
+0 fails

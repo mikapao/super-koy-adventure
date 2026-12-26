@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown, getSkyDone, setSkyDone } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step)
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown, getSkyDone, setSkyDone, getCastleDoor, setCastleDoor } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step; T161: + the castle door)
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -86,6 +86,7 @@ import { BOUNCE, bounceArc, bounceStart, drumSquash, drumBreath, createLift, ste
 import { outfitFor, outfitOverride } from "./logic/outfit.js"; // T123
 import { hubGateAt, spokeOfGate, spokeOf, glowFlags, touchesKey, spokeReturn, introWanted } from "./logic/dessertKeys.js"; // T135: the Dessert Town spokes
 import { PALETTES, resolveTheme } from "./world/themes.js";
+import { CASTLE_STAGE, castleDoorPieces, nearCastleDoor, doorFront, doorSeqAt, doorSeqEvents, atCastleBalloon } from "./world/dessert/castlePlan.js"; // T161: Magic Puppupping's castle (the look: world/dessert/castle.js, loaded with the stage)
 const SKY_SEE = { behind: 5, radius: 9, groundRadius: SEE_THROUGH.radius }; // T156b: the sky flight's see-through segment (m behind the balloon, radius m) and the ground stages' radius
 
 // Menus and HUD use the neonHearts palette through CSS variables (see ui.css).
@@ -180,6 +181,7 @@ async function boot() {
     nearShadows.setEnabled(g === "high" && !(stage && stage.kind === "flight")); // T156: the sky flight has no real shadows (the balloon's blob only)
     if (stage && stage.kind === "flight" && stage.look) stage.look.setLow(g === "low");
     if (stage && stage.kind === "hub" && stage.look && stage.look.setMistLow) stage.look.setMistLow(g === "low"); // T145: fewer river wisps on Low
+    if (castleRun) castleRun.look.setLow(g === "low"); // T161: half the castle's smoke on Low
     if (save) { saveGraphics(storage, g); autoLow = null; }
   }
   // T49: a lost WebGL context (mobile GPU reset, out of memory) drops to Low for this session (not saved); Babylon
@@ -270,6 +272,10 @@ async function boot() {
   // look (world/sky/look.js), loop (its fixed step), cam (the flight camera state), phase ("intro" | "count" | "wait" | "fly" | "lost" | "end"),
   // hurtT / cheerT (Koy's pose), auto (?stats bot memo), hold }; null in every other stage
   let flight = null;
+  // T161: Magic Puppupping's castle (stage candy-castle): { L (json.castle, the layout), look (world/dessert/castle.js), open (the keyhole door,
+  // saved: progress dessert.castleDoor), seq ({ t, from, hold } while the 5 keys fly and the door swings: controls locked), asking (the
+  // balloon's "go home?" question is open), hud (the touch buttons are hidden for the sequence) }; null in every other stage
+  let castleRun = null;
   let hubRun = null; // T133: the Dessert Town hub rides ({ lift, ride: null | { kind: "bounce" | "slide", t, start }, drumT, squashT, hold }); null in the other stages
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
@@ -329,6 +335,7 @@ async function boot() {
       onSpokes: (action) => { if (action === "riverPolluted" || action === "riverClean") return applyRiverClean(setDessertRiverClean(progress, action === "riverClean")) ? (action === "riverClean" ? "River clean (saved)" : "River polluted (saved)") : "Saved: the hub shows it next time"; // T145
         setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
       onDessertStory: (n) => { const v = setDessertStory(progress, n); applyBalloon(); return `Dessert story step ${v} (saved${stage && stage.kind === "hub" ? ", live in the hub" : ""})`; }, // T152: stars + talks follow at once (T154: the balloon too: step 5)
+      onCastle: (action) => devCastleDoor(action === "open"), // T161: "Castle door shut / open" (saved; live in the castle)
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -346,6 +353,9 @@ async function boot() {
   // ---- Screens ----
   let snowFile = false; // T98: does stages/snow.json exist (the real Snow Mountain map)? probed at boot; false until then
   fetch(`${import.meta.env.BASE_URL}stages/snow.json`).then((r) => { snowFile = r.ok && /json/.test(r.headers.get("content-type") || ""); }).catch(() => {});
+  let castleFile = false; // T161: does stages/candy-castle.json exist? (the sky flight's end loads it; else the old coming-soon menu)
+  fetch(`${import.meta.env.BASE_URL}stages/${CASTLE_STAGE}.json`).then((r) => { castleFile = r.ok && /json/.test(r.headers.get("content-type") || ""); }).catch(() => {});
+  const stageMusic = (id) => (id === CASTLE_STAGE ? "candy" : musicId(id)); // T161: the castle plays the Dessert Town music for now (T163 adds the boss music)
   const cpCounts = {}; // T79: checkpoint count per stage id (read from the stage file once)
   const title = createTitle({
     hasSnowMap: () => snowMapReady(progress, snowFile), // T98
@@ -432,6 +442,8 @@ async function boot() {
     if (sledView) { sledView.dispose(); sledView = null; }
     sledRide = null; pitFade = false;
     hubRun = null; // T133
+    if (castleRun && castleRun.hud) hud.setStickOnly(false); // T161: the touch buttons back (left mid-sequence)
+    castleRun = null; // (its look goes with stage.dispose)
     if (bannerEl) { clearTimeout(bannerTimer); bannerEl.style.opacity = "0"; } // T135
     if (windStreaks) { windStreaks.dispose(); windStreaks = null; }
     windZones = null; sfx.wind(0);
@@ -519,7 +531,7 @@ async function boot() {
   let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged); T131: no stage does any more
   let gemsGot = new Set(); // T80: indices of the gems collected this run
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0 } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0, castleSpot = null } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
     if (busy) return;
     if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
     busy = true;
@@ -550,11 +562,11 @@ async function boot() {
     climbCam = data.climbCamera === true; // T110
     cam.maxZ = climbCam ? 420 : 200; // T110: the cliff top looks down on the frozen lake far away (the haze hides the rest)
     fallFree = data.fallCostsHeart === false; // T108 (T131: the owner wants every fall to cost a heart; snow.json no longer sets it)
-    const keepMusic = music.id() !== null && music.id() === musicId(id); // T137g: same track (Dessert Town hub <-> spokes): keep it
+    const keepMusic = music.id() !== null && music.id() === stageMusic(id); // T137g: same track (Dessert Town hub <-> spokes): keep it (T161: and the castle)
     unloadStage({ keepMusic });
     // Music starts loading now (silent, held) while the stage builds. Without an audio context yet (no tap so far) it
     // would only wait for one, so it is not waited for.
-    const musicLoad = music.start(musicId(id), { hold: true }); // T137g: musicId maps the spokes to Dessert Town's track
+    const musicLoad = music.start(stageMusic(id), { hold: true }); // T137g: musicId maps the spokes to Dessert Town's track
     const musicReady = sfx.getContext() ? musicLoad : null;
     title.hide();
     clearScreen.hide();
@@ -584,6 +596,16 @@ async function boot() {
       sealView = sealRun ? createSealGlow(scene, sd, { ring: data.ruins && data.ruins.gate ? sealRingSpots(data.ruins.gate) : null }) : null; // T139b: + the gate's ring
       archDoors = stage.moverDefs.filter((d) => d.gate);
       for (const d of archDoors) d.open = 0;
+    }
+    if (data.castle) { // T161: the castle's look (everything drawn: the stage's pieces are barriers), its door as saved; before the shader warm-up
+      const built = stage, { buildCastleLook } = await import("./world/dessert/castle.js");
+      if (stage !== built) { busy = false; return; }
+      const look = buildCastleLook(scene, data, { low: graphics === "low", testMarks: new URLSearchParams(location.search).has("stats") });
+      const dispose0 = stage.dispose;
+      stage.dispose = () => { look.dispose(); dispose0(); };
+      castleRun = { L: data.castle, look, open: getCastleDoor(progress), seq: null, asking: false, hud: false };
+      look.setDoor(castleRun.open);
+      applyCastleWorld();
     }
     camZones = stage.kind !== "area" && stage.kind !== "hub" && Array.isArray(data.cameraZones) && data.cameraZones.length ? data.cameraZones : null; // T139b
     zoneCam = null; zoneFocus = null;
@@ -637,7 +659,7 @@ async function boot() {
     if (sledDef) { sledRide = createRide(sledDef); sledView = createSledView(scene, sledDef); sledView.reset(padPoint(sledRide)); }
     // T70: the boss arena at the end of the forest (a stage file with an "arena" entry). Built here, before the shader
     // warm-up below, so nothing compiles during the fight.
-    if (data.arena && stage.checkpoints.length) {
+    if (data.arena && !data.castle && stage.checkpoints.length) { // (T161: the castle's "arena" is the Puppupping fight's def, not the bear's)
       const [{ createBear }, { arenaLayout, createArena }] = await Promise.all([import("./actors/boss/bear.js"), import("./actors/boss/arena.js")]);
       if (!stage) { busy = false; return; }
       const cp = stage.checkpoints[stage.checkpoints.length - 1]; // the arena's entrance checkpoint (last in the file)
@@ -699,6 +721,12 @@ async function boot() {
     } else if (startCp >= 0) respawn(startCp);
     else respawn(-1);
     faceAlongRail(); // spawn facing follows the rail (m2a-test starts along +x)
+    if (castleRun && castleSpot) { // T161 dev: &cp=door (in front of the keyhole door) / &cp=arena (on the theatre's stage floor), facing north
+      const L = castleRun.L, sp = castleSpot === "door" ? doorFront(L) : { x: L.arenaSpot.x, y: 2 * L.stage.step, z: L.arenaSpot.z };
+      resetSafeGround(safeGround);
+      respawnAt(sp);
+      yaw = 0; player.rotation.y = 0;
+    }
     if (stage.kind === "hub") { // T133: a named hub spawn (dev ?spawn= / the dev panel; later the spoke gates), facing its own way; the camera looks the same way
       const sp = (spawn && stage.spawns[spawn]) || stage.spawn;
       resetSafeGround(safeGround);
@@ -769,6 +797,7 @@ async function boot() {
 
   function pause() {
     if (state !== "playing" || talkIdx >= 0 || fishOn || balloonAsk) return; // T96: not while a villager talks (T102: nor while fishing: Selesai / Esc closes it; T157: nor while the balloon asks)
+    if (castleRun && castleRun.asking) return; // T161: nor while the castle's balloon asks
     if (flight && flight.phase === "intro") return; // T156: not while the instructions are open (Lanjut closes them)
     if (flight && flight.phase === "count") { skyCount.cancel(); flight.phase = "wait"; } // T156: the 3-2-1 starts again after Resume
     setState("paused");
@@ -913,6 +942,14 @@ async function boot() {
       flightAuto: (on) => { if (flight) flight.auto = on ? { dt: 1 / 60 } : null; },
       flightPlace: (sv, u = 0, v = 0) => { if (flight) { const f = flight.f; f.s = sv; f.u = u; f.v = v; f.vu = f.vv = f.pu = f.pv = 0; flight.cam = null; } },
       flightHold: (on) => { if (flight) flight.hold = !!on; },
+      // T161: the castle (shots / tests): its state; castleDoor(open) = the dev buttons; castleSeq(start | t) starts the key sequence (she must
+      // stand at the door) or holds it at t s (null: runs on); castleClean(on) = the cauldron's look; castleMarks(spec) = the test red zone /
+      // round shadow on the stage floor ({ zone: { x, z, r }, dark: { x, z, r } } or null)
+      castle: () => (castleRun ? { ...castleRun.look.info(), open: castleRun.open, saved: getCastleDoor(progress), seq: castleRun.seq ? { t: +castleRun.seq.t.toFixed(3), hold: castleRun.seq.hold } : null, asking: castleRun.asking, near: nearCastleDoor(castleRun.L, pos), stickOnly: castleRun.hud, zone: zoneCam && zoneCam.zone ? zoneCam.zone.id : null } : null),
+      castleDoor: (open) => devCastleDoor(open === true),
+      castleSeq: (arg) => { if (!castleRun) return false; if (arg === "start") return startCastleDoor(); if (castleRun.seq) { if (typeof arg === "number") { castleRun.seq.t = arg; castleRun.seq.hold = true; } else castleRun.seq.hold = false; } return !!castleRun.seq; },
+      castleClean: (on) => { if (castleRun) castleRun.look.setClean(on === true); return castleRun ? castleRun.look.clean() : null; },
+      castleMarks: (spec) => (castleRun ? castleRun.look.setTestMarks(spec || null) : false),
       dessert: () => ({ keys: getDessertKeys(progress), done: getDessertDone(progress), glowing: stage && stage.look && stage.look.glowing ? stage.look.glowing() : null, glowTris: stage && stage.look ? stage.look.glowTris || 0 : 0, introSeen: dessertIntroSeen(progress), story: getDessertStory(progress), storyNpc: dessertStoryNpc(getDessertStory(progress), getDessertDone(progress)), marks: marksShown, balloon: stage && stage.look && stage.look.balloonInfo ? { ...stage.look.balloonInfo(), colliders: !!stage.balloonOn, pieces: stage.hub && stage.hub.balloon ? stage.hub.balloon.pieces.length : 0 } : null, checkpoint: loadCheckpoint(progress), stage: stage ? stage.id : null, key: stage && stage.key ? { n: stage.key.n, spot: stage.key.spot, got: keyGot } : null, returnTo: stage ? stage.returnTo || null : null, banner: bannerEl ? bannerEl.textContent : "", bannerOn: !!(bannerEl && bannerEl.style.opacity === "1"), busy, gates: stage && stage.hub ? stage.hub.gates.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.goal.yaw })) : null }), // T135
     };
   }
@@ -1282,6 +1319,7 @@ async function boot() {
     if (state !== "playing") return;
     if (botInput) inp = botInput(inp); // T128: ?stats drives only (a bot's stick / buttons through the real game)
     if (talkIdx >= 0 || fishOn || balloonAsk) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T96: a villager's dialog is open: Mikoy stands still (T157: also the balloon's question)
+    if (castleRun && (castleRun.seq || castleRun.asking)) inp = { ...inp, x: 0, y: 0, jumpPressed: false, jumpHeld: false, shoot: false }; // T161: the castle door's keys fly / the castle balloon asks: she stands still
     if (!clockHold) gameTime += dt;
     shootHeld = !!inp.shoot; // read by updateCombat() once per frame (the loop hands us the frame's input)
     if (sledRide && sledRide.phase === "riding") { rideStep(inp, dt); return; } // T111: the sled rides itself; the stick steers, jump hops
@@ -1993,6 +2031,100 @@ async function boot() {
     const pp = player.position;
     Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
   }
+  // ---- T161: Magic Puppupping's castle (stage candy-castle; design team/plans/castle-boss.md 1.3) ----
+  // The walkable world = the stage pieces (+ the checkpoint totems, the parked gate) + the door: shut = one slab in the opening, open = the two
+  // leaves' colliders against the hallway walls (castlePlan.js castleDoorPieces). Rebuilt when the door changes.
+  function applyCastleWorld() {
+    if (!castleRun || !stage) return;
+    stage.world = createWorld({ player: config.player, pieces: stage.pieces.concat(gatePieces(stage.goal), castleDoorPieces(castleRun.L, castleRun.open)), movers: stage.moverDefs });
+  }
+  // In front of the shut door (grounded, playing): the interact button + hint (over the 5 keyholes) show; a press (touch, E / Enter, pad Y) starts
+  // the key sequence. At the moored balloon: "Pulang ke Kota Permen?" (T157-style; T163 makes it the ending). True while the button is ours.
+  function updateCastleUse() {
+    const C = castleRun;
+    if (!C || state !== "playing" || busy || C.seq || C.asking || !stage.world.groundedAt(pos)) return false;
+    if (!C.open && nearCastleDoor(C.L, pos)) {
+      gateUi(true, toScreen({ x: 0, y: C.L.door.leafH + C.L.door.plaqueR + 0.7, z: C.L.front.z0 - 0.5 }));
+      if (takeInteractPress()) startCastleDoor();
+      return true;
+    }
+    const b = C.look.balloonPlan;
+    if (b && atCastleBalloon(b, pos)) {
+      gateUi(true, toScreen({ x: b.x, y: b.y + BALLOON.envelope.mouthY - 0.3, z: b.z }));
+      if (takeInteractPress()) { sfx.button(); askCastleBalloon(); }
+      return true;
+    }
+    return false;
+  }
+  // The 5 keys fly out of Koy one by one into their holes, each turns with a chime, the plaques glow, the leaves swing in (castlePlan.js DOOR_SEQ,
+  // about 6 s on the game clock: pause stops it). Controls are locked (she faces the door; the touch buttons hide, pause stays). Saved at the end.
+  function startCastleDoor() {
+    const C = castleRun;
+    if (!C || C.seq || C.open) return false;
+    C.seq = { t: 0, from: { x: pos.x, y: pos.y + 0.85, z: pos.z + 0.2 }, hold: false };
+    ctrl.vx = ctrl.vy = ctrl.vz = 0; ctrl.jumping = false; shootHeld = false;
+    yaw = 0; player.rotation.y = 0;
+    gateUi(false);
+    hud.setStickOnly(true); C.hud = true;
+    sfx.checkpoint();
+    if (statLog) statLog("[castle] door: the keys fly");
+    return true;
+  }
+  function updateCastle(dt) {
+    const C = castleRun;
+    if (C.seq) {
+      const t0 = C.seq.t;
+      if (!C.seq.hold) C.seq.t += dt;
+      const t1 = C.seq.t, S = doorSeqAt(t1);
+      for (const e of doorSeqEvents(t0, t1)) {
+        if (e.type === "keyOut") sfx.button();
+        else if (e.type === "keyIn") { const h = C.look.holes[e.i]; sfx.crystal(e.i); sfx.gem(); sparkles.burst(h.x, h.y, h.z - 0.4, 10); }
+        else if (e.type === "unlock") sfx.crystalDone();
+        else if (e.type === "swing") { sfx.rockCrush(); sparkles.burst(0, 2.4, C.L.door.z - 0.8, 18); sparkles.burst(0, 4.2, C.L.door.z - 0.8, 10); }
+        if (statLog) statLog(`[castle] door: ${e.type}${e.i !== undefined ? " " + (e.i + 1) : ""} (t ${t1.toFixed(2)} s)`);
+      }
+      C.look.setDoor(S, C.seq.from);
+      if (S.done) finishCastleDoor();
+    }
+    C.look.update(dt, { camera: cam });
+  }
+  function finishCastleDoor() {
+    const C = castleRun;
+    C.seq = null; C.open = true;
+    setCastleDoor(progress, true);
+    C.look.setDoor(true);
+    applyCastleWorld();
+    if (C.hud) { hud.setStickOnly(false); C.hud = false; }
+    takeInteractPress(); takeShootPress();
+    if (statLog) statLog("[castle] door: open (saved)");
+  }
+  // T161 dev ("Castle door shut / open", the debug hook): saved; live in the castle (the leaves, the keys, the collision world)
+  function devCastleDoor(open) {
+    setCastleDoor(progress, open);
+    if (castleRun && !castleRun.seq) { castleRun.open = open; castleRun.look.setDoor(open); applyCastleWorld(); }
+    return open ? `Castle door open (saved${castleRun ? ", live" : ""})` : `Castle door shut (saved${castleRun ? ", live" : ""})`;
+  }
+  const CASTLE_ASK = "Pulang ke Kota Permen?", CASTLE_YES = "Ya, pulang!";
+  async function askCastleBalloon() {
+    const C = castleRun;
+    if (!C || C.asking) return;
+    C.asking = true;
+    gateUi(false);
+    const at = stage;
+    let pick = -1;
+    try {
+      let cast = KOY_CAST;
+      try { const sc = await loadStory("candy-elder-step5", import.meta.env.BASE_URL); if (sc && sc.cast && sc.cast.mikha) cast = sc.cast; } catch (e) { cast = KOY_CAST; }
+      if (stage === at && state === "playing") pick = await story.quiz(({ ask }) => ask({ who: "mikha", text: CASTLE_ASK, choices: [CASTLE_YES], closeLabel: BALLOON_LATER, cast }));
+    } catch (e) { console.error("[Super Koy] castle balloon question failed", e); pick = -1; }
+    finally { if (castleRun === C) C.asking = false; }
+    takeInteractPress(); takeShootPress();
+    if (statLog) statLog(`[castle] balloon: ${pick === 0 ? CASTLE_YES : BALLOON_LATER}`);
+    if (pick === 0 && stage === at && stage.returnTo && !busy) {
+      setState("paused");
+      startStage(stage.returnTo.stage, { skipStory: true, spawn: stage.returnTo.spawn || null });
+    }
+  }
   // T137e: the hub gate of a spoke finished for the first time lights up: its glow switches on and a small burst of sparkles goes up from the arch.
   function lightGateUp(n) {
     const g = stage.hub.gates[n - 1];
@@ -2390,6 +2522,13 @@ async function boot() {
     recordGems(progress, stage.id, found);
     clearCheckpoint(progress, stage.id);
     if (statLog) statLog(`[sky] at the dock: ${found} / ${total} gems, ${F.f.bumps} bumps`);
+    if (castleFile) { // T161: the balloon glided in to the castle's dock: on into the castle stage (the screen is black already)
+      if (statLog) statLog("[sky] -> the castle");
+      setState("paused");
+      busy = false;
+      startStage(CASTLE_STAGE, { fromBlack: true, skipStory: true });
+      return;
+    }
     setState("clear");
     sfx.clear();
     clearScreen.show({ hasNext: false, gemsFound: found, gemsTotal: total, soon: SKY_SOON, back: "Back to Dessert Town" });
@@ -2564,7 +2703,7 @@ async function boot() {
     frameDt = dt;
     // Gamepad Start = pause (A / B are jump / shoot while playing).
     const pressed = padEdges.poll();
-    if (state === "playing" && talkIdx < 0 && !fishOn && !balloonAsk && pressed.includes(9)) pause();
+    if (state === "playing" && talkIdx < 0 && !fishOn && !balloonAsk && !(castleRun && castleRun.asking) && pressed.includes(9)) pause();
     if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     if (stage.kind === "flight") { flightFrame(dt); return; } // T156: the balloon sky zone runs its own frame
     loop.frame(dt, readInput(), physicsStep);
@@ -2581,7 +2720,8 @@ async function boot() {
     if (gateTimer > 0) { gateTimer -= dt; if (gateTimer <= 0) { gateTimer = 0; finishStage(!!boss || !!wolfRun); return; } } // T128: the snow outro already played after the trial
     else if (fishOn) updateFishing(dt); // T102: the minigame is open: no gate / talk button
     else if (takingOff()) { takeInteractPress(); gateUi(false); } // T157: no button while the balloon takes off
-    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad() && !updateSlideTop() && !updateBalloon() && !updateHubGate()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
+    else if (castleRun && (castleRun.seq || castleRun.asking)) { takeInteractPress(); gateUi(false); } // T161: nor while the castle door's keys fly / its balloon asks
+    else if (!updateGate(dt) && !updateTalk() && !updateSign() && !updateFish() && !updateSledPad() && !updateSlideTop() && !updateBalloon() && !updateHubGate() && !updateCastleUse()) { takeInteractPress(); gateUi(false); } // T96: the gate first, then a villager (T102: then the fishing spot)
     if (stage.kind === "area") { updateWood(dt); playThanks(); } // T101; T126: a filled quest's thanks play at once
     if (stage.kind === "area") { // T100: the north gate swings open; T107: walking into the cave beyond it unlocks / enters Snow Mountain
       stepGateDoors(dt);
@@ -2589,6 +2729,7 @@ async function boot() {
     }
     if (villagers) villagers.update(dt, { player: pos, talkIndex: talkIdx, pr: P.radius });
     if (stage.key) updateKey(); // T135
+    if (castleRun) { updateCastle(dt); if (state !== "playing") return; } // T161
     updateQuestMarks(); // T105
     // Blink while invulnerable after a hit.
     player.setEnabled(!isInvulnerable(health, gameTime) || Math.floor(gameTime * 10) % 2 === 0);
@@ -2645,7 +2786,9 @@ async function boot() {
   if (direct) { // straight into the stage: no intro scenes. T66: &cp=<n> (1-based) or &cp=end starts at a checkpoint / the end zone
     const cp = query.get("cp") === "arena" ? "arena" : parseCpParam(query.get("cp")); // T127: &cp=arena = the last checkpoint (the boss arena's entrance)
     const wolfRound = Number(query.get("wolfround")) || 1; // T128 dev: &wolfround=3|4 starts the Ice Wolf trial at that round (no boss story)
-    if (cp === "arena") startStage(direct, { fromBlack: true, lastCp: true, rawId: direct === "snow", wolfRound });
+    const castleCp = direct === CASTLE_STAGE && (query.get("cp") === "door" || query.get("cp") === "arena") ? query.get("cp") : null; // T161 dev: &cp=door / &cp=arena (the stage floor; a restart = checkpoint 2, the entrance)
+    if (castleCp) startStage(direct, { fromBlack: true, checkpoint: castleCp === "arena" ? 1 : 0, castleSpot: castleCp });
+    else if (cp === "arena") startStage(direct, { fromBlack: true, lastCp: true, rawId: direct === "snow", wolfRound });
     else startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end", rawId: direct === "snow", spawn: query.get("spawn") }); // T133: &spawn=<name> in the hub
   }
   else if (storyOnly) {

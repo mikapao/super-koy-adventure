@@ -1,5 +1,5 @@
 import { el, UI_ROOT, createMenu } from "./util.js";
-import { STAGE_INFO, SKY_FLIGHT } from "./title.js"; // (T156: + the sky flight row)
+import { STAGE_INFO, SKY_FLIGHT, CASTLE_ENTRY } from "./title.js"; // (T156: + the sky flight row; T161: + the castle row)
 import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Dessert Town spoke (Start, its checkpoints, End zone)
 
 // T66: the ?dev test panel (testers only). Loaded with a dynamic import, and only when the URL has ?dev.
@@ -12,9 +12,10 @@ import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Desse
 //   onQuest(action) -> status text   (T100, village quests: action = "start" | "wood" | "fish" | "maths" | "cook" | "all" | "reset")
 //   onSpokes(action) -> status text  (T137e: "done" | "reset"; T145: "riverPolluted" | "riverClean", the hub's chocolate river)
 //   onDessertStory(step) -> status text  (T152: sets the saved Dessert Town story step 0..4; live in the hub; T154: + 5 = the balloon on Tier 3)
+//   onCastle(action) -> status text  (T161: "shut" | "open", the castle's keyhole door; saved, live in the castle)
 // }
 // Returns { open(), close(), isOpen() }.
-export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null, onDessertStory = null }) {
+export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null, onDessertStory = null, onCastle = null }) {
   const screen = el("div", "screen dev-panel");
   screen.style.display = "none";
   const box = el("div", "dev-box");
@@ -24,7 +25,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
   const goSection = el("div", "dev-section");
   goSection.append(el("h3", null, "Go to"));
   const goButtons = []; // every Go-to button, in order (for keyboard / gamepad focus)
-  const goList = STAGE_INFO.flatMap((s) => (s.id === "candy" ? [s, ...SPOKES.map((k) => ({ id: k.id, emoji: "🗝️", name: `S${k.n} ${k.name}` })), { id: SKY_FLIGHT.id, emoji: "🎈", name: SKY_FLIGHT.name }] : [s])); // T135: the hub row keeps its gate buttons (back to any hub gate); T156: + the sky flight (Start, CP1-3, End zone)
+  const goList = STAGE_INFO.flatMap((s) => (s.id === "candy" ? [s, ...SPOKES.map((k) => ({ id: k.id, emoji: "🗝️", name: `S${k.n} ${k.name}` })), { id: SKY_FLIGHT.id, emoji: "🎈", name: SKY_FLIGHT.name }, { id: CASTLE_ENTRY.id, emoji: "🏰", name: CASTLE_ENTRY.name }] : [s])); // T161: + the castle (Start, CP1-2, End zone); T135: the hub row keeps its gate buttons (back to any hub gate); T156: + the sky flight (Start, CP1-3, End zone)
   const rows = goList.map((s) => {
     const row = el("div", "dev-row");
     const label = el("span", "dev-label", `${s.emoji} ${s.name}`);
@@ -167,7 +168,24 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
     storySection.append(line, storyMsg);
   }
 
-  box.append(goSection, ...(onQuest ? [questSection] : []), ...(onSpokes ? [spokeSection] : []), ...(onDessertStory ? [storySection] : []), toggles, actions, close);
+  // ---- T161: the castle's keyhole door (saved; live in the castle) ----
+  const castleSection = el("div", "dev-section");
+  const castleBtns = [];
+  const castleMsg = el("div", "dev-msg", "");
+  if (onCastle) {
+    castleSection.append(el("h3", null, "Castle"));
+    const line = el("div", "dev-line");
+    for (const [action, text] of [["shut", "Castle door shut"], ["open", "Castle door open"]]) {
+      const b = el("button", "btn gold dev-action", text);
+      b.dataset.castle = action;
+      b.addEventListener("click", () => { castleMsg.textContent = onCastle(action) || ""; });
+      line.append(b);
+      castleBtns.push(b);
+    }
+    castleSection.append(line, castleMsg);
+  }
+
+  box.append(goSection, ...(onQuest ? [questSection] : []), ...(onSpokes ? [spokeSection] : []), ...(onDessertStory ? [storySection] : []), ...(onCastle ? [castleSection] : []), toggles, actions, close);
   // Always-visible close button in the screen's top-right corner (the box scrolls on phones, so "Close" can be off screen).
   const closeX = el("button", "btn gold dev-close-x", "✕");
   closeX.setAttribute("aria-label", "Close dev tools");
@@ -193,7 +211,7 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
 
   const menu = createMenu(
     screen,
-    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...spokeBtns, ...storyBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
+    () => [...rows.flatMap((r) => r.buttons), ...questBtns, ...spokeBtns, ...storyBtns, ...castleBtns, ...toggleBtns.map((t) => t.b), unlock, ...(confirming ? [yes, no] : [reset]), close],
     () => { if (confirming) setConfirm(false); else closePanel(); },
   );
 

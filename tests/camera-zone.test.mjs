@@ -59,11 +59,13 @@ test("camera zone: the area spec inside (AREA + HUB + ZONE_CAMERA + the zone's o
   assert.deepEqual(blendCameraTargets(a, b, 0.5), { position: { x: 5, y: 2, z: -1 }, lookAt: { x: 2, y: 2, z: 2 } });
 });
 
-test("camera zones: only Spoke 4 has one (every other stage file is unchanged); main.js hands over and back, the zone camera is turnable", () => {
+test("camera zones: only Spoke 4 and the castle have them (every other stage file is unchanged); main.js hands over and back, the zone camera is turnable", () => {
   const dir = new URL("../public/stages/", import.meta.url);
   for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
     const j = JSON.parse(readFileSync(new URL(f, dir), "utf8"));
-    if (f === "candy-s4.json") assert.equal(j.cameraZones.length, 1, "the courtyard"); else assert.equal(j.cameraZones, undefined, `${f}: no camera zones`);
+    if (f === "candy-s4.json") assert.equal(j.cameraZones.length, 1, "the courtyard");
+    else if (f === "candy-castle.json") assert.deepEqual(j.cameraZones.map((z) => z.id), ["door", "hall"], "T161: the forecourt's door view and the theatre");
+    else assert.equal(j.cameraZones, undefined, `${f}: no camera zones`);
   }
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   assert.ok(/zoneCam = stepCameraZone\(zoneCam, camZones, feet, dt, \{ snap: snapCamera \}\)/.test(main), "main.js steps the hand-over (a snap jumps)");

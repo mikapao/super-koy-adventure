@@ -362,3 +362,4 @@
 | 2026-12-26 11:00 | T158d delegate (coder, bangs + hood back) | 42% | 25% |
 | 2026-12-26 13:18 | T159 delegation | 4% | 27% |
 | 2026-12-26 13:52 | T160 delegation | 10% | 28% |
+| 2026-12-26 14:38 | T161 delegation | 22% | 30% |

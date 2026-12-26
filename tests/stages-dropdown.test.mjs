@@ -88,13 +88,13 @@ test("T148 stageEntries: every stage unlocked + the snow map ready: the exact gr
   assert.deepEqual(g.map((x) => x.name), ["Magical Forest", "Snow Mountain", "Dessert Town"]);
   assert.deepEqual(g[0].entries.map((e) => e.label), ["Start", "Checkpoint 1", "Checkpoint 2", "Checkpoint 3"]);
   assert.deepEqual(g[1].entries.map((e) => e.label), ["Village", "Start", "Checkpoint 1", "Checkpoint 2"]);
-  assert.deepEqual(g[2].entries.map((e) => e.label), ["Dessert Town - start fresh", "Hub", "Caramel Riverbank", "Marshmallow Meadow", "Cupcake Cliffs", "Crumbly Biscuit Ruins", "Candy Cane Sky-Bridge", "Sky flight"]);
+  assert.deepEqual(g[2].entries.map((e) => e.label), ["Dessert Town - start fresh", "Hub", "Caramel Riverbank", "Marshmallow Meadow", "Cupcake Cliffs", "Crumbly Biscuit Ruins", "Candy Cane Sky-Bridge", "Sky flight", "Castle"]); // (T161: + the castle)
   assert.deepEqual(g[2].entries.slice(2, 7).map((e) => e.label), SPOKES.map((s) => s.name), "the spoke names come from SPOKES");
   assert.ok(g[2].entries.every((e) => e.kind !== "at"), "no Dessert Town checkpoint entries");
   // what each entry plays
   assert.deepEqual(g[0].entries.map((e) => [e.kind, e.stage, e.index]), [["play", "forest", undefined], ["at", "forest", 0], ["at", "forest", 1], ["at", "forest", 2]]);
   assert.deepEqual(g[1].entries.map((e) => [e.kind, e.stage, e.index]), [["play", "village", undefined], ["play", "snow", undefined], ["at", "snow", 0], ["at", "snow", 1]]);
-  assert.deepEqual(g[2].entries.map((e) => [e.kind, e.stage]), [["fresh", "candy"], ["play", "candy"], ...SPOKES.map((s) => ["play", s.id]), ["play", "candy-sky"]]); // T156: + the sky flight
+  assert.deepEqual(g[2].entries.map((e) => [e.kind, e.stage]), [["fresh", "candy"], ["play", "candy"], ...SPOKES.map((s) => ["play", s.id]), ["play", "candy-sky"], ["play", "candy-castle"]]); // T156: + the sky flight (T161: + the castle)
   const values = g.flatMap((x) => x.entries.map((e) => e.value));
   assert.equal(new Set(values).size, values.length, "every entry has its own value");
 });
@@ -139,7 +139,7 @@ test("T148b title: the Stages panel = Stage dropdown + Where dropdown + Play + B
   assert.deepEqual(panelButtons.map((b) => b.text()), [], "no per-stage buttons left");
   assert.equal(stageSel().value, "candy", "default: the newest stage (no Continue)");
   assert.equal(select().value, "play:candy", "Where: Hub, never the fresh start");
-  assert.deepEqual(select().options.map((o) => o.textContent), ["Dessert Town - start fresh", "Hub", ...SPOKES.map((sp) => sp.name), "Sky flight"], "only Dessert Town's entries (T156: + Sky flight)");
+  assert.deepEqual(select().options.map((o) => o.textContent), ["Dessert Town - start fresh", "Hub", ...SPOKES.map((sp) => sp.name), "Sky flight", "Castle"], "only Dessert Town's entries (T156: + Sky flight; T161: + Castle)");
 });
 
 test("T148b title: Where follows Stage (only the chosen stage's entries); changing Stage picks that stage's first non-fresh entry", async () => {
@@ -165,6 +165,7 @@ test("T148b title: Play calls the right handler with the right arguments for eve
   };
   for (const sp of SPOKES) want[`play:${sp.id}`] = ["play", sp.id];
   want["play:candy-sky"] = ["play", "candy-sky"]; // T156
+  want["play:candy-castle"] = ["play", "candy-castle"]; // T161
   let total = 0;
   for (const [v, call] of Object.entries(want)) {
     pickStage(v.includes("forest") ? "forest" : v.includes("village") || v.includes("snow") ? "snow" : "candy");
@@ -175,7 +176,7 @@ test("T148b title: Play calls the right handler with the right arguments for eve
     assert.deepEqual(calls.pop(), call, v);
   }
   for (const id of ["forest", "snow", "candy"]) { pickStage(id); total += select().options.length; }
-  assert.equal(total, 6 + 8 + 8, "nothing else listed");
+  assert.equal(total, 6 + 8 + 9, "nothing else listed"); // (T161: Dessert Town + Castle)
 });
 
 test("T148b title: without onPlayFresh the fresh entry plays Dessert Town as before; locked stages are not in Stage", async () => {
@@ -238,7 +239,7 @@ test("T148b keyboard: focus order Stage, Where, Play, Back; up / down change a d
   for (let i = 0; i < 40; i++) key("ArrowUp");
   assert.equal(s.value, "fresh:candy", "stops at the first entry of the stage");
   for (let i = 0; i < 40; i++) key("ArrowDown");
-  assert.equal(s.value, "play:candy-sky", "stops at the last entry (T156: Sky flight)");
+  assert.equal(s.value, "play:candy-castle", "stops at the last entry (T156: Sky flight; T161: Castle after it)");
   assert.equal(st.value, "candy", "Where never changes Stage");
   key("ArrowRight"); assert.equal(focused(), btn("Play"));
   key("ArrowRight"); assert.equal(focused(), btn("Back"));

@@ -17,6 +17,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { auditStage, loadAudit, STAGES, EXEMPT, JOIN } from "../team/reports/T142-shots/tools/audit.mjs";
+import { auditCastle, loadCastleAudit, CASTLE_ID, CASTLE_TAGS } from "../team/reports/T161-shots/tools/castle-audit.mjs"; // T161: the castle stage (its own look: its own loader, the same checks)
 
 for (const id of STAGES) {
   test(`T142 structure: ${id} has no floating, gapped, clipping, z-fighting, knife-thin, open-ended or sinking decor`, async () => {
@@ -29,6 +30,24 @@ for (const id of STAGES) {
     assert.deepEqual(show, [], `${r.findings.length} findings`);
   });
 }
+
+// T161: Magic Puppupping's castle (candy-castle): drawn by world/dessert/castle.js, loaded by team/reports/T161-shots/tools/castle-audit.mjs (the
+// door open with its 5 keys in, the moored balloon, the totems; the building shell and the floors are structure, the rest is checked)
+test(`T161 structure: ${CASTLE_ID} has no floating, gapped, clipping, z-fighting, knife-thin or sinking decor`, async () => {
+  const r = await auditCastle();
+  const hover = Object.entries(r.hover).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
+  console.log(`# ${CASTLE_ID}: ${r.stats.subjects} standing pieces (${r.stats.tris} triangles, ${r.stats.float.samples} foot samples, ${r.stats.float.held} held by another piece), ${r.stats.sink.samples} collider-top samples; hover-tagged: ${hover}`);
+  assert.ok(r.stats.subjects > 500 && r.stats.float.samples > 1000 && r.stats.sink.samples > 500, "the audit saw the castle's pieces");
+  const show = r.findings.slice(0, 12).map((f) => `${f.check} ${f.kind} at (${f.x}, ${f.y}, ${f.z}): ${f.err} m, ${f.note}`);
+  assert.deepEqual(show, [], `${r.findings.length} findings`);
+});
+
+test("T161 structure: the castle audit sees the open door, the keys, the plaques, the cauldron, the seats and the balloon as standing pieces", async () => {
+  const S = await loadCastleAudit(), kinds = new Set(S.soup.parts.filter((p) => p.tag === "stand").map((p) => p.kind));
+  for (const k of ["doorLeaf", "key", "plaqueGlow", "keyhole", "liquid", "cauldron", "chair", "seatRow", "balloonBasket", "checkpointTotem", "pierRail", "balustrade", "dockRail", "banner"]) assert.ok(kinds.has(k), k);
+  assert.ok(!CASTLE_TAGS.structure.some((k) => ["chair", "cauldron", "doorLeaf", "pierRail", "balustrade"].includes(k)), "props are never structure");
+  assert.ok(S.pieces.some((p) => p.castle === "doorLeaf") && !S.pieces.some((p) => p.castle === "doorShut"), "the open door's colliders");
+});
 
 test("T142 structure: every exception has a reason and names what it covers", () => {
   assert.ok(EXEMPT.length >= 1);

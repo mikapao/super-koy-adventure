@@ -1,0 +1,32 @@
+{
+ "dock (spawn)": {
+  "fps": 6,
+  "dc": 80,
+  "tris": 44951
+ },
+ "pier": {
+  "fps": 12,
+  "dc": 75,
+  "tris": 41008
+ },
+ "forecourt / door": {
+  "fps": 9,
+  "dc": 47,
+  "tris": 35233
+ },
+ "hallway": {
+  "fps": 9,
+  "dc": 46,
+  "tris": 34431
+ },
+ "theatre entrance": {
+  "fps": 9,
+  "dc": 43,
+  "tris": 32579
+ },
+ "theatre stage": {
+  "fps": 10,
+  "dc": 41,
+  "tris": 32321
+ }
+}

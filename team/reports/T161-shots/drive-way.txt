@@ -1,0 +1,14 @@
+OK   the sky zone at its end zone
+OK   the glide into the dock -> fade -> the castle stage loads
+OK   skyDone saved (true), Koy on the castle's dock ({"x":1,"y":0,"z":-171.4})
+shot team/reports/T161-shots/14-sky-end-castle-arrival.png
+OK   the interact button at the balloon
+OK   E asks
+OK   the question: {"text":"Pulang ke Kota Permen?","yes":["Ya, pulang!"],"no":["Nanti dulu"]}
+shot team/reports/T161-shots/15-balloon-go-home-question.png
+OK   Nanti dulu: nothing happens
+OK   Ya, pulang! -> fade -> the hub
+OK   at Tier 3 (spawn t3): {"x":11.349999999999985,"y":28,"z":-4.38}
+shot team/reports/T161-shots/16-home-hub-tier3.png
+logs: no errors
+0 fails
