@@ -1,0 +1,300 @@
+[
+ {
+  "label": "T158c",
+  "date": "2026-12-26T11:01:03.107Z",
+  "tris": 3251,
+  "height": 2.15,
+  "minWhole": 0.879,
+  "minHead": 0.8852,
+  "meanWhole": 0.9239,
+  "meanHead": 0.9319,
+  "views": {
+   "front": {
+    "whole": 0.9626,
+    "head": 0.9718,
+    "dx": 0.5,
+    "drawn": null,
+    "redPx": 317,
+    "greenPx": 695,
+    "redHeadPx": 183,
+    "greenHeadPx": 388
+   },
+   "q45": {
+    "whole": 0.879,
+    "head": 0.8852,
+    "dx": 0.5,
+    "drawn": {
+     "whole": 0.9721,
+     "head": 0.9832
+    },
+    "redPx": 965,
+    "greenPx": 2256,
+    "redHeadPx": 755,
+    "greenHeadPx": 1545
+   },
+   "right": {
+    "whole": 0.9658,
+    "head": 0.9786,
+    "dx": 1.25,
+    "drawn": null,
+    "redPx": 278,
+    "greenPx": 393,
+    "redHeadPx": 103,
+    "greenHeadPx": 216
+   },
+   "q135": {
+    "whole": 0.886,
+    "head": 0.8941,
+    "dx": 2.75,
+    "drawn": {
+     "whole": 0.9533,
+     "head": 0.9675
+    },
+    "redPx": 858,
+    "greenPx": 2151,
+    "redHeadPx": 665,
+    "greenHeadPx": 1432
+   },
+   "back": {
+    "whole": 0.9577,
+    "head": 0.964,
+    "dx": 0.75,
+    "drawn": null,
+    "redPx": 481,
+    "greenPx": 666,
+    "redHeadPx": 348,
+    "greenHeadPx": 381
+   },
+   "q225": {
+    "whole": 0.8947,
+    "head": 0.901,
+    "dx": -1.5,
+    "drawn": {
+     "whole": 0.9546,
+     "head": 0.9651
+    },
+    "redPx": 901,
+    "greenPx": 1875,
+    "redHeadPx": 700,
+    "greenHeadPx": 1265
+   },
+   "left": {
+    "whole": 0.9661,
+    "head": 0.9754,
+    "dx": 0,
+    "drawn": null,
+    "redPx": 334,
+    "greenPx": 333,
+    "redHeadPx": 149,
+    "greenHeadPx": 221
+   },
+   "q315": {
+    "whole": 0.8796,
+    "head": 0.8854,
+    "dx": 0,
+    "drawn": {
+     "whole": 0.9725,
+     "head": 0.9839
+    },
+    "redPx": 967,
+    "greenPx": 2233,
+    "redHeadPx": 730,
+    "greenHeadPx": 1564
+   }
+  },
+  "metric": {
+   "top": {
+    "ground": 350.2371041266795,
+    "pxm": 96.88699616122845,
+    "lines": [
+     107.5,
+     141.5,
+     157.5,
+     253.5,
+     350
+    ],
+    "resid": [
+     -0.52,
+     -0.43,
+     1.04,
+     0.15,
+     -0.24
+    ]
+   },
+   "bottom": {
+    "ground": 652.2876679462573,
+    "pxm": 97.1161228406911,
+    "lines": [
+     409,
+     443.5,
+     458.5,
+     555.5,
+     652
+    ],
+    "resid": [
+     -0.5,
+     0.01,
+     0.44,
+     0.33,
+     -0.29
+    ]
+   },
+   "paper": [
+    247,
+    246,
+    241
+   ]
+  },
+  "headCut": 0.93,
+  "subsamples": 4
+ },
+ {
+  "label": "T158d",
+  "date": "2026-12-26T11:30:29.574Z",
+  "tris": 3291,
+  "height": 2.15,
+  "minWhole": 0.8792,
+  "minHead": 0.8853,
+  "meanWhole": 0.9233,
+  "meanHead": 0.9312,
+  "views": {
+   "front": {
+    "whole": 0.9625,
+    "head": 0.9717,
+    "dx": 0.5,
+    "drawn": null,
+    "redPx": 317,
+    "greenPx": 696,
+    "redHeadPx": 183,
+    "greenHeadPx": 389
+   },
+   "q45": {
+    "whole": 0.8792,
+    "head": 0.8853,
+    "dx": 0.25,
+    "drawn": {
+     "whole": 0.9732,
+     "head": 0.9847
+    },
+    "redPx": 993,
+    "greenPx": 2227,
+    "redHeadPx": 785,
+    "greenHeadPx": 1518
+   },
+   "right": {
+    "whole": 0.9631,
+    "head": 0.9758,
+    "dx": 1,
+    "drawn": null,
+    "redPx": 353,
+    "greenPx": 375,
+    "redHeadPx": 172,
+    "greenHeadPx": 192
+   },
+   "q135": {
+    "whole": 0.887,
+    "head": 0.8954,
+    "dx": 2.75,
+    "drawn": {
+     "whole": 0.9533,
+     "head": 0.9675
+    },
+    "redPx": 859,
+    "greenPx": 2125,
+    "redHeadPx": 666,
+    "greenHeadPx": 1406
+   },
+   "back": {
+    "whole": 0.9577,
+    "head": 0.964,
+    "dx": 0.75,
+    "drawn": null,
+    "redPx": 480,
+    "greenPx": 667,
+    "redHeadPx": 348,
+    "greenHeadPx": 382
+   },
+   "q225": {
+    "whole": 0.8936,
+    "head": 0.8996,
+    "dx": -1.5,
+    "drawn": {
+     "whole": 0.9556,
+     "head": 0.9664
+    },
+    "redPx": 945,
+    "greenPx": 1864,
+    "redHeadPx": 744,
+    "greenHeadPx": 1253
+   },
+   "left": {
+    "whole": 0.963,
+    "head": 0.9718,
+    "dx": 0.25,
+    "drawn": null,
+    "redPx": 413,
+    "greenPx": 318,
+    "redHeadPx": 223,
+    "greenHeadPx": 201
+   },
+   "q315": {
+    "whole": 0.8803,
+    "head": 0.8863,
+    "dx": 0,
+    "drawn": {
+     "whole": 0.9725,
+     "head": 0.9839
+    },
+    "redPx": 972,
+    "greenPx": 2211,
+    "redHeadPx": 735,
+    "greenHeadPx": 1541
+   }
+  },
+  "metric": {
+   "top": {
+    "ground": 350.2371041266795,
+    "pxm": 96.88699616122845,
+    "lines": [
+     107.5,
+     141.5,
+     157.5,
+     253.5,
+     350
+    ],
+    "resid": [
+     -0.52,
+     -0.43,
+     1.04,
+     0.15,
+     -0.24
+    ]
+   },
+   "bottom": {
+    "ground": 652.2876679462573,
+    "pxm": 97.1161228406911,
+    "lines": [
+     409,
+     443.5,
+     458.5,
+     555.5,
+     652
+    ],
+    "resid": [
+     -0.5,
+     0.01,
+     0.44,
+     0.33,
+     -0.29
+    ]
+   },
+   "paper": [
+    247,
+    246,
+    241
+   ]
+  },
+  "headCut": 0.93,
+  "subsamples": 4
+ }
+]

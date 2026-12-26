@@ -21,9 +21,9 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 // T158c: the limit is 3,500 (owner 2026-12-26); the head, the hood, the bangs and the buns were rebuilt from the silhouette fit (finer facets)
-// and are recorded exactly; every other part is still the prompt's table
-const T158C_PARTS = { head: 458, hair_shell: 408, buns: 529, bangs: 320 };
-test("triangle budget: <= 3,500 for body + wand + orb (3,251 since T158c), every part of the prompt's table counted, the per-part counts recorded", () => {
+// and are recorded exactly; every other part is still the prompt's table. T158d: the bangs rebuilt as one layered lock (320 -> 360)
+const T158C_PARTS = { head: 458, hair_shell: 408, buns: 529, bangs: 360 };
+test("triangle budget: <= 3,500 for body + wand + orb (3,291 since T158d), every part of the prompt's table counted, the per-part counts recorded", () => {
   assert.equal(PUPPUPPING_LIMIT, 3500);
   assert.ok(g.tris <= PUPPUPPING_LIMIT, `${g.tris} tris`);
   assert.ok(g.tris >= 0.88 * PUPPUPPING_LIMIT && g.tris <= 0.95 * PUPPUPPING_LIMIT, `${g.tris} tris: inside pass 2's 88-95 % of the limit`);
@@ -305,4 +305,88 @@ test("T158c bun paint: crimson, a burgundy zigzag band round the base (where the
   const metres = w * 0.002 * P * 2 * Math.PI * BUN.r * Math.sin(Math.PI * (BUN_PAINT.heart[0] + 0.03)) * S;
   assert.ok(metres > 0.15, `the heart is ${metres.toFixed(3)} m wide`);
   console.log(`T158c bun heart: ${metres.toFixed(3)} m wide`);
+});
+
+// ---------------------------------------------------------------- T158d: the bangs as one layered lock, the calm hood ----------------------------------------------------------------
+// the bangs' triangles split by colour: magenta-pink (red over blue) and electric violet (blue over red)
+const bangT = partTris(bare, "bangs"), colOfT = (t) => { const i = bare.mesh.indices[t * 3]; return [bare.mesh.colors[i * 4], bare.mesh.colors[i * 4 + 1], bare.mesh.colors[i * 4 + 2]]; };
+const pinkT = bangT.filter((t) => colOfT(t)[0] > colOfT(t)[2]), violetT = bangT.filter((t) => colOfT(t)[0] <= colOfT(t)[2]);
+test("T158d bangs: one connected lock: the pink layer lies ON the violet along its length (they touch or overlap, no gap), the pink in front", () => {
+  assert.ok(pinkT.length >= 100 && violetT.length >= 100, `${pinkT.length} pink and ${violetT.length} violet triangles`);
+  // a front-view (+z) depth buffer per layer, 1 cm cells: the nearest and the farthest surface in each cell
+  const cell = 0.01, buf = (ts) => {
+    const m = new Map();
+    for (const t of ts) {
+      const P = tri(bare.mesh, t), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), [a, b, c] = P;
+      const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-12) continue;
+      for (let x = Math.floor(Math.min(...xs) / cell); x <= Math.ceil(Math.max(...xs) / cell); x++) for (let y = Math.floor(Math.min(...ys) / cell); y <= Math.ceil(Math.max(...ys) / cell); y++) {
+        const px = (x + 0.5) * cell, py = (y + 0.5) * cell, u = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / d, w = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / d;
+        if (u < 0 || w < 0 || u + w > 1) continue;
+        const z = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]), k = x + "," + y, o = m.get(k);
+        m.set(k, o ? { lo: Math.min(o.lo, z), hi: Math.max(o.hi, z), x: px, y: py } : { lo: z, hi: z, x: px, y: py });
+      }
+    }
+    return m;
+  };
+  const P = buf(pinkT), V = buf(violetT);
+  // along the pink's length (from its root, the highest point, to its tip, the point furthest to -x): 8 stretches, the first 7 of them
+  // over the violet (the tip runs on past it, on the hood, as on the sheet)
+  const pv = pinkT.flatMap((t) => tri(bare.mesh, t)), root = pv.reduce((r, v) => (v[1] > r[1] ? v : r)), tip = pv.reduce((r, v) => (v[0] < r[0] ? v : r));
+  const ax = [tip[0] - root[0], tip[1] - root[1]], L2 = ax[0] ** 2 + ax[1] ** 2, along = (o) => ((o.x - root[0]) * ax[0] + (o.y - root[1]) * ax[1]) / L2;
+  const bins = Array.from({ length: 8 }, () => ({ both: 0, touch: 0, front: 0 }));
+  for (const [k, p] of P) {
+    const v = V.get(k); if (!v) continue;
+    const s = along(p); if (s < 0 || s >= 1) continue;
+    const b = bins[Math.floor(s * 8)]; b.both++;
+    if (p.lo <= v.hi + 0.006) b.touch++; // the pink's underside reaches the violet's top: no gap between the layers (6 mm)
+    if (p.hi >= v.hi - 0.002) b.front++; // where they overlap the pink is the nearer surface
+  }
+  console.log(`T158d bangs overlap along the pink: ${bins.map((b) => `${b.both}/${b.touch}/${b.front}`).join(" ")} (cells: both / touching / pink in front)`);
+  for (let i = 0; i < 7; i++) {
+    assert.ok(bins[i].both >= 10, `stretch ${i + 1} of 8: the pink overlaps the violet (${bins[i].both} cells)`);
+    assert.ok(bins[i].touch / bins[i].both >= 0.98, `stretch ${i + 1}: the layers touch (${bins[i].touch} of ${bins[i].both} cells)`);
+    assert.ok(bins[i].front / bins[i].both >= 0.98, `stretch ${i + 1}: the pink lies in front of the violet (${bins[i].front} of ${bins[i].both} cells)`);
+  }
+  // one lock: the pink's front-view cells and the violet's form one connected region (no separate blobs)
+  const all = new Set([...P.keys(), ...V.keys()]), seen = new Set(), st = [all.values().next().value];
+  while (st.length) { const k = st.pop(); if (seen.has(k) || !all.has(k)) continue; seen.add(k); const [x, y] = k.split(",").map(Number); st.push(`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`); }
+  assert.equal(seen.size, all.size, "the bangs are one connected shape from the front");
+  // it sweeps from viewer-left (+x) high to viewer-right (-x) low, and the violet shows under and along the pink on viewer-left and below
+  assert.ok(root[0] > tip[0] + 0.3 && root[1] > tip[1] + 0.25, "the pink sweeps from high +x to low -x");
+  const vv = violetT.flatMap((t) => tri(bare.mesh, t));
+  assert.ok(Math.max(...vv.map((v) => v[0])) > Math.max(...pv.map((v) => v[0])) + 0.1 && Math.min(...vv.map((v) => v[1])) < Math.min(...pv.map((v) => v[1])) - 0.1, "the violet band shows on viewer-left and along the lower edge");
+});
+test("T158d bangs: the lock stays above the painted brows (and so clear of the eyes)", () => {
+  const [[bix, biy], [box, boy]] = FACE_SPEC.brow, [r0, r1] = FACE_SPEC.browR, bv = partVerts(bare, "bangs");
+  let worst = 1;
+  for (const sd of [1, -1]) for (let t = 0; t <= 1.0001; t += 0.05) {
+    // a point on the brow's centre line (face coordinates) -> its angle round the head (the wrapped face mapping) and its top edge's height
+    const nx = bix + (box - bix) * t, ny = biy + (boy - biy) * t, rr = r0 + (r1 - r0) * t;
+    const ang = (sd * nx * FACE_BOX.r) / FACE_BOX.R, top = (FACE_BOX.cy + (ny + rr) * FACE_BOX.r) * S;
+    const near = bv.filter((v) => v[2] > 0 && Math.abs(Math.atan2(v[0], v[2]) - ang) < 0.05);
+    if (near.length) worst = Math.min(worst, Math.min(...near.map((v) => v[1])) - top);
+  }
+  assert.ok(worst > 0.02, `the lock's lowest point over a brow is ${worst.toFixed(3)} m above the brow's top`);
+  assert.ok(Math.min(...bv.map((v) => v[1])) > eyeY + 0.08, "well above the eyes");
+});
+test("T158d hood: calm even facets (every quad of the dome folds outward, so no valley folds where the hood hugs the nape), symmetric", () => {
+  const ts = partTris(bare, "hair_shell"), nOf = (t) => { const i = bare.mesh.indices[t * 3]; return [bare.mesh.normals[i * 3], bare.mesh.normals[i * 3 + 1], bare.mesh.normals[i * 3 + 2]]; };
+  // the dome's quads and the lip's: after the 24 crown triangles, pairs of triangles sharing a diagonal
+  const quads = ts.slice(24);
+  assert.equal(quads.length % 2, 0);
+  let valley = 0;
+  for (let q = 0; q < quads.length; q += 2) {
+    const A = tri(bare.mesh, quads[q]), B = tri(bare.mesh, quads[q + 1]), nA = nOf(quads[q]);
+    // B's corner that is not on the shared diagonal lies below A's plane (outward = the normal side) for a convex (ridge) fold
+    const key = (p) => p.map((v) => v.toFixed(6)).join(","), inA = new Set(A.map(key)), far = B.find((p) => !inA.has(key(p)));
+    if (dot(sub(far, A[0]), nA) > 1e-6) valley++;
+  }
+  assert.equal(valley, 0, `${valley} quads of the dome fold inward (valley folds)`);
+  // her right and left are mirror images (the T158c busy patch was on her right back only)
+  // (the quads across the centre line, front and back, map onto themselves with the other diagonal: compared are the dome's facets wholly
+  // on one side; the lip under the rim is left out: its nearly flat quads beside the nape's centre may take either diagonal)
+  const side = (sg) => ts.slice(0, ts.length - 48).map((t) => tri(bare.mesh, t)).filter((P) => P.every((p) => sg * p[0] > 1e-4)).map((P) => [0, 1, 2].map((k) => (P[0][k] + P[1][k] + P[2][k]) / 3));
+  const cs = [...side(1), ...side(-1)];
+  const R = cs.filter((c) => c[0] > 1e-4).map((c) => c.map((v) => v.toFixed(3)).join(",")).sort(), Lm = cs.filter((c) => c[0] < -1e-4).map((c) => [(-c[0]).toFixed(3), c[1].toFixed(3), c[2].toFixed(3)].join(",")).sort();
+  assert.deepEqual(R, Lm, "the hood's facets are symmetric left / right");
 });

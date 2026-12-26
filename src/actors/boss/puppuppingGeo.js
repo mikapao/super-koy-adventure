@@ -202,12 +202,26 @@ export const HEAD = {
 // nape. The shell keeps `gap` outside the skin; the lip folds its rim in to the skin.
 export const HAIR = { yc: 1.487, ryUp: 0.623, ryDnX: 0.55, ryDnZ: 0.58, W: 0.611, F: 0.57, B: 0.644, sq: 2.6, cols: 24, rows: 7, crown: 16, gap: 0.015, soft: 0.06, lip: 0.012,
   rim: [[0, 1.56], [30, 1.55], [50, 1.6], [65, 1.6], [76, 1.6], [84, 1.072], [94, 1.05], [110, 1.02], [140, 0.95], [180, 0.91]] };
-// The layered bangs: two thick rounded locks lofted along a spline over the forehead (path = [x, y] in the front view; w / th / lift per
-// control point: width, thickness, how far it stands off the head), the electric violet one under, the magenta-pink one over it with a
-// curl at its tip, sweeping from viewer-left (+x, her right) across the forehead.
-export const BANGS = { segs: 10, sink: 0.25,
-  violet: { path: [[0.02, 2.0], [0.13, 1.86], [0.1, 1.69], [-0.06, 1.54], [-0.12, 1.47]], w: [0.2, 0.32, 0.38, 0.32, 0.14], th: [0.06, 0.13, 0.12, 0.05, 0.03], lift: [0, 0, 0, 0, 0] },
-  magenta: { path: [[-0.02, 2.02], [-0.14, 1.9], [-0.27, 1.77], [-0.38, 1.69], [-0.46, 1.665], [-0.51, 1.685]], w: [0.22, 0.3, 0.3, 0.24, 0.15, 0.06], th: [0.06, 0.1, 0.1, 0.06, 0.05, 0.03], lift: [0.02, 0.03, 0.03, 0.025, 0.02, 0.03] },
+// The bangs (T158d): ONE layered lock in two colour layers, as on the sheet. It grows out of the hood's front edge at the top and sweeps
+// diagonally across the forehead from viewer-left (+x, her right, high) to viewer-right (-x, lower), ending in a soft pointed tip that
+// curls up a little. Each layer is a slab between two edge strands drawn in the front view (A = its upper / viewer-right edge, B = its
+// lower / viewer-left edge, [x, y] control points from the root to the tip; Catmull-Rom), `segs` sections from the root, then a fan to
+// `tip`. A section's top arc is `top` points across (u 0 = A .. 1 = B) at `lift` + th x a rounded bulge off the surface under it; its
+// underside (2 points) is buried. The electric violet layer lies on the head (its edges sunk `edge` into it); the magenta-pink layer lies
+// ON the violet (its base follows the violet's top, `onto` deep in it, so the two touch along their length and the pink is in front),
+// on the upper-right part of the lock and past it to the curled tip. The violet shows under and along the pink: on viewer-left and at the
+// lower edge. Its lowest point stays above the brows. groove = [u, depth]: a soft groove along the violet (it reads as two strands);
+// shade = [u, k]: its columns past u take the violet x k (the sheet's deeper violet band); lipB: the B edge stands that far off the
+// surface (a visible edge over the forehead instead of a painted-on bump).
+export const BANGS = { segs: 10, under: 0.03, onto: 0.008,
+  violet: { top: 8, edge: -0.012, groove: [0.57, 0.2], shade: [0.57, 0.93], lipB: 0.03,
+    A: [[-0.02, 2.1], [-0.14, 1.98], [-0.26, 1.85], [-0.34, 1.73], [-0.37, 1.63], [-0.315, 1.515]],
+    B: [[0.2, 2.03], [0.33, 1.89], [0.37, 1.72], [0.27, 1.575], [0.03, 1.505], [-0.28, 1.502]], tip: [-0.315, 1.505],
+    th: [0.03, 0.1, 0.13, 0.13, 0.1, 0.06], lift: [0, 0.02, 0.04, 0.04, 0.03, 0.015] },
+  magenta: { top: 6, edge: -0.012, lipB: 0.01,
+    A: [[-0.18, 2.07], [-0.29, 1.98], [-0.36, 1.88], [-0.4, 1.79], [-0.42, 1.735], [-0.44, 1.705]],
+    B: [[0.08, 2.1], [0.05, 1.95], [-0.04, 1.81], [-0.13, 1.71], [-0.28, 1.645], [-0.4, 1.672]], tip: [-0.448, 1.69],
+    th: [0.02, 0.06, 0.075, 0.08, 0.07, 0.06], lift: [0, 0, 0, 0.01, 0.03, 0.05] },
 };
 export const BUN = { x: 0.614, y: 2.044, z: -0.276, r: 0.418, ry: 0.414, rz: 0.426, lon: 16, lat: 10, tilt: 0.5 }; // (r = the half width, ry / rz the half height / depth)
 export const FACE_BOX = { cx: 0, cy: 1.27, r: 0.5, R: 0.48 }; // (R: the wrapped mapping u = R x the angle from the front; set from HEAD.eye when the head is built)
@@ -367,10 +381,24 @@ function buildBody(B, st, C) {
     const n = H.cols, th1 = H.crown * D2R, rows = H.rows, cols = [];
     for (let i = 0; i < n; i++) { const phi = colPhi(i), thr = thOfY(rimY(phi)), c = []; for (let k = 0; k <= rows; k++) c.push(shellPt(th1 + ((thr - th1) * k) / rows, phi)); cols.push(c); }
     const rings = []; for (let k = 0; k <= rows; k++) rings.push(cols.map((c) => c[k]));
-    B.loft(rings, C.crimson, { apexA: [[0, H.yc + H.ryUp, 0], C.crimson], hint: (q) => sub(avg(q), [0, H.yc - 0.1, 0]) });
+    // T158d: each quad is split along the diagonal that folds OUT (a ridge: the 4th corner lies behind the plane of the other three), so
+    // every fold of the dome is convex: a fixed split made valley folds on her right back where the hood hugs the nape (small busy facets in
+    // the 135 view), and the dome is now the same on both sides
+    const ctr = [0, H.yc - 0.1, 0], hintQ = (q) => sub(avg(q), ctr), apex = [0, H.yc + H.ryUp, 0];
+    const ridge = (q, h) => {
+      let nq = cross(sub(q[1], q[0]), sub(q[2], q[0])); if (dot(nq, h) < 0) nq = mul(nq, -1);
+      const f = dot(sub(q[3], q[0]), nq) / (len(nq) || 1); // (a flat quad: either diagonal; the one mirrored on her other side)
+      if (Math.abs(f) < 1e-5 ? avg(q)[0] >= 0 : f <= 0) { B.tri(q[0], q[1], q[2], C.crimson, h); B.tri(q[0], q[2], q[3], C.crimson, h); }
+      else { B.tri(q[0], q[1], q[3], C.crimson, h); B.tri(q[1], q[2], q[3], C.crimson, h); }
+    };
+    for (let i = 0; i < n; i++) B.tri(apex, rings[0][i], rings[0][(i + 1) % n], C.crimson, sub(avg([apex, rings[0][i], rings[0][(i + 1) % n]]), ctr));
+    for (let k = 0; k < rows; k++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, q = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]];
+      ridge(q, hintQ(q));
+    }
     // the lip: from each rim point in to just inside the skin a hair above it (the hood edge's thickness, seen from below / the 3/4 views)
     const rim = rings[rows], inner = rim.map((p, i) => { const phi = colPhi(i), y = p[1] + H.lip, r = skinR(y, phi) * 0.95; return [Math.sin(phi) * r, y, Math.cos(phi) * r]; });
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n, m = avg([rim[i], rim[j]]); B.quad(rim[i], rim[j], inner[j], inner[i], C.crimson, [m[0] * 0.3, -1, 0.35 + m[2] * 0.3]); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, m = avg([rim[i], rim[j]]); ridge([rim[i], rim[j], inner[j], inner[i]], [m[0] * 0.3, -1, 0.35 + m[2] * 0.3]); }
   }
   // inside the hood (with a margin): the buried part of the buns is not built
   const insideHood = (p, m) => { const phi = Math.atan2(p[0], p[2]); return p[1] > shellRimAt(phi) + 0.05 && Math.hypot(p[0], p[2]) < shellR(p[1], phi) - m; };
@@ -387,15 +415,19 @@ function buildBody(B, st, C) {
     st.skip = null;
   }
   st.uv = { m: "plain" };
-  // ---- layered bangs: the electric violet lock under the magenta-pink one, thick rounded locks over the forehead with a curl at the
-  // magenta tip, sweeping from viewer-left (+x) across the forehead ----
+  // ---- the bangs (T158d): one layered lock, the magenta-pink layer lying on the electric violet one, sweeping from viewer-left (+x)
+  // high across the forehead to a soft pointed tip that curls up a little (see BANGS) ----
   part("bangs"); st.bone = BONE.head_pivot;
   {
-    // the surface under the locks: the hood's front above its rim, the skin's front below (whichever is in front)
+    // the surface under the lock: the hood's front above its rim, the skin's front below (whichever is in front). T158d: the hood point is
+    // solved exactly (the angle whose shell point has this x), and just below the rim the surface slopes from the hood's edge down to the
+    // skin, so the lock hangs over the hood edge instead of dipping under it (no red rim line through the lock, no ragged lower edge)
+    const hoodAt = (x, y) => { let lo = -Math.PI / 2, hi = Math.PI / 2; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (Math.sin(m) * shellR(y, m) < x) lo = m; else hi = m; } return [lo, Math.cos(lo) * shellR(y, lo)]; };
     const baseZ = (x, y) => {
-      const phi = Math.asin(Math.max(-1, Math.min(1, x / Math.max(0.05, shellR(y, 0))))), hz = Math.cos(phi) * shellR(y, phi);
+      const [phi, hz] = hoodAt(x, y), yr = shellRimAt(phi);
       const [, W, F, , nn] = ringAt(y), sz = W > Math.abs(x) ? F * (1 - (Math.abs(x) / W) ** nn) ** (1 / nn) : 0;
-      return y > shellRimAt(phi) ? Math.max(hz, sz + 0.01) : sz + 0.01;
+      if (y > yr) return Math.max(hz, sz + 0.01);
+      return Math.max(sz + 0.01, hoodAt(x, yr)[1] + 0.006 - (yr - y) * 0.9);
     };
     const surf = (x, y) => [x, y, baseZ(x, y)];
     const upAt = (x, y) => { const e = 0.01, dx = sub(surf(x + e, y), surf(x - e, y)), dy = sub(surf(x, y + e), surf(x, y - e)); return norm(cross(dx, dy)); };
@@ -405,21 +437,50 @@ function buildBody(B, st, C) {
       return [0, 1].map((k) => 0.5 * (2 * b[k] + (-a[k] + c[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * f * f * f));
     };
     const lerpArr = (A, t) => { const n = A.length - 1, u = Math.min(n, t * n), i = Math.min(n - 1, Math.floor(u)), f = u - i; return A[i] + (A[i + 1] - A[i]) * f; };
-    const lock = (L, col) => {
-      const N = BANGS.segs, C0 = [], ups = [];
-      for (let i = 0; i <= N; i++) { const t = i / N, [x, y] = cr(L.path, t), up = upAt(x, y); C0.push(add(surf(x, y), mul(up, lerpArr(L.lift, t)))); ups.push(up); }
-      const rings = [];
-      for (let i = 0; i < N; i++) {
-        const t = i / N, T = norm(sub(C0[i + 1], C0[Math.max(0, i - 1)])), up = ups[i], sd = norm(cross(T, up)), w = lerpArr(L.w, t) / 2, th = lerpArr(L.th, t), c = C0[i];
-        // an 8-sided elliptical tube, its centre `th * BANGS.sink` above the surface: the lower part is buried (no gap under the lock)
-        const cc = add(c, mul(up, th * BANGS.sink)), R = [];
-        for (let k = 0; k < 8; k++) { const an = ((k + 0.5) * Math.PI) / 4; R.push(add(cc, add(mul(sd, Math.cos(an) * w), mul(up, Math.sin(an) * th)))); }
-        rings.push(R);
+    const bulge = (u) => Math.sin(Math.PI * clamp01(u)) ** 0.55; // the rounded top across a layer (0 at its edges)
+    // a soft groove along the layer (L.groove = [u, depth]): the violet reads as two strands side by side, like the sheet's two violet bands
+    const groove = (L, u) => (L.groove ? 1 - L.groove[1] * Math.exp(-(((u - L.groove[0]) / 0.09) ** 2)) : 1);
+    // the violet layer's top, as a height field over the front view: 2D triangles [x, y, h] (h = the height off the surface)
+    const field = [];
+    const fieldAt = (x, y, out) => {
+      for (const [a, b, c] of field) {
+        const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]), w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+        if (w0 >= -1e-9 && w1 >= -1e-9 && w0 + w1 <= 1 + 1e-9) return w0 * a[2] + w1 * b[2] + (1 - w0 - w1) * c[2];
       }
-      B.loft(rings, col, { capA: col, apexB: [add(C0[N], mul(ups[N], lerpArr(L.th, 1) * 0.5)), col], hint: (q, mid) => sub(avg(q), mid) });
+      return out;
     };
-    lock(BANGS.violet, C.violet);
-    lock(BANGS.magenta, C.magenta);
+    // a layer: sections from the root (s 0) toward the tip, each [top arc A..B, then the buried underside B..A]; base(x, y, s) = the height
+    // off the surface its edges rest on
+    const layer = (L, col, base, rec) => {
+      const N = BANGS.segs, nt = L.top, us = Array.from({ length: nt }, (_, k) => k / (nt - 1)), rings = [];
+      const at = (x, y, h) => add(surf(x, y), mul(upAt(x, y), h));
+      const top2d = [];
+      for (let i = 0; i < N; i++) {
+        const s = i / N, a = cr(L.A, s), b = cr(L.B, s), th = lerpArr(L.th, s), lf = lerpArr(L.lift, s), R = [], row = [];
+        for (const u of us) { const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, h = base(x, y) + (lf + th) * bulge(u) * groove(L, u) + (L.lipB || 0) * u ** 3; R.push(at(x, y, h)); row.push([x, y, h]); }
+        for (const u of [0.7, 0.3]) { const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; R.push(at(x, y, base(x, y) - BANGS.under)); }
+        rings.push(R); top2d.push(row);
+      }
+      const tl = lerpArr(L.lift, 1), tip = at(L.tip[0], L.tip[1], base(L.tip[0], L.tip[1]) + tl + 0.008);
+      if (rec) { // the violet's top as the field the pink rests on (its sections and the tip fan)
+        for (let i = 0; i < N - 1; i++) for (let k = 0; k < nt - 1; k++) { const p = top2d[i][k], q = top2d[i][k + 1], r = top2d[i + 1][k + 1], w = top2d[i + 1][k]; field.push([p, q, r], [p, r, w]); }
+        const tp = [L.tip[0], L.tip[1], base(L.tip[0], L.tip[1]) + tl + 0.008]; for (let k = 0; k < nt - 1; k++) field.push([top2d[N - 1][k], top2d[N - 1][k + 1], tp]);
+      }
+      // the facets: a column of the top arc past L.shade[0] (toward edge B) takes the colour x L.shade[1] (the sheet's second, deeper violet
+      // band on viewer-left / along the lower edge)
+      const n8 = rings[0].length, colOf = (j) => (L.shade && j < nt - 1 && (j + 0.5) / (nt - 1) > L.shade[0] ? mul(col, L.shade[1]) : col);
+      for (let k = 0; k < N - 1; k++) {
+        const mid = lerp(avg(rings[k]), avg(rings[k + 1]), 0.5);
+        for (let j = 0; j < n8; j++) { const j1 = (j + 1) % n8, q = [rings[k][j], rings[k][j1], rings[k + 1][j1], rings[k + 1][j]], h = sub(avg(q), mid); B.tri(q[0], q[1], q[2], colOf(j), h); B.tri(q[0], q[2], q[3], colOf(j), h); }
+      }
+      // the root cap (buried in the hood) and the tip fan, each facet facing away from the solid's middle there
+      const fan = (rg, cen, inner) => { for (let k = 0; k < n8; k++) { const t3 = [cen, rg[k], rg[(k + 1) % n8]]; B.tri(t3[0], t3[1], t3[2], colOf(k), sub(avg(t3), inner)); } };
+      const c0 = avg(rings[0]), cN = avg(rings[N - 1]);
+      fan(rings[0], c0, lerp(c0, avg(rings[1]), 0.5));
+      fan(rings[N - 1], tip, lerp(cN, tip, 0.35));
+    };
+    layer(BANGS.violet, C.violet, () => BANGS.violet.edge, true);
+    layer(BANGS.magenta, C.magenta, (x, y) => Math.max(BANGS.magenta.edge, fieldAt(x, y, BANGS.magenta.edge) - BANGS.onto), false);
   }
   return { hands };
 }
