@@ -1,0 +1,50 @@
+{
+ "front": {
+  "labelDeg": 0,
+  "bestDeg": 358.5,
+  "iouNominal": 0.9633,
+  "iouBestYaw": 0.9637
+ },
+ "q45": {
+  "labelDeg": 45,
+  "bestDeg": 30,
+  "iouNominal": 0.8791,
+  "iouBestYaw": 0.9695
+ },
+ "right": {
+  "labelDeg": 90,
+  "bestDeg": 90,
+  "iouNominal": 0.973,
+  "iouBestYaw": 0.973
+ },
+ "q135": {
+  "labelDeg": 135,
+  "bestDeg": 151.5,
+  "iouNominal": 0.886,
+  "iouBestYaw": 0.9493
+ },
+ "back": {
+  "labelDeg": 180,
+  "bestDeg": 178,
+  "iouNominal": 0.9584,
+  "iouBestYaw": 0.959
+ },
+ "q225": {
+  "labelDeg": 225,
+  "bestDeg": 209.5,
+  "iouNominal": 0.8947,
+  "iouBestYaw": 0.9504
+ },
+ "left": {
+  "labelDeg": 270,
+  "bestDeg": 270,
+  "iouNominal": 0.9757,
+  "iouBestYaw": 0.9757
+ },
+ "q315": {
+  "labelDeg": 315,
+  "bestDeg": 330.5,
+  "iouNominal": 0.8804,
+  "iouBestYaw": 0.9695
+ }
+}

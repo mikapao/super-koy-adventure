@@ -17,7 +17,9 @@
 export const ATLAS_SIZE = 512;
 export const MARGIN = 8;
 export const BUN_U_SPAN = 1.25; // the bun region holds u 0..1.25 (one turn + a seam facet)
-export const BUN_REPEATS = 2; // heart + star motifs per turn
+export const BUN_REPEATS = 3; // heart + star pairs per turn (T158c; T158: 2)
+// the bun paint (v from the pole at the head): band = the zigzag's middle, zig its half height, teeth per repeat; heart / star / small = [v, size in bun radii]
+export const BUN_PAINT = { band: 0.27, zig: 0.06, teeth: 4, heart: [0.52, 0.3], star: [0.52, 0.3], small: [0.8, 0.15] };
 export const ATLAS_REGIONS = {
   face: { r: [0, 0, 256, 256] },
   belly: { r: [256, 0, 128, 128] },
@@ -156,38 +158,29 @@ export function puppuppingAtlas() {
     return c;
   });
 
-  // ---- bun pattern: u (0..BUN_U_SPAN across the usable width) periodic with BUN_REPEATS per turn, v 0..1 (bottom pole -> top pole) ----
+  // ---- bun pattern (T158c, as on the sheet): crimson, a burgundy band with a zigzag top edge round the base (v 0 = the pole where the bun
+  // meets the head), big burgundy hearts and 5-point stars on the crimson (BUN_REPEATS heart + star pairs per turn, a heart at u 0 =
+  // the bun's front); u periodic, v pole to pole. The motifs are drawn in units of the bun's radius (u scaled by the circumference at
+  // their latitude) so they stay round on the sphere.
   {
     const [rx, ry, rw, rh] = R("bun"), uw = rw - 2 * MARGIN, vh = rh - 2 * MARGIN;
-    const P = 1 / BUN_REPEATS;
+    const P = 1 / BUN_REPEATS, B = BUN_PAINT;
     for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
       const u = ((x + 0.5 - MARGIN) / uw) * BUN_U_SPAN, v = clamp01((y + 0.5 - MARGIN) / vh);
-      const pu = ((u % P) + P) % P / P; // 0..1 inside one repeat
-      // the zigzag split (5 teeth per repeat): burgundy below, crimson above
-      const tooth = (pu * 2) % 1, zig = 0.5 + 0.12 * (Math.abs(tooth - 0.5) * 4 - 1);
-      const lowerHalf = v < zig;
-      let base = lowerHalf ? C.burgundy : C.crimson, ink = lowerHalf ? C.crimson : C.burgundy;
-      // soften the zigzag edge by a texel
-      const edge = (v - zig) * vh;
-      if (Math.abs(edge) < 1) base = mix(C.burgundy, C.crimson, clamp01(0.5 + edge / 2));
-      // motifs in metric-ish units (one repeat = 1/3 turn; the bun's v span is about half its turn): x in repeat units, y in v
-      const X = pu, Y = v, k = BUN_REPEATS / 2; // y units scaled so shapes stay round (v covers half a circumference, a repeat 1 / BUN_REPEATS of one)
-      const d = (a) => a;
-      let m = 1e9, mInk = null;
-      const mark = (dist, col) => { if (dist < m) { m = dist; mInk = col; } };
-      const wrapX = (cx) => { let dx = X - cx; dx -= Math.round(dx); return dx; }; // periodic in the repeat
-      // heart on the crimson half (upper), star on the burgundy half (lower), a small star high on the crimson
-      // (the hearts point to the pattern's crimson pole on the crimson half and away from it on the burgundy half: both read upright)
-      mark(heart(wrapX(0.5), (Y - 0.76) * k, 0, 0, 0.12), C.burgundy);
-      mark(heart(wrapX(0.5), -(Y - 0.24) * k, 0, 0, 0.12), C.crimson);
-      mark(star(wrapX(0.18), (Y - 0.67) * k, 0, 0, 0.085, 0.2), C.burgundy);
-      mark(star(wrapX(0.82), (Y - 0.33) * k, 0, 0, 0.085, -0.2), C.crimson);
-      mark(star(wrapX(0.9), (Y - 0.84) * k, 0, 0, 0.065, 0.5), C.burgundy);
-      mark(star(wrapX(0.1), (Y - 0.17) * k, 0, 0, 0.065, -0.4), C.crimson);
-      void d; void ink;
-      const px = 1 / (uw / BUN_U_SPAN / BUN_REPEATS);
-      let c = base;
-      if (mInk) c = mix(c, mInk, cov(m, px * 1.2));
+      const pu = (((u % P) + P) % P) / P; // 0..1 inside one repeat
+      // the band: burgundy below a zigzag (B.teeth teeth per repeat)
+      const tooth = (pu * B.teeth) % 1, zig = B.band + B.zig * (1 - Math.abs(tooth - 0.5) * 4);
+      const px = 1 / (uw / BUN_U_SPAN / BUN_REPEATS); // one texel in repeat units
+      let c = mix(C.burgundy, C.crimson, clamp01(0.5 + (v - zig) * vh / 1.2));
+      // the motifs on the crimson: local units of the bun radius (a repeat spans 2 pi sin(polar) / BUN_REPEATS)
+      const polar = Math.PI * v, ku = (2 * Math.PI * Math.max(0.25, Math.sin(polar))) / BUN_REPEATS, kv = Math.PI;
+      const loc = (cu, cv) => { let du = pu - cu; du -= Math.round(du); return [du * ku, (v - cv) * kv]; };
+      let m = 1e9;
+      { const [X, Y] = loc(0, B.heart[0]); m = Math.min(m, heart(X, Y, 0, 0, B.heart[1])); }
+      { const [X, Y] = loc(0.5, B.star[0]); m = Math.min(m, star(X, Y, 0, 0, B.star[1], 0)); }
+      { const [X, Y] = loc(0.25, B.small[0]); m = Math.min(m, star(X, Y, 0, 0, B.small[1], 0.3)); }
+      { const [X, Y] = loc(0.75, B.small[0]); m = Math.min(m, star(X, Y, 0, 0, B.small[1], -0.3)); }
+      if (v > zig + 0.02) c = mix(c, C.burgundy, cov(m, px * ku * 1.1));
       set(rx + x, ry + y, c);
     }
   }

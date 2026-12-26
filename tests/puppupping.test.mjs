@@ -20,17 +20,18 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-// T158b: the head (12 x 9 rings with the face profile, the hidden skull under the hair skipped, + the 18-tri button nose) and the hair
-// shell (+ its 24-tri lip) grew out of the prompt's table into the 220 headroom; every other part is unchanged
-const T158B_PARTS = { head: 159, hair_shell: 132 };
-test("triangle budget: <= 2,500 for body + wand + orb (2,323 since T158b), every part of the prompt's table counted and close to its budget", () => {
+// T158c: the limit is 3,500 (owner 2026-12-26); the head, the hood, the bangs and the buns were rebuilt from the silhouette fit (finer facets)
+// and are recorded exactly; every other part is still the prompt's table
+const T158C_PARTS = { head: 458, hair_shell: 408, buns: 529, bangs: 320 };
+test("triangle budget: <= 3,500 for body + wand + orb (3,251 since T158c), every part of the prompt's table counted, the per-part counts recorded", () => {
+  assert.equal(PUPPUPPING_LIMIT, 3500);
   assert.ok(g.tris <= PUPPUPPING_LIMIT, `${g.tris} tris`);
-  assert.ok(g.tris <= 0.95 * PUPPUPPING_LIMIT && g.tris >= 2280, `${g.tris} tris: the T158 2,280 + the T158b face, still inside pass 2's 95 %`);
+  assert.ok(g.tris >= 0.88 * PUPPUPPING_LIMIT && g.tris <= 0.95 * PUPPUPPING_LIMIT, `${g.tris} tris: inside pass 2's 88-95 % of the limit`);
   assert.equal(g.tris, (g.mesh.indices.length + g.orbMesh.indices.length) / 3, "props in the hand: everything is in the two buffers");
   assert.equal(Object.values(g.parts).reduce((a, b) => a + b, 0), g.tris, "the parts add up");
   assert.deepEqual(Object.keys(g.parts).sort(), Object.keys(PART_BUDGET).sort(), "the prompt's parts");
   for (const [p, n] of Object.entries(g.parts)) {
-    if (p in T158B_PARTS) { assert.equal(n, T158B_PARTS[p], `${p} (T158b)`); continue; }
+    if (p in T158C_PARTS) { assert.equal(n, T158C_PARTS[p], `${p} (T158c)`); continue; }
     assert.ok(Math.abs(n - PART_BUDGET[p]) <= Math.max(8, PART_BUDGET[p] * 0.08), `${p}: ${n} vs ${PART_BUDGET[p]}`);
   }
   assert.equal(g.wandTris, WAND_PARTS.reduce((s, p) => s + g.parts[p], 0), "the wand's parts");
@@ -53,7 +54,7 @@ test("auditCharacter: height 2.15 +- 0.02 m without the QA prop, feet on y 0 (|m
   assert.ok(Math.abs((b.min[0] + b.max[0]) / 2) < 0.02, `centred on x = 0 (${b.min[0]}, ${b.max[0]})`);
   const feet = partVerts(puppuppingGeometry({ props: "none" }), "lower_body_legs").filter((v) => v[1] < 0.05);
   assert.ok(Math.abs(mean(feet, 0)) < 0.01 && Math.abs(mean(feet, 2)) < 0.03, "the feet are centred on x = z = 0");
-  assert.ok(!auditCharacter({ ...g, tris: 2600 }).ok, "over 2,500 tris fails");
+  assert.ok(!auditCharacter({ ...g, tris: 3600 }).ok, "over 3,500 tris fails");
   assert.ok(!auditCharacter({ ...g, bodyBounds: { min: [0, 0, 0], max: [0, 2.4, 0] } }).ok, "a 2.4 m model fails");
   assert.ok(!auditCharacter({ ...g, bodyBounds: { min: [0, 0.02, 0], max: [0, 2.17, 0] } }).ok, "a floating model fails");
 });
@@ -221,38 +222,44 @@ test("Babylon: one skinned mesh + the orb on the same skeleton, two materials (m
   engine.dispose();
 });
 
-// ---------------------------------------------------------------- T158b: the side profile ----------------------------------------------------------------
+// ---------------------------------------------------------------- T158b / T158c: the side profile ----------------------------------------------------------------
 const bare = puppuppingGeometry({ props: "none" }), S = bare.scale; // (sheet metres -> metres; the body's feet are at sheet y 0)
 const eyeY = (FACE_BOX.cy + FACE_SPEC.eye[1] * FACE_BOX.r) * S, mouthY = (FACE_BOX.cy + FACE_SPEC.mouth.y * FACE_BOX.r) * S;
 const headV = partVerts(bare, "head");
 const tipV = headV.reduce((b, v) => (v[2] > b[2] ? v : b));
+// the head's centre line (x = 0: the ring vertices of the front column), bottom to top, without the nose
+const centre = [...new Map(headV.filter((v) => Math.abs(v[0]) < 1e-6 && Math.hypot(v[1] - tipV[1], v[2] - tipV[2]) > 0.03).map((v) => [v[1].toFixed(4), v])).values()].sort((a, b) => a[1] - b[1]);
+const faceZAt = (y) => { for (let i = 1; i < centre.length; i++) if (centre[i][1] >= y) { const a = centre[i - 1], b = centre[i], t = (y - a[1]) / (b[1] - a[1]); return a[2] + (b[2] - a[2]) * t; } return centre[centre.length - 1][2]; };
 
-test("T158b nose: the head's frontmost point is a small button nose on the centre line, between the eyes and the smile, standing out of the face", () => {
+test("T158c nose: a tiny soft nose on the centre line between the eyes and the smile, 0.01-0.03 m out of the face", () => {
   assert.ok(Math.abs(tipV[0]) < 0.01, `the tip on the centre line (x ${tipV[0]})`);
   assert.ok(tipV[1] < eyeY - 0.03 && tipV[1] > mouthY + 0.01, `the tip between the eye (${eyeY.toFixed(3)}) and the mouth (${mouthY.toFixed(3)}): y ${tipV[1].toFixed(3)}`);
-  const rest = headV.filter((v) => Math.hypot(v[0] - tipV[0], v[1] - tipV[1]) > 0.07);
-  const out = tipV[2] - Math.max(...rest.map((v) => v[2]));
-  assert.ok(out > 0.03 && out < 0.09, `the nose stands ${out.toFixed(3)} m out of the face (clear in profile, small from the front)`);
+  const out = tipV[2] - faceZAt(tipV[1]);
+  assert.ok(out >= 0.01 && out <= 0.03, `the nose stands ${out.toFixed(3)} m out of the face under it (small: it reads in profile, nearly just the painted dot from the front)`);
+  const nose = headV.filter((v) => Math.hypot(v[0], v[1] - tipV[1]) < 0.06 && v[2] > faceZAt(v[1]) + 0.004);
+  assert.ok(nose.length && Math.max(...nose.map((v) => Math.abs(v[0]))) < 0.045, "a small nose (under 9 cm wide)");
   const bangs = partVerts(bare, "bangs"), forehead = headV.filter((v) => v[1] > eyeY + 0.1);
   assert.ok(boundsOf(bangs).max[2] > boundsOf(forehead).max[2], "the bangs still stand out over the forehead");
 });
 
-test("T158b face profile: not a flat plane - brow, a recessed eye band, the nose, the mouth and a chin curving back under to the neck", () => {
-  const line = [...new Map(headV.filter((v) => Math.abs(v[0]) < 1e-6 && Math.hypot(v[1] - tipV[1], v[2] - tipV[2]) > 0.06).map((v) => [v[1].toFixed(4), v])).values()].sort((a, b) => a[1] - b[1]);
-  const face = line.filter((v) => v[1] < (HEAD.c[1] + 0.1 * HEAD.ry) * S);
+test("T158c face profile: forehead -> brow -> a recessed eye band -> the nose -> a full cheek / mouth -> a chin curving back under; the eye sits back on the cheek", () => {
+  const face = centre.filter((v) => v[1] < (HEAD.eye[1] + 0.2) * S);
   assert.ok(face.length >= 7, `${face.length} centre-line profile points from the chin to the forehead`);
-  const zAt = (y) => face.reduce((b, v) => (Math.abs(v[1] - y) < Math.abs(b[1] - y) ? v : b))[2];
-  const brow = zAt(eyeY + 0.1), eye = zAt(eyeY), mouth = zAt(mouthY), chin = face[0][2];
-  assert.ok(brow > eye + 0.01, `the brow (${brow.toFixed(3)}) stands over the eye band (${eye.toFixed(3)})`);
-  assert.ok(tipV[2] > eye + 0.04 && tipV[2] > mouth + 0.04, "the nose stands out of the profile");
-  assert.ok(mouth - chin > 0.1, `the chin curves back under (${mouth.toFixed(3)} -> ${chin.toFixed(3)})`);
+  const brow = faceZAt(eyeY + 0.07), eye = faceZAt(eyeY), cheek = Math.max(...face.filter((v) => v[1] < tipV[1]).map((v) => v[2])), chin = face[0][2];
+  assert.ok(brow > eye + 0.005, `the brow (${brow.toFixed(3)}) stands over the eye band (${eye.toFixed(3)})`);
+  assert.ok(cheek > eye + 0.02, `the full cheek / mouth (${cheek.toFixed(3)}) stands out of the profile below the eye (${eye.toFixed(3)})`);
+  assert.ok(tipV[2] > cheek && tipV[2] > eye + 0.03, "the nose is the frontmost point");
+  assert.ok(cheek - chin > 0.1, `the chin curves back under (${cheek.toFixed(3)} -> ${chin.toFixed(3)})`);
   assert.ok(Math.max(...face.map((v) => v[2])) - Math.min(...face.map((v) => v[2])) > 0.15, "the profile depth varies clearly");
-  // the cheeks are round in the 3/4 view: at the mouth height the face curves back from the centre line more than a flat front would
-  const ring = headV.filter((v) => Math.abs(v[1] - face.reduce((b, w) => (Math.abs(w[1] - mouthY) < Math.abs(b[1] - mouthY) ? w : b))[1]) < 1e-6 && v[2] > 0);
-  const side = ring.filter((v) => Math.abs(v[0]) > 0.25);
-  assert.ok(side.length && Math.max(...side.map((v) => v[2])) < mouth - 0.08, "the cheek turns back toward the side");
+  // the eye sits back on the cheek in profile (the sheet: in the middle of the skin), not at the front edge: the head's surface where the
+  // painted eye centre lands (HEAD.eye from the front) is clearly behind the face front at that height
+  const ring = headV.filter((v) => Math.abs(v[1] - eyeY) < 0.02 && v[0] > 0);
+  const eyeZ = ring.reduce((b, v) => (Math.abs(v[0] - HEAD.eye[0] * S) < Math.abs(b[0] - HEAD.eye[0] * S) ? v : b))[2];
+  assert.ok(eye - eyeZ > 0.09, `the eye centre is ${(eye - eyeZ).toFixed(3)} m behind the face front (T158b: 0.05)`);
+  // round full cheeks: at the mouth height the face still turns back toward the sides
+  const mr = headV.filter((v) => Math.abs(v[1] - mouthY) < 0.03 && v[2] > 0), side = mr.filter((v) => Math.abs(v[0]) > 0.3);
+  assert.ok(side.length && Math.max(...side.map((v) => v[2])) < faceZAt(mouthY) - 0.03, "the cheek turns back toward the side");
 });
-
 test("T158b side view: the hood opens back to mid-depth, a big skin area with the eye and the cheek mark shows at 90 / 270 deg", () => {
   // a small orthographic z-buffer from +x (her right) and from -x over the head, the hair shell, the bangs and the buns (2 cm cells)
   const cell = 0.02, parts = ["head", "hair_shell", "bangs", "buns"];
@@ -275,7 +282,27 @@ test("T158b side view: the hood opens back to mid-depth, a big skin area with th
     assert.ok(skin > 0.18, `side ${side}: ${skin.toFixed(3)} m2 of skin in profile (T158: 0.12)`);
     const eyeZ = headV.filter((v) => Math.abs(v[1] - eyeY) < 0.05 && side * v[0] > 0.18).reduce((s, v, i, A) => s + v[2] / A.length, 0);
     assert.equal(at(eyeZ, eyeY), "head", `side ${side}: the eye's place on the cheek is skin, not hair`);
-    assert.equal(at(0.02, (eyeY + mouthY) / 2), "head", `side ${side}: skin back to mid-depth below the eye`);
+    assert.equal(at(0.12, (eyeY + mouthY) / 2), "head", `side ${side}: skin back toward mid-depth below the eye`);
     assert.equal(at(-0.25, eyeY), "hair_shell", `side ${side}: hair behind`);
   }
+});
+
+test("T158c bun paint: crimson, a burgundy zigzag band round the base (where the bun meets the head), big burgundy hearts and stars on the crimson", async () => {
+  const { BUN_PAINT, BUN_REPEATS, BUN_U_SPAN, MARGIN } = await import("../src/actors/boss/puppuppingTex.js");
+  const a = puppuppingAtlas(), [rx, ry, rw, rh] = ATLAS_REGIONS.bun.r;
+  const at = (u, v) => { const x = rx + MARGIN + Math.round((u / BUN_U_SPAN) * (rw - 2 * MARGIN)), y = ry + MARGIN + Math.round(v * (rh - 2 * MARGIN)), i = (y * 512 + x) * 4; return [a.data[i], a.data[i + 1], a.data[i + 2]]; };
+  const isB = (c) => Math.abs(c[0] - 0x6d) < 14 && c[1] < 40, isC = (c) => Math.abs(c[0] - 0xd4) < 14 && c[1] < 60;
+  const P = 1 / BUN_REPEATS;
+  for (let k = 0; k < BUN_REPEATS; k++) {
+    for (let f = 0; f < 1; f += 0.05) assert.ok(isB(at((k + f) * P, BUN_PAINT.band - BUN_PAINT.zig - 0.03)), `the band is burgundy all round (u ${((k + f) * P).toFixed(3)})`);
+    assert.ok(isC(at((k + 0.25) * P, BUN_PAINT.heart[0])) && isC(at((k + 0.75) * P, 0.66)), "crimson between the motifs");
+    assert.ok(isB(at(k * P, BUN_PAINT.heart[0])), "a burgundy heart (u 0 of each repeat: the bun's front)");
+    assert.ok(isB(at((k + 0.5) * P, BUN_PAINT.star[0])), "a burgundy star");
+  }
+  // big: the heart is over 0.15 m wide on the bun (readable from 3 m): texels -> the bun's circumference at the heart's latitude
+  const { BUN } = await import("../src/actors/boss/puppuppingGeo.js");
+  let w = 0; for (let f = -0.25; f < 0.25; f += 0.002) if (isB(at((((f % 1) + 1) % 1) * P, BUN_PAINT.heart[0] + 0.03))) w++;
+  const metres = w * 0.002 * P * 2 * Math.PI * BUN.r * Math.sin(Math.PI * (BUN_PAINT.heart[0] + 0.03)) * S;
+  assert.ok(metres > 0.15, `the heart is ${metres.toFixed(3)} m wide`);
+  console.log(`T158c bun heart: ${metres.toFixed(3)} m wide`);
 });

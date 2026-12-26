@@ -2958,7 +2958,7 @@ async function puppuppingViewer() {
       for (const gy of [350, 651]) for (const y of [0, 1, 2, 2.5]) label(`${y.toFixed(1)}M`, sx(48), sy(gy - y * pxm) - 1, "font-size:14px;font-weight:500");
       for (const [v, px, gy] of COLS) label(NAME[v], sx(px), sy(gy) + 20, `font-size:${Math.round(15 * sc)}px`);
       label("PROP: CRESCENT", sx(WAND_COL.x), sy(670), `font-size:${Math.round(15 * sc)}px`); label(`MOON WAND (x${ws.toFixed(2)})`, sx(WAND_COL.x), sy(690), `font-size:${Math.round(15 * sc)}px`);
-      label(`MAGIC PUPPUPPING - ${made[0].height.toFixed(2)}M | 8-VIEW 3D QA (T158, ${made[0].tris} TRIS${pass < 4 ? ", PASS " + pass : ""})`, sx(672), sy(50), `font-size:${Math.round(28 * sc)}px;font-weight:800`);
+      label(`MAGIC PUPPUPPING - ${made[0].height.toFixed(2)}M | 8-VIEW 3D QA (T158c, ${made[0].tris} TRIS${pass < 4 ? ", PASS " + pass : ""})`, sx(672), sy(50), `font-size:${Math.round(28 * sc)}px;font-weight:800`);
     };
   } else if (view === "prop") {
     const wn = new TransformNode("wand-prop", scene); buildWandMesh(scene, g0, { parent: wn });
