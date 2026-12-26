@@ -29,7 +29,7 @@ import { mistImage } from "./mistTex.js";
 import { keyGeometry } from "./keyGeo.js";
 import { buildBalloon } from "./balloon.js";
 import { skyDomeGeometry } from "../sky/skyGeo.js";
-import { castleGeometry, doorLeafGeometry, plaqueGlowGeometry, cauldronLiquid, bubbleGeometry, castleSmokePlan, castleSmokeBuffers, fillCastleSmoke, testMarkGeometry, cauldronRim } from "./castleGeo.js";
+import { castleGeometry, doorLeafGeometry, plaqueGlowGeometry, cauldronLiquid, bubbleGeometry, castleSmokePlan, castleSmokeBuffers, fillCastleSmoke, testMarkGeometry, cauldronRim, balloonRibbonGeometry } from "./castleGeo.js";
 import { keyholeSpots, keyFlight, leafYaw, castleBalloon } from "./castlePlan.js";
 
 export const CASTLE_LOOK = { keyScale: 0.8, cloudDrift: 0.003, sway: 1 }; // (the keys a little smaller than the spokes' 1.25: each fits its plaque)
@@ -52,7 +52,7 @@ function meshOf(scene, name, g, material, { uvs = false, frozen = true, updatabl
  *   json = the stage file (json.castle = the layout, json.sky / json.fog = the sky's colours); low = Graphics Low (half the smoke);
  *   testMarks = also build the shot tools' red zone and round shadow (hidden until setTestMarks).
  * look: { update(dt, { camera }), setDoor(open (bool) | { keys, glow, open } (doorSeqAt) , from (Koy's chest)), setClean(on), clean(),
- *   setLow(on), setTestMarks(spec | null), balloon (balloon.js api), balloonPlan, info(), tris, dispose(),
+ *   setLow(on), setTestMarks(spec | null), balloon (balloon.js api), balloonPlan, info(), tris, dispose(), setRibbon(on) / ribbon() (T163),
  *   mistMaterial (T162: matCastleMist, for the fight's cauldron steam), cauldronTop { x, y, z, r } (T162: the steam's anchor, the rim) }
  */
 export function buildCastleLook(scene, json, { low = false, testMarks = false } = {}) {
@@ -141,6 +141,10 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
   const bPlan = castleBalloon(L);
   const balloon = buildBalloon(scene, bPlan, { opaque, glaze, field: null, shadows: true });
   balloon.setVisible(true);
+  // T163: Magic Puppupping's ribbon tying it to the dock (after the arrival scene; untied once the Magic Show is won): self-lit, hidden by default
+  const ribbonGeo = balloonRibbonGeometry(bPlan), ribbon = meshOf(scene, "castle-balloon-ribbon", ribbonGeo, glowMat);
+  ribbon.setEnabled(false);
+  meshes.push(ribbon);
 
   // ---- (?stats) the shot tools' test marks: a red warning zone, a dark round shadow ----
   let marks = null;
@@ -203,13 +207,16 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
     smoke.updateVerticesData(VertexBuffer.PositionKind, sBuf.positions, false, false);
     smoke.updateVerticesData(VertexBuffer.ColorKind, sBuf.colors, false, false);
   }
-  const tris = G.tris + balloon.tris + bub0.indices.length / 3 + sPlan.tris + 2 * 34 * 4;
+  const tris = G.tris + balloon.tris + bub0.indices.length / 3 + sPlan.tris + 2 * 34 * 4 + ribbonGeo.tris; // (T163: + the ribbon)
   return {
     tris, plan: G, balloon, balloonPlan: bPlan, holes,
     mistMaterial: mistMat, // T162: the fight's cauldron steam uses the same smoke material (no new shader)
     cauldronTop: { x: L.cauldron.x, y: cauldronRim(L).y, z: L.cauldron.z, r: cauldronRim(L).r }, // T162: the steam rises from here
     update, setDoor,
     setClean(on) { clean = on === true; applyClean(); },
+    /** T163: the magic ribbon round the moored balloon's basket (tied = shown). */
+    setRibbon(on) { ribbon.setEnabled(on === true); },
+    ribbon: () => ribbon.isEnabled(false),
     clean: () => clean,
     setLow(on) { lowNow = !!on; },
     /** (shots) spec = { zone: { x, z, r } | null, dark: { x, z, r } | null } on the stage floor, or null (both hidden). */
@@ -228,7 +235,7 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
         tris, materials: materials.map((m) => m.name).concat(balloon.material.name), meshes: meshes.length,
         door: { ...doorState, keysShown: keys.filter((k) => k.m.isEnabled(false)).length, ringsLit: rings.filter((m) => m.isEnabled(false)).length, leafY: hinges.map((h) => +h.node.rotation.y.toFixed(3)) },
         cauldron: { clean, polluted: polluted.isEnabled(false), cleanShown: cleanM.isEnabled(false), bubbles: bubbles.isEnabled(false) },
-        smoke: { tris: sPlan.tris, low: lowNow }, balloon: balloon.info(), marks: !!marks,
+        smoke: { tris: sPlan.tris, low: lowNow }, balloon: balloon.info(), marks: !!marks, ribbon: ribbon.isEnabled(false),
       };
     },
     dispose() {

@@ -149,6 +149,7 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     next: null,         // in "pause": { act, round } to begin
     dizzyHits: 0,
     pending: [],        // events made by damagePuppBoss, handed out by the next updatePuppBoss
+    hand: null,         // T163: setPuppHand (the drawn wand point) or null
     // her: pose = the base pose ("idle" | "shuffle" | "pose" | "float" | "throw" | "pullStrings" | "tangled" | "dizzy" | "friendly"),
     //   anim = a short extra ("" | "laugh" | "bat") for animT s
     her: { x: def.home.x, y: g, z: def.home.z, heading: Math.PI, pose: "idle", anim: "", animT: 0 },
@@ -449,7 +450,14 @@ function updateAct1(b, dt, f, events) {
 
 // ---------- Act 2 ----------
 
-function hand(b) { return { x: b.her.x, y: b.her.y + PUPP.handY, z: b.her.z }; }
+function hand(b) { return b.hand ? { x: b.hand.x, y: b.hand.y, z: b.hand.z } : { x: b.her.x, y: b.her.y + PUPP.handY, z: b.her.z }; }
+
+/** T163 hook: where the balls leave her / come back to (world { x, y, z }: the drawn wand's orb, T160 wandPoint), or null (the default: over
+ *  her centre at PUPP.handY). The wiring sets it every frame; the rules then throw, bat and catch at that point. */
+export function setPuppHand(b, p) {
+  if (p && finite(p.x) && finite(p.y) && finite(p.z)) { if (!b.hand) b.hand = { x: 0, y: 0, z: 0 }; b.hand.x = p.x; b.hand.y = p.y; b.hand.z = p.z; }
+  else b.hand = null;
+}
 
 function launchMoon(b, from, feet, speed) {
   const ball = b.ball, g = b.def.groundY;

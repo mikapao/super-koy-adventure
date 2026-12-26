@@ -1,0 +1,4 @@
+# T163 DRAFT line when Koy tries the moored balloon before the Magic Show is won (Magic Puppupping's ribbon ties it to the dock).
+# Only the dialog lines are shown (in the gold box over the game); the [scene] line below only keeps the script checker (npm test) happy.
+[scene forest_scene01]
+mikha: Balonnya diikat pita ajaib Magic Puppupping! Aku harus menemuinya di teater istana dulu.

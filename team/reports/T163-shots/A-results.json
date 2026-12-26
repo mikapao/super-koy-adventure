@@ -1,0 +1,285 @@
+{
+ "mode": "A",
+ "gfx": "high",
+ "segments": [
+  {
+   "name": "sky flight end",
+   "links": 0,
+   "first": []
+  },
+  {
+   "name": "castle: dock -> theatre -> fight -> outro -> balloon",
+   "links": 0,
+   "first": []
+  },
+  {
+   "name": "hub after the castle",
+   "links": 0,
+   "first": []
+  }
+ ],
+ "shots": {
+  "a01-arrival-scene": "team/reports/T163-shots/a01-arrival-scene.png",
+  "a02-tied-balloon": "team/reports/T163-shots/a02-tied-balloon.png",
+  "a03-tied-talk": "team/reports/T163-shots/a03-tied-talk.png",
+  "a04-boss-story": "team/reports/T163-shots/a04-boss-story.png",
+  "a05-act1-shuffle": "team/reports/T163-shots/a05-act1-shuffle.png",
+  "a06-act1-pose": "team/reports/T163-shots/a06-act1-pose.png",
+  "a07-act1-dizzy": "team/reports/T163-shots/a07-act1-dizzy.png",
+  "a08-act2-ball": "team/reports/T163-shots/a08-act2-ball.png",
+  "a09-act2-hit-hearts": "team/reports/T163-shots/a09-act2-hit-hearts.png",
+  "a10-act2-sour": "team/reports/T163-shots/a10-act2-sour.png",
+  "a11-act2-dizzy": "team/reports/T163-shots/a11-act2-dizzy.png",
+  "a12-act3-puppets": "team/reports/T163-shots/a12-act3-puppets.png",
+  "a15-defeated": "team/reports/T163-shots/a15-defeated.png",
+  "a16-outro": "team/reports/T163-shots/a16-outro.png",
+  "a17-friend-after-outro": "team/reports/T163-shots/a17-friend-after-outro.png",
+  "a18-friend-clean-cauldron": "team/reports/T163-shots/a18-friend-clean-cauldron.png",
+  "a19-friend-talk": "team/reports/T163-shots/a19-friend-talk.png",
+  "a20-balloon-go-home": "team/reports/T163-shots/a20-balloon-go-home.png",
+  "a21-hub-banner": "team/reports/T163-shots/a21-hub-banner.png",
+  "a22-hub-clean-river": "team/reports/T163-shots/a22-hub-clean-river.png",
+  "a23-resident-thanks": "team/reports/T163-shots/a23-resident-thanks.png"
+ },
+ "timeline": [
+  {
+   "name": "a05-act1-shuffle",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "shuffle",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0,
+   "zones": 0,
+   "x": 0,
+   "y": 0.28,
+   "z": -3.57,
+   "cam": {
+    "yaw": -0.00010468146964920014,
+    "offset": 0,
+    "idle": 2.7869999995231636
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a06-act1-pose",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0,
+   "zones": 0,
+   "x": 0,
+   "y": 0.28,
+   "z": -3.57,
+   "cam": {
+    "yaw": -0.00010754572200020791,
+    "offset": 0,
+    "idle": 16.539699999570843
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a07-act1-dizzy",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "dizzy",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.056,
+   "zones": 0,
+   "x": 0,
+   "y": 0.28,
+   "z": -3.57,
+   "cam": {
+    "yaw": -0.54392008467763,
+    "offset": 0,
+    "idle": 18.893099999666212
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a08-act2-ball",
+   "phase": "act2",
+   "act": 2,
+   "round": 1,
+   "step": "ball",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.333,
+   "zones": 1,
+   "x": 0,
+   "y": 0.28,
+   "z": -3.57,
+   "cam": {
+    "yaw": -0.00009611717670446507,
+    "offset": -1.3552527156068805e-20,
+    "idle": 99.07359999966624
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a09-act2-hit-hearts",
+   "phase": "act2",
+   "act": 2,
+   "round": 1,
+   "step": "wait",
+   "hearts": 2,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.333,
+   "zones": 0,
+   "x": 0,
+   "y": 0.28,
+   "z": -2.91,
+   "cam": {
+    "yaw": 0.000036195339836159235,
+    "offset": 0,
+    "idle": 101.35359999966624
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a10-act2-sour",
+   "phase": "act2",
+   "act": 2,
+   "round": 2,
+   "step": "sour",
+   "hearts": 2,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.444,
+   "zones": 1,
+   "x": 0.72,
+   "y": 0.28,
+   "z": -0.99,
+   "cam": {
+    "yaw": -0.057037636669052226,
+    "offset": 6.938893903907228e-18,
+    "idle": 118.38179999971385
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a11-act2-dizzy",
+   "phase": "act2",
+   "act": 2,
+   "round": 2,
+   "step": "dizzy",
+   "hearts": 2,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.5,
+   "zones": 0,
+   "x": -0.01,
+   "y": 0.28,
+   "z": -3.52,
+   "cam": {
+    "yaw": 0.0007160219620471649,
+    "offset": 0,
+    "idle": 128.85220000028605
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a12-act3-puppets",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "hearts": 2,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.704,
+   "zones": 0,
+   "x": -0.01,
+   "y": 0.28,
+   "z": -3.53,
+   "cam": {
+    "yaw": 0.001502007520045943,
+    "offset": 0,
+    "idle": 163.02620000028617
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "a15-defeated",
+   "phase": "defeated",
+   "act": 3,
+   "round": 1,
+   "step": "",
+   "hearts": 2,
+   "done": false,
+   "end": 2.11,
+   "lost": false,
+   "fighting": true,
+   "bar": 1,
+   "zones": 0,
+   "x": 0.03,
+   "y": 0.28,
+   "z": -3.49,
+   "cam": {
+    "yaw": -0.0036119464009718816,
+    "offset": 0,
+    "idle": 182.60560000038163
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  }
+ ],
+ "numbers:act1 pose": {
+  "dc": 75,
+  "tris": 49737
+ },
+ "numbers:act2 ball": {
+  "dc": 85,
+  "tris": 46725
+ },
+ "numbers:act3 show": {
+  "dc": 90,
+  "tris": 48933
+ },
+ "fightRealSeconds": 190.242,
+ "fails": 0
+}

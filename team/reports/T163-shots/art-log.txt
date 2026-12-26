@@ -1,0 +1,15 @@
+OK   loaded ?stage=candy-castle&dev&stats&gfx=high
+art public/keyarts/dessert-castle-arrival01.jpeg
+art public/keyarts/dessert-castle-arrival03.jpeg
+OK   loaded ?stage=candy-castle&dev&stats&gfx=high&cp=arena
+art public/keyarts/dessert-castle-arrival02.jpeg
+art public/keyarts/dessert-castle-boss02.jpeg
+OK   loaded ?stage=candy-castle&dev&stats&gfx=high&cp=arena&act=2
+art public/keyarts/dessert-castle-boss01.jpeg
+OK   loaded ?stage=candy-castle&dev&stats&gfx=high&cp=arena&act=3
+art public/keyarts/dessert-castle-outro01.jpeg
+OK   loaded ?stage=candy-castle&dev&stats&gfx=high&cp=arena
+art public/keyarts/dessert-castle-outro02.jpeg
+art public/keyarts/dessert-castle-outro03.jpeg
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

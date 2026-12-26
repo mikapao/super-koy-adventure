@@ -1,0 +1,77 @@
+OK   the sky flight at its end zone
+OK   the glide into the dock
+OK   shader links in play (sky flight end): 0
+OK   the castle loads: the arrival scene plays (first visit)
+shot team/reports/T163-shots/a01-arrival-scene.png
+arrival scene: 9 lines, pictures dessert-castle-arrival01-1920.jpg | dessert-castle-arrival02-1920.jpg | dessert-castle-arrival03-1920.jpg; first: Balon permen kapas mendarat pelan di dermaga istana terbang.
+OK   arrival: pictures 01-03, 9 lines
+OK   after the arrival: play at the dock
+OK   castleArrived saved, the ribbon ties the balloon (true)
+shot team/reports/T163-shots/a02-tied-balloon.png
+OK   the interact button at the tied balloon
+OK   E at the tied balloon: Koy's line (no question)
+shot team/reports/T163-shots/a03-tied-talk.png
+tied talk: 1 lines, pictures -; first: Balonnya diikat pita ajaib Magic Puppupping! Aku harus menemuinya di teater istana dulu.
+OK   the balloon stays (tied): still in the castle
+OK   stepping onto the stage: the boss story
+shot team/reports/T163-shots/a04-boss-story.png
+boss story: 6 lines, pictures dessert-castle-boss01-1920.jpg | dessert-castle-boss02-1920.jpg; first: Lampu sorot menyala. Tirai besar terbuka. Penonton boneka permen bertepuk tangan.
+OK   boss story: pictures 01-02
+OK   the fight runs after the story
+OK   the castle boss music (fallback forest-boss) plays: {"active":true,"paused":false,"sources":1,"playing":true,"gain":0.3499999940395355}
+OK   reached: a05-act1-shuffle
+shot team/reports/T163-shots/a05-act1-shuffle.png
+OK   reached: a06-act1-pose
+shot team/reports/T163-shots/a06-act1-pose.png
+numbers act1 pose: {"dc":75,"tris":49737}
+OK   reached: a07-act1-dizzy
+shot team/reports/T163-shots/a07-act1-dizzy.png
+OK   reached: a08-act2-ball
+shot team/reports/T163-shots/a08-act2-ball.png
+numbers act2 ball: {"dc":85,"tris":46725}
+OK   reached: a09-act2-hit-hearts
+shot team/reports/T163-shots/a09-act2-hit-hearts.png
+OK   reached: a10-act2-sour
+shot team/reports/T163-shots/a10-act2-sour.png
+OK   reached: a11-act2-dizzy
+shot team/reports/T163-shots/a11-act2-dizzy.png
+OK   reached: a12-act3-puppets
+shot team/reports/T163-shots/a12-act3-puppets.png
+numbers act3 show: {"dc":90,"tris":48933}
+OK   reached: a15-defeated
+shot team/reports/T163-shots/a15-defeated.png
+OK   the end scenes play
+shot team/reports/T163-shots/a16-outro.png
+outro: 9 lines, pictures dessert-castle-outro01-1920.jpg | dessert-castle-outro02-1920.jpg | dessert-castle-outro03-1920.jpg; first: Benang-benang ajaib melilit Magic Puppupping. Tongkat bulan sabitnya jatuh ke lantai panggung.
+OK   outro: pictures 01-03
+OK   back to play after the end scenes
+OK   saved castleDone true, riverClean true
+OK   the friend on the stage ({"x":0,"z":5.5,"heading":3.142}), the cauldron clean, the ribbon off
+OK   the boss music stopped
+shot team/reports/T163-shots/a17-friend-after-outro.png
+shot team/reports/T163-shots/a18-friend-clean-cauldron.png
+OK   the talk button at the friendly Puppupping
+OK   her talk
+shot team/reports/T163-shots/a19-friend-talk.png
+friend talk: 2 lines, pictures -; first: Hihihi! Terima kasih sudah menonton pertunjukanku, Super Koy!
+OK   stepping onto the stage again: no fight
+OK   the interact button at the untied balloon
+OK   E asks: Pulang ke Kota Permen?
+shot team/reports/T163-shots/a20-balloon-go-home.png
+OK   shader links in play (castle: dock -> theatre -> fight -> outro -> balloon): 0
+OK   Ya, pulang! -> the hub
+OK   the banner: "Sungai cokelat bersih lagi!"
+OK   the clean river ({"on":false,"pool":false,"low":false,"tris":424,"wisps":62,"verts":503,"material":"matDessertMist","clock":1.398699999809265,"gateSmoke":{"on":false,"gates":[],"low":false,"tris":200,"puffs":100,"material":"matDessertMist"}})
+shot team/reports/T163-shots/a21-hub-banner.png
+shot team/reports/T163-shots/a22-hub-clean-river.png
+OK   castleHome saved (the banner once)
+shot team/reports/T163-shots/a23-resident-thanks.png
+resident talk: 1 lines, pictures -; first: Aku mau nonton sulap Magic Puppupping! Kakak ikut, ya?
+OK   the resident (nearest the baker's table) says a -thanks line: Aku mau nonton sulap Magic Puppupping! Kakak ikut, ya?
+OK   shader links in play (hub after the castle): 0
+OK   hub reload
+OK   no banner on the next hub visit
+OK   the castle again (no arrival scene)
+OK   later visit: the friend is there, the balloon untied
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

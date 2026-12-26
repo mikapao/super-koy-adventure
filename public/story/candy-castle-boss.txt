@@ -1,0 +1,25 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.py)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music castle-boss]      play public/audio/story/castle-boss.mp3 (until the owner adds it, the forest boss music plays)
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- T163: before the Magic Show (the fight). Pictures dessert-castle-boss01..02. ----
+# The pictures are PLACEHOLDERS (game shots); the owner's key art replaces them with the same names. The dialog is a DRAFT by the team.
+# It plays the first time the fight starts in every stage load (when Koy steps onto the theatre's round stage). The boss music starts here.
+
+[scene dessert-castle-boss01]
+[music castle-boss]
+narrator: Lampu sorot menyala. Tirai besar terbuka. Penonton boneka permen bertepuk tangan.
+puppupping: Hadirin sekalian! Selamat datang di Pertunjukan Sulap Magic Puppupping!
+mikha: Aku datang untuk menghentikan sihirmu, Magic Puppupping!
+[wait 1]
+
+[scene dessert-castle-boss02]
+puppupping: Hihihi! Kalau begitu, ikutlah bermain! Tebak, mana aku yang asli?
+narrator: Lihatlah baik-baik. Hanya Magic Puppupping yang asli punya bayangan di lantai.
+mikha: Aku tidak akan tertipu! Ayo mulai!
+[wait 1]

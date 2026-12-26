@@ -74,11 +74,12 @@ function save(p) {
     if (p.snowMapUnlocked === true) data.snowMapUnlocked = true; // T98
     if (p.villageQuests && p.villageQuests.stage !== "notStarted") data.villageQuests = p.villageQuests; // T100
     if (Object.keys(p.gems || {}).length) data.gems = p.gems;
-    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true || p.dessert.story > 0 || p.dessert.skyDone === true || p.dessert.castleDoor === true)) { // T135; T137e: done; T145: riverClean (only when true); T152: story; T156: skyDone; T161: castleDoor
+    if (p.dessert && (p.dessert.keys.some(Boolean) || p.dessert.done.some(Boolean) || p.dessert.introSeen || p.dessert.riverClean === true || p.dessert.story > 0 || p.dessert.skyDone === true || p.dessert.castleDoor === true || p.dessert.castleArrived === true || p.dessert.castleDone === true || p.dessert.castleHome === true)) { // T135; T137e: done; T145: riverClean (only when true); T152: story; T156: skyDone; T161: castleDoor; T163: castleArrived / castleDone / castleHome
       data.dessert = { keys: p.dessert.keys.slice(), done: p.dessert.done.slice(), introSeen: p.dessert.introSeen };
       if (p.dessert.riverClean === true) data.dessert.riverClean = true;
       if (p.dessert.skyDone === true) data.dessert.skyDone = true; // T156
       if (p.dessert.castleDoor === true) data.dessert.castleDoor = true; // T161
+      for (const k of CASTLE_FLAGS) if (p.dessert[k] === true) data.dessert[k] = true; // T163
       if (Number.isInteger(p.dessert.story) && p.dessert.story !== legacyStory(p.dessert)) data.dessert.story = p.dessert.story; // T152: only when the old fields alone would load a different step
     }
     if (p.checkpoint) {
@@ -191,12 +192,18 @@ export function resetVillageQuests(p) {
 // T154: + step 5 (DESSERT_STORY_MAX = 5): the balloon scene after all 5 spokes; old saves keep their T152 mapping (at most step 4).
 // T156: + skyDone: the balloon flight (candy-sky) reached the castle's landing dock at least once (for the castle stage later; only when true).
 // T161: + castleDoor: the castle's keyhole door was opened with the 5 keys (it stays open on later visits; only when true).
+// T163: + castleArrived (the arrival scene at the castle dock was seen: Puppupping's ribbon ties the balloon), castleDone (the Magic Show was
+// won: the friendly Puppupping, the clean cauldron, the residents' thank-you talks), castleHome (the "river clean" banner was shown in the hub
+// after the castle was done: once). Each saved only when true.
+const CASTLE_FLAGS = ["castleArrived", "castleDone", "castleHome"];
 function validDessert(d) {
   const keys = Array.from({ length: DESSERT_KEYS }, (_, i) => !!d && Array.isArray(d.keys) && d.keys[i] === true);
   const done = Array.from({ length: DESSERT_KEYS }, (_, i) => keys[i] || (!!d && Array.isArray(d.done) && d.done[i] === true));
   const old = { keys, done, introSeen: !!d && d.introSeen === true };
   const story = !!d && Number.isInteger(d.story) && d.story >= 0 && d.story <= DESSERT_STORY_MAX ? d.story : legacyStory(old);
-  return { keys, done, introSeen: story >= 1, riverClean: !!d && d.riverClean === true, story, skyDone: !!d && d.skyDone === true, castleDoor: !!d && d.castleDoor === true };
+  const out = { keys, done, introSeen: story >= 1, riverClean: !!d && d.riverClean === true, story, skyDone: !!d && d.skyDone === true, castleDoor: !!d && d.castleDoor === true };
+  for (const k of CASTLE_FLAGS) out[k] = !!d && d[k] === true; // T163
+  return out;
 }
 // T152: the step an old save (no `story` field) loads as: intro not seen = 0; intro seen = 1 (the baker is next), or 4 (the whole chain done)
 // when a key was found or a spoke was finished, so a player who already played is not sent back through the scenes.
@@ -285,13 +292,25 @@ export function setCastleDoor(p, on = true) {
   save(p);
   return d.castleDoor;
 }
+/** T163: the castle's saved flags: "castleArrived" | "castleDone" | "castleHome" (see validDessert). */
+export function getCastleFlag(p, name) {
+  return CASTLE_FLAGS.includes(name) && dessertOf(p)[name] === true;
+}
+/** T163: sets one castle flag (true / false) and saves. Returns the new value (false for an unknown name). */
+export function setCastleFlag(p, name, on = true) {
+  if (!CASTLE_FLAGS.includes(name)) return false;
+  const d = dessertOf(p);
+  d[name] = on === true;
+  save(p);
+  return d[name];
+}
 /** T147: Dessert Town from scratch (the Stages panel's big Dessert Town button): no spoke done, no keys, the intro story again, the river
  *  polluted, the sky flight not done (T156), the castle door shut (T161), and a saved checkpoint in Dessert Town (the hub, a spoke or the sky flight) forgotten. Other stages, unlocks, quests and every best gem count
  *  are kept. Saves; returns true when there was Dessert Town progress to clear. */
 export function resetDessert(p) {
   const d = dessertOf(p);
   const cpHere = !!p.checkpoint && (p.checkpoint.stage === "candy" || SUBSTAGES.includes(p.checkpoint.stage) || FLIGHTS.includes(p.checkpoint.stage) || CASTLES.includes(p.checkpoint.stage)); // T156: + the sky flight; T161: + the castle
-  const had = cpHere || d.keys.some(Boolean) || d.done.some(Boolean) || d.introSeen || d.riverClean === true || d.skyDone === true || d.castleDoor === true;
+  const had = cpHere || d.keys.some(Boolean) || d.done.some(Boolean) || d.introSeen || d.riverClean === true || d.skyDone === true || d.castleDoor === true || CASTLE_FLAGS.some((k) => d[k] === true); // (T163: + the castle flags)
   p.dessert = validDessert(null);
   if (cpHere) p.checkpoint = null;
   save(p);
@@ -347,10 +366,19 @@ export function dessertStoryNpc(step, done = null) {
  *  steps 0-3 `<script>-step<1..3>` (step 0 uses step 1's file: nobody knows her yet), step 4 `<script>` (she is Super Koy), or `<script>-done`
  *  for the residents of DESSERT_SPOKE_TALK whose spoke is finished (`done` = getDessertDone). A missing file falls back to `<script>` in main.js.
  *  T154: step 4 with all 5 spokes done: the elder plays the balloon scene (-> 5); step 5: the elder's `<script>-step5` (the balloon), everyone
- *  else as at step 4. */
-export function dessertTalkRoute(step, id, script, done = null) {
+ *  else as at step 4.
+ *  T163: castleDone (the Magic Show won): every normal talk is `<script>-thanks` (a thank-you line), with `fallback` = the talk it would be
+ *  otherwise (main.js plays that one when the -thanks file is missing). */
+/** T163: a talk route once the castle is done (castleDone): a normal talk becomes `<script>-thanks` with `fallback` = the talk it was; a scene
+ *  stays a scene. */
+export function thanksRoute(route, script, castleDone) {
+  if (castleDone !== true || !route || route.kind !== "normal") return route;
+  return { kind: "normal", script: `${script}-thanks`, fallback: route.script };
+}
+export function dessertTalkRoute(step, id, script, done = null, castleDone = false) {
   const s = sceneAt(step, done);
   if (s && s.npc === id) return { kind: "scene", script: s.script, next: s.next };
+  if (castleDone === true) return thanksRoute(dessertTalkRoute(step, id, script, done, false), script, true); // T163
   if (step < DESSERT_CHAIN_DONE) return { kind: "normal", script: `${script}-step${Math.max(1, step)}` };
   if (step >= 5 && id === "elder") return { kind: "normal", script: `${script}-step5` };
   const n = DESSERT_SPOKE_TALK[id];

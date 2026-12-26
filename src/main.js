@@ -17,7 +17,7 @@ import { createStats } from "./core/stats.js";
 import { createController, step } from "./logic/controller.js";
 import { createSurfaceMap } from "./logic/ice.js";
 import { cameraTarget, closestOnRail } from "./logic/rail.js";
-import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow, stepCameraZone, zoneCameraSpec, blendCameraTargets, FLIGHT_CAMERA, flightCameraInit, stepFlightCamera } from "./logic/camera.js"; // (T156: + the sky flight camera)
+import { areaCameraTarget, stepAreaYaw, AREA_CAMERA, HUB_CAMERA, climbCameraSpec, sledCameraSpec, wolfCameraInit, stepWolfCamera, lakeLateralFollow, stepCameraZone, zoneCameraSpec, blendCameraTargets, FLIGHT_CAMERA, flightCameraInit, stepFlightCamera, PUPP_CAMERA, stepPuppCamera, puppCameraSpec } from "./logic/camera.js"; // (T156: + the sky flight camera; T163: + the Magic Show fight camera)
 import { createRide, startRide, stepRide, ridePose, padPoint, dismountPoint, nearPad, resetRide } from "./logic/sled.js"; // T111: the sled ride
 import { createSledView } from "./actors/sled.js";
 import { windPush, windLook, onWindDeck } from "./logic/wind.js"; // T112: wind gusts on the Snow Mountain bridges
@@ -47,7 +47,7 @@ import { sealDefs, createSeals, stepSeals, gateOpenK, sealWorldPieces } from "./
 import { sealRingSpots } from "./world/dessert/sealGeo.js"; // T139b: the gate's seal ring (its 3 small medallions show the progress)
 import { platformAt } from "./logic/movers.js";
 import { createMikoy } from "./actors/mikoy.js";
-import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown, getSkyDone, setSkyDone, getCastleDoor, setCastleDoor } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step; T161: + the castle door)
+import { createProgress, isUnlocked, completeStage, nextStage, recordGems, resolveStageId, snowMapReady, loadCheckpoint, saveCheckpoint, clearCheckpoint, unlockAll, setSnowMapUnlocked, getVillageQuests, saveVillageQuests, resetVillageQuests, collectKey, getDessertKeys, getDessertDone, markSpokeDone, setAllSpokesDone, dessertIntroSeen, markDessertIntroSeen, getDessertRiverClean, setDessertRiverClean, resetDessert, getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, dessertBalloonShown, getSkyDone, setSkyDone, getCastleDoor, setCastleDoor, getCastleFlag, setCastleFlag, thanksRoute } from "./logic/progress.js"; // T152: the Dessert Town story chain (T154: + the balloon step; T161: + the castle door; T163: + the castle flags)
 import { routeTalk, startQuests, acceptQuest, stepQuest, thanksTalk, thankQuest, completeQuest, openGate as openQuestGate, isGateOpen, questRows, showsList, QUEST_IDS, QUEST_DEFS, ELDER } from "./logic/quests.js"; // T100: the village quests
 import { isDevUrl, loadDevOpts, saveDevOpts, defaultDevOpts, clearSaves, parseCpParam, endZonePoint } from "./logic/devopts.js";
 import { assembleStage } from "./world/assemble.js";
@@ -277,6 +277,12 @@ async function boot() {
   // saved: progress dessert.castleDoor), seq ({ t, from, hold } while the 5 keys fly and the door swings: controls locked), asking (the
   // balloon's "go home?" question is open), hud (the touch buttons are hidden for the sequence) }; null in every other stage
   let castleRun = null;
+  // T163: the Magic Show fight in the castle theatre (null elsewhere and with ?puppdemo): { PB (logic/puppuppingBoss.js), def (the stage file's arena),
+  // fight, arena (actors/boss/puppuppingArena.js), targets (a Set of the fight's shot targets), storyDone, starting, end (s of the happy show left
+  // before the end scenes), done (won: she is friendly on the stage, saved as progress dessert.castleDone), lost (the all-hearts-lost fade runs),
+  // cam (the fight camera state), baseFov, knock (the push after a hit), startAct (dev &act=2|3), lock, zonesPrev (last frame's red zones: the
+  // knock-back's source), friend ({ x, z, heading }: her friendly spot), hand (the drawn wand point: the balls leave there) }
+  let puppRun = null;
   let hubRun = null; // T133: the Dessert Town hub rides ({ lift, ride: null | { kind: "bounce" | "slide", t, start }, drumT, squashT, hold }); null in the other stages
   let sledRide = null, sledView = null; // T111: the Snow Mountain sled (logic/sled.js ride state, actors/sled.js meshes); null in the other stages
   let bossDone = false, gateTimer = 0, gateUiOn = false; // T76: bossDone = the end scenes are over (the gate can be used); gateTimer = seconds of sparkles before the clear screen; gateUiOn = button + hint shown
@@ -289,6 +295,7 @@ async function boot() {
   const statLog = new URLSearchParams(location.search).has("stats") ? (t) => console.log(t) : null; // ?stats: console log for the headless checks
   const bossMusic = createBossMusic(sfx, import.meta.env.BASE_URL, statLog);
   const wolfMusic = createBossMusic(sfx, import.meta.env.BASE_URL, statLog, { track: "snow-boss", fallback: "forest-boss" }); // T128: the Ice Wolf trial (snow-boss.mp3 if the owner adds one)
+  const castleMusic = createBossMusic(sfx, import.meta.env.BASE_URL, statLog, { track: "castle-boss", fallback: "forest-boss" }); // T163: the Magic Show (castle-boss.mp3 if the owner adds one)
   let bossMusicOn = false;
   // Browsers only allow sound after a tap / key press.
   for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, () => sfx.unlock(), { capture: true });
@@ -337,6 +344,7 @@ async function boot() {
         setAllSpokesDone(progress, action === "done"); if (stage && stage.kind === "hub" && stage.look) stage.look.setGlow(glowFlags(getDessertDone(progress), 0)); title.refresh(); return action === "done" ? "All 5 spokes marked done (their hub gates glow)" : "Spokes done + keys reset"; }, // T137e
       onDessertStory: (n) => { const v = setDessertStory(progress, n); applyBalloon(); return `Dessert story step ${v} (saved${stage && stage.kind === "hub" ? ", live in the hub" : ""})`; }, // T152: stars + talks follow at once (T154: the balloon too: step 5)
       onCastle: (action) => devCastleDoor(action === "open"), // T161: "Castle door shut / open" (saved; live in the castle)
+      onCastleDone: (on) => devCastleDone(on), // T163: "Castle done / not done" (saved)
       onReset: () => {
         try { clearSaves(window.localStorage); } catch (e) { /* blocked storage */ }
         location.href = `${location.pathname}?dev`;
@@ -391,7 +399,7 @@ async function boot() {
     onToggleGraphics: () => setGraphics(graphics === "high" ? "low" : "high", true),
     onDev: devMode ? openDev : null,
   });
-  const story = createStory({ base: import.meta.env.BASE_URL, sfx, fader, shared: { "forest-boss": bossMusic, "snow-boss": wolfMusic } });
+  const story = createStory({ base: import.meta.env.BASE_URL, sfx, fader, shared: { "forest-boss": bossMusic, "snow-boss": wolfMusic, "castle-boss": castleMusic } });
   // T59: the scenes of a script (a missing / empty script = none). Never blocks the game: any problem is logged and skipped.
   async function playStory(id, startLine) {
     try {
@@ -428,7 +436,7 @@ async function boot() {
     }
     if (takeoffHud) { takeoffHud = false; hud.setStickOnly(false); } // T157: the touch buttons back (a quit to the title mid take-off; the zone hides them again itself)
     if (!keepMusic) music.stop(); // T137g: hub <-> spoke keeps the shared Dessert Town track (it resumes where it was)
-    bossMusic.fadeOut(0.3); wolfMusic.fadeOut(0.3); bossMusicOn = false;
+    bossMusic.fadeOut(0.3); wolfMusic.fadeOut(0.3); castleMusic.fadeOut(0.3); bossMusicOn = false;
     if (enemies) { enemies.dispose(); enemies = null; }
     if (gems) { gems.dispose(); gems = null; }
     if (animals) { animals.dispose(); animals = null; }
@@ -440,6 +448,7 @@ async function boot() {
     if (arena) { arena.dispose(); arena = null; }
     if (wolfDemo) { wolfDemo.arena.dispose(); wolfDemo.wolf.dispose(); wolfDemo = null; } // T127
     if (puppDemo) { puppDemo.arena.dispose(); puppDemo = null; } // T162
+    if (puppRun) { puppRun.arena.dispose(); puppRun = null; } // T163
     if (wolfRun) { wolfRun.arena.dispose(); wolfRun.actor.dispose(); wolfRun = null; } // T128
     if (sledView) { sledView.dispose(); sledView = null; }
     sledRide = null; pitFade = false;
@@ -533,7 +542,7 @@ async function boot() {
   let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged); T131: no stage does any more
   let gemsGot = new Set(); // T80: indices of the gems collected this run
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0, castleSpot = null } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0, castleSpot = null, puppAct = 1 } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
     if (busy) return;
     if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
     busy = true;
@@ -605,8 +614,11 @@ async function boot() {
       const look = buildCastleLook(scene, data, { low: graphics === "low", testMarks: new URLSearchParams(location.search).has("stats") });
       const dispose0 = stage.dispose;
       stage.dispose = () => { look.dispose(); dispose0(); };
-      castleRun = { L: data.castle, look, open: getCastleDoor(progress), seq: null, asking: false, hud: false };
+      castleRun = { L: data.castle, look, open: getCastleDoor(progress), seq: null, asking: false, hud: false, talking: false };
       look.setDoor(castleRun.open);
+      const castleDone = getCastleFlag(progress, "castleDone"); // T163: the Magic Show won: the cauldron clean, the balloon untied (else her ribbon ties it)
+      look.setRibbon(!castleDone);
+      if (castleDone) look.setClean(true);
       applyCastleWorld();
       const q = new URLSearchParams(location.search);
       if (q.has("puppdemo") && data.arena) { // T162 dev preview: the Magic Show fight played by a scripted bot (built here, before the shader warm-up)
@@ -614,11 +626,23 @@ async function boot() {
         if (stage !== built) { busy = false; return; }
         const fight = PB.createPuppBoss(data.arena), act = Number(q.get("act")) === 2 || Number(q.get("act")) === 3 ? Number(q.get("act")) : 1;
         puppDemo = { PB, fight, act, arena: createPuppArena(scene, data.arena, { sparkles, castle: look, seats: Array.isArray(data.seats) ? data.seats : [] }), bot: createPuppDemoBot(fight), freeze: false, still: false, speed: 1, startIn: 1.5, events: [], results: [] };
+      } else if (data.arena) { // T163: the real Magic Show (everything built here, before the shader warm-up; the fight pieces hidden until it starts)
+        const [{ createPuppArena }, PB] = await Promise.all([import("./actors/boss/puppuppingArena.js"), import("./logic/puppuppingBoss.js")]);
+        if (stage !== built) { busy = false; return; }
+        const A = data.arena, fight = PB.createPuppBoss(A);
+        puppRun = {
+          PB, def: A, fight, arena: createPuppArena(scene, A, { sparkles, castle: look, seats: Array.isArray(data.seats) ? data.seats : [] }), targets: new Set(fight.targets),
+          storyDone: false, starting: false, end: 0, done: castleDone, lost: false, cam: null, baseFov: cam.fov, knock: { x: 0, z: 0, t: 0 },
+          startAct: puppAct === 2 || puppAct === 3 ? puppAct : 1, lock: null, zonesPrev: [], friend: { x: A.home.x, z: A.home.z, heading: Math.PI }, hand: { x: 0, y: 0, z: 0 },
+        };
+        if (castleDone) { puppRun.arena.show(); puppRun.arena.finish({ friend: puppRun.friend }); } // later visits: she is a friend, waving on the stage
+        applyCastleWorld(); // (+ her friendly collider)
       }
     }
     camZones = stage.kind !== "area" && stage.kind !== "hub" && Array.isArray(data.cameraZones) && data.cameraZones.length ? data.cameraZones : null; // T139b
     zoneCam = null; zoneFocus = null;
     animals = createAnimals(scene, stage.animalDefs, { rail: stage.rail, pieces: stage.pieces });
+    if (stage.kind === "hub" && getCastleFlag(progress, "castleDone") && !getCastleFlag(progress, "castleHome")) { banner = banner || RIVER_BANNER; setCastleFlag(progress, "castleHome", true); } // T163: the first hub visit after the Magic Show
     if (stage.kind === "hub") { hubRun = { lift: createLift(stage.hub.lift), ride: null, drumT: 0, squashT: 99, hold: false }; stage.look.setGlow(glowFlags(getDessertDone(progress), lightGate)); applyRiverClean(getDessertRiverClean(progress)); applyBalloon(); } // T154: the balloon from story step 5; T133; T137e: the finished spokes' gates glow (the one lighting up now waits for its burst)
     keyGot = false; // T135: the spoke key waits again on every load
     if (stage.kind === "area" && data.npcRoutes) villagers = createVillagers(scene, data.npcRoutes, { shadowMat }); // T96: before the shader warm-up below (the skinned variant)
@@ -777,6 +801,12 @@ async function boot() {
     // context yet, e.g. a direct ?stage= load before any tap), then show the first frame and fade in.
     if (musicReady) await Promise.race([musicReady, new Promise((r) => setTimeout(r, 8000))]);
     if (stage !== loading) { busy = false; return; }
+    if (castleRun && puppRun && !getCastleFlag(progress, "castleArrived") && !devOpts.skipStory && !castleSpot && startCp <= 0) { // T163: the arrival scene at the castle dock (first visit), on the black screen
+      fader.showLoading(false);
+      logT("start: castle arrival scene");
+      if (await playStory("candy-castle-arrival")) setCastleFlag(progress, "castleArrived", true); // (after it her ribbon ties the balloon: shown since the load)
+      if (stage !== loading) { busy = false; return; }
+    }
     setState("playing");
     await nextFrames(3); // let a real frame of the stage render under the black
     logT("start: ready");
@@ -811,7 +841,7 @@ async function boot() {
     if (flight && flight.phase === "count") { skyCount.cancel(); flight.phase = "wait"; } // T156: the 3-2-1 starts again after Resume
     setState("paused");
     music.fadeOut();
-    bossMusic.pause(); wolfMusic.pause();
+    bossMusic.pause(); wolfMusic.pause(); castleMusic.pause();
     hud.showPause();
   }
   function resume() {
@@ -819,7 +849,7 @@ async function boot() {
     hud.hidePause();
     takeShootPress(); // drop a Shoot tap made while paused (T39 review)
     setState("playing");
-    if (bossMusicOn) { bossMusic.resume(); wolfMusic.resume(); } else music.resume();
+    if (bossMusicOn) { bossMusic.resume(); wolfMusic.resume(); castleMusic.resume(); } else music.resume();
     if (flight && flight.phase === "wait") beginFlightCountdown(); // T156
   }
 
@@ -856,6 +886,7 @@ async function boot() {
   }
 
   function applyHealthResult(result) {
+    if (result === "depleted" && puppRun && puppFighting()) { hud.setHearts(health.hearts); puppAllLost(); return; } // T163: fade -> the theatre entrance, full hearts, Act 1 again
     if (result === "depleted") refill(health);
     if (result === "depleted" && boss && (boss.phase === "fence" || boss.phase === "open" || boss.phase === "rebuild")) resetBoss(boss); // T70: the fight waits until she crosses the trigger line again
     if (result === "depleted" && wolfRun && wolfFighting()) { // T128: back to round 1, waiting at the lake edge (no story again); she comes back at the arena checkpoint
@@ -881,6 +912,7 @@ async function boot() {
     if (state !== "playing" || !stage) return "ignored";
     if (bossEnd > 0) return "ignored"; // T71: the bear is celebrating
     if (wolfRun && wolfRun.end > 0) return "ignored"; // T128: the trial is won
+    if (puppRun && (puppRun.end > 0 || puppRun.lost)) return "ignored"; // T163: the show is won / the restart fade runs
     const result = hazardHit(health, gameTime, devOpts.invincible); // T66 dev: Can't get hurt; T131: every hazard goes through this one rule
     if (result === "hurt") hurtTime = 0.4;
     if (result === "hurt" || result === "depleted") sfx.hurt();
@@ -928,6 +960,8 @@ async function boot() {
       puppDemo: () => puppDemo, // T162: { PB, fight, arena, bot, act, freeze, still, speed, drive, events, results } (?puppdemo)
       wolfDemo: () => wolfDemo, // T127: { layout, fight, arena, bot, freeze, drive } (?wolfdemo)
       wolf: () => wolfRun, // T128: the real trial ({ fight, arena, layout, done, end, cam, lock, ... })
+      pupp: () => puppRun, // T163: the real Magic Show ({ PB, fight, arena, done, end, cam, lock, ... })
+      puppInfo: () => (puppRun ? { phase: puppRun.fight.phase, act: puppRun.fight.act, round: puppRun.fight.round, step: puppRun.fight.step, done: puppRun.done, end: +puppRun.end.toFixed(2), starting: puppRun.starting, lost: puppRun.lost, storyDone: puppRun.storyDone, hearts: health.hearts, fighting: puppFighting(), cam: puppRun.cam ? { ...puppRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), fov: +(cam.fov * 180 / Math.PI).toFixed(1), lock: puppRun.lock ? { kind: puppRun.lock.kind, i: puppRun.lock.i, p: puppRun.lock.p, string: puppRun.lock.string } : null, bar: +puppRun.PB.puppBar(puppRun.fight).toFixed(3), zones: puppRun.fight.zones.map((z) => ({ ...z })), hand: puppRun.fight.hand ? { ...puppRun.fight.hand } : null, arena: puppRun.arena.info(), castleDone: getCastleFlag(progress, "castleDone"), castleArrived: getCastleFlag(progress, "castleArrived"), castleHome: getCastleFlag(progress, "castleHome"), riverClean: getDessertRiverClean(progress), ribbon: castleRun ? castleRun.look.ribbon() : null, talking: castleRun ? castleRun.talking : false, bossMusic: castleMusic.info(), stageMusic: music.info(), checkpoint, busy } : null),
       wolfInfo: () => (wolfRun ? { phase: wolfRun.fight.phase, round: wolfRun.fight.round, state: wolfRun.fight.wolf.state, done: wolfRun.done, end: wolfRun.end, starting: wolfRun.starting, hearts: health.hearts, cam: wolfRun.cam ? { ...wolfRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), lock: wolfRun.lock ? wolfRun.lock.wolf : null, lamps: wolfRun.fight.lamps.map((l) => (l.lit ? 1 : 0)).join(""), melt: wolfRun.fight.melt, bar: wolfRun.WB.wolfBar(wolfRun.fight), bossMusic: wolfMusic.info(), stageMusic: music.info(), busy } : null),
       setBotInput: (fn) => { botInput = fn || null; }, // T128 drives: fn(input) -> input (the stick / buttons of a bot, through the real game)
       camera: () => ({ x: cam.position.x, y: cam.position.y, z: cam.position.z, lx: camLook.x, ly: camLook.y, lz: camLook.z }),
@@ -1009,6 +1043,8 @@ async function boot() {
       return;
     }
     if (wolfRun && wolfCamOn()) { updateWolfCamera(dt); return; } // T128: the fight camera turns round the lake by itself
+    if (puppRun && puppFighting()) { updatePuppCamera(dt); return; } // T163: the Magic Show camera (turns by itself, stays on the audience side)
+    if (puppRun && Math.abs(cam.fov - puppRun.baseFov) > 1e-4) cam.fov += (puppRun.baseFov - cam.fov) * Math.min(1, dt * 4); // (its narrower view eases back)
     const riding = !!sledRide && sledRide.phase === "riding"; // T117: while it sinks into a pit the camera follows it down a little. T111: the sled camera: behind and above the sled, the next curve visible
     const t = cameraTarget(stage.rail, { x: pp.x, y: riding ? (sledRide.fall ? ridePose(sledRide).gy + ridePose(sledRide).h * 0.45 : ridePose(sledRide).gy) : pp.y - half, z: pp.z }, riding ? sledCameraSpec(config.camera, sledRide.camF) : climbCam ? caveCameraSpec(climbCameraSpec(stage.rail, pp, lakeCameraSpec(pp))) : lakeCameraSpec(pp)); // T110: the climb look-up (T114: and a higher look inside the cave, so the hanging icicles are in view)
     let desired = new Vector3(t.position.x, t.position.y, t.position.z);
@@ -1120,11 +1156,14 @@ async function boot() {
     const targets0 = () => (boss ? base().concat(boss.fenceTarget, boss.bearTarget) : base()); // T70: fence (fence phase) and bear (open phase)
     const targets1 = () => (crystalRun ? targets0().concat(crystalRun.all) : targets0()); // T113: the crystals (alive = not solved yet) are shot targets too
     const targets2 = () => (icicleRun ? targets1().concat(icicleRun.targets) : targets1()); // T114: the hanging cave icicles (alive = not dropped yet)
-    const targets = () => (wolfRun && wolfFighting() ? targets2().concat(wolfRun.fight.targets) : targets2()); // T128: the wolf's body, crystal and (T130) the lamps
+    const targets3 = () => (wolfRun && wolfFighting() ? targets2().concat(wolfRun.fight.targets) : targets2()); // T128: the wolf's body, crystal and (T130) the lamps
+    const targets = () => (puppRun && puppFighting() ? targets3().concat(puppRun.fight.targets) : targets3()); // T163: the Magic Show's figures, balls, strings and her body
     // T113: a crystal in front of her wins over the nearest enemy: the one she faces most closely (the crystals stand in a row)
     const wolfLock = wolfRun && wolfFighting() ? pickWolfTarget(feet, yaw) : null; // T128
     if (wolfRun) wolfRun.lock = wolfLock;
-    const lockTarget = wolfLock || (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM) || (icicleRun && pickTarget(feet, yaw, icicleRun.targets, AIM)) || null; // the target the next shot would hit (T114: a hanging icicle when nothing else is in front)
+    const puppLock = puppRun && puppFighting() ? pickPuppTarget(feet, yaw) : null; // T163
+    if (puppRun) puppRun.lock = puppLock;
+    const lockTarget = wolfLock || puppLock || (crystalRun && pickCrystal(feet, yaw, crystalRun)) || pickTarget(feet, yaw, targets0(), AIM) || (icicleRun && pickTarget(feet, yaw, icicleRun.targets, AIM)) || null; // the target the next shot would hit (T114: a hanging icicle when nothing else is in front)
     lockMarker.update(lockTarget, dt);
     const sledding = (!!sledRide && sledRide.phase === "riding") || takingOff(); // T111: on the sled: no shooting, enemies do not touch her (T132: bumps / pit falls hurt, see rideStep; T157: nor in the rising balloon)
     const shootPress = takeShootPress();
@@ -1149,6 +1188,7 @@ async function boot() {
     }
     bolts.update(dt, targets(), (e) => {
       if (e.wolf) return wolfShot(e); // T128
+      if (puppRun && puppRun.targets.has(e)) return puppShot(e); // T163
       if (e.boss) { // T70
         const br = damageBoss(boss, e);
         if (br === "broken") { sfx.roar(); if (statLog) statLog("[sfx] roar (fence broken)"); } // T78: the fence breaks, the bear sits dizzy
@@ -1196,6 +1236,7 @@ async function boot() {
       if (bossEnd > 0) { bossEnd -= dt; if (bossEnd <= 0) { bossEnd = 0; endBossFight(); return; } } // T71 (T76: the end scenes, then back to play; the gate ends the stage)
     }
     if (wolfRun) { updateWolfFight(dt, feet); if (state !== "playing") return; } // T128
+    if (puppRun) { updatePuppFight(dt, feet); if (state !== "playing") return; } // T163
     if (sledding) return; // T111: enemies and logs do not touch the sled
     if (snowRun && anySnowballTouches(snowRun, feet, P)) { // T116: a rolling snowball: -1 heart through the normal rule (invulnerable time, dev option, hearts running out)
       damagePlayer();
@@ -1367,6 +1408,11 @@ async function boot() {
       push = { x: (push ? push.x : 0) + k.x * f, z: (push ? push.z : 0) + k.z * f };
       k.t = Math.max(0, k.t - dt);
     }
+    if (puppRun && puppRun.knock.t > 0) { // T163: the knock-back after a Magic Show hit (out of the red zone), fading out
+      const k = puppRun.knock, f = k.t / PUPP_KNOCK.time;
+      push = { x: (push ? push.x : 0) + k.x * f, z: (push ? push.z : 0) + k.z * f };
+      k.t = Math.max(0, k.t - dt);
+    }
     const out = step(ctrl, { moveX: mx, moveY: mz, jumpPressed: inp.jumpPressed, jumpHeld: inp.jumpHeld, sprint: false }, dt, grounded, grounded && iceMap && iceMap.count ? iceMap.at(pos) : null, push); // T109: ice under the feet; T112: the wind's push (null = none)
     stage.world.move(pos, out.vx, out.vy, out.vz, dt);
     if (villagers) pushOut(pos, P.radius, villagers.solid ? villagers.solid(pos.y) : villagers.list); // T96: the villagers are solid (a 0.32 m circle each); she is moved out, they never push her (T151: the hub residents on her floor + the baker's table)
@@ -1396,6 +1442,14 @@ async function boot() {
         const T = wolfRun.layout.trigger;
         if ((pos.x - T.x) * T.dx + (pos.z - T.z) * T.dz >= 0 && Math.hypot(pos.x - L.x, pos.z - L.z) < L.r + 1 && Math.abs(pos.y - L.y) < 3) { beginWolfFight(); return; }
       }
+    }
+    if (puppRun && !puppRun.done) { // T163: on the round stage while the Magic Show runs (a soft keep-in ring); stepping onto it from the theatre starts it
+      const S = puppRun.def.stage, dx = pos.x - S.x, dz = pos.z - S.z, d = Math.hypot(dx, dz);
+      if (puppFighting() || puppRun.starting) {
+        const lim = S.r - P.radius;
+        if (d > lim) { pos.x = S.x + (dx / d) * lim; pos.z = S.z + (dz / d) * lim; player.position.set(pos.x, pos.y + half, pos.z); }
+        if (puppRun.fight.phase === "act3" && pushOut(pos, P.radius, puppRun.fight.puppets.filter((pu) => !pu.freed).map((pu) => ({ x: pu.x, z: pu.z, r: PUPP_SOLID })))) player.position.set(pos.x, pos.y + half, pos.z); // the big puppets are solid
+      } else if (puppRun.fight.phase === "idle" && !puppRun.starting && !puppRun.lost && !busy && d < S.r - 0.4 && pos.y > puppRun.def.groundY - 0.06 && stage.world.groundedAt(pos)) { beginPuppFight(); return; }
     }
     if (boss) { // T70: Mikoy stays on her side of the fence until the bear is defeated; the trigger line starts the fight
       if (keepBack(boss, pos, P.radius)) player.position.set(pos.x, pos.y + half, pos.z);
@@ -1558,14 +1612,15 @@ async function boot() {
     villagers.startTalk(i);
     gateUi(false);
     takeShootPress();
-    const hubRoute = stage && stage.kind === "hub" ? dessertTalkRoute(getDessertStory(progress), v.id, v.script, getDessertDone(progress)) : null; // T152: the story scene or the step's talk file
-    const route = stage && stage.kind === "area" ? routeTalk(getVillageQuests(progress), v.type, v.copy, v.script) : hubRoute ? { kind: hubRoute.kind === "scene" ? "dessert-scene" : "normal", script: hubRoute.script, after: null, next: hubRoute.next } : { kind: "normal", script: v.script, after: null };
+    const hubRoute = stage && stage.kind === "hub" ? thanksRoute(dessertTalkRoute(getDessertStory(progress), v.id, v.script, getDessertDone(progress)), v.script, getCastleFlag(progress, "castleDone")) : null; // T152: the story scene or the step's talk file (T163: + the thank-you talks once the castle is done)
+    const route = stage && stage.kind === "area" ? routeTalk(getVillageQuests(progress), v.type, v.copy, v.script) : hubRoute ? { kind: hubRoute.kind === "scene" ? "dessert-scene" : "normal", script: hubRoute.script, after: null, next: hubRoute.next, fallback: hubRoute.fallback || null } : { kind: "normal", script: v.script, after: null };
     let scene = route.kind === "elder-first" || route.kind === "elder-done" || route.kind === "dessert-scene";
     let script = null;
     try { script = await loadStory(route.script || v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
     if (!script || (route.script !== v.script && !script.steps.length && !script.errors.length)) { // a missing quest script: the everyday lines
       if (route.kind === "dessert-scene") scene = false; // T152: no scene file: the resident's own lines, as a talk (no step change)
-      try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; }
+      if (route.fallback && route.fallback !== v.script) { try { script = await loadStory(route.fallback, import.meta.env.BASE_URL); } catch (e) { script = null; } } // T163: no -thanks file: the talk she would have had
+      if (!script || (!route.fallback || route.fallback === v.script || (!script.steps.length && !script.errors.length))) { try { script = await loadStory(v.script, import.meta.env.BASE_URL); } catch (e) { script = null; } }
     }
     const hasLines = !!script && script.errors.length === 0 && script.steps.some((st) => st.type === "say");
     let applied = false; // T123: the elder's first talk applies its result under the black screen (the outfit swap is not seen)
@@ -2046,13 +2101,25 @@ async function boot() {
   // leaves' colliders against the hallway walls (castlePlan.js castleDoorPieces). Rebuilt when the door changes.
   function applyCastleWorld() {
     if (!castleRun || !stage) return;
-    stage.world = createWorld({ player: config.player, pieces: stage.pieces.concat(gatePieces(stage.goal), castleDoorPieces(castleRun.L, castleRun.open)), movers: stage.moverDefs });
+    stage.world = createWorld({ player: config.player, pieces: stage.pieces.concat(gatePieces(stage.goal), castleDoorPieces(castleRun.L, castleRun.open), puppWorldPieces()), movers: stage.moverDefs });
+  }
+  // T163: the friendly Puppupping on the stage is solid (a small disc) after the Magic Show
+  function puppWorldPieces() {
+    if (!puppRun || !puppRun.done) return [];
+    const F = puppRun.friend, g = puppRun.def.groundY;
+    return [{ type: "disc", x: F.x, y: g + 1.1, z: F.z, r: 0.55, h: 2.2, barrier: true, puppFriend: true }];
   }
   // In front of the shut door (grounded, playing): the interact button + hint (over the 5 keyholes) show; a press (touch, E / Enter, pad Y) starts
   // the key sequence. At the moored balloon: "Pulang ke Kota Permen?" (T157-style; T163 makes it the ending). True while the button is ours.
   function updateCastleUse() {
     const C = castleRun;
+    if (C && C.talking) return true; // T163: a castle dialog is open
     if (!C || state !== "playing" || busy || C.seq || C.asking || !stage.world.groundedAt(pos)) return false;
+    if (puppRun && puppRun.done && Math.hypot(pos.x - puppRun.friend.x, pos.z - puppRun.friend.z) < PUPP_TALK) { // T163: the friendly Puppupping talks
+      gateUi(true, toScreen(puppRun.arena.headPoint(puppHead)), "talk");
+      if (takeInteractPress()) openCastleTalk("candy-castle-puppupping");
+      return true;
+    }
     if (!C.open && nearCastleDoor(C.L, pos)) {
       gateUi(true, toScreen({ x: 0, y: C.L.door.leafH + C.L.door.plaqueR + 0.7, z: C.L.front.z0 - 0.5 }));
       if (takeInteractPress()) startCastleDoor();
@@ -2061,7 +2128,7 @@ async function boot() {
     const b = C.look.balloonPlan;
     if (b && atCastleBalloon(b, pos)) {
       gateUi(true, toScreen({ x: b.x, y: b.y + BALLOON.envelope.mouthY - 0.3, z: b.z }));
-      if (takeInteractPress()) { sfx.button(); askCastleBalloon(); }
+      if (takeInteractPress()) { sfx.button(); if (puppRun && !puppRun.done) openCastleTalk("candy-castle-tied"); else askCastleBalloon(); } // T163: her ribbon ties it until the show is won
       return true;
     }
     return false;
@@ -2115,6 +2182,32 @@ async function boot() {
     return open ? `Castle door open (saved${castleRun ? ", live" : ""})` : `Castle door shut (saved${castleRun ? ", live" : ""})`;
   }
   const CASTLE_ASK = "Pulang ke Kota Permen?", CASTLE_YES = "Ya, pulang!";
+  const RIVER_BANNER = "Sungai cokelat bersih lagi!"; // T163: the hub's one-time banner after the Magic Show
+  // T163: a short castle dialog in the gold box over the live game (the friendly Puppupping; the tied balloon): she stands still meanwhile (the
+  // sign post pattern: talkIdx >= 0 freezes her and keeps the pause menu shut)
+  async function openCastleTalk(id) {
+    const C = castleRun;
+    if (!C || C.talking) return;
+    C.talking = true; talkIdx = 9000;
+    gateUi(false);
+    takeShootPress();
+    try {
+      const script = await loadStory(id, import.meta.env.BASE_URL);
+      if (script && (script.steps.some((st) => st.type === "say") || script.errors.length)) await story.talk(script);
+    } catch (e) { console.error("[Super Koy] castle dialog failed", e); }
+    if (castleRun === C) C.talking = false;
+    talkIdx = -1;
+    takeInteractPress(); takeShootPress();
+    if (statLog) statLog(`[castle] talk ${id} done`);
+  }
+  // T163 dev ("Castle done / not done"): the Magic Show won (the river clean, the arrival seen) or not yet (the river polluted again); saved, the
+  // castle shows it on its next load, the hub's river at once
+  function devCastleDone(on) {
+    setCastleFlag(progress, "castleDone", on === true);
+    if (on) setCastleFlag(progress, "castleArrived", true); else setCastleFlag(progress, "castleHome", false);
+    applyRiverClean(setDessertRiverClean(progress, on === true));
+    return on ? "Castle done: Puppupping is a friend, the river is clean (saved; the castle shows it next load)" : "Castle not done: the Magic Show waits, the river is polluted (saved)";
+  }
   async function askCastleBalloon() {
     const C = castleRun;
     if (!C || C.asking) return;
@@ -2327,6 +2420,232 @@ async function boot() {
     await fader.fadeIn(FADE_MS);
     busy = false;
     if (statLog) statLog(`[wolf] end scenes done (${hasScript ? "played" : "none"}): the wolf sits at the lake side, the gate is open`);
+  }
+
+  // ---- T163: Magic Puppupping's Magic Show (rules: logic/puppuppingBoss.js T159; looks: actors/boss/puppuppingArena.js T162; the theatre: T161).
+  // Same steps as the wolf (T128) and the bear (T70 / T71 / T79): stepping onto the round stage starts it -> the candy-castle-boss story (the first
+  // fight of every stage load) -> the fight with the castle boss music -> all hearts lost: fade -> the theatre entrance (checkpoint 2), full hearts,
+  // the show waits (stepping on the stage again = Act 1 round 1, no story) -> defeated: PUPP_END s of the happy show -> fade -> candy-castle-outro
+  // -> back to play: she waves friendly on the stage, the cauldron clean, the balloon untied (saved: dessert.castleDone + riverClean).
+  const PUPP_KNOCK = { speed: 5.5, hop: 4.0, time: 0.35 }; // the knock-back after a hit: m/s out of the red zone, the hop's speed up, seconds
+  const PUPP_END = 3.0; // s of the happy show (confetti, the cheering audience, the freed puppets sit) before the end scenes
+  const PUPP_SOLID = 0.85; // m: a big puppet's solid circle (Act 3)
+  const PUPP_TALK = 3.0; // m: the friendly Puppupping's talk range (her centre to Koy's)
+  const PUPP_AIM = { range: 20, cos: Math.cos(Math.PI / 4) }; // the shot lock in the theatre (the stage is 16 m across)
+  const puppBarPt = { x: 0, y: 0, z: 0 }, puppHead = { x: 0, y: 0, z: 0 };
+  // the show is running (or just won, before the end scenes): fight camera, keep-in, hits, the bar
+  function puppFighting() {
+    if (!puppRun || puppRun.done) return false;
+    const ph = puppRun.fight.phase;
+    return ph === "act1" || ph === "act2" || ph === "act3" || ph === "pause" || ph === "defeated";
+  }
+  async function beginPuppFight() {
+    const R = puppRun;
+    R.starting = true;
+    setState("paused");
+    const jump = R.startAct > 1; // dev &act=2|3: straight in (no story)
+    const wantStory = !R.storyDone && !devOpts.skipStory && !jump;
+    R.storyDone = true;
+    let script = null;
+    if (wantStory) { try { script = await loadStory("candy-castle-boss", import.meta.env.BASE_URL); } catch (e) { script = null; } }
+    const hasStory = !!script && (script.steps.length > 0 || script.errors.length > 0);
+    bossMusicOn = true; // the castle boss track replaces the Dessert Town music (the story may have started it already: [music castle-boss])
+    music.fadeOut();
+    if (hasStory) {
+      busy = true;
+      await fader.fadeOut(FADE_MS);
+      try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); }
+    }
+    if (!stage || puppRun !== R) { if (hasStory) busy = false; return; } // left the stage meanwhile
+    castleMusic.start(); // no-op when the story already started it
+    takeShootPress();
+    setState("playing");
+    R.arena.show(); // she appears (behind the black when a story played)
+    R.cam = null;
+    if (hasStory) {
+      snapCamera = true;
+      await nextFrames(2);
+      await fader.fadeIn(FADE_MS);
+      busy = false;
+    }
+    if (!stage || puppRun !== R) return;
+    R.PB.startPuppBoss(R.fight, R.startAct);
+    if (statLog) statLog(`[pupp] fight start (story ${hasStory ? "played" : "skipped"}, act ${R.startAct})`);
+    R.startAct = 1; // (a restart is always Act 1)
+    R.starting = false;
+  }
+  // The shot lock: her body while she is dizzy, else the moon / sour ball, else the figure (Act 1) or string (Act 3) she faces most closely.
+  function pickPuppTarget(feet, facing) {
+    const b = puppRun.fight, fx = Math.sin(facing), fz = Math.cos(facing);
+    let best = null, bestCos = PUPP_AIM.cos;
+    const consider = (t) => {
+      if (!t || !t.alive) return;
+      const dx = t.x - feet.x, dz = t.z - feet.z, d = Math.hypot(dx, dz);
+      if (d > PUPP_AIM.range) return;
+      const c = d > 1e-6 ? (dx * fx + dz * fz) / d : 1;
+      if (c >= bestCos) { bestCos = c; best = t; }
+    };
+    consider(b.bodyTarget);
+    if (best) return best;
+    consider(b.ballTarget); consider(b.sourTarget);
+    if (best) return best;
+    for (const f of b.figures) consider(f.target);
+    for (const pu of b.puppets) for (const st of pu.strings) consider(st.target);
+    return best;
+  }
+  // A magic shot reached a Magic Show target (logic/puppuppingBoss.js damagePuppBoss); the rest (pops, giggles, dizzy) comes with the events.
+  function puppShot(e) {
+    const R = puppRun, r = R.PB.damagePuppBoss(R.fight, e);
+    if (r === "dizzy") R.arena.flash("body");
+    else if (r === "returned") sfx.crystal(1);
+    else if (r === "bounced") { R.arena.flash("sour"); sfx.boing(); }
+    else if (r === "cut") sfx.crystal((e.p | 0) + 1);
+    else if (r === "hit") { if (e.kind === "body") R.arena.flash("body"); sfx.hit(); }
+    if (statLog && r !== "ignored") statLog(`[pupp] shot ${e.kind}${e.kind === "figure" ? " " + e.i : e.kind === "puppet" ? ` ${e.p}/${e.string}` : ""}: ${r}`);
+    return r;
+  }
+  // Once per frame: the rules (sub-stepped at <= 0.1 s), the events (hits, sounds), the balls' start at the drawn wand, the looks, the end timer.
+  function updatePuppFight(dt, feet) {
+    const R = puppRun, b = R.fight;
+    if (!R.done && !R.lost && b.phase !== "idle") {
+      if (b.phase === "act2") { R.arena.wandPoint(R.hand); R.PB.setPuppHand(b, R.hand); } else R.PB.setPuppHand(b, null); // the balls leave her wand's orb (T160 wandPoint)
+      const n = Math.max(1, Math.ceil(dt / 0.1 - 1e-6));
+      for (let k = 0; k < n && !R.done; k++) {
+        for (const ev of R.PB.updatePuppBoss(b, dt / n, feet, P.radius)) {
+          if (statLog && ev.type !== "swap") statLog(`[pupp] ${ev.type}${ev.act ? " act " + ev.act : ""}${ev.round ? " round " + ev.round : ""}${ev.source ? " " + ev.source : ""}${ev.kind ? " " + ev.kind : ""} t=${gameTime.toFixed(2)}`);
+          if (ev.type === "hit") {
+            const knock = puppKnock(ev.source);
+            const r = damagePlayer();
+            if (r === "hurt") { R.knock = knock; if (stage.world.groundedAt(pos)) ctrl.vy = PUPP_KNOCK.hop; }
+            if (state !== "playing" || r === "depleted") return;
+          }
+          else if (ev.type === "split") sfx.whoosh();
+          else if (ev.type === "swap") sfx.puff();
+          else if (ev.type === "pose") sfx.crystal(2);
+          else if (ev.type === "pop") sfx.poof();
+          else if (ev.type === "giggle") sfx.boing(); // "Hihihi, wrong one!" (a soft round boing)
+          else if (ev.type === "dizzy") sfx.crystalDone();
+          else if (ev.type === "copiesVanish") sfx.puff();
+          else if (ev.type === "throw") { if (ev.kind === "sour") sfx.squelch(); else sfx.whoosh(); }
+          else if (ev.type === "bat") sfx.boing();
+          else if (ev.type === "ballHitsHer") sfx.poof();
+          else if (ev.type === "ballLand") sfx.puff();
+          else if (ev.type === "sourLand") sfx.squelch();
+          else if (ev.type === "stomp") { sfx.boing(); sfx.land(); }
+          else if (ev.type === "puppetFreed") sfx.gem();
+          else if (ev.type === "puppetSeated") sfx.checkpoint();
+          else if (ev.type === "tangled") sfx.crystalDone();
+          else if (ev.type === "actStart" && ev.act > 1) sfx.checkpoint();
+          else if (ev.type === "defeated" && R.end <= 0) { R.end = PUPP_END; sfx.clear(); }
+        }
+      }
+      R.zonesPrev = b.zones.map((z) => ({ source: z.source, x: z.x, z: z.z, r: z.r }));
+    }
+    R.arena.update(dt, b, feet);
+    if (R.end > 0) { R.end -= dt; if (R.end <= 0) { R.end = 0; endPuppFight(); } }
+  }
+  // The knock-back of a hit: out of the red zone that hit her (its middle -> her), else away from Puppupping.
+  function puppKnock(source) {
+    const b = puppRun.fight, z = puppRun.zonesPrev.find((q) => q.source === source) || b.zones.find((q) => q.source === source);
+    let dx = z ? pos.x - z.x : pos.x - b.her.x, dz = z ? pos.z - z.z : pos.z - b.her.z, d = Math.hypot(dx, dz);
+    if (d < 0.2) { dx = pos.x - b.her.x; dz = pos.z - b.her.z; d = Math.hypot(dx, dz) || 1; }
+    return { x: (dx / d) * PUPP_KNOCK.speed, z: (dz / d) * PUPP_KNOCK.speed, t: PUPP_KNOCK.time };
+  }
+  // All hearts lost in the show: the world stops, fade to black -> she is back at the theatre entrance (checkpoint 2) with full hearts, facing the
+  // stage; the show waits (idle) -> fade in. Stepping onto the stage again starts Act 1 round 1 (no story: storyDone).
+  async function puppAllLost() {
+    const R = puppRun;
+    if (R.lost) return;
+    R.lost = true;
+    busy = true;
+    setState("paused");
+    hud.hideBossBar();
+    if (statLog) statLog("[pupp] all hearts lost: back to the theatre entrance, the show waits at Act 1");
+    await fader.fadeOut(500);
+    if (!stage || puppRun !== R) { busy = false; return; }
+    R.PB.resetPuppBoss(R.fight);
+    R.PB.setPuppHand(R.fight, null);
+    R.knock.t = 0; R.cam = null; R.startAct = 1; R.zonesPrev = [];
+    refill(health);
+    hud.setHearts(health.hearts);
+    const cpIdx = Math.min(1, stage.checkpoints.length - 1);
+    checkpoint = Math.max(checkpoint, cpIdx);
+    respawn(cpIdx);
+    yaw = 0; player.rotation.y = 0; // facing the stage
+    grantInvuln(health, gameTime);
+    cam.fov = R.baseFov;
+    R.arena.update(0, R.fight, pos); // (the fight pieces go: the show is idle)
+    setState("playing");
+    await nextFrames(2);
+    R.lost = false;
+    await fader.fadeIn(600);
+    busy = false;
+  }
+  // She is won over and the show has cheered for PUPP_END s: fade to black -> candy-castle-outro (Skip story skips it) -> behind the black: only
+  // her, friendly on the stage; the cauldron clean; the ribbon off the balloon; saved: castleDone + riverClean -> the Dessert Town music again ->
+  // fade in with Koy in front of her. She walks back to the balloon (the interact there flies her home).
+  async function endPuppFight() {
+    const R = puppRun;
+    setState("paused");
+    busy = true;
+    hud.hideBossBar();
+    let script = null;
+    if (!devOpts.skipStory) { try { script = await loadStory("candy-castle-outro", import.meta.env.BASE_URL); } catch (e) { script = null; } }
+    const hasScript = !!script && (script.steps.length > 0 || script.errors.length > 0);
+    castleMusic.fadeOut(FADE_MS / 1000);
+    bossMusicOn = false;
+    await fader.fadeOut(FADE_MS);
+    if (!stage || puppRun !== R) { busy = false; return; }
+    R.done = true;
+    R.knock.t = 0;
+    R.arena.finish({ friend: R.friend });
+    R.arena.setClean(true);
+    if (castleRun) { castleRun.look.setClean(true); castleRun.look.setRibbon(false); }
+    setCastleFlag(progress, "castleDone", true);
+    setDessertRiverClean(progress, true);
+    applyCastleWorld(); // her friendly collider
+    const F = R.friend, g = R.def.groundY;
+    respawnAt({ x: F.x, y: g, z: F.z - 2.6 }); // in front of her (within her talk range), facing her
+    yaw = Math.atan2(F.x - pos.x, F.z - pos.z); player.rotation.y = yaw;
+    if (hasScript) { try { await story.play(script); } catch (e) { console.error("[Super Koy] story failed", e); } }
+    if (!stage || puppRun !== R) { busy = false; return; }
+    music.resume();
+    takeShootPress();
+    takeInteractPress();
+    R.cam = null;
+    cam.fov = R.baseFov;
+    snapCamera = true;
+    setState("playing");
+    await nextFrames(2);
+    await fader.fadeIn(FADE_MS);
+    busy = false;
+    if (statLog) statLog(`[pupp] end scenes done (${hasScript ? "played" : "none"}): she is a friend on the stage, the cauldron is clean, the balloon is untied`);
+  }
+  // The fight camera (logic/camera.js stepPuppCamera): behind Koy, turning by itself toward the show (Act 1 every figure, Act 2 her + the ball's
+  // ring, Act 3 her + the puppets on the stage, dizzy her), kept on the audience side; hand turning adds an offset that eases back; a narrower view.
+  function updatePuppCamera(dt) {
+    const R = puppRun, b = R.fight, pp = player.position, feet = { x: pp.x, y: pp.y - half, z: pp.z };
+    const sdt = Math.max(dt, Math.min(0.25, frameDt));
+    if (!R.cam) R.cam = wolfCameraInit(Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z));
+    const interest = [];
+    if (b.step === "dizzy" || b.phase === "pause" || b.phase === "defeated") interest.push({ x: b.her.x, z: b.her.z, w: 1 });
+    else if (b.phase === "act1") { for (const f of b.figures) if (f.active && f.shown && !f.popped) interest.push({ x: f.x, z: f.z, w: 1 }); }
+    else if (b.phase === "act2") { interest.push({ x: b.her.x, z: b.her.z, w: 1 }); for (const z of b.zones) interest.push({ x: z.x, z: z.z, w: 0.5 }); }
+    else if (b.phase === "act3") { interest.push({ x: b.her.x, z: b.her.z, w: 1 }); for (const pu of b.puppets) if (!pu.freed) interest.push({ x: pu.x, z: pu.z, w: 0.4 }); }
+    if (!interest.length) interest.push({ x: b.def.home.x, z: b.def.home.z, w: 1 });
+    const r = stepPuppCamera(R.cam, { player: feet, interest, turn: (camTurnIn * Math.PI) / 180 }, sdt, puppCameraSpec(b.phase));
+    camTurnIn = 0;
+    R.cam = r.state;
+    const fov = (PUPP_CAMERA.fov * Math.PI) / 180;
+    if (Math.abs(cam.fov - fov) > 1e-4) cam.fov += (fov - cam.fov) * Math.min(1, sdt * 3);
+    if (snapCamera) { cam.position.set(r.position.x, r.position.y, r.position.z); camLook.set(r.lookAt.x, r.lookAt.y, r.lookAt.z); snapCamera = false; }
+    else {
+      const k = 1 - Math.exp(-config.camera.smoothing * dt);
+      cam.position.set(cam.position.x + (r.position.x - cam.position.x) * k, cam.position.y + (r.position.y - cam.position.y) * k, cam.position.z + (r.position.z - cam.position.z) * k);
+      camLook.set(camLook.x + (r.lookAt.x - camLook.x) * k, camLook.y + (r.lookAt.y - camLook.y) * k, camLook.z + (r.lookAt.z - camLook.z) * k);
+    }
+    cam.setTarget(camLook);
+    Object.assign(SEE_THROUGH, { cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, mx: pp.x, my: pp.y + 0.4, mz: pp.z, feetY: pp.y - half });
   }
 
   const bossBarFrac = () => { const b = bossBar(boss); return b ? b.frac : 0; };
@@ -2745,7 +3064,7 @@ async function boot() {
     if (state !== "playing" || !stage) { if (windZones) { sfx.wind(0); if (windStreaks) windStreaks.setLook(0, 1, 0, 0); } if (gateUiOn) gateUi(false); if (marksShown) { hud.setQuestMarks([]); marksShown = false; } return; } // paused / menus: the world stands still
     if (stage.kind === "flight") { flightFrame(dt); return; } // T156: the balloon sky zone runs its own frame
     loop.frame(dt, readInput(), physicsStep);
-    { const turned = takeCamTurn(); if (stage.kind === "area" || stage.kind === "hub" || (wolfRun && wolfCamOn()) || (zoneCam && zoneCam.w > 0)) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera; T139b: in a camera zone she may turn it)
+    { const turned = takeCamTurn(); if (stage.kind === "area" || stage.kind === "hub" || (wolfRun && wolfCamOn()) || (puppRun && puppFighting()) || (zoneCam && zoneCam.w > 0)) camTurnIn += turned; } // T82: rail stages drop it (T128: not the wolf fight camera; T139b: in a camera zone she may turn it)
     if (state !== "playing") return;
     stage.update(pos.x, pos.z); // stream stage chunks around Mikoy
     platforms.update(gameTime);
@@ -2803,6 +3122,11 @@ async function boot() {
       const a = wolfFighting() ? W.arena.barAnchor(wolfBarPt) : null, sp = a && toScreen({ x: a.x, y: a.y + 0.5, z: a.z });
       if (sp) hud.setBossBar(W.WB.wolfBar(W.fight), sp.x, sp.y); else hud.hideBossBar();
     }
+    if (puppRun) { // T163: the small boss bar over Puppupping's head while the Magic Show runs
+      const R = puppRun, b = R.fight, hide = b.phase === "act1" && b.step !== "dizzy"; // (Act 1: over the curtain's middle, never over the real one: no tell)
+      const a = !puppFighting() || R.lost ? null : hide ? Object.assign(puppBarPt, { x: R.def.home.x, y: R.def.groundY + 3.4, z: R.def.home.z }) : R.arena.barAnchor(puppBarPt), sp = a && toScreen({ x: a.x, y: a.y + (hide ? 0 : 0.55), z: a.z }); // (over her dizzy stars)
+      if (sp) hud.setBossBar(R.PB.puppBar(R.fight), sp.x, sp.y); else hud.hideBossBar();
+    }
     if (arena) { // T70: hide the arena while Mikoy is far away; the progress bar hangs over the fence, then the bear
       arena.setVisible(Math.hypot(boss.def.fence.x - pos.x, boss.def.fence.z - pos.z) < 150);
       const a = arena.barAnchor(boss), sp = a && toScreen(a);
@@ -2826,7 +3150,7 @@ async function boot() {
     const cp = query.get("cp") === "arena" ? "arena" : parseCpParam(query.get("cp")); // T127: &cp=arena = the last checkpoint (the boss arena's entrance)
     const wolfRound = Number(query.get("wolfround")) || 1; // T128 dev: &wolfround=3|4 starts the Ice Wolf trial at that round (no boss story)
     const castleCp = direct === CASTLE_STAGE && (query.get("cp") === "door" || query.get("cp") === "arena") ? query.get("cp") : null; // T161 dev: &cp=door / &cp=arena (the stage floor; a restart = checkpoint 2, the entrance)
-    if (castleCp) startStage(direct, { fromBlack: true, checkpoint: castleCp === "arena" ? 1 : 0, castleSpot: castleCp });
+    if (castleCp) startStage(direct, { fromBlack: true, checkpoint: castleCp === "arena" ? 1 : 0, castleSpot: castleCp, puppAct: Number(query.get("act")) || 1 }); // (T163: &act=2|3 starts the Magic Show at that act)
     else if (cp === "arena") startStage(direct, { fromBlack: true, lastCp: true, rawId: direct === "snow", wolfRound });
     else startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end", rawId: direct === "snow", spawn: query.get("spawn") }); // T133: &spawn=<name> in the hub
   }

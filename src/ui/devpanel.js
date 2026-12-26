@@ -13,9 +13,10 @@ import { SPOKES } from "../logic/dessertKeys.js"; // T135: a Go-to row per Desse
 //   onSpokes(action) -> status text  (T137e: "done" | "reset"; T145: "riverPolluted" | "riverClean", the hub's chocolate river)
 //   onDessertStory(step) -> status text  (T152: sets the saved Dessert Town story step 0..4; live in the hub; T154: + 5 = the balloon on Tier 3)
 //   onCastle(action) -> status text  (T161: "shut" | "open", the castle's keyhole door; saved, live in the castle)
+//   onCastleDone(on) -> status text  (T163: true = "Castle done" (the Magic Show won, the river clean), false = "Castle not done"; saved)
 // }
 // Returns { open(), close(), isOpen() }.
-export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null, onDessertStory = null, onCastle = null }) {
+export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll, onReset, getFps, onClose, onQuest = null, onSpokes = null, onDessertStory = null, onCastle = null, onCastleDone = null }) {
   const screen = el("div", "screen dev-panel");
   screen.style.display = "none";
   const box = el("div", "dev-box");
@@ -182,7 +183,19 @@ export function createDevPanel({ options, onOptions, loadInfo, onGo, onUnlockAll
       line.append(b);
       castleBtns.push(b);
     }
-    castleSection.append(line, castleMsg);
+    castleSection.append(line);
+    if (onCastleDone) { // T163: the Magic Show won / not yet (saved; the castle shows it on its next load)
+      const line2 = el("div", "dev-line");
+      for (const [on, text] of [[true, "Castle done"], [false, "Castle not done"]]) {
+        const b = el("button", "btn gold dev-action", text);
+        b.dataset.castleDone = on ? "1" : "0";
+        b.addEventListener("click", () => { castleMsg.textContent = onCastleDone(on) || ""; });
+        line2.append(b);
+        castleBtns.push(b);
+      }
+      castleSection.append(line2);
+    }
+    castleSection.append(castleMsg);
   }
 
   box.append(goSection, ...(onQuest ? [questSection] : []), ...(onSpokes ? [spokeSection] : []), ...(onDessertStory ? [storySection] : []), ...(onCastle ? [castleSection] : []), toggles, actions, close);

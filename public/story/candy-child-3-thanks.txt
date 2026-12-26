@@ -1,0 +1,4 @@
+# T163 DRAFT thank-you talk for the Dessert Town resident "child-3", used once the Magic Show is won (the river is clean again).
+# The team's placeholder lines; the owner rewrites them. A missing file = the resident's normal talk. Keep each line under 140 characters.
+[scene forest_scene01]
+candy_girl: Aku mau nonton sulap Magic Puppupping! Kakak ikut, ya?

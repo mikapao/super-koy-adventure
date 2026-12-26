@@ -1,0 +1,18 @@
+{
+ "mode": "B",
+ "gfx": "low",
+ "segments": [
+  {
+   "name": "castle: stand still -> restart",
+   "links": 0,
+   "first": []
+  }
+ ],
+ "shots": {
+  "b1-hit-one-heart-left": "team/reports/T163-shots/b1-hit-one-heart-left-low.png",
+  "b2-restart-entrance": "team/reports/T163-shots/b2-restart-entrance-low.png",
+  "b3-act1-again": "team/reports/T163-shots/b3-act1-again-low.png"
+ },
+ "timeline": [],
+ "fails": 0
+}

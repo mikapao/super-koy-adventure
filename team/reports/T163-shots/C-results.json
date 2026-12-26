@@ -1,0 +1,172 @@
+{
+ "mode": "C",
+ "gfx": "high",
+ "segments": [
+  {
+   "name": "castle: Act 3",
+   "links": 0,
+   "first": []
+  }
+ ],
+ "shots": {
+  "c1-act3-puppets": "team/reports/T163-shots/c1-act3-puppets.png",
+  "c2-act3-stomp-zone": "team/reports/T163-shots/c2-act3-stomp-zone.png",
+  "c3-act3-string-cut": "team/reports/T163-shots/c3-act3-string-cut.png",
+  "c4-act3-puppet-seated": "team/reports/T163-shots/c4-act3-puppet-seated.png",
+  "c5-act3-tangled": "team/reports/T163-shots/c5-act3-tangled.png",
+  "c6-defeated": "team/reports/T163-shots/c6-defeated.png"
+ },
+ "timeline": [
+  {
+   "name": "c1-act3-puppets",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.667,
+   "zones": 0,
+   "x": 0,
+   "y": 0.28,
+   "z": -3.32,
+   "cam": {
+    "yaw": -7.664126306619603e-7,
+    "offset": 1.0587911840678754e-22,
+    "idle": 3.3744000000953673
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "c2-act3-stomp-zone",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.667,
+   "zones": 0,
+   "x": 0.76,
+   "y": 0.28,
+   "z": -0.81,
+   "cam": {
+    "yaw": -0.09809211379709257,
+    "offset": 1.3877787807814457e-17,
+    "idle": 5.9079999999999995
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "c3-act3-string-cut",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.716,
+   "zones": 1,
+   "x": 2.45,
+   "y": 0.28,
+   "z": -2.61,
+   "cam": {
+    "yaw": -0.27004527054672445,
+    "offset": 0,
+    "idle": 11.331700000524519
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "c4-act3-puppet-seated",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.84,
+   "zones": 0,
+   "x": -0.37,
+   "y": 0.28,
+   "z": -3.63,
+   "cam": {
+    "yaw": 0.008853627914289838,
+    "offset": 0,
+    "idle": 20.87039999985695
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "c5-act3-tangled",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "dizzy",
+   "hearts": 3,
+   "done": false,
+   "end": 0,
+   "lost": false,
+   "fighting": true,
+   "bar": 0.889,
+   "zones": 0,
+   "x": -0.02,
+   "y": 0.28,
+   "z": -3.51,
+   "cam": {
+    "yaw": -0.00044892398733208637,
+    "offset": 0,
+    "idle": 26.31909999966621
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  },
+  {
+   "name": "c6-defeated",
+   "phase": "defeated",
+   "act": 3,
+   "round": 1,
+   "step": "",
+   "hearts": 3,
+   "done": false,
+   "end": 1.6,
+   "lost": false,
+   "fighting": true,
+   "bar": 1,
+   "zones": 0,
+   "x": -0.02,
+   "y": 0.28,
+   "z": -3.51,
+   "cam": {
+    "yaw": 0.0023409514966126026,
+    "offset": 0,
+    "idle": 33.42639999961852
+   },
+   "fov": 52,
+   "checkpoint": 1,
+   "state": "playing"
+  }
+ ],
+ "fails": 0
+}

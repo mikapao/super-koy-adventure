@@ -1,0 +1,16 @@
+OK   dev &cp=arena&act=3: the fight at Act 3
+OK   reached: c1-act3-puppets
+shot team/reports/T163-shots/c1-act3-puppets.png
+OK   reached: c2-act3-stomp-zone
+shot team/reports/T163-shots/c2-act3-stomp-zone.png
+OK   reached: c3-act3-string-cut
+shot team/reports/T163-shots/c3-act3-string-cut.png
+OK   reached: c4-act3-puppet-seated
+shot team/reports/T163-shots/c4-act3-puppet-seated.png
+OK   reached: c5-act3-tangled
+shot team/reports/T163-shots/c5-act3-tangled.png
+OK   reached: c6-defeated
+shot team/reports/T163-shots/c6-defeated.png
+OK   shader links in play (castle: Act 3): 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

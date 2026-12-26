@@ -1,0 +1,31 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.py)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music castle-boss]      play public/audio/story/castle-boss.mp3 (until the owner adds it, the forest boss music plays)
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- T163: after the Magic Show (the fight is won). Pictures dessert-castle-outro01..03. ----
+# The pictures are PLACEHOLDERS (game shots); the owner's key art replaces them with the same names. The dialog is a DRAFT by the team.
+# Draft reason (design, owner may change): nobody ever came to her magic shows; she wanted the town to notice her.
+# After it: back in the theatre, the cauldron is clean, Magic Puppupping waves as a friend; Koy walks back to the balloon to fly home.
+
+[scene dessert-castle-outro01]
+narrator: Benang-benang ajaib melilit Magic Puppupping. Tongkat bulan sabitnya jatuh ke lantai panggung.
+puppupping: Aduh, aduh... Kamu menang, Super Koy.
+mikha: Kenapa kamu meracuni sungai cokelat, Magic Puppupping?
+[wait 1]
+
+[scene dessert-castle-outro02]
+puppupping: Aku hanya ingin orang-orang datang ke pertunjukanku. Tapi tidak ada yang pernah datang...
+puppupping: Kalau sungainya beracun, aku kira semua orang akan melihat sihirku.
+mikha: Sihirmu hebat sekali! Pasti semua orang mau menonton, kalau kamu mengundang mereka dengan baik.
+[wait 1]
+
+[scene dessert-castle-outro03]
+narrator: Kuali racun berubah menjadi merah muda. Uap manis naik ke langit, dan sungai cokelat jernih kembali.
+puppupping: Maafkan aku. Mulai sekarang, aku akan membuat sulap yang membuat semua orang tersenyum!
+mikha: Hore! Kita berteman, ya! Ayo pulang ke Kota Permen dengan balon!
+[wait 1]

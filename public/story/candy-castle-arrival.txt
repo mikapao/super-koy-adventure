@@ -1,0 +1,32 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.py)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music castle-boss]      play public/audio/story/castle-boss.mp3 (until the owner adds it, the forest boss music plays)
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- T163: the arrival at Magic Puppupping's flying castle. Pictures dessert-castle-arrival01..03. ----
+# The pictures are PLACEHOLDERS (game shots with a small "placeholder" note): the owner's key art replaces them with the same file names
+# (public/keyarts/dessert-castle-arrival01.jpeg ..., then python3 scripts/story-art.py --force for the -1920 copies).
+# The dialog below is a DRAFT by the team; the owner may rewrite every line.
+# It plays once, the first time Koy reaches the castle's dock (saved). After it her magic ribbon ties the balloon to the dock.
+
+[scene dessert-castle-arrival01]
+narrator: Balon permen kapas mendarat pelan di dermaga istana terbang.
+mikha: Akhirnya sampai! Ini istana Magic Puppupping!
+[wait 1]
+
+[scene dessert-castle-arrival02]
+puppupping: Hihihi! Ada tamu! Selamat datang di Pertunjukan Sulapku!
+mikha: Magic Puppupping! Kenapa kamu meracuni sungai cokelat Kota Permen?
+puppupping: Masuklah ke teater istanaku, kalau kamu berani! Hihihi!
+[wait 1]
+
+[scene dessert-castle-arrival03]
+narrator: Magic Puppupping mengayunkan tongkat bulan sabitnya. Pita ajaib mengikat balon ke dermaga.
+puppupping: Pitaku akan menjaga balonmu. Kamu tidak boleh pulang sebelum pertunjukan selesai!
+narrator: Lalu ia menghilang dalam asap ungu dan hijau.
+mikha: Baiklah! Aku akan menonton pertunjukanmu, lalu menghentikan sihirmu!
+[wait 1]

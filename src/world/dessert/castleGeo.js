@@ -26,6 +26,9 @@
 //   castleSmokePlan(L), fillCastleSmoke(plan, t, right, up, out, low)   the purple-green smoke rising past the castle walls (camera-facing
 //                                  quads, mistTex.js sprites; decoration)
 //   testMarkGeometry()             (shots only) a red warning ring and a dark round shadow, unit size, flat on y = 0
+//   balloonRibbonGeometry(plan)    T163: Magic Puppupping's magic ribbon tying the moored balloon (castlePlan.js castleBalloon): two bands
+//                                  round the basket, four wraps over its rim, a big bow at the back (drawn self-lit, matCastleGlow)
+import { BALLOON } from "./hubPlan.js";
 import { newGeo, tri, quad, box, frustum, lathe, ball, stick, caneStick, extrude, torus, col, UP, DOWN, PALETTE } from "./kit.js";
 import { MIST_TEX } from "./mistTex.js";
 import { GATE_SMOKE } from "./riverMist.js";
@@ -654,3 +657,32 @@ export function testMarkGeometry() {
   return { zone, dark };
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// T163: the magic ribbon round the moored balloon's basket (after the arrival scene, until the Magic Show is won)
+export const RIBBON = { bands: [[0.3, "magB"], [0.76, "mag"]], out: 0.05, t: 0.055, sy: 1.7, wraps: 4, wrapT: 0.07, bow: { rA: 0.26, rB: 0.15, y: 0.76, tail: 0.34 } };
+export function balloonRibbonGeometry(plan) {
+  const g = newGeo({});
+  g.part = "balloonRibbon";
+  const K = BALLOON.basket, R = K.ro + K.crustOut + RIBBON.out, Ri = K.ri - 0.04, y0 = plan.y, top = y0 + K.h + 0.06;
+  for (const [h, c] of RIBBON.bands) torus(g, plan.x, y0 + h, plan.z, R, RIBBON.t, 28, 4, c, { sy: RIBBON.sy });
+  const dirOf = (b) => [Math.sin(b * DEG), 0, Math.cos(b * DEG)], tanOf = (b) => [Math.cos(b * DEG), 0, -Math.sin(b * DEG)];
+  const at = (b, r, y) => { const u = dirOf(b); return [plan.x + u[0] * r, y, plan.z + u[2] * r]; };
+  // wraps over the rim (from the outside band up, over the rim, down inside): away from the door opening
+  for (let k = 0; k < RIBBON.wraps; k++) {
+    const b = plan.door + 90 + (k * 180) / (RIBBON.wraps - 1);
+    const pts = [at(b, R, y0 + 0.12), at(b, R, top - 0.05), at(b, (R + Ri) / 2, top + 0.04), at(b, Ri, top - 0.05), at(b, Ri, y0 + K.h - 0.45)];
+    for (let i = 1; i < pts.length; i++) stick(g, pts[i - 1], pts[i], RIBBON.wrapT, "magB");
+  }
+  // the bow at the back (opposite the door): two loops in the wall's tangent plane and two tails
+  const bb = plan.door + 180, u = dirOf(bb), tg = tanOf(bb), B = RIBBON.bow, c = at(bb, R + 0.05, y0 + B.y), n = 10;
+  for (const sd of [-1, 1]) {
+    const cx = [c[0] + tg[0] * sd * B.rA, c[1], c[2] + tg[2] * sd * B.rA], P = [];
+    for (let i = 0; i <= n; i++) { const a = (i / n) * TAU; P.push([cx[0] + tg[0] * Math.cos(a) * B.rA + u[0] * 0.03, cx[1] + Math.sin(a) * B.rB, cx[2] + tg[2] * Math.cos(a) * B.rA + u[2] * 0.03]); }
+    for (let i = 1; i < P.length; i++) stick(g, P[i - 1], P[i], 0.06, "mag");
+    stick(g, c, [c[0] + tg[0] * sd * 0.2 + u[0] * 0.05, c[1] - B.tail, c[2] + tg[2] * sd * 0.2 + u[2] * 0.05], 0.07, "magB");
+  }
+  ball(g, c[0] + u[0] * 0.04, c[1], c[2] + u[2] * 0.04, 0.08, 6, "magB");
+  g.tris = g.indices.length / 3;
+  return g;
+}

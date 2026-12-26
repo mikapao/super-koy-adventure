@@ -1,0 +1,13 @@
+OK   dev &cp=arena&act=2: the fight at Act 2
+OK   Act 2
+shot team/reports/T163-shots/b1-hit-one-heart-left-low.png
+OK   the last heart: the fade starts
+OK   back in play
+OK   at the theatre entrance (checkpoint 2) with full hearts, the show idle: {"phase":"idle","act":1,"round":1,"step":"","hearts":3,"done":false,"end":0,"lost":false,"fighting":false,"bar":0,"zones":0,"x":0,"y":0,"z":-20.6,"cam":null,"fov":60,"checkpoint":1,"state":"playing"}
+shot team/reports/T163-shots/b2-restart-entrance-low.png
+OK   walking onto the stage starts it again
+OK   Act 1 round 1, no story (1/1)
+shot team/reports/T163-shots/b3-act1-again-low.png
+OK   shader links in play (castle: stand still -> restart): 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

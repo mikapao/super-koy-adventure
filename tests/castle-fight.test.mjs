@@ -1,0 +1,249 @@
+// T163: the Magic Show wired into the castle (design team/plans/castle-boss.md; the full bot runs are in tests/stages/castle-fight.test.mjs).
+// Checks:
+//   - progress: dessert.castleArrived / castleDone / castleHome (saved only when true, kept over a reload, a fresh Dessert Town clears them);
+//   - the residents' thank-you talks: dessertTalkRoute(..., castleDone) -> `<script>-thanks` with the normal talk as the fallback; a -thanks
+//     file for each of the 13 residents (parses with the cast, the type's speaker, 1-3 short lines);
+//   - the stories: candy-castle-arrival (pictures arrival01-03), -boss (boss01-02, [music castle-boss]), -outro (outro01-03), the talks
+//     candy-castle-puppupping / -tied; the placeholder pictures (+ their -1920 copies);
+//   - the fight camera (logic/camera.js stepPuppCamera): behind her, the auto heading within yawLimit of north, the view within viewLimit,
+//     inside the hall's bounds, the turn rate capped, a hand turn eases back;
+//   - the rules' hook setPuppHand (logic/puppuppingBoss.js): balls leave / come back to the given point, null = the old default;
+//   - the arena hooks in NullEngine (finish({ friend }), setVisible, the balls drawn where the rules have them with b.hand);
+//   - the castle look's ribbon (setRibbon; no new material) and its geometry;
+//   - the main.js / devpanel.js wiring (source checks).
+// Run: node --test tests/castle-fight.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { createProgress, getCastleFlag, setCastleFlag, resetDessert, dessertTalkRoute, thanksRoute, getDessertRiverClean } from "../src/logic/progress.js";
+import { PUPP, createPuppBoss, startPuppBoss, updatePuppBoss, damagePuppBoss, setPuppHand } from "../src/logic/puppuppingBoss.js";
+import { PUPP_CAMERA, stepPuppCamera, puppCameraSpec, wolfCameraInit } from "../src/logic/camera.js";
+import { parseCast, parseScript } from "../src/logic/story.js";
+import { castleBalloon } from "../src/world/dessert/castlePlan.js";
+import { balloonRibbonGeometry, RIBBON } from "../src/world/dessert/castleGeo.js";
+import { BALLOON } from "../src/world/dessert/hubPlan.js";
+import { loadMikoyEnv } from "./babylon-node.mjs";
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const json = JSON.parse(read("../public/stages/candy-castle.json")), A = json.arena;
+const memStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const KEY = "superKoyAdventure.progress";
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const cast = parseCast(read("../public/story/cast.txt")).cast;
+const script = (name) => parseScript(read(`../public/story/${name}.txt`), cast);
+
+test("progress: castleArrived / castleDone / castleHome saved only when true, kept over a reload, cleared by a fresh Dessert Town", () => {
+  const st = memStorage(), p = createProgress(st);
+  for (const k of ["castleArrived", "castleDone", "castleHome"]) assert.equal(getCastleFlag(p, k), false, `${k} starts false`);
+  assert.equal(st.getItem(KEY), null, "nothing saved for false flags");
+  assert.equal(setCastleFlag(p, "nope", true), false, "unknown names are refused");
+  assert.equal(getCastleFlag(p, "nope"), false);
+  setCastleFlag(p, "castleArrived", true);
+  let saved = JSON.parse(st.getItem(KEY));
+  assert.deepEqual([saved.dessert.castleArrived, "castleDone" in saved.dessert, "castleHome" in saved.dessert], [true, false, false]);
+  setCastleFlag(p, "castleDone", true); setCastleFlag(p, "castleHome", true);
+  const q = createProgress(st);
+  assert.deepEqual(["castleArrived", "castleDone", "castleHome"].map((k) => getCastleFlag(q, k)), [true, true, true], "kept over a reload");
+  setCastleFlag(q, "castleHome", false);
+  saved = JSON.parse(st.getItem(KEY));
+  assert.ok(!("castleHome" in saved.dessert), "a false flag is not written");
+  assert.equal(resetDessert(q), true, "a fresh Dessert Town had castle progress to clear");
+  assert.deepEqual(["castleArrived", "castleDone", "castleHome"].map((k) => getCastleFlag(q, k)), [false, false, false]);
+  assert.equal(getDessertRiverClean(q), false);
+});
+
+const RESIDENTS = ["baker", "elder", "guard-1", "guard-2", "guard-3", "guard-4", "guard-5", "messenger-1", "messenger-2", "child-1", "child-2", "child-3", "child-4"];
+const SPEAKER = { baker: "baker", elder: "candy_elder", guard: "mallow_guard", messenger: "messenger", child: "candy_girl" };
+
+test("talk routes: once the castle is done every normal resident talk is <script>-thanks, with the normal talk as the fallback", () => {
+  const done = [true, true, true, true, true];
+  for (const id of RESIDENTS) {
+    const s = `candy-${id}`;
+    for (const step of [4, 5]) {
+      const normal = dessertTalkRoute(step, id, s, done);
+      if (normal.kind === "scene") continue; // (the elder's balloon scene at step 4: checked below)
+      const r = dessertTalkRoute(step, id, s, done, true);
+      assert.deepEqual(r, { kind: "normal", script: `${s}-thanks`, fallback: normal.script }, `${id} at step ${step}`);
+      assert.deepEqual(dessertTalkRoute(step, id, s, done, false), normal, "castleDone false = as before");
+    }
+  }
+  // a scene still wins (the elder's balloon scene at step 4 with all spokes done)
+  assert.equal(dessertTalkRoute(4, "elder", "candy-elder", done, true).kind, "scene");
+  for (const id of RESIDENTS) { const s = `candy-${id}`, r = dessertTalkRoute(5, id, s, done); assert.deepEqual(thanksRoute(r, s, true), dessertTalkRoute(5, id, s, done, true), "thanksRoute = the castleDone route"); assert.equal(thanksRoute(r, s, false), r); }
+  assert.ok(read("../src/main.js").includes(`thanksRoute(dessertTalkRoute(getDessertStory(progress), v.id, v.script, getDessertDone(progress)), v.script, getCastleFlag(progress, "castleDone"))`), "main.js applies castleDone");
+});
+
+test("the 13 residents' -thanks scripts: parse with the cast, the type's speaker, 1-3 lines under 140 characters", () => {
+  for (const id of RESIDENTS) {
+    const { steps, errors } = script(`candy-${id}-thanks`);
+    assert.deepEqual(errors, [], id);
+    const says = steps.filter((s) => s.type === "say");
+    assert.ok(says.length >= 1 && says.length <= 3, `${id}: ${says.length} lines`);
+    for (const s of says) { assert.equal(s.who, SPEAKER[id.replace(/-\d$/, "")], `${id}: speaker`); assert.ok(s.text.length <= 140); }
+  }
+});
+
+test("the castle stories: arrival (01-03), boss (01-02 + the castle boss music), outro (01-03); Puppupping's talk and the tied balloon's line", () => {
+  const pics = (name) => script(name).steps.filter((s) => s.type === "scene").map((s) => s.name);
+  assert.deepEqual(pics("candy-castle-arrival"), ["dessert-castle-arrival01", "dessert-castle-arrival02", "dessert-castle-arrival03"]);
+  assert.deepEqual(pics("candy-castle-boss"), ["dessert-castle-boss01", "dessert-castle-boss02"]);
+  assert.deepEqual(pics("candy-castle-outro"), ["dessert-castle-outro01", "dessert-castle-outro02", "dessert-castle-outro03"]);
+  assert.ok(script("candy-castle-boss").steps.some((s) => s.type === "music" && s.name === "castle-boss"), "[music castle-boss]");
+  for (const name of ["candy-castle-arrival", "candy-castle-boss", "candy-castle-outro", "candy-castle-puppupping", "candy-castle-tied"]) {
+    const { steps, errors } = script(name);
+    assert.deepEqual(errors, [], name);
+    assert.ok(steps.some((s) => s.type === "say"), name);
+  }
+  assert.ok(script("candy-castle-arrival").steps.some((s) => s.who === "puppupping"), "Puppupping speaks (cast key puppupping)");
+  assert.ok(script("candy-castle-puppupping").steps.filter((s) => s.type === "say").every((s) => s.who === "puppupping"));
+  for (const n of ["arrival01", "arrival02", "arrival03", "boss01", "boss02", "outro01", "outro02", "outro03"]) for (const f of [`dessert-castle-${n}.jpeg`, `dessert-castle-${n}-1920.jpg`]) assert.ok(existsSync(new URL(`../public/keyarts/${f}`, import.meta.url)), f);
+});
+
+test("the fight camera: behind Koy, auto heading within yawLimit of north, the view within viewLimit, inside the hall, capped turn, hand turn eases back", () => {
+  const B = PUPP_CAMERA.bounds;
+  // Koy at the stage's front, the figures at the back: the camera behind her (south), looking north toward them
+  let s = wolfCameraInit(0), r = null;
+  for (let k = 0; k < 120; k++) { r = stepPuppCamera(s, { player: { x: 0, y: A.groundY, z: -4.5 }, interest: [{ x: -4, z: 2 }, { x: 0, z: 3 }, { x: 4, z: 2 }] }, 1 / 60); s = r.state; }
+  assert.ok(Math.abs(r.yaw) < 1e-6 && r.position.z < -4.5 - PUPP_CAMERA.distance + 0.01 && r.position.y > A.groundY + PUPP_CAMERA.height - 0.01, `behind and over her: ${JSON.stringify(r.position)}`);
+  assert.ok(r.lookAt.z > -4.5, "it looks ahead toward the show");
+  // Koy behind the show (by the curtain), the show south of her: the auto heading stops at yawLimit (never looking out from behind the curtain)
+  let max = 0;
+  s = wolfCameraInit(0);
+  for (let k = 0; k < 900; k++) {
+    const prev = s.yaw;
+    r = stepPuppCamera(s, { player: { x: 1, y: A.groundY, z: 6.5 }, interest: [{ x: 0, z: -3 }] }, 1 / 60); s = r.state;
+    max = Math.max(max, Math.abs(wrap(s.yaw - prev)) * 60);
+    assert.ok(Math.abs(wrap(r.yaw - PUPP_CAMERA.yawCenter)) <= PUPP_CAMERA.yawLimit + 1e-9, `yaw ${r.yaw}`);
+    assert.ok(r.position.x >= B.x0 - 1e-9 && r.position.x <= B.x1 + 1e-9 && r.position.z >= B.z0 - 1e-9 && r.position.z <= B.z1 + 1e-9, `inside the hall ${JSON.stringify(r.position)}`);
+    for (const v of [r.position.x, r.position.y, r.position.z, r.lookAt.x, r.lookAt.y, r.lookAt.z]) assert.ok(Number.isFinite(v));
+  }
+  assert.ok(max <= PUPP_CAMERA.turnRate + 1e-6, `turn rate ${max}`);
+  assert.ok(Math.abs(Math.abs(s.yaw) - PUPP_CAMERA.yawLimit) < 1e-6, "held at the limit");
+  // near the side wall looking east: the camera slides in along the view line, stays in the hall
+  s = { yaw: PUPP_CAMERA.yawLimit, offset: 0, idle: 0 };
+  r = stepPuppCamera(s, { player: { x: -7.5, y: A.groundY, z: -2 }, interest: [{ x: 8, z: 4 }] }, 1 / 60);
+  assert.ok(r.position.x >= B.x0 - 1e-9, `x ${r.position.x}`);
+  // a hand turn: an offset within viewLimit, eased back after manualHold
+  s = wolfCameraInit(0);
+  r = stepPuppCamera(s, { player: { x: 0, y: A.groundY, z: -4 }, interest: [{ x: 0, z: 3 }], turn: 3 }, 1 / 60); s = r.state;
+  assert.ok(Math.abs(r.yaw) <= PUPP_CAMERA.viewLimit + 1e-9 && s.offset > 0, `hand turn view ${r.yaw}`);
+  for (let k = 0; k < 60 * 12; k++) { r = stepPuppCamera(s, { player: { x: 0, y: A.groundY, z: -4 }, interest: [{ x: 0, z: 3 }] }, 1 / 60); s = r.state; }
+  assert.equal(s.offset, 0, "eased back to auto");
+  // Act 2 (she floats): the view looks higher
+  assert.deepEqual(puppCameraSpec("act1"), {});
+  const lo = stepPuppCamera(wolfCameraInit(0), { player: { x: 0, y: A.groundY, z: -4 }, interest: [{ x: 0, z: 4 }] }, 1 / 60);
+  const hi = stepPuppCamera(wolfCameraInit(0), { player: { x: 0, y: A.groundY, z: -4 }, interest: [{ x: 0, z: 4 }] }, 1 / 60, puppCameraSpec("act2"));
+  assert.ok(hi.lookAt.y > lo.lookAt.y + 0.9, "Act 2 looks higher");
+});
+
+test("setPuppHand: the moon / sour balls leave from (and come back to) the given point; null = over her centre at PUPP.handY", () => {
+  const seq = [0.1, 0.9, 0.3, 0.6, 0.2, 0.7, 0.4, 0.8];
+  let n = 0;
+  const b = createPuppBoss(A, () => seq[n++ % seq.length]);
+  startPuppBoss(b, 2);
+  const feet = { x: 0, y: A.groundY, z: -4 }, hand = { x: 0.55, y: A.groundY + 3.7, z: 4.6 };
+  let thrown = null;
+  for (let k = 0; k < 600 && !thrown; k++) { setPuppHand(b, hand); for (const e of updatePuppBoss(b, 1 / 60, feet, 0.35)) if (e.type === "throw") thrown = e; }
+  assert.ok(thrown && thrown.kind === "moon");
+  assert.deepEqual([b.ball.fx, b.ball.fy, b.ball.fz], [hand.x, hand.y, hand.z], "the ball starts at the hand point");
+  assert.equal(damagePuppBoss(b, b.ballTarget), "returned");
+  let hitHer = false;
+  for (let k = 0; k < 300 && !hitHer; k++) { setPuppHand(b, hand); for (const e of updatePuppBoss(b, 1 / 60, feet, 0.35)) if (e.type === "ballHitsHer") hitHer = true; }
+  assert.ok(hitHer, "the returned ball flies back to the hand point and hits her");
+  const c = createPuppBoss(A, () => 0.5);
+  setPuppHand(c, null);
+  startPuppBoss(c, 2);
+  let t2 = null;
+  for (let k = 0; k < 600 && !t2; k++) for (const e of updatePuppBoss(c, 1 / 60, feet, 0.35)) if (e.type === "throw") t2 = e;
+  assert.ok(Math.abs(c.ball.fy - (c.her.y + PUPP.handY)) < 1e-9 && c.ball.fx === c.her.x, "the default: over her centre");
+  setPuppHand(c, { x: NaN, y: 0, z: 0 }); assert.equal(c.hand, null, "a bad point = no hook");
+});
+
+test("NullEngine: the arena keeps the friendly Puppupping (finish({ friend })), she turns to Koy, setVisible keeps her; balls drawn where the rules have them", async () => {
+  const env = await loadMikoyEnv();
+  const { createPuppArena } = await import("../src/actors/boss/puppuppingArena.js");
+  const scene = new env.Scene(new env.NullEngine());
+  const arena = createPuppArena(scene, A, { sparkles: { burst() {} }, seats: json.seats });
+  const b = createPuppBoss(A, () => 0.3);
+  startPuppBoss(b, 2);
+  arena.show();
+  const feet = { x: 0, y: A.groundY, z: -4 }, hand = { x: 0.4, y: A.groundY + 3.6, z: 4.4 };
+  let thrown = false;
+  for (let k = 0; k < 600; k++) {
+    setPuppHand(b, hand);
+    for (const e of updatePuppBoss(b, 1 / 60, feet, 0.35)) if (e.type === "throw" && e.kind === "moon") thrown = true;
+    arena.update(1 / 60, b, feet);
+    if (thrown && b.ball.active && b.ball.s > 0.05) break;
+  }
+  const ballMesh = scene.getMeshByName("pupp-moon-ball");
+  assert.ok(ballMesh.isEnabled() && Math.hypot(ballMesh.position.x - b.ball.x, ballMesh.position.y - b.ball.y, ballMesh.position.z - b.ball.z) < 1e-6, "with b.hand: the ball drawn at the rules' position");
+  // the end: only her, friendly on her spot
+  const friend = { x: A.home.x, z: A.home.z, heading: Math.PI };
+  arena.finish({ friend });
+  const near = { x: 2.5, y: A.groundY, z: 2.5 };
+  for (let k = 0; k < 120; k++) arena.update(1 / 60, b, near);
+  const inf = arena.info(), root = arena.figures[0].root;
+  assert.ok(inf.finished && inf.friend && inf.figures[0].shown && !inf.figures.slice(1).some((f) => f.shown), "only figure 0");
+  assert.ok(Math.hypot(root.position.x - friend.x, root.position.z - friend.z) < 1e-9, "on her friendly spot");
+  const want = Math.atan2(near.x - friend.x, near.z - friend.z);
+  assert.ok(Math.abs(wrap(inf.friend.heading - want)) < 0.05, `she turns toward Koy (${inf.friend.heading} vs ${want})`);
+  assert.ok(!inf.zones && !inf.ball && !inf.sour && !inf.strings && !inf.tangle && !inf.stars, "no fight pieces");
+  arena.setVisible(true);
+  assert.ok(arena.root.isEnabled(), "setVisible(true) keeps her (friend mode)");
+  arena.dispose();
+});
+
+test("the castle look's ribbon: tied = shown (setRibbon), self-lit on matCastleGlow (no new material), round the moored basket, within budget", async () => {
+  const plan = castleBalloon(json.castle), g = balloonRibbonGeometry(plan);
+  assert.equal(g.part, "balloonRibbon");
+  assert.ok(g.tris > 200 && g.tris < 1500, `${g.tris} triangles`);
+  const K = BALLOON.basket;
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const r = Math.hypot(g.positions[i] - plan.x, g.positions[i + 2] - plan.z), y = g.positions[i + 1] - plan.y;
+    assert.ok(r > K.ri - 0.2 && r < K.ro + K.crustOut + RIBBON.out + 0.6 && y > -0.05 && y < K.h + 0.3, `a ribbon vertex off the basket (r ${r.toFixed(2)}, y ${y.toFixed(2)})`);
+  }
+  const env = await loadMikoyEnv();
+  const { buildCastleLook } = await import("../src/world/dessert/castle.js");
+  const scene = new env.Scene(new env.NullEngine());
+  const look = buildCastleLook(scene, json, {});
+  assert.equal(look.ribbon(), false, "built untied");
+  look.setRibbon(true); assert.equal(look.ribbon(), true); assert.equal(look.info().ribbon, true);
+  assert.equal(scene.getMeshByName("castle-balloon-ribbon").material.name, "matCastleGlow");
+  look.setRibbon(false); assert.equal(look.ribbon(), false);
+  assert.deepEqual(look.info().materials, ["matCastleSky", "matCastleOpaque", "matCastleInner", "matCastleGlaze", "matCastleGlow", "matCastleCloud", "matCastleMist", "matCastleBeam", "matDessertCotton"], "no new material");
+  look.dispose();
+});
+
+test("main.js wiring: the fight built before the warm-up, the stage trigger, keep-in, hits / restart, the bar (no tell in Act 1), the ending, home, dev", () => {
+  const src = read("../src/main.js");
+  const at = (s) => { const i = src.indexOf(s); assert.ok(i >= 0, `main.js: ${s}`); return i; };
+  assert.ok(at("} else if (data.arena) { // T163") < at("const warm = await warmShaders(scene, { shadows: nearShadows, samples });"), "built before the shader warm-up");
+  at('import("./actors/boss/puppuppingArena.js"), import("./logic/puppuppingBoss.js")');
+  at('if (castleDone) { puppRun.arena.show(); puppRun.arena.finish({ friend: puppRun.friend }); }');
+  at('look.setRibbon(!castleDone);');
+  at('if (castleRun && puppRun && !getCastleFlag(progress, "castleArrived") && !devOpts.skipStory && !castleSpot && startCp <= 0)');
+  at('if (await playStory("candy-castle-arrival")) setCastleFlag(progress, "castleArrived", true);');
+  at("d < S.r - 0.4 && pos.y > puppRun.def.groundY - 0.06 && stage.world.groundedAt(pos)) { beginPuppFight(); return; }");
+  at("const lim = S.r - P.radius;");
+  at('loadStory("candy-castle-boss", import.meta.env.BASE_URL)');
+  at('const castleMusic = createBossMusic(sfx, import.meta.env.BASE_URL, statLog, { track: "castle-boss", fallback: "forest-boss" });');
+  at('"castle-boss": castleMusic');
+  at("if (result === \"depleted\" && puppRun && puppFighting()) { hud.setHearts(health.hearts); puppAllLost(); return; }");
+  at("R.PB.resetPuppBoss(R.fight);");
+  at("if (puppRun && puppRun.targets.has(e)) return puppShot(e); // T163");
+  at('hide = b.phase === "act1" && b.step !== "dizzy"');
+  at("sdt, puppCameraSpec(b.phase));");
+  at('loadStory("candy-castle-outro", import.meta.env.BASE_URL)');
+  at('setCastleFlag(progress, "castleDone", true);');
+  at("setDessertRiverClean(progress, true);");
+  at('openCastleTalk("candy-castle-puppupping")');
+  at('if (puppRun && !puppRun.done) openCastleTalk("candy-castle-tied"); else askCastleBalloon();');
+  at('const RIVER_BANNER = "Sungai cokelat bersih lagi!";');
+  at('if (stage.kind === "hub" && getCastleFlag(progress, "castleDone") && !getCastleFlag(progress, "castleHome")) { banner = banner || RIVER_BANNER; setCastleFlag(progress, "castleHome", true); }');
+  at('puppAct: Number(query.get("act")) || 1');
+  at("onCastleDone: (on) => devCastleDone(on)");
+  assert.ok(!/puppRun[^\n]*\.clone\(/.test(src), "no clone");
+  const dev = read("../src/ui/devpanel.js");
+  assert.match(dev, /\[\[true, "Castle done"\], \[false, "Castle not done"\]\]/);
+  assert.match(dev, /onCastleDone = null \}\)/);
+});

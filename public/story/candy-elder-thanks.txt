@@ -1,0 +1,5 @@
+# T163 DRAFT thank-you talk for the Dessert Town resident "elder", used once the Magic Show is won (the river is clean again).
+# The team's placeholder lines; the owner rewrites them. A missing file = the resident's normal talk. Keep each line under 140 characters.
+[scene forest_scene01]
+candy_elder: Terima kasih, Super Koy. Sungai kami jernih lagi dan Kota Permen tersenyum kembali.
+candy_elder: Magic Puppupping boleh datang dan bermain sulap di sini. Semua orang ingin menontonnya!

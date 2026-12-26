@@ -181,6 +181,61 @@ export function stepWolfCamera(state, input, dt, spec = {}) {
   };
 }
 
+// ---- T163: the Magic Show fight camera (the castle theatre: a round stage 16 m across, the curtain at +z, the seats at -z) ----
+// The Ice Wolf camera (stepWolfCamera: behind her, turning by itself toward the point of interest, eased and capped, hand turning eases back)
+// tuned for the small stage: closer, a little lower, a narrower field of view (Puppupping and her copies read bigger), and kept on the audience
+// side of the hall: the auto heading stays within yawLimit of north (it never swings round to look out from behind the curtain), the view
+// (with a hand turn) within viewLimit, and the camera inside `bounds` (the hall's inside: it slides in along the view line when it would
+// leave it). Point of interest (main.js): Act 1 every figure shown (all weigh the same: nothing gives the real one away), Act 2 her (+ the
+// ball's red ring), Act 3 her + the puppets on the stage, dizzy her only.
+export const PUPP_CAMERA = {
+  distance: 6.0, height: 4.4, spread: 0.12, maxDistance: 7.6, lookHeight: 1.2, lead: 0.5, maxLead: 4.0,
+  turnEase: 2.0, turnRate: 1.2, near: 2.5, manualHold: 2.5, manualReturn: 0.8,
+  fov: 52,            // degrees (vertical; the castle's rail camera has 60)
+  yawCenter: 0,       // radians: the auto heading's middle (north, toward the curtain)
+  yawLimit: 1.05,     // radians each way for the auto heading (about 60 degrees)
+  viewLimit: 1.7,     // radians each way for the view with a hand turn (about 97 degrees)
+  bounds: { x0: -15, x1: 15, z0: -21, z1: 8.6 }, // the camera stays inside (world x / z), m
+  minDistance: 2.5,   // m: the bounds never pull it closer than this
+  floatLook: 2.3,     // m: the look height while she floats over the stage (Act 2: her, the bar and the balls in view)
+  floatHeight: 4.0,   // m: the camera height then (a little lower: it looks up at her more)
+};
+
+/** The fight camera's spec overrides for the fight's phase (Act 2: she floats 2.4 m up: the view looks higher). */
+export function puppCameraSpec(phase) {
+  return phase === "act2" ? { lookHeight: PUPP_CAMERA.floatLook, height: PUPP_CAMERA.floatHeight } : {};
+}
+
+/** One step of the Magic Show fight camera: input / state as stepWolfCamera (wolfCameraInit for a fresh one). */
+export function stepPuppCamera(state, input, dt, spec = {}) {
+  const s = { ...PUPP_CAMERA, ...spec };
+  const r = stepWolfCamera(state, input, dt, s);
+  const c = s.yawCenter, p = input.player;
+  const clampYaw = (a, lim) => c + Math.max(-lim, Math.min(lim, wrapPi(a - c)));
+  const yaw = clampYaw(r.state.yaw, s.yawLimit);
+  let offset = r.state.offset;
+  const view = clampYaw(yaw + offset, s.viewLimit);
+  offset = wrapPi(view - yaw);
+  const fx = Math.sin(view), fz = Math.cos(view);
+  const d0 = Math.hypot(r.position.x - p.x, r.position.z - p.z), h0 = r.position.y - p.y;
+  let dist = d0;
+  const B = s.bounds;
+  if (B) { // slide in along the view line until the camera is inside the box
+    const lim = (v, lo, hi, dir) => (dir > 1e-9 ? (v - lo) / dir : dir < -1e-9 ? (v - hi) / dir : Infinity); // how far back from p it may go
+    dist = Math.min(dist, Math.max(0, lim(p.x, B.x0, B.x1, fx)), Math.max(0, lim(p.z, B.z0, B.z1, fz)));
+    dist = Math.max(Math.min(s.minDistance, d0), dist);
+  }
+  const height = h0 * (d0 > 1e-6 ? Math.max(0.75, dist / d0) : 1);
+  const lead = Math.hypot(r.lookAt.x - p.x, r.lookAt.z - p.z);
+  return {
+    state: { yaw, offset, idle: r.state.idle },
+    yaw: view,
+    focus: r.focus,
+    position: { x: p.x - fx * dist, y: p.y + height, z: p.z - fz * dist },
+    lookAt: { x: p.x + fx * lead, y: r.lookAt.y, z: p.z + fz * lead },
+  };
+}
+
 // ---- T139b: camera zones on rail stages (Spoke 4's open seal courtyard) ----
 // In a wide open place the rail follow camera loses her (it stays behind the rail and follows only half her sideways offset). A stage file may
 // list `cameraZones`: [{ id, rect: { x, z, w, d, yaw } | poly: [[x, z], ...], y0?, y1?, view (deg, the area camera's look heading: 0 = north,
