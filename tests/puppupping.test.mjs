@@ -1,0 +1,215 @@
+// T158: Magic Puppupping, the Dessert Town villain (model only): src/actors/boss/puppuppingGeo.js pure geometry, puppuppingTex.js the atlas,
+// puppupping.js the Babylon side. Triangle budget and per-part counts, height / grounding / centring, facing +Z with her right on +X, the
+// named pivot bones, clean buffers (no degenerate triangles, outward winding), the atlas in the palette, two materials, the 4-pass protocol.
+// Run: node --test tests/puppupping.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { puppuppingGeometry, auditCharacter, PART_BUDGET, MASS_PARTS, WAND_PARTS, PUPPUPPING_BONES, PUPPUPPING_NAME, PUPPUPPING_HEIGHT, PUPPUPPING_LIMIT,
+  puppuppingParents, BONE } from "../src/actors/boss/puppuppingGeo.js";
+import { puppuppingAtlas, ATLAS_REGIONS, ATLAS_SIZE, PALETTE } from "../src/actors/boss/puppuppingTex.js";
+import { loadMikoyEnv } from "./babylon-node.mjs";
+
+const g = puppuppingGeometry(); // the game model: the wand in her right hand
+const tri = (m, t) => [0, 1, 2].map((j) => { const i = m.indices[t * 3 + j]; return [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]]; });
+const partTris = (geo, name, m = geo.mesh) => { const k = geo.partOrder.indexOf(name), out = []; for (let t = 0; t < m.indices.length / 3; t++) if (m.tp[t] === k) out.push(t); return out; };
+const partVerts = (geo, name, m = geo.mesh) => partTris(geo, name, m).flatMap((t) => tri(m, t));
+const boundsOf = (vs) => ({ min: [0, 1, 2].map((k) => Math.min(...vs.map((v) => v[k]))), max: [0, 1, 2].map((k) => Math.max(...vs.map((v) => v[k]))) });
+const mean = (vs, k) => vs.reduce((s, v) => s + v[k], 0) / vs.length;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+test("triangle budget: <= 2,500 for body + wand + orb (target 2,280), every part of the prompt's table counted and close to its budget", () => {
+  assert.ok(g.tris <= PUPPUPPING_LIMIT, `${g.tris} tris`);
+  assert.ok(Math.abs(g.tris - 2280) <= 60, `${g.tris} tris vs the 2,280 target`);
+  assert.equal(g.tris, (g.mesh.indices.length + g.orbMesh.indices.length) / 3, "props in the hand: everything is in the two buffers");
+  assert.equal(Object.values(g.parts).reduce((a, b) => a + b, 0), g.tris, "the parts add up");
+  assert.deepEqual(Object.keys(g.parts).sort(), Object.keys(PART_BUDGET).sort(), "the prompt's parts");
+  for (const [p, n] of Object.entries(g.parts)) assert.ok(Math.abs(n - PART_BUDGET[p]) <= Math.max(8, PART_BUDGET[p] * 0.08), `${p}: ${n} vs ${PART_BUDGET[p]}`);
+  assert.equal(g.wandTris, WAND_PARTS.reduce((s, p) => s + g.parts[p], 0), "the wand's parts");
+  for (const props of ["apart", "none"]) assert.equal(puppuppingGeometry({ props }).tris, g.tris, `${props}: the same model`);
+  console.log(`puppupping: ${g.tris} tris (body ${g.bodyTris}, wand ${g.wandTris}) ${JSON.stringify(g.parts)}`);
+});
+
+test("auditCharacter: height 2.15 +- 0.02 m without the QA prop, feet on y 0 (|minY| <= 0.005), centred, outward winding; it fails a bad model", () => {
+  for (const props of ["hand", "apart", "none"]) {
+    const geo = props === "hand" ? g : puppuppingGeometry({ props }), a = auditCharacter(geo);
+    assert.ok(a.ok, `${props}: ${a.issues.join("; ")}`);
+    assert.ok(Math.abs(a.height - PUPPUPPING_HEIGHT) <= 0.02 && a.height >= 2.0 && a.height <= 2.3, `${props}: ${a.height}`);
+    assert.ok(Math.abs(a.minY) <= 0.005, `${props}: minY ${a.minY}`);
+    assert.equal(a.badWinding, 0);
+  }
+  const all = []; for (let i = 0; i < g.mesh.positions.length; i += 3) all.push([g.mesh.positions[i], g.mesh.positions[i + 1], g.mesh.positions[i + 2]]);
+  assert.ok(Math.min(...all.map((v) => v[1])) >= -0.005, "nothing under the floor (the wand too)");
+  const b = g.bodyBounds;
+  assert.ok(Math.abs(b.max[1] - 2.15) < 1e-6, "the top of the buns is 2.15 m");
+  assert.ok(Math.abs((b.min[0] + b.max[0]) / 2) < 0.02, `centred on x = 0 (${b.min[0]}, ${b.max[0]})`);
+  const feet = partVerts(puppuppingGeometry({ props: "none" }), "lower_body_legs").filter((v) => v[1] < 0.05);
+  assert.ok(Math.abs(mean(feet, 0)) < 0.01 && Math.abs(mean(feet, 2)) < 0.03, "the feet are centred on x = z = 0");
+  assert.ok(!auditCharacter({ ...g, tris: 2600 }).ok, "over 2,500 tris fails");
+  assert.ok(!auditCharacter({ ...g, bodyBounds: { min: [0, 0, 0], max: [0, 2.4, 0] } }).ok, "a 2.4 m model fails");
+  assert.ok(!auditCharacter({ ...g, bodyBounds: { min: [0, 0.02, 0], max: [0, 2.17, 0] } }).ok, "a floating model fails");
+});
+
+test("faces +Z (the face and the chest gem at the front), +X is her right (the wand in her hand, her right bun / arm / leg on +x)", () => {
+  const geo = puppuppingGeometry({ props: "none" });
+  const head = partVerts(geo, "head"), gem = partVerts(geo, "chest_gem"), bodice = partVerts(geo, "bodice");
+  // the face: the head's triangles carrying the face region of the atlas sit at the front
+  const [fx, fy, fw, fh] = ATLAS_REGIONS.face.r, inFace = (u, v) => u * ATLAS_SIZE >= fx && u * ATLAS_SIZE <= fx + fw && v * ATLAS_SIZE >= fy && v * ATLAS_SIZE <= fy + fh;
+  const faceTris = partTris(geo, "head").filter((t) => { const i = geo.mesh.indices[t * 3]; return inFace(geo.mesh.uvs[i * 2], geo.mesh.uvs[i * 2 + 1]); });
+  assert.ok(faceTris.length >= 14, `${faceTris.length} face triangles`);
+  const faceZ = mean(faceTris.flatMap((t) => tri(geo.mesh, t)), 2);
+  assert.ok(faceZ > 0.2 && faceZ > boundsOf(head).max[2] * 0.6, `the face at the front (z ${faceZ})`);
+  assert.ok(boundsOf(gem).max[2] > boundsOf(bodice).max[2] + 0.02, "the gem stands out from the bodice (profile)");
+  assert.ok(Math.abs(mean(gem, 0)) < 0.01, "the gem is on the centre line");
+  const wand = partVerts(g, "wand_shaft");
+  assert.ok(mean(wand, 0) > 0.35, `props: "hand" puts the wand at +X (${mean(wand, 0)})`);
+  assert.ok(puppuppingGeometry({ props: "apart" }).pivots[BONE.prop_crescent_wand_root][0] > 0.7, "apart: standing beside her right side");
+  const bones = g.mesh.bones, byBone = (b) => { const out = []; for (let i = 0; i < bones.length; i++) if (bones[i] === b) out.push(g.mesh.positions[i * 3]); return out.reduce((s, x) => s + x, 0) / out.length; };
+  assert.ok(byBone(BONE.bun_R_pivot) > 0.4 && byBone(BONE.bun_L_pivot) < -0.4, "buns: R on +x, L on -x");
+  assert.ok(byBone(BONE.arm_R_pivot) > 0.25 && byBone(BONE.arm_L_pivot) < -0.25, "arms");
+  assert.ok(byBone(BONE.leg_R_pivot) > 0.1 && byBone(BONE.leg_L_pivot) < -0.1, "legs");
+  // the bangs sweep from viewer-left (+x) high to viewer-right (-x) low; the buns sit high and back
+  const bangs = partVerts(geo, "bangs");
+  assert.ok(boundsOf(bangs).max[2] > boundsOf(head).max[2], "the bangs stand out over the forehead in profile");
+  const buns = partVerts(geo, "buns");
+  assert.ok(mean(buns, 2) < -0.15 && mean(buns, 1) > 1.6, "the buns sit high on the head, toward the back");
+});
+
+test("pivots: the named bones with the right parents; every vertex on exactly one named bone; the wand follows arm_R in the hand", () => {
+  assert.deepEqual(g.bones, [PUPPUPPING_NAME, "torso_pivot", "head_pivot", "bun_R_pivot", "bun_L_pivot", "arm_R_pivot", "arm_L_pivot", "leg_R_pivot", "leg_L_pivot", "prop_crescent_wand_root"]);
+  assert.equal(PUPPUPPING_NAME, "boss_magic_puppupping_root");
+  assert.deepEqual(g.parents, [-1, 0, 1, 2, 2, 1, 1, 0, 0, 5]);
+  assert.deepEqual(puppuppingParents("apart"), [-1, 0, 1, 2, 2, 1, 1, 0, 0, 0]);
+  for (const m of [g.mesh, g.orbMesh]) {
+    assert.equal(m.bones.length, m.positions.length / 3);
+    for (const b of m.bones) assert.ok(Number.isInteger(b) && b >= 0 && b < PUPPUPPING_BONES.length);
+  }
+  assert.ok(g.orbMesh.bones.every((b) => b === BONE.prop_crescent_wand_root), "the orb rides the prop bone");
+  const expect = { head: "head_pivot", hair_shell: "head_pivot", bangs: "head_pivot", collar: "torso_pivot", bodice: "torso_pivot", chest_gem: "torso_pivot", wand_crescent: "prop_crescent_wand_root" };
+  for (const [p, bn] of Object.entries(expect)) for (const t of partTris(g, p)) assert.equal(g.mesh.bones[g.mesh.indices[t * 3]], BONE[bn], p);
+  // a triangle never spans two bones (rigid parts move cleanly)
+  for (let t = 0; t < g.mesh.indices.length / 3; t++) { const [a, b, c] = [0, 1, 2].map((j) => g.mesh.bones[g.mesh.indices[t * 3 + j]]); assert.ok(a === b && b === c, `triangle ${t}`); }
+  // the pivots: the head at the neck, the arms at the shoulders, the grip at the right hand
+  const P = (n) => g.pivots[BONE[n]];
+  assert.ok(P("head_pivot")[1] > 0.7 && P("head_pivot")[1] < 0.9);
+  assert.ok(P("arm_R_pivot")[0] > 0.15 && P("arm_L_pivot")[0] < -0.15);
+  assert.ok(Math.hypot(...sub(P("prop_crescent_wand_root"), g.handSocket)) < 1e-9, "the prop bone is the hand socket");
+  assert.ok(P("bun_R_pivot")[1] > 1.5 && P("bun_R_pivot")[0] > 0.2);
+});
+
+test("buffers: no degenerate triangles, flat facets with unit normals, outward (sampled on the closed parts), uvs and colours in range", () => {
+  for (const m of [g.mesh, g.orbMesh, g.wandMesh, g.wandOrbMesh]) {
+    const n = m.positions.length / 3;
+    assert.equal(m.normals.length, n * 3); assert.equal(m.colors.length, n * 4); assert.equal(m.uvs.length, n * 2);
+    for (let t = 0; t < m.indices.length / 3; t++) {
+      const [a, b, c] = tri(m, t), area = Math.hypot(...cross(sub(b, a), sub(c, a))) / 2;
+      assert.ok(area > 1e-7, `degenerate triangle ${t} (${area})`);
+    }
+    for (let i = 0; i < n; i++) { const l = Math.hypot(m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]); assert.ok(Math.abs(l - 1) < 1e-6); }
+    for (const v of m.uvs) assert.ok(v >= 0 && v <= 1);
+    for (const v of m.colors) assert.ok(v >= 0 && v <= 1);
+  }
+  // outward: on the closed, roughly convex parts each triangle faces away from its own part's centre (sampled: every 3rd)
+  const geo = puppuppingGeometry({ props: "apart" });
+  const centreOf = (vs) => [mean(vs, 0), mean(vs, 1), mean(vs, 2)];
+  const checkClosed = (m, name, split) => {
+    const ts = partTris(geo, name, m);
+    const groups = split ? split(ts) : [ts];
+    for (const ids of groups) {
+      const c = centreOf(ids.flatMap((t) => tri(m, t)));
+      let bad = 0;
+      for (let k = 0; k < ids.length; k += 3) { const t = ids[k], i = m.indices[t * 3], nn = [m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]], p = centreOf(tri(m, t)); if (dot(nn, sub(p, c)) < 0) bad++; }
+      assert.ok(bad === 0, `${name}: ${bad} sampled triangles face inward`);
+    }
+  };
+  const bySide = (ts) => [ts.filter((t) => tri(geo.mesh, t)[0][0] > 0), ts.filter((t) => tri(geo.mesh, t)[0][0] <= 0)];
+  checkClosed(geo.mesh, "buns", bySide);
+  checkClosed(geo.mesh, "arms", bySide);
+  checkClosed(geo.orbMesh, "wand_orb");
+  const head = puppuppingGeometry({ props: "none" });
+  { const ts = partTris(head, "head"); const c = centreOf(ts.flatMap((t) => tri(head.mesh, t))); for (const t of ts) { const i = head.mesh.indices[t * 3]; const p = centreOf(tri(head.mesh, t)); const fn = cross(sub(tri(head.mesh, t)[2], tri(head.mesh, t)[0]), sub(tri(head.mesh, t)[1], tri(head.mesh, t)[0])); assert.ok(dot(fn, sub(p, c)) > 0, "head facet outward"); void i; } }
+});
+
+test("the atlas: 512 x 512, painted once, regions inside and apart, only the palette's colours (and blends of two at the edges)", () => {
+  const a = puppuppingAtlas();
+  assert.equal(a.w, 512); assert.equal(a.h, 512); assert.equal(a.data.length, 512 * 512 * 4);
+  assert.equal(puppuppingAtlas(), a, "cached");
+  const R = Object.entries(ATLAS_REGIONS);
+  for (const [n, { r: [x, y, w, h] }] of R) assert.ok(x >= 0 && y >= 0 && x + w <= 512 && y + h <= 512, n);
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+    const [ax, ay, aw, ah] = R[i][1].r, [bx, by, bw, bh] = R[j][1].r;
+    assert.ok(ax + aw <= bx || bx + bw <= ax || ay + ah <= by || by + bh <= ay, `${R[i][0]} overlaps ${R[j][0]}`);
+  }
+  const pal = Object.values(PALETTE).map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));
+  // distance from c to the segment between two palette colours (a blend), in 0..255 units
+  const segDist = (c, p, q) => { const d = sub(q, p), t = Math.max(0, Math.min(1, dot(sub(c, p), d) / (dot(d, d) || 1))); return Math.hypot(...sub(c, [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t])); };
+  let off = 0, n = 0;
+  for (const [name, { r: [x, y, w, h] }] of R) for (let yy = y; yy < y + h; yy += 2) for (let xx = x; xx < x + w; xx += 2) {
+    const i = (yy * 512 + xx) * 4, c = [a.data[i], a.data[i + 1], a.data[i + 2]];
+    let best = 1e9;
+    for (let p = 0; p < pal.length && best > 6; p++) for (let q = p; q < pal.length; q++) best = Math.min(best, segDist(c, pal[p], pal[q]));
+    n++; if (best > 6) { off++; if (off < 5) console.log(name, xx, yy, c, best.toFixed(1)); }
+  }
+  assert.ok(off / n < 0.02, `${off} of ${n} sampled texels are not palette colours or a two-colour blend`);
+  const count = (name, test2) => { const [x, y, w, h] = ATLAS_REGIONS[name].r; let k = 0; for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { const i = (yy * 512 + xx) * 4; if (test2(a.data[i], a.data[i + 1], a.data[i + 2])) k++; } return k; };
+  assert.ok(count("face", (r, g2, b) => r < 140 && g2 < 60 && b < 70) > 400, "the face has burgundy liner / iris");
+  assert.ok(count("face", (r, g2, b) => r > 250 && g2 > 250 && b > 250) > 60, "white catchlights");
+  assert.ok(count("face", (r, g2, b) => b > 200 && r < 150) > 100, "violet cheek marks");
+  assert.ok(count("bun", (r, g2, b) => Math.abs(r - 0xD4) < 8 && g2 < 60) > 1000 && count("bun", (r, g2, b) => Math.abs(r - 0x6D) < 8 && g2 < 40) > 1000, "crimson and burgundy on the buns");
+  assert.ok(count("belly", (r, g2, b) => b > 200 && g2 > 170) > 20 && count("belly", (r, g2, b) => r > 220 && g2 > 190 && b < 130) > 20, "sky-blue and yellow teardrops");
+  const [px, py, pw, ph] = ATLAS_REGIONS.plain.r;
+  for (let yy = py; yy < py + ph; yy += 7) for (let xx = px; xx < px + pw; xx += 7) assert.equal(a.data[(yy * 512 + xx) * 4], 255, "the plain region is white");
+});
+
+test("vertex colours: the palette (with a hair of facet variation), white on the painted parts; passes 1-2 grey", () => {
+  const pal = Object.values(PALETTE).map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255));
+  for (const m of [g.mesh]) for (let i = 0; i < m.colors.length; i += 12) {
+    const c = [m.colors[i], m.colors[i + 1], m.colors[i + 2]];
+    const ok = pal.some((p) => { const k = (c[0] + c[1] + c[2]) / Math.max(1e-6, p[0] + p[1] + p[2]); return k > 0.9 && k < 1.12 && Math.hypot(c[0] - p[0] * k, c[1] - p[1] * k, c[2] - p[2] * k) < 0.03; });
+    assert.ok(ok, `vertex colour ${c.map((v) => v.toFixed(3))}`);
+  }
+  for (const pass of [1, 2]) { const m = puppuppingGeometry({ pass }).mesh; for (let i = 0; i < m.colors.length; i += 40) assert.ok(Math.abs(m.colors[i] - m.colors[i + 2]) < 1e-6, `pass ${pass} is grey`); }
+});
+
+test("the 4-pass protocol: pass 1 is the massing blockout at 55-65 % of the budget, pass 2 88-95 %, tris never go down, same scale", () => {
+  const P = [1, 2, 3, 4].map((pass) => puppuppingGeometry({ pass }));
+  assert.ok(P[0].tris >= 0.55 * PUPPUPPING_LIMIT && P[0].tris <= 0.65 * PUPPUPPING_LIMIT, `pass 1: ${P[0].tris}`);
+  assert.deepEqual(Object.keys(P[0].parts).sort(), MASS_PARTS.slice().sort(), "pass 1 = the massing parts");
+  assert.ok(P[1].tris >= 0.88 * PUPPUPPING_LIMIT && P[1].tris <= 0.95 * PUPPUPPING_LIMIT, `pass 2: ${P[1].tris}`);
+  assert.ok(P[0].tris < P[1].tris && P[1].tris <= P[2].tris && P[2].tris <= P[3].tris, P.map((p) => p.tris).join(" / "));
+  for (const p of P) { assert.ok(Math.abs(p.height - 2.15) < 1e-9, "the metric check is real in every pass"); assert.equal(p.scale, P[3].scale); }
+});
+
+test("Babylon: one skinned mesh + the orb on the same skeleton, two materials (matte body with the atlas, unlit orb glow), cached, no clones", async () => {
+  const env = await loadMikoyEnv();
+  const { createPuppupping, createPuppuppingMaterials, buildWandMesh } = await import("../src/actors/boss/puppupping.js");
+  const engine = new env.NullEngine(), scene = new env.Scene(engine);
+  const m0 = scene.materials.length, t0 = scene.textures.length;
+  const a = createPuppupping(scene), b = createPuppupping(scene, { props: "apart", name: "pup-b" });
+  buildWandMesh(scene, a.geo);
+  assert.equal(scene.materials.length - m0, 2, "two new materials");
+  assert.equal(scene.textures.length - t0, 1, "one new texture (the atlas)");
+  const { mat, orbMat, tex } = createPuppuppingMaterials(scene);
+  assert.equal(createPuppuppingMaterials(scene).mat, mat);
+  assert.equal(mat.name, "matPuppupping"); assert.equal(orbMat.name, "matPuppuppingOrb"); assert.equal(mat.diffuseTexture, tex);
+  for (const m of [mat, orbMat]) assert.ok(m.specularColor.r === 0 && m.specularColor.g === 0 && m.specularColor.b === 0, `${m.name}: matte`);
+  assert.ok(orbMat.disableLighting && orbMat.emissiveColor.b > 0.9 && orbMat.emissiveColor.r > 0.7, "the orb: a soft lavender glow");
+  assert.equal(a.root.name, "boss_magic_puppupping_root");
+  assert.ok(a.root.position.equalsToFloats(0, 0, 0) && a.root.scaling.equalsToFloats(1, 1, 1), "an identity root (scale and grounding are baked)");
+  assert.equal(a.mesh.material, mat); assert.equal(a.orb.material, orbMat);
+  assert.equal(a.mesh.skeleton, a.skeleton); assert.equal(a.orb.skeleton, a.skeleton); assert.equal(a.mesh.numBoneInfluencers, 1);
+  assert.equal(a.skeleton.bones.length, 10);
+  assert.deepEqual(Object.keys(a.pivots), PUPPUPPING_BONES);
+  assert.equal(a.pivots.prop_crescent_wand_root.getParent(), a.pivots.arm_R_pivot, "in the hand the wand follows arm_R_pivot");
+  assert.equal(b.pivots.prop_crescent_wand_root.getParent(), b.pivots.boss_magic_puppupping_root);
+  assert.equal(a.meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0), a.tris);
+  assert.ok(!a.mesh.edgesRenderer, "no outlines");
+  // the rig check: rotating a pivot moves its part (the wand with the raised arm)
+  a.setPivot("arm_R_pivot", [0, 0, 1.2]); a.setPivot("head_pivot", [0, 0, 0.2]); a.setPivot("bun_R_pivot", [0.2, 0, 0]);
+  a.skeleton.computeAbsoluteMatrices(true);
+  const grip = a.pivots.prop_crescent_wand_root.getAbsoluteTransform().getTranslation();
+  assert.ok(grip.y > a.geo.handSocket[1] + 0.25, `the raised arm lifts the wand (${grip.y})`);
+  assert.throws(() => a.setPivot("tail_pivot", [0, 0, 0]));
+  engine.dispose();
+});

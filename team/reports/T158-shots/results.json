@@ -1,0 +1,3368 @@
+{
+ "sheet": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 8,
+   "warm": {
+    "checks": 60,
+    "pending": 0,
+    "ms": 297
+   },
+   "linksAfterWarm": 10,
+   "ready": true,
+   "linksNow": 10
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "sheet-fit": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 8,
+   "warm": {
+    "checks": 60,
+    "pending": 0,
+    "ms": 134
+   },
+   "linksAfterWarm": 10,
+   "ready": true,
+   "linksNow": 10
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "sheet-pass1": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 8,
+   "warm": {
+    "checks": 60,
+    "pending": 0,
+    "ms": 132
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "sheet-pass2": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 8,
+   "warm": {
+    "checks": 60,
+    "pending": 0,
+    "ms": 121
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "pivot": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 6,
+   "warm": {
+    "checks": 33,
+    "pending": 0,
+    "ms": 157
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "mikoy": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 114,
+    "pending": 0,
+    "ms": 170
+   },
+   "linksAfterWarm": 10,
+   "ready": true,
+   "linksNow": 10
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "lit": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 102,
+    "pending": 0,
+    "ms": 191
+   },
+   "linksAfterWarm": 10,
+   "ready": true,
+   "linksNow": 10
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "prop": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 0,
+   "warm": {
+    "checks": 15,
+    "pending": 0,
+    "ms": 117
+   },
+   "linksAfterWarm": 7,
+   "ready": true,
+   "linksNow": 7
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-front": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 121
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-q45": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 119
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-right": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 99
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-q135": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 116
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-back": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 250
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-q225": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 117
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-left": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 123
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "view-q315": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 108
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "hand-q45": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 2,
+   "warm": {
+    "checks": 21,
+    "pending": 0,
+    "ms": 114
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ },
+ "pivot-anim": {
+  "ok": true,
+  "info": {
+   "tris": 2280,
+   "parts": {
+    "head": 140,
+    "hair_shell": 108,
+    "buns": 336,
+    "bangs": 160,
+    "collar": 96,
+    "bodice": 144,
+    "chest_gem": 40,
+    "lower_body_legs": 238,
+    "arms": 160,
+    "wand_shaft": 72,
+    "wand_ribbon": 160,
+    "wand_star_collar": 48,
+    "wand_bow": 124,
+    "wand_beads": 192,
+    "wand_crescent": 182,
+    "wand_orb": 80
+   },
+   "audit": {
+    "ok": true,
+    "tris": 2280,
+    "maxTris": 2500,
+    "minY": 0,
+    "height": 2.15,
+    "target": 2.15,
+    "grounded": true,
+    "heightOk": true,
+    "badWinding": 0,
+    "issues": []
+   },
+   "passes": [
+    {
+     "pass": 1,
+     "tris": 1460,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bodice": 144,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.4753768732734453
+      ]
+     }
+    },
+    {
+     "pass": 2,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 3,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    },
+    {
+     "pass": 4,
+     "tris": 2280,
+     "parts": {
+      "head": 140,
+      "hair_shell": 108,
+      "buns": 336,
+      "bangs": 160,
+      "collar": 96,
+      "bodice": 144,
+      "chest_gem": 40,
+      "lower_body_legs": 238,
+      "arms": 160,
+      "wand_shaft": 72,
+      "wand_ribbon": 160,
+      "wand_star_collar": 48,
+      "wand_bow": 124,
+      "wand_beads": 192,
+      "wand_crescent": 182,
+      "wand_orb": 80
+     },
+     "height": 2.15,
+     "bounds": {
+      "min": [
+       -0.8862233777544574,
+       0,
+       -0.5926490805657024
+      ],
+      "max": [
+       0.8862233777544574,
+       2.15,
+       0.49896304023633953
+      ]
+     }
+    }
+   ],
+   "draws": 6,
+   "warm": {
+    "checks": 33,
+    "pending": 0,
+    "ms": 248
+   },
+   "linksAfterWarm": 8,
+   "ready": true,
+   "linksNow": 8
+  },
+  "logs": [
+   "[T158 puppupping] pass 1: 1460 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.475, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bodice\":144,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 2: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 3: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] pass 4: 2280 tris, height 2.15 m, bounds min -0.886,0.000,-0.593 max 0.886,2.150,0.499, parts {\"head\":140,\"hair_shell\":108,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":144,\"chest_gem\":40,\"lower_body_legs\":238,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":124,\"wand_beads\":192,\"wand_crescent\":182,\"wand_orb\":80}",
+   "[T158 puppupping] budget {\"head\":140,\"hair_shell\":116,\"buns\":336,\"bangs\":160,\"collar\":96,\"bodice\":140,\"chest_gem\":40,\"lower_body_legs\":240,\"arms\":160,\"wand_shaft\":72,\"wand_ribbon\":160,\"wand_star_collar\":48,\"wand_bow\":116,\"wand_beads\":192,\"wand_crescent\":184,\"wand_orb\":80} audit {\"ok\":true,\"tris\":2280,\"maxTris\":2500,\"minY\":0,\"height\":2.15,\"target\":2.15,\"grounded\":true,\"heightOk\":true,\"badWinding\":0,\"issues\":[]}"
+  ]
+ }
+}

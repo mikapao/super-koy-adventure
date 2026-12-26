@@ -153,6 +153,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get("model") === "enemy") return enemyViewer(); // T149 dev viewer (the walker looks)
   if (new URLSearchParams(location.search).get("model") === "resident") return residentViewer(); // T150 dev viewer (the Dessert Town residents)
   if (new URLSearchParams(location.search).get("model") === "balloon") return balloonViewer(); // T154 dev viewer (the giant cotton-candy balloon)
+  if (new URLSearchParams(location.search).get("model") === "puppupping") return puppuppingViewer(); // T158 dev viewer (Magic Puppupping, the Dessert Town villain)
   const sun = buildLight(scene, config.world);
   // T44: near real-time shadows (Graphics High) or the blob shadow only (Low). Saved choice, else High with an
   // automatic drop to Low (this session only) when the game runs below 30 fps for 8 s. ?gfx=high|low overrides.
@@ -2875,6 +2876,132 @@ async function residentViewer() {
   const warm = await warmShaders(scene, {});
   window.skaResident = { type, tris: fin.tris, parts: fin.parts, audit, passes, props: RESIDENT_PROPS[type].map(([i]) => i), draws: made.length, warm, linksAfterWarm: (window.__links || []).length, ready: true };
   window.skaResidentDebug = { made }; // the shot tools pose them (bones only: no new shader)
+  engine.runRenderLoop(() => scene.render());
+  await fader.fadeIn(0);
+}
+
+// T158 dev option ?model=puppupping[&view=sheet|front|q45|right|q135|back|q225|left|q315|prop|pivot|lit][&pass=1|2][&props=hand|apart|none]
+// [&mikoy=1][&pivots=1][&fit=sheet]: Magic Puppupping on the prompt's QA stage (team/tasks/T158-owner-spec.md Pass 4): off-white #F7F3EC,
+// metric lines at 0.0 / 1.0 / 2.0 / 2.5 m (+ a faint 2.15 m line), orthographic. view=sheet (default; best at 1344 x 756): the 8 views + the
+// PROP: CRESCENT MOON WAND callout laid out like the owner's sheet team/art/puppupping-ref.jpg (its ground rows and 96.5 px per metre: she is
+// at her true 2.15 m; the callout is enlarged to the sheet's size, x3.77). Single views show the wand standing beside her (props=apart),
+// &props=hand puts it in her right hand. prop: the wand alone at true size. pivot: front / 3-4 / right with a head tilt, the right arm raised
+// with the wand and a bun wobble (the rig check; &pivots=1 poses any view the same way). lit: the Dessert Town hub light (candy.json) on a
+// wafer floor with Mikoy. &mikoy=1: Mikoy (1.2 m) beside her. &fit=sheet: at the drawing's size (its overshoot: 2.49 m), to compare outlines.
+// The console logs each pass's per-part triangles, total, height and bounds + the audit. window.skaPuppupping = { tris, parts, audit, passes, warm, ready }.
+async function puppuppingViewer() {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "sheet", pass = Number(q.get("pass")) || 4, fitSheet = q.get("fit") === "sheet";
+  const { Camera } = await import("@babylonjs/core/Cameras/camera");
+  const { createPuppupping, buildWandMesh } = await import("./actors/boss/puppupping.js");
+  const { puppuppingGeometry, auditCharacter, PART_BUDGET } = await import("./actors/boss/puppuppingGeo.js");
+  const lit = view === "lit", sheet = view === "sheet", pivotView = view === "pivot";
+  scene.clearColor = lit ? new Color4(0.98, 0.84, 0.86, 1) : Color4.FromHexString("#F7F3ECFF");
+  buildLight(scene, config.world);
+  let theme = resolveTheme("dessert");
+  if (lit) {
+    const data = await (await fetch("stages/candy.json")).json();
+    if (data.light) theme = { ...theme, light: { ...theme.light, ...data.light } };
+    applyTheme(theme, scene);
+    applyStageLight(scene, theme.light, data.naturalLight || null, null);
+  } else { // the QA stage: a neutral sky / ground light
+    applyTheme(theme, scene);
+    const sky = scene.getLightByName("sky");
+    if (sky) { sky.diffuse = new Color3(1, 0.99, 0.97); sky.groundColor = new Color3(0.72, 0.71, 0.7); }
+  }
+  scene.fogEnabled = false;
+  const PI = Math.PI, pxm = 96.5, H0 = 756;
+  const YAW = { front: 0, q45: -PI / 4, right: -PI / 2, q135: -3 * PI / 4, back: PI, q225: 3 * PI / 4, left: PI / 2, q315: PI / 4 };
+  const NAME = { front: "FRONT (0°)", q45: "FRONT-RIGHT (45°)", right: "RIGHT (90°)", q135: "BACK-RIGHT (135°)", back: "BACK (180°)", q225: "BACK-LEFT (225°)", left: "LEFT (270°)", q315: "FRONT-LEFT (315°)" };
+  // the owner's sheet: [view, column centre px, ground row px]
+  const COLS = [["front", 214, 350], ["q45", 475, 350], ["right", 705, 350], ["q135", 943, 350], ["back", 214, 651], ["q225", 466, 651], ["left", 704, 651], ["q315", 936, 651]];
+  const WAND_COL = { x: 1205, bottom: 648, top: 175 };
+  const lineMat = new StandardMaterial("viewer-lines", scene);
+  lineMat.disableLighting = true; lineMat.emissiveColor = new Color3(0.8, 0.79, 0.77); lineMat.specularColor = Color3.Black();
+  const faintMat = new StandardMaterial("viewer-lines-faint", scene);
+  faintMat.disableLighting = true; faintMat.emissiveColor = new Color3(0.88, 0.87, 0.85); faintMat.specularColor = Color3.Black();
+  const labels = document.createElement("div");
+  labels.style.cssText = "position:fixed;inset:0;pointer-events:none;font:600 15px/1 system-ui,sans-serif;color:#2a2622;z-index:5";
+  document.body.appendChild(labels);
+  const label = (txt, x, y, o = "") => { const d = document.createElement("div"); d.textContent = txt; d.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,-50%);white-space:nowrap;${o}`; labels.appendChild(d); };
+  const made = [];
+  const g0 = puppuppingGeometry({ pass, props: "none" });
+  const k = fitSheet ? 1 / g0.scale : 1;
+  const metric = (y0, width, list = [0, 1, 2, 2.5]) => {
+    for (const y of list) { const b = CreateBox(`metric-${y0}-${y}`, { width, height: 1.6 / pxm, depth: 0.001 }, scene); b.position.set(0, y0 + y, -3); b.material = lineMat; b.isPickable = false; }
+    const f = CreateBox(`metric-${y0}-215`, { width, height: 1.2 / pxm, depth: 0.001 }, scene); f.position.set(0, y0 + 2.15, -3.01); f.material = faintMat; f.isPickable = false; // (&fit=sheet: the lines are the drawing's grid)
+  };
+  const pose = (r) => { // the rig check: head tilt, the right arm raised holding the wand up (the grip turned back upright), a bun wobble, a little torso sway
+    r.setPivot("head_pivot", [0.08, 0, 0.22]); r.setPivot("arm_R_pivot", [-0.25, 0, 1.05]); r.setPivot("prop_crescent_wand_root", [0, 0, -0.85]);
+    r.setPivot("bun_R_pivot", [0.18, 0, -0.22]); r.setPivot("bun_L_pivot", [-0.12, 0, 0.18]); r.setPivot("torso_pivot", [0, 0, -0.05]); r.setPivot("arm_L_pivot", [0, 0, 0.25]);
+  };
+  const addOne = (v, x, y, propsMode, withMikoy) => {
+    const holder = new TransformNode(`pup-${v}`, scene); holder.position.set(x, y, 0); holder.rotation.y = YAW[v] ?? 0; holder.scaling.setAll(k);
+    const r = createPuppupping(scene, { parent: holder, pass, props: propsMode, name: made.length ? `boss_magic_puppupping_root-${made.length}` : null });
+    if (pivotView || q.get("pivots") === "1") pose(r);
+    made.push(r);
+    if (withMikoy) { const m = createMikoy(scene, { pose: "idle" }); m.update(1 / 60, 0); m.root.parent = holder; m.root.position.x = -1.35; }
+    return r;
+  };
+  let halfH, camX = 0, camY = 0;
+  if (sheet) {
+    halfH = H0 / 2 / pxm;
+    const wx = (px) => -(px - 672) / pxm, wy = (py) => (378 - py) / pxm;
+    for (const [v, px, gy] of COLS) addOne(v, wx(px), wy(gy), q.get("props") || "none", false);
+    metric(wy(350), 2 * halfH * 16 / 9 + 1); metric(wy(651), 2 * halfH * 16 / 9 + 1);
+    const ws = (WAND_COL.bottom - WAND_COL.top) / pxm / 1.3; // the callout: enlarged like the sheet's
+    const wn = new TransformNode("wand-callout", scene); wn.position.set(wx(WAND_COL.x), wy(WAND_COL.bottom), 0); wn.scaling.setAll(ws);
+    buildWandMesh(scene, g0, { parent: wn });
+    window.__pupLabels = () => {
+      labels.textContent = "";
+      const sc = window.innerHeight / H0, sx = (px) => window.innerWidth / 2 + (px - 672) * sc, sy = (py) => window.innerHeight / 2 + (py - 378) * sc;
+      for (const gy of [350, 651]) for (const y of [0, 1, 2, 2.5]) label(`${y.toFixed(1)}M`, sx(48), sy(gy - y * pxm) - 1, "font-size:14px;font-weight:500");
+      for (const [v, px, gy] of COLS) label(NAME[v], sx(px), sy(gy) + 20, `font-size:${Math.round(15 * sc)}px`);
+      label("PROP: CRESCENT", sx(WAND_COL.x), sy(670), `font-size:${Math.round(15 * sc)}px`); label(`MOON WAND (x${ws.toFixed(2)})`, sx(WAND_COL.x), sy(690), `font-size:${Math.round(15 * sc)}px`);
+      label(`MAGIC PUPPUPPING - ${made[0].height.toFixed(2)}M | 8-VIEW 3D QA (T158, ${made[0].tris} TRIS${pass < 4 ? ", PASS " + pass : ""})`, sx(672), sy(50), `font-size:${Math.round(28 * sc)}px;font-weight:800`);
+    };
+  } else if (view === "prop") {
+    const wn = new TransformNode("wand-prop", scene); buildWandMesh(scene, g0, { parent: wn });
+    metric(0, 8, [0, 1]);
+    halfH = 0.8; camY = 0.66;
+  } else if (pivotView) {
+    ["front", "q45", "right"].forEach((v, i) => addOne(v, 1.75 - i * 1.75, 0, "hand", false));
+    metric(0, 12);
+    halfH = 1.62; camY = 1.3;
+  } else if (lit) {
+    const tilt = new TransformNode("pup-tilt", scene); tilt.position.y = 1.0; tilt.rotation.x = 0.22;
+    const spin = new TransformNode("pup-spin", scene); spin.parent = tilt; spin.position.y = -1.0; spin.rotation.y = -0.5;
+    const r = createPuppupping(scene, { parent: spin, pass, props: q.get("props") || "hand" }); made.push(r);
+    if (q.get("pivots") === "1") pose(r);
+    const m = createMikoy(scene, { pose: "idle" }); m.update(1 / 60, 0); m.root.parent = spin; m.root.position.x = -1.5;
+    const floorMat = new StandardMaterial("viewer-floor", scene); floorMat.diffuseColor = Color3.FromHexString("#F0D6A8"); floorMat.specularColor = Color3.Black(); floorMat.emissiveColor = new Color3(0.32, 0.3, 0.28);
+    const floor = CreateDisc("viewer-floor", { radius: 6, tessellation: 40 }, scene); floor.rotation.x = PI / 2; floor.parent = spin; floor.material = floorMat;
+    halfH = 1.45; camY = 1.05; camX = -0.55;
+  } else { // one view, centred, the wand beside her (or in her hand), Mikoy on request
+    const v = YAW[view] !== undefined ? view : "front", withMikoy = q.get("mikoy") === "1";
+    addOne(v, withMikoy ? 0.55 : 0, 0, q.get("props") || "apart", withMikoy);
+    metric(0, 12);
+    halfH = 1.5 * k; camY = 1.25 * k;
+  }
+  if (!sheet) window.__pupLabels = () => {
+    labels.textContent = "";
+    const sy = (y) => window.innerHeight / 2 - (y - camY) * (window.innerHeight / (2 * halfH));
+    for (const y of view === "prop" ? [0, 1] : [0, 1, 2, 2.5]) if (!lit) label(`${y.toFixed(1)}M`, 40, sy(y) - 10, "font-size:14px;font-weight:500");
+  };
+  const cam = new UniversalCamera("cam", new Vector3(camX, camY, 30), scene);
+  cam.setTarget(new Vector3(camX, camY, 0));
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.minZ = 0.1; cam.maxZ = 80;
+  const fit = () => { const hw = halfH * engine.getAspectRatio(cam); cam.orthoTop = halfH; cam.orthoBottom = -halfH; cam.orthoLeft = -hw; cam.orthoRight = hw; if (window.__pupLabels) window.__pupLabels(); };
+  fit();
+  window.addEventListener("resize", fit);
+  // the prompt's structured log: every pass's per-part triangles, total, height and bounds, and the final audit
+  const passes = [1, 2, 3, 4].map((p) => { const g = puppuppingGeometry({ pass: p }); return { pass: p, tris: g.tris, parts: g.parts, height: +g.height.toFixed(4), bounds: g.bounds }; });
+  const fin = puppuppingGeometry({}), audit = auditCharacter(fin);
+  for (const p of passes) console.log(`[T158 puppupping] pass ${p.pass}: ${p.tris} tris, height ${p.height} m, bounds min ${p.bounds.min.map((v) => v.toFixed(3))} max ${p.bounds.max.map((v) => v.toFixed(3))}, parts ${JSON.stringify(p.parts)}`);
+  console.log(`[T158 puppupping] budget ${JSON.stringify(PART_BUDGET)} audit ${JSON.stringify(audit)}`);
+  const warm = await warmShaders(scene, {});
+  window.skaPuppupping = { tris: fin.tris, parts: fin.parts, audit, passes, draws: made.reduce((n, r) => n + r.meshes.length, 0), warm, linksAfterWarm: (window.__links || []).length, ready: true };
+  window.skaPuppuppingDebug = { made };
   engine.runRenderLoop(() => scene.render());
   await fader.fadeIn(0);
 }
