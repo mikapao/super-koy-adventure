@@ -113,5 +113,16 @@ moored at the castle dock in the castle stage.
 3. Act 1 tell: **shadow only**.
 4. Ending: **walk to the balloon** and fly home to the clean hub.
 
+### Owner change 2026-12-27: Act 1 harder (T164; replaces answer 3)
+- **Tell: mirror copies** instead of the shadow. The copies are mirror images of her (the moon wand in the other hand, her one
+  bangs lock on the other side); the real one always holds the wand in the same hand. Every figure has the same floor shadow.
+- **Harder each round:** round 1 mirror copies (3 figures); round 2 mirror copies with more swaps; round 3 **follow her**: the
+  copies are exact (not mirrored), she shows who is real only before the shuffle (a bow + a sparkle), then the eyes must follow her.
+- **Wrong pick: she reshuffles.** A shot copy pops with a giggle, the popped copies come back and they all shuffle again (no heart
+  lost). In round 3 she shows herself again (bow + sparkle) before each reshuffle, so it is never pure guessing.
+- **Act 1 attack** (owner, same day): after each shuffle, while they pose, two figures shoot a star bolt at Koy, one after the
+  other (wind-up, red zone, bolt lands; jump or step out to dodge), again every few seconds until Koy picks. Commander: the two
+  shooters are drawn from all figures, the real one included, so the one that never shoots does not give the answer away.
+
 Still open (owner, later): key art and dialog for the arrival, boss and outro scenes (placeholders and team drafts until
 then); boss music.

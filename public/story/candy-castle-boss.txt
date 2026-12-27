@@ -20,6 +20,6 @@ mikha: Aku datang untuk menghentikan sihirmu, Magic Puppupping!
 
 [scene dessert-castle-boss02]
 puppupping: Hihihi! Kalau begitu, ikutlah bermain! Tebak, mana aku yang asli?
-narrator: Lihatlah baik-baik. Hanya Magic Puppupping yang asli punya bayangan di lantai.
+narrator: Lihat baik-baik: yang asli selalu memegang tongkatnya di tangan kanan. Kalau sihirnya makin sulit, ikuti dia dengan matamu!
 mikha: Aku tidak akan tertipu! Ayo mulai!
 [wait 1]

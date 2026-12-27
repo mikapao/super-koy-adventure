@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PUPP, createPuppBoss, startPuppBoss, updatePuppBoss, damagePuppBoss, puppRealFigure } from "../src/logic/puppuppingBoss.js";
 import {
-  SHOW_VIEW, PUPPET_KINDS, figureViews, shadowViews, zoneViews, stringViews, puppetShown, puppetMotion, floorY, stringPath, crowdGeometry, createPuppDemoBot,
+  SHOW_VIEW, PUPPET_KINDS, starView, figureViews, shadowViews, zoneViews, stringViews, puppetShown, puppetMotion, floorY, stringPath, crowdGeometry, createPuppDemoBot,
 } from "../src/actors/boss/puppuppingShow.js";
 import { loadMikoyEnv } from "./babylon-node.mjs";
 
@@ -50,27 +50,61 @@ test("the ?puppdemo bot plays the whole fight (acts 1-3) on the castle arena to 
   for (const act of [2, 3]) { const c = createPuppBoss(DEF, mulberry32(act)); assert.equal(runDemo(c, undefined, { act }).hits, 0); assert.equal(c.phase, "defeated", `&act=${act}`); }
 });
 
-test("the tell: only the real figure has a shadow, in every Act 1 round (and her blob follows her in every act)", () => {
+test("T164: no shadow tell: every shown Act 1 figure stands in the same blob as hers; mirror copies in rounds 1-2, exact ones in round 3; only she bows", () => {
   for (const seed of [1, 2, 7]) {
-    const b = createPuppBoss(DEF, mulberry32(seed)), seen = new Set();
+    const b = createPuppBoss(DEF, mulberry32(seed)), seen = new Set(), mirrored = new Set(), bowed = new Set();
     runDemo(b, (x) => {
       const fv = figureViews(x), sv = shadowViews(x);
-      assert.ok(fv.filter((v) => v.shadow).length <= 1, "at most one shadow");
-      assert.ok(fv.every((v) => !v.shadow || v.real), "only the real one has a shadow");
+      assert.equal(sv.length, 7, "her, 3 puppets, 3 copies");
+      assert.ok(fv.every((v) => v.shadow === v.show), "every shown figure casts a shadow");
+      assert.ok(!fv[0].mirror, "the real one is never mirrored");
       if (x.phase !== "idle") { assert.ok(fv[0].show && fv[0].shadow); assert.ok(sv[0].on && Math.abs(sv[0].x - x.her.x) < 1e-9 && Math.abs(sv[0].z - x.her.z) < 1e-9); }
+      if (x.phase === "act1") {
+        assert.ok(Math.abs(sv[0].r - SHOW_VIEW.shadowR) < 1e-9 && Math.abs(sv[0].a - SHOW_VIEW.shadowA) < 1e-9, "she stands in Act 1");
+        for (let i = 1; i < 4; i++) {
+          const v = fv[i], s = sv[3 + i];
+          assert.equal(s.on, v.show, `copy ${i}'s blob with it`);
+          if (v.show) {
+            assert.ok(s.x === v.x && s.z === v.z && s.r === sv[0].r && s.a === sv[0].a, "the same blob as hers");
+            assert.equal(v.mirror, x.round < 3, `round ${x.round}: copies mirrored only in the mirror rounds`);
+            if (v.mirror) mirrored.add(x.round);
+            if (x.step !== "reveal") { assert.equal(v.pose, fv[0].pose); assert.equal(v.anim, fv[0].anim); } // in step with her
+            else assert.ok(v.pose === "idle" && v.bow === 0, "the copies stand still while she bows");
+          }
+        }
+        if (x.step === "reveal") { assert.equal(x.round, 3); assert.equal(fv[0].pose, "bow"); if (fv[0].bow > 0.9) bowed.add(x.reshuffles); }
+        else assert.equal(fv[0].bow, 0);
+      }
       if (x.phase === "act1" && x.step === "pose") {
         seen.add(x.round);
-        const real = puppRealFigure(x);
-        assert.equal(real, 0);
-        assert.ok(Math.abs(x.figures[real].x - sv[0].x) < 1e-9 && Math.abs(x.figures[real].z - sv[0].z) < 1e-9, "the blob is under the real figure");
+        assert.equal(puppRealFigure(x), 0);
         const copies = fv.filter((v, i) => i > 0 && v.show);
-        assert.ok(copies.length >= 1 && copies.every((v) => !v.shadow), "shown copies have none");
-        for (const v of copies) assert.ok(Math.hypot(v.x - sv[0].x, v.z - sv[0].z) > SHOW_VIEW.shadowR, "no blob reaches under a copy");
+        assert.ok(copies.length >= 1 && copies.every((v) => v.shadow));
       }
-      if (x.phase !== "act1") assert.ok(fv.slice(1).every((v) => !v.show), "copies only in Act 1");
+      if (x.phase !== "act1") assert.ok(fv.slice(1).every((v) => !v.show) && sv.slice(4).every((s) => !s.on), "copies (and their blobs) only in Act 1");
     });
     assert.deepEqual([...seen].sort(), [1, 2, 3], `every Act 1 round reached (seed ${seed})`);
+    assert.deepEqual([...mirrored].sort(), [1, 2]);
+    assert.deepEqual([...bowed].sort(), [0, 1], "she bows before the split and again before the reshuffle (the demo bot picks a copy in round 3)");
   }
+});
+
+test("T164 section 6: starView follows the rules' bolt (wind-up at the shooter, then its arc); the shooter flicks its wand as it flies; nothing in other steps", () => {
+  const b = createPuppBoss(DEF, mulberry32(8));
+  startPuppBoss(b);
+  const feet = { x: 0, y: DEF.groundY, z: -4.5 };
+  let windup = 0, fly = 0, bat = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    updatePuppBoss(b, DT, feet, 0.35);
+    const v = starView(b), fv = figureViews(b);
+    if (b.step !== "pose") assert.equal(v.on, false);
+    if (v.on) {
+      assert.equal(v.i, b.star.i); assert.ok(v.k >= 0 && v.k <= 1);
+      if (v.phase === "windup") windup++; else { fly++; assert.ok(v.x === b.star.x && v.z === b.star.z); }
+      fv.forEach((f, k) => { if (f.anim === "bat") { assert.equal(k, v.i, "only the shooter"); bat++; } });
+    }
+  }
+  assert.ok(windup > 0 && fly > 0 && bat > 0, JSON.stringify({ windup, fly, bat }));
 });
 
 test("zones map 1:1 from b.zones: radius kept, the inner disc grows with the warning, the pulse in range", () => {
@@ -143,7 +177,7 @@ test("audience puppets are small and cheap (3 looks, < 100 triangles each)", () 
 });
 
 // ---- the Babylon half (NullEngine) ----
-test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo fight: 4 figures on 2 materials, the blob under the real one, zones, balls, strings, tangle, stars, the cauldron cleans", async () => {
+test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo fight: 4 figures on 2 materials, the same blob under every figure, mirrored copies, zones, balls, strings, tangle, stars, the cauldron cleans", async () => {
   const env = await loadMikoyEnv();
   const engine = new env.NullEngine(), scene = new env.Scene(engine);
   const { createPuppArena } = await import("../src/actors/boss/puppuppingArena.js");
@@ -167,34 +201,52 @@ test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo 
   const b = createPuppBoss(DEF, mulberry32(9));
   arena.show();
   let feet = { x: 0, y: DEF.groundY, z: -4.5 };
-  const seen = { zones: false, ball: false, bright: false, sour: false, strings: false, tangle: false, stars: false, confetti: false, puppets: false, copies: false };
+  const seen = { zones: false, ball: false, bright: false, sour: false, strings: false, tangle: false, stars: false, confetti: false, puppets: false, copies: false, starWindup: false, starFly: false };
   let poseChecks = 0, maxTris = 0;
-  const bot = createPuppDemoBot(b);
+  const bot = createPuppDemoBot(b, { poseWait: 7 }); // (T164: it watches each pose 7 s: the star bolts fly, it dodges them)
   startPuppBoss(b);
-  for (let i = 0; i < 60 * 400 && b.phase !== "defeated"; i++) {
+  let hits = 0;
+  for (let i = 0; i < 60 * 500 && b.phase !== "defeated"; i++) {
     const r = bot.step(DT, feet);
     feet = r.feet;
     for (const t of r.shots) { const res = damagePuppBoss(b, t); if (res === "bounced") arena.flash("sour"); else if (res === "dizzy" || (res === "hit" && t.kind === "body")) arena.flash("body"); }
-    updatePuppBoss(b, DT, feet, 0.35);
+    for (const e of updatePuppBoss(b, DT, feet, 0.35)) if (e.type === "hit") hits++;
     arena.update(DT, b, feet);
     const inf = arena.info();
+    if (inf.star) { // T164 section 6: the bolt = the moon-ball mesh, at the shooter's wand while it winds up, then flying
+      seen.starWindup ||= inf.star === "windup"; seen.starFly ||= inf.star === "fly";
+      assert.ok(inf.ball && b.phase === "act1" && b.step === "pose" && b.zones.length === 1 && b.zones[0].source === "star");
+      const bp = scene.getMeshByName("pupp-moon-ball").position, f = b.figures[inf.starShooter];
+      if (inf.star === "windup") assert.ok(Math.hypot(bp.x - f.x, bp.z - f.z) < 1.2 && bp.y > DEF.groundY + 0.6, "on the shooter's wand");
+    }
     seen.zones ||= inf.zones; seen.ball ||= inf.ball; seen.bright ||= inf.ballLook === "bright"; seen.sour ||= inf.sour; seen.strings ||= inf.strings;
     seen.tangle ||= inf.tangle; seen.stars ||= inf.stars; seen.confetti ||= inf.confetti > 0; seen.puppets ||= inf.puppets.some((p) => p.shown);
     seen.copies ||= inf.figures.filter((f) => f.shown).length === 4;
     maxTris = Math.max(maxTris, arena.counts().tris);
     if (b.phase === "act1" && b.step === "pose") {
-      // the blob is under the real figure, none under the copies; every shown figure has the same pose
+      // T164: the same blob under every shown figure; the copies' roots mirrored in rounds 1-2 only; every shown figure has the same pose
       const sh = inf.shadows[0];
       assert.ok(Math.abs(sh.x - b.figures[0].x) < 1e-3 && Math.abs(sh.z - b.figures[0].z) < 1e-3 && sh.r > 0.5);
-      for (let k = 1; k < 4; k++) if (inf.figures[k].shown) assert.ok(Math.hypot(inf.figures[k].x - sh.x, inf.figures[k].z - sh.z) > sh.r);
+      assert.equal(inf.shadows.length, 7);
+      assert.equal(inf.figures[0].mirror, false);
+      for (let k = 1; k < 4; k++) if (inf.figures[k].shown) {
+        const c = inf.shadows[3 + k];
+        assert.ok(Math.abs(c.x - inf.figures[k].x) < 1e-3 && Math.abs(c.z - inf.figures[k].z) < 1e-3 && Math.abs(c.r - sh.r) < 1e-3, "a copy's blob = hers");
+        assert.equal(inf.figures[k].mirror, b.round < 3, `round ${b.round} copy ${k} mirrored`);
+        arena.figures[k].root.computeWorldMatrix(true);
+        const m = arena.figures[k].mesh; m.computeWorldMatrix(true);
+        assert.equal(m._getWorldMatrixDeterminant() < 0, b.round < 3, "a mirrored copy's world matrix flips (Babylon then flips its face culling)");
+        assert.equal(arena.figures[k].mesh.material, arena.figures[0].mesh.material, "the same material (never cloned)");
+      }
       const bones = (f) => f.skeleton.bones.map((bn) => { const q = bn.rotationQuaternion || bn.rotation; return [q.x, q.y, q.z].map((v) => +v.toFixed(5)).join(","); }).join("|");
       const ref = bones(arena.figures[0]);
-      for (let k = 1; k < 4; k++) if (inf.figures[k].shown) assert.equal(bones(arena.figures[k]), ref, "copies in step with her");
+      if (!(b.star.active && b.star.phase === "fly")) for (let k = 1; k < 4; k++) if (inf.figures[k].shown) assert.equal(bones(arena.figures[k]), ref, "copies in step with her"); // (but a shooter's wand flick, T164)
       poseChecks++;
     }
     if (b.phase === "act3" && b.step === "show" && b.t > 0.1) assert.ok(inf.shadows.slice(1).some((s) => s.r > 1), "puppets have blobs");
   }
   assert.equal(b.phase, "defeated");
+  assert.equal(hits, 0, "the demo bot dodged every attack (the star bolts too)");
   for (let i = 0; i < 60 * 4; i++) { updatePuppBoss(b, DT, feet, 0.35); arena.update(DT, b, feet); }
   for (const [k, v] of Object.entries(seen)) assert.ok(v, `${k} drawn`);
   assert.ok(poseChecks > 30);

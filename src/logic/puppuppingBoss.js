@@ -3,7 +3,14 @@
 //
 // Acts and rounds (b.act, b.round):
 //   Act 1 "Which one is real?"  3 rounds (3, 3, 4 figures). split -> shuffle (calm swaps along arcs) -> pose (shots count; no timer)
-//                               -> the real one shot: dizzy -> 5 body hits -> round done. Shots at a copy pop it (no heart). No attacks.
+//                               -> the real one shot: dizzy -> 5 body hits -> round done. No attacks. T164 (owner 2026-12-27, replaces the
+//                               shadow tell): every figure looks the same but for the round's tell (b.tell, PUPP.tells):
+//                                 "mirror" (rounds 1-2): the copies are drawn as mirror images of her (f.mirror: the wand in the other
+//                                   hand, the bangs on the other side); the real one is never mirrored;
+//                                 "follow" (round 3): exact copies; she bows ("reveal", her.pose "bow") before the split and before every
+//                                   reshuffle, then the eyes must follow her (at that split she glides out, the copies pop in at their slots).
+//                               A shot copy pops (confetti + giggle, no heart) -> "wrong" (a calm pause) -> "regroup" (the popped copies
+//                               come back where they stood) -> [follow: "reveal"] -> a new shuffle from the slots (PUPP.reswaps) -> pose.
 //   Act 2 "Send it back"        3 rallies. She floats at def.float and throws a slow moon ball (a floor ring follows Mikoy gently).
 //                               A shot sends it back; she bats it back PUPP.bats[rally - 1] times; the last return hits her: dizzy.
 //                               From rally 2 a sour ball now and then (lobbed onto a fixed red zone; shots bounce off). One ball at a time.
@@ -11,7 +18,7 @@
 //                               has 2 strings x 3 shots; both cut = freed (it walks to its audience seat). All 3 freed: tangled -> dizzy
 //                               -> 5 body hits -> defeated.
 //   b.phase: "idle" | "act1" | "act2" | "act3" | "pause" | "defeated"
-//   b.step (inside an act): act1 "split" | "shuffle" | "pose" | "dizzy"; act2 "wait" | "windup" | "ball" | "sour" | "dizzy";
+//   b.step (inside an act): act1 "reveal" | "split" | "shuffle" | "pose" | "wrong" | "regroup" | "dizzy"; act2 "wait" | "windup" | "ball" | "sour" | "dizzy";
 //     act3 "show" | "tangled" | "dizzy". In "pause" b.act / b.round are the round just finished, b.next the one to come.
 // Only telegraphed attacks hurt Mikoy (a red zone always shows first: b.zones); the module reports "hit" events, hearts live outside.
 // All hearts lost: restartPuppBoss -> Act 1 round 1, everything reset (owner 2026-12-26).
@@ -42,7 +49,23 @@ export const PUPP = {
   hitY: 1.0,                // feet higher than this over the floor are not hit by a floor zone (a jump dodges a landing)
   // Act 1
   figures: [3, 3, 4],       // figures per round (1 real + copies)
-  swaps: [5, 8, 8],         // swaps per round (round 2: the longer shuffle)
+  tells: ["mirror", "mirror", "follow"], // T164: the round's tell (mirror copies / follow her after her bow)
+  swaps: [5, 8, 6],         // swaps per round (round 2: the longer shuffle; T164: round 3, follow her, 8 -> 6 to stay readable)
+  reswaps: [3, 4, 4],       // T164: swaps of a reshuffle after a wrong pick (a new shuffle, shorter: the tell is still there)
+  revealTime: 1.8,          // T164: s of her bow (follow rounds) before the split and before each reshuffle
+  wrongPause: 1.0,          // T164: s of calm after a copy pops (the giggle), before the popped copies come back
+  regroupTime: 0.7,         // T164: s the popped copies take to come back (pop in) before the reshuffle
+  // T164 section 6 (owner 2026-12-27): while they pose, two figures (any two: the real one may be one) shoot a star bolt at Mikoy, one
+  // after the other; each: a wand glow wind-up, a fixed red zone where she stood at its start, a slow bolt, the landing (feet in + low = hit)
+  starFirst: 1.6,           // s after the pose before the first wind-up
+  starWindup: 1.0,          // s of wand glow (the red zone shows from its start)
+  starFlight: 1.3,          // s the star bolt flies (the zone's warning grows on)
+  starArc: 1.4,             // m arc height over the straight line
+  starRadius: 1.7,          // m, the red zone (sour-ball size)
+  starLinger: 0.4,          // s the zone stays after the landing (no more hits)
+  starGap: 0.8,             // s between the two shots of a pair (after the first landed)
+  starPairGap: 3.5,         // s of calm between pairs
+  starPerPair: 2,           // shooters per pair
   splitTime: 1.8,           // s the figures glide from her home spot to their slots
   swapSpeed: 3.0,           // m/s along the arc on average (a smooth start / stop: about 1.5x at the middle)
   swapTime: 1.3,            // s per swap at least (both figures move along opposite arcs)
@@ -150,12 +173,21 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     dizzyHits: 0,
     pending: [],        // events made by damagePuppBoss, handed out by the next updatePuppBoss
     hand: null,         // T163: setPuppHand (the drawn wand point) or null
-    // her: pose = the base pose ("idle" | "shuffle" | "pose" | "float" | "throw" | "pullStrings" | "tangled" | "dizzy" | "friendly"),
+    // her: pose = the base pose ("idle" | "bow" (T164: the Act 1 reveal) | "shuffle" | "pose" | "float" | "throw" | "pullStrings" | "tangled" |
+    //   "dizzy" | "friendly"),
     //   anim = a short extra ("" | "laugh" | "bat") for animT s
     her: { x: def.home.x, y: g, z: def.home.z, heading: Math.PI, pose: "idle", anim: "", animT: 0 },
     // Act 1
     figures: [],        // maxFigures() objects; only the first nFigures are in the round
     nFigures: 0,
+    tell: "mirror",     // T164: the round's tell, "mirror" | "follow" (PUPP.tells)
+    revealThen: "",     // T164: in "reveal": what comes after the bow, "split" | "shuffle"
+    reshuffles: 0,      // T164: reshuffles after wrong picks in this round
+    // T164 section 6: a posing figure's star bolt at Mikoy: phase "windup" (at the shooter's wand) | "fly" | "linger" (landed, the zone stays);
+    //   i = the shooter (a figure index), zone = its fixed red zone; queue = the pair's shooters still to come; timer = s to the next wind-up
+    star: { active: false, phase: "", i: -1, t: 0, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, zone: { x: 0, z: 0, r: PUPP.starRadius, warn: 0 } },
+    starQueue: [],
+    starTimer: 0,
     slots: [],          // the round's slot points
     swapsLeft: 0,
     swap: { active: false, fa: -1, fb: -1, sa: -1, sb: -1, t: 0, time: PUPP.swapTime, lastA: -1, lastB: -1 },
@@ -173,7 +205,7 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     stomp: { active: false, p: -1, x: 0, z: 0, r: PUPP.stompRadius, warn: 0, t: 0, state: "" },
     stompTimer: 0,
     stringShots: 0,     // string shots landed this act (for the bar)
-    zones: [],          // every red warning zone now: { source: "ball"|"sour"|"stomp", x, z, r, warn } (never more than one)
+    zones: [],          // every red warning zone now: { source: "ball"|"sour"|"stomp"|"star" (T164), x, z, r, warn } (never more than one)
     // Shot targets: created once, identity kept for the whole fight. Each has x, y (bottom), z, radius, height, alive.
     bodyTarget: { kind: "body", x: def.home.x, y: g, z: def.home.z, radius: PUPP.bodyRadius, height: PUPP.bodyHeight, alive: false },
     ballTarget: { kind: "ball", x: 0, y: g, z: 0, radius: PUPP.ballRadius, height: PUPP.ballRadius * 2, alive: false },
@@ -181,7 +213,7 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     targets: [],
   };
   for (let i = 0; i < maxFigures(); i++) {
-    const f = { i, real: false, slot: i, x: def.home.x, z: def.home.z, heading: Math.PI, active: false, shown: false, popped: false };
+    const f = { i, real: false, slot: i, x: def.home.x, z: def.home.z, heading: Math.PI, active: false, shown: false, popped: false, mirror: false };
     f.target = { kind: "figure", i, x: f.x, y: g, z: f.z, radius: PUPP.figureRadius, height: PUPP.bodyHeight, alive: false };
     b.figures.push(f);
   }
@@ -204,6 +236,7 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
 
 function clearBall(b) { b.ball.active = false; b.ball.ring.warn = 0; }
 function clearSour(b) { b.sour.active = false; b.sour.landed = false; b.sour.zone.warn = 0; }
+function clearStar(b) { const s = b.star; s.active = false; s.phase = ""; s.i = -1; s.zone.warn = 0; b.starQueue.length = 0; b.starTimer = 0; }
 function clearStomp(b) {
   const s = b.stomp;
   if (s.active && b.puppets[s.p] && !b.puppets[s.p].freed) { b.puppets[s.p].state = "walk"; b.puppets[s.p].t = 0; }
@@ -226,13 +259,14 @@ function resetPuppets(b) {
 
 function resetFigures(b) {
   for (const f of b.figures) {
-    f.real = false; f.active = false; f.shown = false; f.popped = false; f.slot = f.i;
+    f.real = false; f.active = false; f.shown = false; f.popped = false; f.mirror = false; f.slot = f.i;
     f.x = b.def.home.x; f.z = b.def.home.z;
   }
   b.nFigures = 0;
   b.slots = [];
   b.swap.active = false; b.swap.lastA = -1; b.swap.lastB = -1;
   b.swapsLeft = 0;
+  b.tell = "mirror"; b.revealThen = ""; b.reshuffles = 0;
 }
 
 function resetAll(b) {
@@ -240,6 +274,7 @@ function resetAll(b) {
   clearBall(b);
   clearSour(b);
   clearStomp(b);
+  clearStar(b);
   resetFigures(b);
   resetPuppets(b);
   b.dizzyHits = 0;
@@ -265,6 +300,7 @@ function beginRound(b, act, round, events) {
   clearBall(b);
   clearSour(b);
   clearStomp(b);
+  clearStar(b);
   h.anim = ""; h.animT = 0;
   if (round === 1) events.push({ type: "actStart", act });
   events.push({ type: "roundStart", act, round });
@@ -274,18 +310,22 @@ function beginRound(b, act, round, events) {
     b.nFigures = n;
     b.slots = (n >= 4 ? def.slots4 : def.slots3).slice(0, n);
     const realSlot = Math.min(n - 1, Math.floor(b.rng() * n));
-    // figure 0 is the real one; it starts at a random slot, the copies fill the rest in order
+    const tell = PUPP.tells[round - 1] === "follow" ? "follow" : "mirror";
+    b.tell = tell;
+    // figure 0 is the real one; it starts at a random slot, the copies fill the rest in order. T164: mirror rounds draw the copies mirrored;
+    // in a follow round the copies are hidden until the split (she bows alone first)
     const order = [realSlot];
     for (let s = 0; s < n; s++) if (s !== realSlot) order.push(s);
     for (let i = 0; i < n; i++) {
       const f = b.figures[i];
-      f.active = true; f.shown = true; f.popped = false; f.real = i === 0; f.slot = order[i];
+      f.active = true; f.shown = i === 0 || tell !== "follow"; f.popped = false; f.real = i === 0; f.slot = order[i];
+      f.mirror = tell === "mirror" && i !== 0;
       f.x = def.home.x; f.z = def.home.z; f.heading = Math.PI;
     }
     b.swapsLeft = PUPP.swaps[round - 1];
-    h.x = def.home.x; h.z = def.home.z; h.y = g; h.pose = "shuffle";
-    setStep(b, "split");
-    events.push({ type: "split", figures: n });
+    h.x = def.home.x; h.z = def.home.z; h.y = g;
+    if (tell === "follow") startReveal(b, "split", events);
+    else startSplit(b, events);
   } else if (act === 2) {
     resetFigures(b);
     h.x = def.float.x; h.z = def.float.z; h.pose = "float";
@@ -339,6 +379,7 @@ function endRound(b, events) {
   clearBall(b);
   clearSour(b);
   clearStomp(b);
+  clearStar(b);
   events.push({ type: "roundDone", act: b.act, round: b.round });
   const last = b.round >= PUPP.roundsPerAct[b.act - 1];
   if (last) events.push({ type: "actDone", act: b.act });
@@ -362,6 +403,7 @@ function makeDizzy(b, events) {
   clearBall(b);
   clearSour(b);
   clearStomp(b);
+  clearStar(b);
   setStep(b, "dizzy");
   b.her.pose = "dizzy";
   b.her.anim = ""; b.her.animT = 0;
@@ -373,6 +415,39 @@ function laugh(b) { b.her.anim = "laugh"; b.her.animT = PUPP.laughTime; }
 // ---------- Act 1 ----------
 
 function slotPoint(b, s) { return b.slots[s]; }
+
+// T164: the round's steps. The split: from her home spot to the slots (mirror: all figures glide out of her; follow: she glides to her slot
+// while the copies pop in at theirs, so the eyes can follow her from her bow).
+function startSplit(b, events) {
+  const n = b.nFigures;
+  if (b.tell === "follow") for (let i = 1; i < n; i++) { const f = b.figures[i], s = slotPoint(b, f.slot); f.shown = true; f.x = s.x; f.z = s.z; }
+  b.her.pose = "shuffle";
+  setStep(b, "split");
+  events.push({ type: "split", figures: n });
+}
+// her bow over the real one (follow rounds): before the split, and before every reshuffle; `then` = "split" | "shuffle"
+function startReveal(b, then, events) {
+  b.revealThen = then;
+  b.her.pose = "bow"; b.her.anim = ""; b.her.animT = 0;
+  setStep(b, "reveal");
+  const real = b.figures[0];
+  events.push({ type: "reveal", i: real.i, x: real.x, z: real.z, again: then === "shuffle" });
+}
+function startShuffle(b, events, again) {
+  setStep(b, "shuffle");
+  b.her.pose = "shuffle";
+  b.swap.active = false;
+  b.swap.t = 0; // the first swap starts after swapPause
+  events.push({ type: "shuffle", swaps: b.swapsLeft, again });
+}
+// a wrong pick, after the calm pause: the popped copies come back where they stood (a reshuffle follows)
+function startRegroup(b, events) {
+  const back = [];
+  for (let i = 0; i < b.nFigures; i++) { const f = b.figures[i]; if (f.popped) back.push(i); f.popped = false; f.shown = true; }
+  b.her.pose = "idle";
+  setStep(b, "regroup");
+  events.push({ type: "regroup", figures: back });
+}
 
 function startSwap(b, events) {
   const n = b.nFigures, sw = b.swap;
@@ -416,18 +491,27 @@ function endSwap(b) {
 function updateAct1(b, dt, f, events) {
   b.t += dt;
   const n = b.nFigures, home = b.def.home;
-  if (b.step === "split") {
-    const k = smooth(b.t / PUPP.splitTime);
+  if (b.step === "reveal") {
+    if (b.t >= PUPP.revealTime) { if (b.revealThen === "split") startSplit(b, events); else startShuffle(b, events, true); }
+  } else if (b.step === "split") {
+    const k = smooth(b.t / PUPP.splitTime), glideAll = b.tell !== "follow"; // (follow: only she glides; the copies already stand on their slots)
     for (let i = 0; i < n; i++) {
+      if (i > 0 && !glideAll) continue;
       const fg = b.figures[i], s = slotPoint(b, fg.slot);
       fg.x = home.x + (s.x - home.x) * k; fg.z = home.z + (s.z - home.z) * k;
     }
     if (b.t >= PUPP.splitTime) {
       for (let i = 0; i < n; i++) { const fg = b.figures[i], s = slotPoint(b, fg.slot); fg.x = s.x; fg.z = s.z; }
-      setStep(b, "shuffle");
-      b.swap.active = false;
-      b.swap.t = 0; // the first swap starts after swapPause
-      events.push({ type: "shuffle", swaps: b.swapsLeft });
+      startShuffle(b, events, false);
+    }
+  } else if (b.step === "wrong") {
+    if (b.t >= PUPP.wrongPause) startRegroup(b, events);
+  } else if (b.step === "regroup") {
+    if (b.t >= PUPP.regroupTime) {
+      b.swapsLeft = PUPP.reswaps[b.round - 1];
+      b.reshuffles += 1;
+      if (b.tell === "follow") startReveal(b, "shuffle", events);
+      else startShuffle(b, events, true);
     }
   } else if (b.step === "shuffle") {
     const sw = b.swap;
@@ -438,14 +522,65 @@ function updateAct1(b, dt, f, events) {
     } else {
       sw.t += dt;
       if (b.swapsLeft <= 0) {
-        if (sw.t >= PUPP.swapPause) { setStep(b, "pose"); b.her.pose = "pose"; events.push({ type: "pose" }); }
+        if (sw.t >= PUPP.swapPause) {
+          setStep(b, "pose"); b.her.pose = "pose"; events.push({ type: "pose", again: b.reshuffles > 0 });
+          clearStar(b); b.starTimer = PUPP.starFirst; // T164 section 6: the star bolts start after a moment
+        }
       } else if (sw.t >= PUPP.swapPause) startSwap(b, events);
     }
   }
+  else if (b.step === "pose") updateStar(b, dt, f, events);
   // the figures (and the real one = her) turn to face Mikoy
   for (let i = 0; i < n; i++) turnToward(b.figures[i], f.x, f.z, PUPP.turnSpeed * dt);
   const real = b.figures[0];
   b.her.x = real.x; b.her.z = real.z; b.her.heading = real.heading;
+}
+
+// T164 section 6: the posing figures' star bolts. Pairs of shooters picked at random from every posing figure (the real one too, so who
+// shoots tells nothing), one shot at a time: wind-up (the zone fixed where Mikoy stands then) -> flight -> landing (hit check) -> linger.
+function pickShooters(b) {
+  const pool = [];
+  for (let i = 0; i < b.nFigures; i++) { const f = b.figures[i]; if (f.active && f.shown && !f.popped) pool.push(i); }
+  const out = [];
+  while (out.length < Math.min(PUPP.starPerPair, pool.length)) out.push(pool.splice(Math.min(pool.length - 1, Math.floor(b.rng() * pool.length)), 1)[0]);
+  return out;
+}
+function starFrom(b, i) { const fg = b.figures[i]; return { x: fg.x, y: b.def.groundY + PUPP.handY, z: fg.z }; }
+function updateStar(b, dt, f, events) {
+  const s = b.star, z = s.zone, g = b.def.groundY;
+  if (!s.active) {
+    b.starTimer -= dt;
+    if (b.starTimer > 0) return;
+    if (!b.starQueue.length) b.starQueue = pickShooters(b);
+    const i = b.starQueue.shift();
+    if (i === undefined) { b.starTimer = PUPP.starPairGap; return; }
+    const at = clampToStage(b, f.x, f.z, 1.0), from = starFrom(b, i);
+    s.active = true; s.phase = "windup"; s.i = i; s.t = 0;
+    s.fx = from.x; s.fy = from.y; s.fz = from.z; s.x = from.x; s.y = from.y; s.z = from.z;
+    z.x = at.x; z.z = at.z; z.r = PUPP.starRadius; z.warn = 0.3;
+    events.push({ type: "starWindup", i, x: at.x, z: at.z });
+    return;
+  }
+  s.t += dt;
+  if (s.phase === "windup") {
+    const from = starFrom(b, s.i); // (she turns while winding up: the bolt leaves her as she stands)
+    s.fx = s.x = from.x; s.fy = s.y = from.y; s.fz = s.z = from.z;
+    z.warn = 0.3 + 0.3 * smooth(s.t / PUPP.starWindup);
+    if (s.t >= PUPP.starWindup) { s.phase = "fly"; s.t = 0; events.push({ type: "star", i: s.i, x: z.x, z: z.z }); }
+  } else if (s.phase === "fly") {
+    const k = Math.min(1, s.t / PUPP.starFlight);
+    s.x = s.fx + (z.x - s.fx) * k; s.z = s.fz + (z.z - s.fz) * k;
+    s.y = s.fy + (g + 0.2 - s.fy) * k + PUPP.starArc * 4 * k * (1 - k);
+    z.warn = 0.6 + 0.4 * smooth(k);
+    if (s.t >= PUPP.starFlight) {
+      s.phase = "linger"; s.t = 0;
+      events.push({ type: "starLand", i: s.i, x: z.x, z: z.z });
+      if (Math.hypot(f.x - z.x, f.z - z.z) < z.r && lowFeet(b, f)) { events.push({ type: "hit", source: "star" }); laugh(b); }
+    }
+  } else if (s.t >= PUPP.starLinger) {
+    s.active = false; s.phase = ""; s.i = -1; z.warn = 0;
+    b.starTimer = b.starQueue.length ? PUPP.starGap : PUPP.starPairGap;
+  }
 }
 
 // ---------- Act 2 ----------
@@ -702,6 +837,7 @@ function sync(b) {
   if (ball.active && ball.dir === "in") b.zones.push({ source: "ball", x: ball.ring.x, z: ball.ring.z, r: ball.ring.r, warn: ball.ring.warn });
   if (s.active) b.zones.push({ source: "sour", x: s.zone.x, z: s.zone.z, r: s.zone.r, warn: s.zone.warn });
   if (b.stomp.active) b.zones.push({ source: "stomp", x: b.stomp.x, z: b.stomp.z, r: b.stomp.r, warn: b.stomp.warn });
+  if (b.star.active) b.zones.push({ source: "star", x: b.star.zone.x, z: b.star.zone.z, r: b.star.zone.r, warn: b.star.zone.warn }); // T164
 }
 
 // ---------- step ----------
@@ -714,9 +850,11 @@ function sync(b) {
  * @param {number} playerRadius (kept for the API shape: zones hit when her feet centre is inside, as the wolf breath)
  * @returns {Array<object>} events:
  *   fight: actStart {act}, roundStart {act, round}, roundDone {act, round}, actDone {act}, restart, dizzy {act, round},
- *     bodyHit {hits, need}, defeated, hit {source: "ball"|"sour"|"stomp"} (-1 heart, hearts live outside)
- *   Act 1: split {figures}, shuffle {swaps}, swap {fa, fb, sa, sb} (figure / slot indices), pose, pop {i, x, z} (confetti),
- *     giggle {i}, copiesVanish
+ *     bodyHit {hits, need}, defeated, hit {source: "ball"|"sour"|"stomp"|"star"} (-1 heart, hearts live outside)
+ *   Act 1: split {figures}, shuffle {swaps, again}, swap {fa, fb, sa, sb} (figure / slot indices), pose {again}, pop {i, x, z} (confetti),
+ *     giggle {i}, copiesVanish; T164: reveal {i, x, z, again} (her bow in a follow round: before the split, again = before a reshuffle),
+ *     regroup {figures: [i]} (after a wrong pick the popped copies come back; a new shuffle follows: shuffle {again: true});
+ *     section 6: starWindup {i, x, z} (figure i's wand glows, the red zone at x, z), star {i, x, z} (the bolt flies), starLand {i, x, z}
  *   Act 2: throwWindup, throw {kind: "moon"|"sour", x, z}, return {bats}, bat {bats, speed, x, z}, ballHitsHer, ballPop {x, z}
  *     (it reached Mikoy), ballLand {x, z} (missed), sourLand {x, z}, bounce
  *   Act 3: stompWindup {p, x, z}, stomp {p, x, z}, stompCancel {p}, stringHit {p, string, left}, stringCut {p, string},
@@ -774,6 +912,8 @@ export function damagePuppBoss(b, target) {
         ev.push({ type: "pop", i: fg.i, x: fg.x, z: fg.z });
         ev.push({ type: "giggle", i: fg.i });
         laugh(b);
+        clearStar(b); // (T164 section 6: the shooting stops at once)
+        setStep(b, "wrong"); // T164: a wrong pick reshuffles (after a calm pause; no heart)
         out = "popped";
       }
       break;

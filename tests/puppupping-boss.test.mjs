@@ -51,12 +51,15 @@ function clampStage(x, z, margin = 0.6) {
  * Act 1: shoots the real figure once they pose; Act 2: shoots the moon ball after `think` s of seeing it; Act 3: shoots the strings;
  * shoots her body while dizzy. `shotEvery` = s between shots, `think` = s it waits after a change before shooting.
  */
+const act1Time = (l) => l.actAt[1] - l.actAt[0]; // s from Act 1's start to Act 2's (pauses included)
 const lengths = (l) => {
   const a = [...l.actAt, l.time];
   return `${l.time.toFixed(1)} s game time (${(l.time / 60).toFixed(1)} min; acts ${a.slice(1).map((t, i) => (t - a[i]).toFixed(0)).join(" / ")} s incl. pauses)`;
 };
 
-function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt = (x) => x.phase === "defeated" } = {}) {
+// T164: guess = an rng: Act 1 shoots a random posed figure (a player who cannot tell them apart); every wrong pick reshuffles.
+// T164 section 6: act1Think = s it watches the pose before it shoots in Act 1 (a patient player sees the star bolts and dodges them).
+function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt = (x) => x.phase === "defeated", guess = null, act1Think = null } = {}) {
   const feet = at(STAND.x, STAND.z);
   const log = { time: 0, hits: [], events: [], results: [], bars: [], maxZones: 0, both: 0, actAt: [] };
   let shotCd = 0, seen = 0, key = "";
@@ -79,9 +82,10 @@ function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt
       const to = clampStage(danger.x + (dx / d) * (danger.r + 1.3), danger.z + (dz / d) * (danger.r + 1.3));
       moveTo(to.x, to.z);
     } else if (!b.zones.some((z) => z.source !== "ball")) moveTo(STAND.x, STAND.z);
-    if (shotCd <= 0 && seen >= think) {
+    if (shotCd <= 0 && seen >= (b.phase === "act1" && b.step === "pose" && act1Think !== null ? act1Think : think)) {
       let t = null;
       if (b.bodyTarget.alive) t = b.bodyTarget;
+      else if (b.phase === "act1" && guess) { const alive = b.figures.filter((f) => f.target.alive); t = alive.length ? alive[Math.floor(guess() * alive.length)].target : null; }
       else if (b.phase === "act1") t = b.figures.find((f) => f.real && f.target.alive)?.target || null;
       else if (b.phase === "act2" && b.ballTarget.alive) t = b.ballTarget;
       else if (b.phase === "act3") t = b.targets.find((x) => x.kind === "puppet" && x.alive) || null;
@@ -168,7 +172,7 @@ test("good player bot wins the whole fight with 0 hits; acts / rounds in order; 
   // bar
   assert.equal(log.bars.at(-1), 1);
   for (let i = 1; i < log.bars.length; i++) assert.ok(log.bars[i] >= log.bars[i - 1] - 1e-12, "bar never falls");
-  console.log(`  puppupping fight, good bot: ${lengths(log)}`);
+  console.log(`  puppupping fight, good bot: ${lengths(log)}; Act 1 ${act1Time(log).toFixed(1)} s`);
 });
 
 test("a calm bot (a shot every 1.0 s, 1.2 s to react) also wins with 0 hits; game time logged", () => {
@@ -177,7 +181,7 @@ test("a calm bot (a shot every 1.0 s, 1.2 s to react) also wins with 0 hits; gam
   const log = playBot(b, { shotEvery: 1.0, think: 1.2 });
   assert.equal(b.phase, "defeated");
   assert.deepEqual(log.hits, []);
-  console.log(`  puppupping fight, calm bot: ${lengths(log)}`);
+  console.log(`  puppupping fight, calm bot: ${lengths(log)}; Act 1 ${act1Time(log).toFixed(1)} s`);
 });
 
 test("a slow bot (a shot every 1.5 s, 1.5 s to react) also wins with 0 hits; game time logged", () => {
@@ -186,7 +190,29 @@ test("a slow bot (a shot every 1.5 s, 1.5 s to react) also wins with 0 hits; gam
   const log = playBot(b, { shotEvery: 1.5, think: 1.5 });
   assert.equal(b.phase, "defeated");
   assert.deepEqual(log.hits, []);
-  console.log(`  puppupping fight, slow bot: ${lengths(log)}`);
+  console.log(`  puppupping fight, slow bot: ${lengths(log)}; Act 1 ${act1Time(log).toFixed(1)} s`);
+});
+
+test("T164: a guesser bot (shoots a random figure in Act 1) still wins with 0 hits, just slower; it never locks up", () => {
+  const good = fresh(11);
+  startPuppBoss(good);
+  const lg = playBot(good);
+  const times = [];
+  for (const seed of [11, 12, 13, 14, 15]) {
+    const b = fresh(seed);
+    startPuppBoss(b);
+    const log = playBot(b, { guess: mulberry32(seed * 31 + 7) });
+    assert.equal(b.phase, "defeated", `seed ${seed}`);
+    assert.deepEqual(log.hits, [], "wrong picks never cost a heart");
+    assert.equal(count(log.events, "dizzy"), 7);
+    assert.equal(count(log.events, "regroup"), count(log.events, "pop"), "every wrong pick brings the copies back");
+    assert.equal(count(log.events, "pop"), log.results.filter((r) => r === "popped").length);
+    times.push({ seed, act1: act1Time(log), wrong: count(log.events, "pop"), total: log.time });
+  }
+  const mean = times.reduce((n, t) => n + t.act1, 0) / times.length;
+  assert.ok(mean > act1Time(lg), "slower than the good bot");
+  assert.ok(times.some((t) => t.wrong > 0));
+  console.log(`  puppupping Act 1, guesser bot: ${times.map((t) => `${t.act1.toFixed(1)} s (${t.wrong} wrong)`).join(", ")}; mean ${mean.toFixed(1)} s (good bot ${act1Time(lg).toFixed(1)} s)`);
 });
 
 test("deterministic with a seeded rng: two runs give the same events; another seed shuffles differently", () => {
@@ -199,17 +225,34 @@ test("deterministic with a seeded rng: two runs give the same events; another se
   assert.notEqual(swaps(la), swaps(ld));
 });
 
-test("standing still, never shooting: Act 1 waits calmly forever (no attack, no timer, nothing locks up)", () => {
+test("standing still, never shooting: Act 1 keeps posing (no timer, nothing locks up); T164: the star bolts hit her now and then, each telegraphed, one at a time; 3 hearts lost -> restart Act 1 round 1 cleanly", () => {
   const b = fresh();
   startPuppBoss(b);
   const feet = at(STAND.x, STAND.z);
   const ev = [];
-  for (let i = 0; i < 60 * 60 * 10; i++) ev.push(...step(b, feet)); // 10 minutes
+  let zoneAge = 0, maxZones = 0, hearts = 3, restarts = 0;
+  for (let i = 0; i < 60 * 60 * 10; i++) { // 10 minutes
+    const before = b.zones.some((z) => z.source === "star");
+    const e = step(b, feet);
+    for (const x of e) if (x.type === "hit") {
+      assert.equal(x.source, "star");
+      assert.ok(before && zoneAge >= PUPP.starWindup + PUPP.starFlight - 2 * DT, `the red zone showed ${zoneAge.toFixed(2)} s first`);
+      if (--hearts === 0 && restarts === 0) { // all hearts lost (the wiring): back to Act 1 round 1, everything reset
+        restartPuppBoss(b); restarts++; hearts = 3;
+        assert.ok(b.phase === "act1" && b.round === 1 && b.step === "split" && !b.star.active && b.zones.length === 0 && b.starQueue.length === 0);
+      }
+    }
+    ev.push(...e);
+    zoneAge = b.zones.some((z) => z.source === "star") ? zoneAge + DT : 0;
+    maxZones = Math.max(maxZones, b.zones.length);
+  }
+  assert.equal(restarts, 1);
   assert.equal(b.phase, "act1");
   assert.equal(b.round, 1);
   assert.equal(b.step, "pose");
-  assert.equal(count(ev, "hit"), 0);
-  assert.equal(b.zones.length, 0);
+  assert.ok(count(ev, "hit") > 20, `a still player is hit now and then (${count(ev, "hit")})`);
+  assert.equal(count(ev, "starWindup"), count(ev, "starLand") + (b.star.active && b.star.phase !== "linger" ? 1 : 0));
+  assert.ok(maxZones <= 1, "never two red zones at once");
   assert.ok(b.figures.filter((f) => f.active).every((f) => f.target.alive), "every figure still waits to be shot");
 });
 
@@ -256,7 +299,7 @@ test("Act 1: the shuffle ends with every figure on a slot and the real one track
         for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, { kind: "body" });
         until(b, (x) => x.phase === "act1" && x.round === round, at(0, -3));
       }
-      assert.equal(b.step, "split");
+      assert.equal(b.step, PUPP.tells[round - 1] === "follow" ? "reveal" : "split", "T164: a follow round opens with her bow");
       const n = PUPP.figures[round - 1];
       const slot = b.figures.slice(0, n).map((f) => f.slot); // slot of figure i
       const ev = toPose(b);
@@ -350,7 +393,11 @@ test("Act 1: a shot at a copy pops it (confetti + giggle, no heart); a shot at t
   assert.deepEqual(types(ev), ["pop", "giggle"]);
   assert.equal(ev[0].i, copies[0].i);
   assert.equal(b.her.anim, "laugh");
-  assert.equal(b.step, "pose", "the trick goes on");
+  assert.equal(b.step, "wrong", "T164: a wrong pick: a calm pause, then a reshuffle");
+  assert.equal(damagePuppBoss(b, b.figures[0].target), "ignored", "no shots until they pose again");
+  ev = until(b, (x) => x.step === "pose", at(0, -3));
+  assert.ok(copies.every((f) => f.shown && !f.popped), "the popped copy came back");
+  assert.equal(count(ev, "regroup"), 1);
   assert.equal(damagePuppBoss(b, b.figures[0].target), "dizzy");
   ev = step(b, at(0, -3));
   assert.deepEqual(types(ev), ["copiesVanish", "dizzy"]);
@@ -364,6 +411,231 @@ test("Act 1: a shot at a copy pops it (confetti + giggle, no heart); a shot at t
   for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
   until(b, (x) => x.phase === "act1" && x.round === 2, at(0, -3));
   assert.ok(b.figures.slice(0, 3).every((f) => f.active && f.shown && !f.popped));
+});
+
+// T164: win the current Act 1 round at once and step to the next round's start
+function winRound(b) {
+  const r = b.round;
+  if (b.step !== "dizzy") { until(b, (x) => x.step === "pose", at(0, -3)); damagePuppBoss(b, b.figures[0].target); }
+  for (let i = 0; i < PUPP.dizzyHits; i++) damagePuppBoss(b, b.bodyTarget);
+  return until(b, (x) => x.phase === "act1" && x.round === r + 1, at(0, -3));
+}
+
+test("T164: the tells: copies drawn mirrored in rounds 1-2 (never the real one), exact copies in round 3", () => {
+  assert.deepEqual(PUPP.tells, ["mirror", "mirror", "follow"]);
+  assert.ok(PUPP.swaps[1] > PUPP.swaps[0], "round 2: more swaps than round 1");
+  for (const seed of [1, 5]) {
+    const b = fresh(seed);
+    startPuppBoss(b);
+    for (const round of [1, 2, 3]) {
+      if (round > 1) winRound(b);
+      assert.equal(b.round, round);
+      assert.equal(b.tell, PUPP.tells[round - 1]);
+      let wrong = round < 3; // one wrong pick (a reshuffle) in the mirror rounds
+      for (let i = 0; i < 60 * 120 && b.step !== "dizzy"; i++) {
+        const act = b.figures.filter((f) => f.active);
+        assert.equal(act.length, PUPP.figures[round - 1]);
+        for (const f of act) assert.equal(f.mirror, round < 3 && !f.real, `round ${round} figure ${f.i}`);
+        assert.ok(b.figures.filter((f) => !f.active).every((f) => !f.mirror));
+        if (b.step === "pose" && wrong) { damagePuppBoss(b, act.find((f) => !f.real).target); wrong = false; } // through a reshuffle too
+        else if (b.step === "pose") damagePuppBoss(b, b.figures[0].target);
+        step(b, at(0, -3));
+      }
+      assert.equal(b.step, "dizzy");
+    }
+  }
+  const r = fresh(2);
+  startPuppBoss(r);
+  restartPuppBoss(r);
+  assert.equal(r.tell, "mirror");
+  assert.ok(r.figures.slice(1, 3).every((f) => f.mirror) && !r.figures[0].mirror, "a restart: round 1 mirror copies again");
+});
+
+test("T164: round 3 (follow her): she bows alone before the split, then glides to her slot while the copies pop in at theirs", () => {
+  const b = fresh(3);
+  startPuppBoss(b);
+  winRound(b);
+  let ev = winRound(b);
+  assert.equal(b.round, 3);
+  assert.equal(b.step, "reveal");
+  assert.equal(b.her.pose, "bow");
+  const i3 = ev.findIndex((e) => e.type === "roundStart" && e.round === 3);
+  assert.deepEqual(types(ev.slice(i3)), ["roundStart", "reveal"], "the bow comes first (no split yet)");
+  assert.equal(ev.at(-1).again, false);
+  const n = b.nFigures, home = DEF.home;
+  // during the bow: only she is shown (at her home spot), nothing can be shot
+  while (b.step === "reveal") {
+    assert.ok(b.figures.slice(1, n).every((f) => !f.shown), "the copies wait hidden");
+    assert.ok(b.figures[0].shown && b.figures[0].x === home.x && b.figures[0].z === home.z);
+    assert.ok(b.figures.every((f) => !f.target.alive));
+    assert.equal(damagePuppBoss(b, b.figures[0].target), "ignored");
+    ev = step(b, at(0, -3));
+  }
+  assert.ok(b.t < 0.05 && b.step === "split" && ev.some((e) => e.type === "split" && e.figures === 4));
+  assert.ok(Math.abs(b.time - PUPP.revealTime) < 2 * DT, "the bow lasts PUPP.revealTime");
+  assert.equal(b.her.pose, "shuffle");
+  for (let i = 1; i < n; i++) { const f = b.figures[i], s = DEF.slots4[f.slot]; assert.ok(f.shown && f.x === s.x && f.z === s.z, "a copy pops in on its slot"); }
+  const r0 = { x: b.figures[0].x, z: b.figures[0].z };
+  step(b, at(0, -3));
+  assert.ok(Math.hypot(b.figures[0].x - r0.x, b.figures[0].z - r0.z) > 0, "she glides out");
+  ev = until(b, (x) => x.step === "pose", at(0, -3));
+  assert.equal(count(ev, "swap"), PUPP.swaps[2]);
+  assert.ok(b.figures.slice(0, n).every((f) => !f.mirror && f.shown && f.target.alive), "after the shuffle nothing tells them apart");
+});
+
+test("T164: a wrong pick reshuffles (every round): pop -> a calm pause -> the copies come back -> (round 3: her bow) -> a new shuffle -> pose", () => {
+  for (const seed of [1, 4, 9]) {
+    const b = fresh(seed);
+    startPuppBoss(b);
+    for (const round of [1, 2, 3]) {
+      if (round > 1) winRound(b);
+      const n = PUPP.figures[round - 1], slots = n >= 4 ? DEF.slots4 : DEF.slots3;
+      until(b, (x) => x.step === "pose", at(0, -3));
+      for (let pick = 0; pick < 2; pick++) { // two wrong picks in a row
+        const copy = b.figures.find((f) => f.active && !f.real && f.target.alive);
+        assert.equal(damagePuppBoss(b, copy.target), "popped");
+        const slot = b.figures.slice(0, n).map((f) => f.slot);
+        const t0 = b.time, ev = [], steps = [];
+        let shotsTried = 0;
+        while (b.step !== "pose") {
+          if (!steps.includes(b.step)) steps.push(b.step);
+          for (const f of b.figures) { if (f.target.alive) assert.fail(`a target alive in ${b.step}`); assert.equal(damagePuppBoss(b, { kind: "figure", i: f.i }), "ignored"); shotsTried++; }
+          ev.push(...step(b, at(0, -3)));
+        }
+        assert.ok(shotsTried > 0);
+        assert.deepEqual(steps, round === 3 ? ["wrong", "regroup", "reveal", "shuffle"] : ["wrong", "regroup", "shuffle"], `round ${round} steps`);
+        assert.equal(count(ev, "hit"), 0, "no heart lost");
+        assert.deepEqual(ev.find((e) => e.type === "regroup").figures, [copy.i], "the popped copy comes back");
+        const tReg = ev.findIndex((e) => e.type === "regroup"), tShuf = ev.findIndex((e) => e.type === "shuffle");
+        assert.ok(tReg >= 0 && tShuf > tReg && ev[tShuf].again === true);
+        if (round === 3) { const rv = ev.findIndex((e) => e.type === "reveal"); assert.ok(rv > tReg && rv < tShuf && ev[rv].again === true, "her bow before each reshuffle"); }
+        else assert.equal(count(ev, "reveal"), 0, "no bow in the mirror rounds");
+        const swaps = ev.filter((e) => e.type === "swap");
+        assert.equal(swaps.length, PUPP.reswaps[round - 1], "a new shuffle");
+        for (const s of swaps) { assert.equal(slot[s.fa], s.sa); assert.equal(slot[s.fb], s.sb); slot[s.fa] = s.sb; slot[s.fb] = s.sa; }
+        for (const f of b.figures.slice(0, n)) {
+          assert.equal(f.slot, slot[f.i], "the real one (and every copy) tracked through the reshuffle");
+          assert.ok(f.shown && !f.popped && f.target.alive && f.x === slots[f.slot].x && f.z === slots[f.slot].z);
+        }
+        assert.ok(b.time - t0 > PUPP.wrongPause + PUPP.regroupTime + (round === 3 ? PUPP.revealTime : 0), "calm pauses before the reshuffle");
+        assert.equal(b.figures[0].real, true);
+        assert.equal(b.her.x, b.figures[0].x);
+      }
+      assert.equal(b.reshuffles, 2);
+      assert.equal(damagePuppBoss(b, b.figures[0].target), "dizzy", "the real one shot: dizzy as before");
+    }
+  }
+});
+
+// ---------- T164 section 6: the posing figures' star bolts ----------
+
+test("T164 star bolts: pairs of shooters, one shot at a time (the 2nd wind-up after the 1st landed), a calm gap between pairs; the shooters are any posing figures (the real one too)", () => {
+  let realShot = 0, copyOnly = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const b = fresh(seed);
+    startPuppBoss(b);
+    const ev = [];
+    until(b, (x) => x.step === "pose", at(0, -3));
+    const tPose = b.time;
+    let maxZones = 0, firstAt = null;
+    const log = [];
+    for (let i = 0; i < 60 * 40; i++) { // 40 s of posing, standing at the front (hit or not: the wiring's hearts are not here)
+      const e = step(b, at(0, -3));
+      for (const x of e) { log.push({ ...x, t: b.time }); if (x.type === "starWindup" && firstAt === null) firstAt = b.time - tPose; }
+      maxZones = Math.max(maxZones, b.zones.length);
+      assert.ok(b.zones.every((z) => z.source === "star"));
+      ev.push(...e);
+    }
+    assert.ok(Math.abs(firstAt - PUPP.starFirst) < 3 * DT, `the first wind-up ${firstAt.toFixed(2)} s after the pose`);
+    assert.ok(maxZones <= 1, "never two zones at once");
+    const w = log.filter((x) => x.type === "starWindup"), l = log.filter((x) => x.type === "starLand");
+    assert.ok(w.length >= 6, `${w.length} wind-ups in 40 s`);
+    for (let k = 1; k < w.length; k++) {
+      const land = l[k - 1];
+      assert.ok(land && land.t <= w[k].t, "the next wind-up only after the last bolt landed");
+      const gap = w[k].t - land.t;
+      const want = k % 2 === 1 ? PUPP.starLinger + PUPP.starGap : PUPP.starLinger + PUPP.starPairGap;
+      assert.ok(Math.abs(gap - want) < 3 * DT, `gap ${gap.toFixed(2)} s (want ${want})`);
+      if (k % 2 === 1) assert.notEqual(w[k].i, w[k - 1].i, "two different shooters in a pair");
+    }
+    for (const x of w) assert.ok(x.i >= 0 && x.i < b.nFigures);
+    const pairs = [];
+    for (let k = 0; k + 1 < w.length; k += 2) pairs.push([w[k].i, w[k + 1].i]);
+    for (const p of pairs) { if (p.includes(0)) realShot++; else copyOnly++; }
+    assert.ok(log.filter((x) => x.type === "star").every((x, k) => x.i === w[k].i), "the bolt from the shooter that wound up");
+  }
+  assert.ok(realShot > 0 && copyOnly > 0, `seeded runs show both: pairs with the real one ${realShot}, copies only ${copyOnly}`);
+  // the bolt is no target: shooting it does nothing
+  const b = fresh(1);
+  assert.ok(b.targets.every((t) => t.kind !== "star"));
+  toPose(b);
+  until(b, (x) => x.star.phase === "fly", at(0, -3));
+  assert.equal(damagePuppBoss(b, { kind: "star" }), "ignored");
+  assert.equal(b.star.phase, "fly");
+});
+
+test("T164 star bolts: the zone is fixed where Koy stood at the wind-up; feet inside and low at the landing = one hit; a step out or a jump dodges", () => {
+  const run = (feetAt) => { // feetAt(b, phase) -> feet; returns the hit events of the first bolt
+    const b = fresh(2);
+    toPose(b);
+    until(b, (x) => x.star.active, at(1, -3));
+    const z0 = { x: b.star.zone.x, z: b.star.zone.z };
+    assert.ok(Math.abs(z0.x - 1) < 1e-9 && Math.abs(z0.z + 3) < 1e-9, "at her feet");
+    const ev = until(b, (x) => x.star.phase === "linger", (x) => feetAt(x, x.star.phase));
+    assert.deepEqual({ x: b.star.zone.x, z: b.star.zone.z }, z0, "it stays put");
+    assert.equal(b.star.zone.r, PUPP.starRadius);
+    return ev.filter((e) => e.type === "hit");
+  };
+  assert.deepEqual(run(() => at(1, -3)).map((e) => e.source), ["star"], "standing in it: hit");
+  assert.equal(run((x, ph) => (ph === "fly" ? at(1 + PUPP.starRadius + 0.3, -3) : at(1, -3))).length, 0, "a step out dodges");
+  assert.equal(run((x, ph) => (ph === "fly" && x.star.t > PUPP.starFlight - 0.3 ? at(1, -3, DEF.groundY + PUPP.hitY + 0.2) : at(1, -3))).length, 0, "a jump dodges");
+});
+
+test("T164 star bolts stop at once on a pop or the real one found; none in the split / shuffle / reveal / wrong / regroup / dizzy / pauses", () => {
+  // a pop during a wind-up: gone at once, none until they pose again
+  const b = fresh(3);
+  toPose(b);
+  until(b, (x) => x.star.phase === "windup", at(0, -3));
+  damagePuppBoss(b, b.figures.find((f) => !f.real && f.target.alive).target);
+  assert.ok(!b.star.active && b.zones.length === 0);
+  let ev = until(b, (x) => x.step === "pose", at(0, -3));
+  assert.equal(count(ev, "starLand") + count(ev, "starWindup") + count(ev, "hit"), 0);
+  // the real one found mid-flight: gone at once
+  until(b, (x) => x.star.phase === "fly", at(0, -3));
+  assert.equal(damagePuppBoss(b, b.figures[0].target), "dizzy");
+  assert.ok(!b.star.active && b.zones.length === 0);
+  ev = [];
+  for (let i = 0; i < 60 * 10; i++) ev.push(...step(b, at(0, -3)));
+  assert.equal(count(ev, "starLand") + count(ev, "starWindup") + count(ev, "hit"), 0, "none while dizzy");
+  // a whole careful-but-wrong-guessing fight: every wind-up happens in a pose
+  for (const seed of [4, 5]) {
+    const c = fresh(seed);
+    startPuppBoss(c);
+    let wrong = 0;
+    const feet = at(STAND.x, STAND.z);
+    for (let i = 0; i < 60 * 60 * 10 && c.phase !== "act2"; i++) {
+      if (c.step === "pose" && c.t > 6) { // after a few bolts: one wrong pick, then the real one
+        const copy = c.figures.find((f) => !f.real && f.target.alive);
+        if (wrong < c.round && copy) { damagePuppBoss(c, copy.target); wrong++; } else damagePuppBoss(c, c.figures[0].target);
+      }
+      if (c.bodyTarget.alive) damagePuppBoss(c, c.bodyTarget);
+      for (const e of step(c, feet)) if (e.type === "starWindup" || e.type === "star" || e.type === "starLand") assert.equal(c.step, "pose", `${e.type} in ${c.phase} / ${c.step}`);
+      if (c.star.active) assert.equal(c.step, "pose");
+    }
+    assert.equal(c.phase, "act2");
+  }
+});
+
+test("T164 star bolts: a patient bot (watches each pose 9 s before it shoots) dodges every bolt and wins with 0 hits", () => {
+  for (const seed of [1, 6]) {
+    const b = fresh(seed);
+    startPuppBoss(b);
+    const log = playBot(b, { act1Think: 9 });
+    assert.equal(b.phase, "defeated");
+    assert.deepEqual(log.hits, []);
+    assert.ok(count(log.events, "starLand") >= 6, `it saw ${count(log.events, "starLand")} star bolts`);
+    console.log(`  puppupping fight, patient bot (9 s per pose, dodging the star bolts): Act 1 ${act1Time(log).toFixed(1)} s, ${count(log.events, "starLand")} bolts dodged`);
+  }
 });
 
 test("dizzy needs exactly 5 body hits, with no time limit", () => {

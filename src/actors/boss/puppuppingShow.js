@@ -1,8 +1,13 @@
 // T162: the pure half of the Magic Show fight visuals (no Babylon, no DOM: tests/puppupping-arena.test.mjs runs it in Node). The Babylon half
 // is puppuppingArena.js; both only READ a T159 fight object (src/logic/puppuppingBoss.js) and make no rules.
-//   figureViews(b, out)      the 4 Puppupping figures: { show, x, y, z, heading, shadow, real } (figure 0 = her = the real one; only she has a
-//                            shadow: the owner's Act 1 tell, 2026-12-26; nothing else differs between the figures)
-//   shadowViews(b, out)      the soft dark blobs on the floor: her (smaller / lighter while she floats) + each shown puppet
+//   figureViews(b, out)      the 4 Puppupping figures: { show, x, y, z, heading, shadow, real, mirror, pose, anim, bow } (figure 0 = her = the
+//                            real one). T164 (owner 2026-12-27, replaces the shadow tell): every shown figure has the same floor shadow; the
+//                            copies are drawn mirrored in the "mirror" rounds (f.mirror); in a "follow" round her bow (bow 0..1, her pose
+//                            "bow", the copies stand "idle") shows who is real; nothing else differs
+//   revealBow(b)             0..1: how far she is bowed now (the follow round's reveal)
+//   starView(b)              T164 section 6: the posing figures' star bolt now: { on, phase "windup" | "fly", i (the shooter), k (0..1 of the
+//                            phase), x, y, z (the rules' bolt point) } (the shooter "bats" it off its wand as it flies: figureViews anim)
+//   shadowViews(b, out)      the soft dark blobs on the floor: [her (smaller / lighter while she floats), puppet 0..2, copy 1..3 (T164)]
 //   zoneViews(b, time)       every red warning zone: { source, x, z, r, warn, fill (radius of the growing inner disc), alpha (the pulse) }
 //   stringViews(b)           the 6 puppet strings: { p, k, left, frac, bright, fray, attached, cut }
 //   puppetShown(b, pu)       a puppet is drawn (Act 3, and after the fight while freed ones walk to / sit in their seats)
@@ -14,6 +19,9 @@
 import { PUPP } from "../../logic/puppuppingBoss.js";
 
 export const SHOW_VIEW = {
+  bow: { torso: 0.7, head: 0.35, armL: 0.6, armR: 0.95, down: [0.08, 0.38], up: [0.62, 0.88] }, // T164: her bow (rad at full weight: a deep
+                                       //   bow, the wand raised high in a flourish so it reads from behind Koy; the reveal's fractions where
+                                       //   it goes down / comes back up)
   shadowR: 1.05, shadowA: 0.62,        // her blob on the floor (standing); it shrinks / fades while she floats (Act 2)
   shadowFloatR: 0.8, shadowFloatA: 0.4,
   puppetShadowR: 1.35, puppetShadowA: 0.5,
@@ -30,18 +38,40 @@ export const PUPPET_KINDS = ["gummy", "cupcake", "candycorn"]; // puppets[0..2] 
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
 const inAct = (b) => b.phase === "act1" || b.phase === "act2" || b.phase === "act3";
 
+/** T164: her bow in a follow round's reveal, 0..1 (0 outside it): down, held, back up before the split / reshuffle. */
+export function revealBow(b) {
+  if (b.phase !== "act1" || b.step !== "reveal") return 0;
+  const u = b.t / PUPP.revealTime, B = SHOW_VIEW.bow;
+  return smooth((u - B.down[0]) / (B.down[1] - B.down[0])) * (1 - smooth((u - B.up[0]) / (B.up[1] - B.up[0])));
+}
+
+/** T164 section 6: the star bolt (drawn at the shooter's wand while it winds up, then on its arc). */
+export function starView(b, out = { on: false, phase: "", i: -1, k: 0, x: 0, y: 0, z: 0 }) {
+  const s = b.star;
+  out.on = !!s && b.phase === "act1" && s.active && (s.phase === "windup" || s.phase === "fly");
+  out.phase = out.on ? s.phase : ""; out.i = out.on ? s.i : -1;
+  out.k = !out.on ? 0 : Math.min(1, s.t / (s.phase === "windup" ? PUPP.starWindup : PUPP.starFlight));
+  out.x = s ? s.x : 0; out.y = s ? s.y : 0; out.z = s ? s.z : 0;
+  return out;
+}
+
 /** The 4 figures. Figure 0 is her (b.her: her real place, height and heading in every act); figures 1-3 are the Act 1 copies. */
 export function figureViews(b, out = []) {
-  const g = b.def.groundY, h = b.her;
+  const g = b.def.groundY, h = b.her, reveal = b.phase === "act1" && b.step === "reveal", bow = revealBow(b);
   for (let i = 0; i < b.figures.length; i++) {
-    const v = out[i] || (out[i] = { i, show: false, x: 0, y: 0, z: 0, heading: 0, shadow: false, real: false });
+    const v = out[i] || (out[i] = { i, show: false, x: 0, y: 0, z: 0, heading: 0, shadow: false, real: false, mirror: false, pose: "idle", anim: "", bow: 0 });
     const f = b.figures[i];
     if (i === 0) {
-      v.show = b.phase !== "idle"; v.x = h.x; v.y = h.y; v.z = h.z; v.heading = h.heading; v.real = true;
+      v.show = b.phase !== "idle"; v.x = h.x; v.y = h.y; v.z = h.z; v.heading = h.heading; v.real = true; v.mirror = false;
+      v.pose = h.pose; v.anim = h.anim; v.bow = bow;
     } else {
       v.show = b.phase === "act1" && f.active && f.shown && !f.popped; v.x = f.x; v.y = g; v.z = f.z; v.heading = f.heading; v.real = false;
+      v.mirror = v.show && !!f.mirror; // T164: the mirror rounds' tell (the wand in the other hand, the bangs on the other side)
+      v.pose = reveal ? "idle" : h.pose; v.anim = reveal ? "" : h.anim; v.bow = 0; // (only she bows; else the copies move in step with her)
     }
-    v.shadow = v.show && v.real; // the tell: only the real one casts a shadow
+    v.shadow = v.show; // T164: every shown figure casts the same floor shadow (no shadow tell)
+    const st = b.star; // T164 section 6: the shooter flicks its wand as the bolt leaves (any figure may shoot: no tell)
+    if (st && b.phase === "act1" && st.active && st.phase === "fly" && st.i === i && st.t < PUPP.batTime && !v.anim) v.anim = "bat";
   }
   return out;
 }
@@ -53,7 +83,7 @@ export function puppetShown(b, pu) {
   return false;
 }
 
-/** The floor blobs: [her, puppet 0, 1, 2], each { on, x, z, r, a }. */
+/** The floor blobs: [her, puppet 0, 1, 2, copy 1, 2, 3], each { on, x, z, r, a } (T164: a copy's blob = hers standing). */
 export function shadowViews(b, out = []) {
   const g = b.def.groundY, h = b.her, V = SHOW_VIEW;
   const s0 = out[0] || (out[0] = { on: false, x: 0, z: 0, r: 0, a: 0 });
@@ -64,6 +94,11 @@ export function shadowViews(b, out = []) {
     const s = out[p + 1] || (out[p + 1] = { on: false, x: 0, z: 0, r: 0, a: 0 });
     s.on = puppetShown(b, pu); s.x = pu.x; s.z = pu.z; s.r = V.puppetShadowR; s.a = V.puppetShadowA;
   });
+  const n0 = b.puppets.length + 1;
+  for (let i = 1; i < b.figures.length; i++) {
+    const f = b.figures[i], s = out[n0 + i - 1] || (out[n0 + i - 1] = { on: false, x: 0, z: 0, r: 0, a: 0 });
+    s.on = b.phase === "act1" && f.active && f.shown && !f.popped; s.x = f.x; s.z = f.z; s.r = V.shadowR; s.a = V.shadowA;
+  }
   return out;
 }
 
@@ -179,12 +214,12 @@ export function crowdGeometry(kind) {
 // ---- the ?puppdemo preview bot (pure) ----
 /**
  * A scripted player for the ?puppdemo preview (like the T159 test bots, plus a few things worth seeing): stands at the stage front, walks out
- * of the sour / stomp zones, Act 1 shoots one copy first in the rounds listed in `wrong` (a popped copy), then the real one (by its shadow:
- * figure 0); Act 2 shoots the moon ball after `think` s (and the sour ball once, to show the bonk); Act 3 the nearest string; her body while
- * dizzy. Rules stay in puppuppingBoss.js; the caller hands each shot to damagePuppBoss.
+ * of the sour / stomp zones, Act 1 shoots one copy first in the rounds listed in `wrong` (a popped copy; T164: they reshuffle), then the real
+ * one (the rules' real figure: figure 0); Act 2 shoots the moon ball after `think` s (and the sour ball once, to show the bonk); Act 3 the nearest string; her body while
+ * dizzy; it walks out of the T164 star bolt zones too (poseWait: s it watches each Act 1 pose first). Rules stay in puppuppingBoss.js; the caller hands each shot to damagePuppBoss.
  * @returns {{step:(dt:number, feet:{x:number,y:number,z:number})=>{feet:{x:number,y:number,z:number}, face:{x:number,z:number}|null, shots:object[]}}}
  */
-export function createPuppDemoBot(b, { speed = 4, shotEvery = 0.6, think = 0.8, wrong = [true, false, true], sourShots = 1, stand = null } = {}) {
+export function createPuppDemoBot(b, { speed = 4, shotEvery = 0.6, think = 0.8, wrong = [true, false, true], sourShots = 1, stand = null, poseWait = null } = {}) {
   const def = b.def, S = def.stage, g = def.groundY, home = stand || { x: S.x, z: S.z - 3.5 };
   let shotCd = 0, seen = 0, key = "", lastS = 0, wrongDone = "", sourLeft = sourShots, sourKey = "";
   const clamp = (x, z, m = 1.2) => { const dx = x - S.x, dz = z - S.z, d = Math.hypot(dx, dz), lim = S.r - m; return d <= lim ? { x, z } : { x: S.x + (dx / d) * lim, z: S.z + (dz / d) * lim }; };
@@ -207,7 +242,7 @@ export function createPuppDemoBot(b, { speed = 4, shotEvery = 0.6, think = 0.8, 
       else if (b.phase === "act1" && b.step === "pose") {
         const rk = `${b.act}/${b.round}`;
         const copy = b.figures.find((x) => !x.real && x.target.alive);
-        if (wrong[b.round - 1] && wrongDone !== rk && copy) { t = copy.target; if (shotCd <= 0 && seen >= think) wrongDone = rk; }
+        if (wrong[b.round - 1] && wrongDone !== rk && copy) { t = copy.target; if (shotCd <= 0 && seen >= (poseWait !== null ? poseWait : think)) wrongDone = rk; }
         else t = (b.figures.find((x) => x.real && x.target.alive) || {}).target || null;
       } else if (b.phase === "act2") {
         const sk = `${b.round}/${b.throws}`;
@@ -219,7 +254,7 @@ export function createPuppDemoBot(b, { speed = 4, shotEvery = 0.6, think = 0.8, 
         t = best;
       }
       if (t) face = { x: t.x, z: t.z };
-      const wait = t && t.kind === "sour" ? think * 0.5 : think;
+      const wait = t && t.kind === "sour" ? think * 0.5 : t && t.kind === "figure" && poseWait !== null ? poseWait : think; // (T164: poseWait = s it watches an Act 1 pose: the star bolts)
       if (t && shotCd <= 0 && seen >= wait) { shots.push(t); shotCd = shotEvery; }
       if (goal) {
         const dx = goal.x - f.x, dz = goal.z - f.z, d = Math.hypot(dx, dz), m = Math.min(d, speed * dt);

@@ -4,9 +4,14 @@
 //   * 4 Puppupping figures (T158 model, createPuppupping: 2 materials shared, never cloned), each posed by its own T160 poser fed the same
 //     state, so the copies move in step; figure 0 is her (b.her), 1-3 the Act 1 copies; popped copies burst into confetti, the copies vanish
 //     when the real one is found; Act 2 she floats (her y), Act 3 she pulls at home, friendly after the defeat;
-//   * the tell (owner 2026-12-26: shadow only): a soft dark round blob on the stage floor under HER only (the copies have none; nothing else
-//     differs: same pose, same glow, same colours); the 3 puppets get one each too (they are never on the stage with the copies);
+//   * T164 (owner 2026-12-27, replaces the shadow tell): every shown figure stands in the same soft dark round blob; the "mirror" rounds draw
+//     the copies as mirror images of her (a negative x scale on the copy's root: the wand in the other hand, the bangs lock on the other side;
+//     Babylon flips the face culling for a negative world determinant, so no face turns inside out, and no shader changes); in the "follow"
+//     round she bows (puppuppingShow.js revealBow, added on top of the T160 pose) under a sparkle burst while the copies stand idle; the 3
+//     puppets get a blob each too;
 //   * red warning zones (b.zones): a pulsing red disc with a bright rim and an inner disc growing with the warning;
+//   * T164 section 6: the posing figures' star bolt = the moon-ball mesh (glow material, its bright white colours) growing at the shooter's
+//     wand while it winds up, then flying its arc with the trail to the red zone; a gold burst where it lands (no new mesh or material);
 //   * the moon ball (lavender glow, a little trail; it leaves from her wand, flies back brighter when shot); the sour ball (green, bumpy,
 //     wobbly; a "bonk" spark when shot, a splat when it lands);
 //   * 3 big candy puppets (the T149 dessert walkers gummy / cupcake / candycorn scaled to PUPP.puppetHeight) with a marionette bob, the stomp
@@ -42,7 +47,14 @@ import { buildKind } from "../enemies/models.js";
 import { createDizzyStars } from "./arena.js";
 import { createPuppupping } from "./puppupping.js";
 import { createPuppuppingPoser, pupPoint, handPoint, wandPoint as poseWand } from "./puppuppingPose.js";
-import { SHOW_VIEW, PUPPET_KINDS, figureViews, shadowViews, zoneViews, stringViews, puppetShown, puppetMotion, floorY, stringPath, crowdGeometry, createPuppDemoBot } from "./puppuppingShow.js";
+import { SHOW_VIEW, PUPPET_KINDS, starView, figureViews, shadowViews, zoneViews, stringViews, puppetShown, puppetMotion, floorY, stringPath, crowdGeometry, createPuppDemoBot } from "./puppuppingShow.js";
+
+// T164: her bow on top of a T160 pose (w 0..1): leaning forward from the hips, a nod, the free paw sweeping in front, the wand arm out
+function addBow(pose, w) {
+  const B = SHOW_VIEW.bow, bn = pose.bones;
+  bn.torso_pivot.x += B.torso * w; bn.head_pivot.x += B.head * w;
+  bn.arm_L_pivot.y += B.armL * w; bn.arm_R_pivot.z += B.armR * w;
+}
 
 export { createPuppDemoBot };
 export const ARENA_LOOK = {
@@ -146,13 +158,14 @@ export function createPuppArena(scene, def, opts = {}) {
   });
   const views = [], shadowList = [];
 
-  // ---- the floor blobs (her + 3 puppets) and the red zones: one updatable mesh each ----
-  const SH_RINGS = [0.55, 0.82, 1], shN = discRings(SH_RINGS), shIdx = [];
-  for (let s = 0; s < 4; s++) discIndices(shIdx, s * shN, SH_RINGS.length);
-  const shCols = new Float32Array(4 * shN * 4);
-  const shadowMesh = dynMesh(scene, "pupp-shadows", 4 * shN, shIdx, shCols, shadowMat, root);
+  // ---- the floor blobs (her + 3 puppets + T164: the 3 copies) and the red zones: one updatable mesh each ----
+  const SH_RINGS = [0.55, 0.82, 1], shN = discRings(SH_RINGS), shIdx = [], SH_N = 7; // [her, puppet 0..2, copy 1..3]
+  for (let s = 0; s < SH_N; s++) discIndices(shIdx, s * shN, SH_RINGS.length);
+  const shCols = new Float32Array(SH_N * shN * 4);
+  const shadowMesh = dynMesh(scene, "pupp-shadows", SH_N * shN, shIdx, shCols, shadowMat, root);
   shadowMesh.hasVertexAlpha = true; meshes.push(shadowMesh);
-  const shPos = new Float32Array(4 * shN * 3);
+  const shPos = new Float32Array(SH_N * shN * 3);
+  const shFigure = (i) => (i === 0 ? 0 : i >= 4 ? i - 3 : -1); // blob i -> its figure (or -1: a puppet's)
   const ZN_RINGS = 4, znN = (2 * DISC_N + 1) + (ZN_RINGS * DISC_N + 1), znIdx = []; // per zone: the inner fill disc (2 rings) + the outer disc with its rim (4 rings)
   for (let z = 0; z < 2; z++) { discIndices(znIdx, z * znN, 2); discIndices(znIdx, z * znN + (2 * DISC_N + 1), ZN_RINGS); }
   const znCols = new Float32Array(2 * znN * 4);
@@ -332,15 +345,18 @@ export function createPuppArena(scene, def, opts = {}) {
   for (const m of stars.meshes) m.parent = root;
 
   // ---- state ----
-  let shown = false, finished = false, time = 0, bodyFlash = 0, sourBonk = 0, cheerKick = 0;
+  let shown = false, finished = false, time = 0, bodyFlash = 0, sourBonk = 0, cheerKick = 0, bowPeak = false;
   const prev = { figShown: [false, false, false, false], herX: null, herZ: null, ball: { active: false, dir: "in", x: 0, y: 0, z: 0 }, sour: { active: false, landed: false, x: 0, y: 0, z: 0 },
-    pstate: ["", "", ""], step: "", phase: "idle", hits: 0 };
+    pstate: ["", "", ""], step: "", phase: "idle", hits: 0, revealT: 0 };
   const P3 = { x: 0, y: 0, z: 0 }, W3 = { x: 0, y: 0, z: 0 };
-  const toWorld = (v, out) => { // a point in figure 0's root frame -> world
-    const fv = views[0], c = Math.cos(fv.heading), s = Math.sin(fv.heading);
-    out.x = fv.x + v[0] * c + v[2] * s; out.y = fv.y + v[1]; out.z = fv.z - v[0] * s + v[2] * c;
+  const toWorld = (v, out, fv = views[0]) => { // a point in a figure's root frame (default figure 0) -> world (T164: a mirrored copy flips x)
+    const c = Math.cos(fv.heading), s = Math.sin(fv.heading), lx = fv.mirror ? -v[0] : v[0];
+    out.x = fv.x + lx * c + v[2] * s; out.y = fv.y + v[1]; out.z = fv.z - lx * s + v[2] * c;
     return out;
   };
+  const figWand = (i, out) => (figures[i].pose && views[i] ? toWorld(poseWand(figures[i].pose, "orb"), out, views[i]) : wandWorld(out)); // T164: a shooter's wand orb
+  const starV = { on: false }, SW = { x: 0, y: 0, z: 0 };
+  let starPrev = { phase: "", x: 0, y: 0, z: 0 };
   const herPose = () => figures[0].pose;
   const headWorld = (local, out) => (herPose() ? toWorld(pupPoint(herPose(), "head_pivot", local), out) : Object.assign(out, { x: def.home.x, y: g0 + 2.4, z: def.home.z }));
   const wandWorld = (out) => (herPose() ? toWorld(poseWand(herPose(), "orb"), out) : Object.assign(out, { x: def.home.x, y: g0 + PUPP.handY, z: def.home.z }));
@@ -366,7 +382,8 @@ export function createPuppArena(scene, def, opts = {}) {
     figureViews(b, views);
     for (let i = 0; i < 4; i++) {
       const F = figures[i], v = views[i];
-      F.pose = F.poser.step(dt, her.pose, her.anim, time); // every poser gets the same state: the copies move in step
+      F.pose = F.poser.step(dt, v.pose, v.anim, time); // every poser gets the same state (the copies move in step), but her bow (T164)
+      if (v.bow > 0) addBow(F.pose, v.bow); // (on the poser's own output: its next step overwrites it, a state change crossfades from it)
       if (v.show && !F.shown) { F.pop = 0; sparkle(v.x, v.y + 1.2, v.z, 4); }
       if (!v.show && F.shown && i > 0) { // a copy goes: popped (confetti) or vanished (the real one was found)
         const f = b.figures[i];
@@ -378,8 +395,16 @@ export function createPuppArena(scene, def, opts = {}) {
       if (!v.show) continue;
       F.pop = Math.min(1, F.pop + dt / A.popIn);
       const s = 0.3 + 0.7 * (1 - (1 - F.pop) * (1 - F.pop));
-      F.model.root.position.set(v.x, v.y, v.z); F.model.root.rotation.y = v.heading; F.model.root.scaling.set(s, s, s);
+      F.model.root.position.set(v.x, v.y, v.z); F.model.root.rotation.y = v.heading; F.model.root.scaling.set(v.mirror ? -s : s, s, s); // T164: a mirrored copy
       F.model.applyPose(F.pose);
+    }
+    // T164: her bow in a follow round: a sparkle burst over her as it starts, a twinkle at its lowest
+    if (phase === "act1" && b.step === "reveal") {
+      const GOLD = [A.gold, [1, 1, 1], [1, 0.8, 0.95]];
+      if (prev.step !== "reveal" || b.t < prev.revealT) { bowPeak = false; sparkle(her.x, her.y + 2.6, her.z, 22); burst(her.x, her.y + 2.7, her.z, 30, { palette: GOLD, spread: 1.1, up: 3.2, size: 0.1, life: 2.2 }); }
+      if (!bowPeak && views[0].bow > 0.9) { bowPeak = true; sparkle(her.x, her.y + 2.2, her.z, 16); burst(her.x, her.y + 2.4, her.z, 20, { palette: GOLD, spread: 1.4, up: 2.6, size: 0.1, life: 1.8 }); }
+      if (sparkles && Math.floor(time * 7) !== Math.floor((time - dt) * 7)) sparkle(her.x, her.y + 2.5, her.z, 2); // a twinkle over her all through the bow
+      prev.revealT = b.t;
     }
     if (prev.herX !== null && Math.hypot(her.x - prev.herX, her.z - prev.herZ) > 1.5) { // a new spot between acts / rounds: she pops over
       sparkle(prev.herX, g0 + 1.4, prev.herZ, 10); sparkle(her.x, her.y + 1.4, her.z, 12); figures[0].pop = 0;
@@ -414,8 +439,8 @@ export function createPuppArena(scene, def, opts = {}) {
     // --- the floor blobs: her (the tell) and the puppets ---
     const sv = shadowViews(b, shadowList);
     sv.forEach((s, i) => {
-      const on = s.on && (i === 0 ? views[0].show : puppets[i - 1].shown), y = floorY(def, s.x, s.z) + 0.02;
-      const r = on ? s.r * (i === 0 ? figures[0].pop * 0.6 + 0.4 : 1) : 0;
+      const fi = shFigure(i), on = s.on && (fi >= 0 ? views[fi].show : puppets[i - 1].shown), y = floorY(def, s.x, s.z) + 0.02;
+      const r = on ? s.r * (fi >= 0 ? figures[fi].pop * 0.6 + 0.4 : 1) : 0; // (T164: a figure's blob grows with its pop-in)
       fillDisc(shPos, i * shN, s.x, y, s.z, SH_RINGS.map((q) => q * r));
       colourDisc(shCols, i * shN, [0.1, 0.05, 0.14], [s.a, s.a, s.a * 0.72, 0]);
     });
@@ -455,9 +480,34 @@ export function createPuppArena(scene, def, opts = {}) {
       if (q.dir === "out") { sparkle(q.x, q.y, q.z, 22); burst(q.x, q.y, q.z, 16, { palette: LAV_BITS, spread: 2.2, up: 2.4 }); bodyFlash = A.flash * 1.5; }
       else { sparkle(q.x, q.y, q.z, 10); burst(q.x, q.y, q.z, 6, { palette: LAV_BITS, spread: 1.4, up: 1.6 }); }
     }
-    if (ball.isEnabled() !== ballOn) ball.setEnabled(ballOn);
+    // T164 section 6: the posing figures' star bolt (the same mesh; never at the same time as a moon ball: Act 1 only)
+    starView(b, starV);
+    if (starV.on) {
+      figWand(starV.i, SW);
+      let x = SW.x, y = SW.y, z = SW.z, sc;
+      if (starV.phase === "windup") { // the wand glows: a small bright star growing on the orb, twinkling
+        const k = smooth(starV.k); sc = 0.2 + 0.55 * k + 0.1 * k * Math.sin(time * 22);
+        if (starPrev.phase !== "windup") sparkle(x, y, z, 6);
+        if (sparkles && Math.floor(time * 8) !== Math.floor((time - dt) * 8)) sparkle(x, y, z, 1);
+      } else { // the bolt: on the rules' arc, starting at the drawn wand
+        const w = 1 - starV.k, S0 = b.star;
+        x = starV.x + (SW.x - S0.fx) * w; y = starV.y + (SW.y - S0.fy) * w; z = starV.z + (SW.z - S0.fz) * w;
+        sc = 0.8 * (1 + 0.1 * Math.sin(time * 16));
+        if (starPrev.phase === "windup") sparkle(x, y, z, 8);
+      }
+      if (ballLook !== "bright") { ball.updateVerticesData(VertexBuffer.ColorKind, ballBright); ballLook = "bright"; }
+      ball.position.set(x, y, z); ball.scaling.setAll(sc); ball.rotation.y = time * 6; ball.rotation.x = time * 3.1;
+      starPrev = { phase: starV.phase, x, y, z };
+    } else if (starPrev.phase) {
+      const S0 = b.star;
+      if (starPrev.phase === "fly" && S0.phase === "linger") { const fy = floorY(def, S0.zone.x, S0.zone.z) + 0.25; sparkle(S0.zone.x, fy, S0.zone.z, 14); burst(S0.zone.x, fy, S0.zone.z, 14, { palette: [A.gold, [1, 1, 1], [1, 0.8, 0.95]], spread: 2.0, up: 2.0, size: 0.07 }); }
+      else sparkle(starPrev.x, starPrev.y, starPrev.z, 8); // (stopped: a pick)
+      starPrev = { phase: "", x: 0, y: 0, z: 0 };
+    }
+    const ballVis = ballOn || starV.on;
+    if (ball.isEnabled() !== ballVis) ball.setEnabled(ballVis);
     prev.ball.active = ballOn; prev.ball.dir = B.dir;
-    updateTrail(dt, ballOn, ball.position.x, ball.position.y, ball.position.z);
+    updateTrail(dt, ballOn || (starV.on && starV.phase === "fly"), ball.position.x, ball.position.y, ball.position.z);
     // --- the sour ball ---
     const So = b.sour, sourOn = phase === "act2" && So.active;
     sourBonk = Math.max(0, sourBonk - dt);
@@ -582,6 +632,8 @@ export function createPuppArena(scene, def, opts = {}) {
       }
       for (const m of [zoneMesh, ball, sour, stringMesh, loopMesh, confetti.mesh, trail.mesh]) m.setEnabled(false);
       for (let i = 1; i < 4; i++) figures[i].model.root.setEnabled(false);
+      for (let i = 4; i < SH_N; i++) fillDisc(shPos, i * shN, 0, g0, 0, SH_RINGS.map(() => 0)); // (T164: no copy blobs left behind)
+      shadowMesh.updateVerticesData(VertexBuffer.PositionKind, shPos);
       for (const V of puppets) V.node.setEnabled(V.shown);
       stars.update(0, false, P3);
     },
@@ -595,10 +647,11 @@ export function createPuppArena(scene, def, opts = {}) {
     headPoint(out = { x: 0, y: 0, z: 0 }) { return headWorld(A.head, out); },
     wandPoint(out = { x: 0, y: 0, z: 0 }) { return wandWorld(out); },
     info() {
-      const sh = [0, 1, 2, 3].map((i) => ({ x: +shPos[i * shN * 3].toFixed(3), z: +shPos[i * shN * 3 + 2].toFixed(3), r: +(Math.hypot(shPos[(i * shN + 1 + 2 * DISC_N) * 3] - shPos[i * shN * 3], shPos[(i * shN + 1 + 2 * DISC_N) * 3 + 2] - shPos[i * shN * 3 + 2])).toFixed(3) }));
+      const sh = Array.from({ length: SH_N }, (_, i) => i).map((i) => ({ x: +shPos[i * shN * 3].toFixed(3), z: +shPos[i * shN * 3 + 2].toFixed(3), r: +(Math.hypot(shPos[(i * shN + 1 + 2 * DISC_N) * 3] - shPos[i * shN * 3], shPos[(i * shN + 1 + 2 * DISC_N) * 3 + 2] - shPos[i * shN * 3 + 2])).toFixed(3) }));
       return {
         shown, finished, clean, cleanK: +cleanK.toFixed(2), friend: friend ? { x: friend.x, z: friend.z, heading: +friend.heading.toFixed(3) } : null,
-        figures: figures.map((f, i) => ({ shown: f.model.root.isEnabled(), x: +f.model.root.position.x.toFixed(3), z: +f.model.root.position.z.toFixed(3) })),
+        figures: figures.map((f, i) => ({ shown: f.model.root.isEnabled(), x: +f.model.root.position.x.toFixed(3), z: +f.model.root.position.z.toFixed(3), mirror: f.model.root.scaling.x < 0 })),
+        star: starV.on ? starV.phase : "", starShooter: starV.on ? starV.i : -1, // T164 section 6
         shadows: sh, zones: zoneMesh.isEnabled(), ball: ball.isEnabled(), ballLook, sour: sour.isEnabled(), strings: stringMesh.isEnabled(),
         stringLeft: strState.map((s) => s.left), tangle: loopMesh.isEnabled(), stars: stars.meshes.some((m) => m.isEnabled()), confetti: confetti.list.filter((s) => s.t < s.life).length,
         puppets: puppets.map((V) => ({ shown: V.shown, y: +V.node.position.y.toFixed(3) })), audience: crowd.length, steam: !!steam,

@@ -8,6 +8,8 @@
 // the happy show (PUPP_END) -> the friend on the stage, castleDone + riverClean saved -> the walk back to the dock balloon (now untied).
 // Run "still": dev &act=2, she stands still on the stage: the moon balls take all 3 hearts -> back at the theatre entrance (checkpoint 2) with
 // full hearts, the show idle; she walks onto the stage again -> Act 1 round 1 (no story).
+// T164: the "win" bot watches each Act 1 pose 6 s (poseWait) so the posing figures' star bolts fly at her and she steps out of every red zone;
+// run "still1": she stands still in Act 1: the star bolts take all 3 hearts -> the entrance -> Act 1 round 1 again.
 // Run: npm run test:stages
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -54,7 +56,8 @@ async function run(mode, { maxTime = 900 } = {}) {
   for (let i = 1; i < RAIL.length; i++) cum.push(cum[i - 1] + Math.hypot(RAIL[i][0] - RAIL[i - 1][0], RAIL[i][2] - RAIL[i - 1][2]));
   const railAt = (t) => { t = Math.max(0, Math.min(cum[cum.length - 1], t)); let i = 1; while (i < RAIL.length - 1 && cum[i] < t) i++; const a = RAIL[i - 1], b = RAIL[i], f = Math.max(0, Math.min(1, (t - cum[i - 1]) / (cum[i] - cum[i - 1] || 1))); return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f }; };
   const progress = createProgress(memStore());
-  const b = createPuppBoss(A), bot = createPuppDemoBot(b);
+  const b = createPuppBoss(A), bot = createPuppDemoBot(b, { poseWait: 6 });
+  const still = mode === "still" || mode === "still1";
   const health = createHealth(), ctrl = createController(cfg), loop = createLoop();
   const friend = { x: A.home.x, z: A.home.z, heading: Math.PI }, balloon = castleBalloon(L);
   let done = false, world = null, worldKey = "";
@@ -67,7 +70,7 @@ async function run(mode, { maxTime = 900 } = {}) {
   };
   rebuild();
   const cp2 = json.checkpoints[1];
-  const start = mode === "still" ? { x: A.stage.x, y: A.groundY, z: A.stage.z - 4.5 } : { x: json.spawn.x, y: json.spawn.y, z: json.spawn.z };
+  const start = still ? { x: A.stage.x, y: A.groundY, z: A.stage.z - 4.5 } : { x: json.spawn.x, y: json.spawn.y, z: json.spawn.z };
   const pos = { x: start.x, y: start.y + 0.05, z: start.z };
   const out = { hits: 0, depleted: 0, starts: [], acts: new Set(), maxR: 0, outside: 0, maxCamRate: 0, camOut: 0, figSamples: 0, figOnScreen: 0, herSamples: 0, herOnScreen: 0, barMax: 0, barDrops: 0, fightTime: 0, t: 0, tied: null, home: false, fell: false, events: {}, restart: null, wandStarts: 0, throws: 0 };
   // the arrival (main.js: the scene plays at the first dock visit, then the saved flag; her ribbon ties the balloon until the show is won)
@@ -83,7 +86,7 @@ async function run(mode, { maxTime = 900 } = {}) {
       const c = closestOnRail(RAIL, pos);
       want = c.t < 3 ? { x: balloon.x, z: balloon.z } : railAt(c.t - 1.2);
     } else if (b.phase === "idle") {
-      if (mode === "still" && out.depleted === 0) want = null;
+      if (still && out.depleted === 0) want = null;
       else { const c = closestOnRail(RAIL, pos); want = railAt(c.t + 1.2); } // the rail: down the aisle and onto the stage
     } else if (mode === "win") { const r = bot.step(DT, { x: pos.x, y: pos.y, z: pos.z }); want = r.feet; shots = r.shots; }
     let mx = 0, mz = 0;
@@ -184,7 +187,7 @@ async function run(mode, { maxTime = 900 } = {}) {
       cam = wolfCameraInit(yaw);
     }
     t += DT;
-    if (mode === "still" && out.restart) break;
+    if (still && out.restart) break;
   }
   out.t = t; out.phase = b.phase; out.done = done;
   out.saved = { castleDone: getCastleFlag(progress, "castleDone"), riverClean: getDessertRiverClean(progress), castleArrived: getCastleFlag(progress, "castleArrived") };
@@ -213,6 +216,7 @@ test("the Magic Show: arrival -> the walk to the theatre -> the bot wins acts 1-
   assert.ok(r.throws > 0 && r.wandStarts === r.throws, `every ball leaves the drawn wand (${r.wandStarts} / ${r.throws})`);
   assert.ok(r.fightTime > 100 && r.fightTime < 420, `fight ${r.fightTime.toFixed(1)} s`);
   assert.equal(r.depleted, 0, "the bot never loses all hearts");
+  assert.ok((r.events.starLand || 0) >= 3 && r.hits === 0, `T164: the Act 1 star bolts flew (${r.events.starLand}) and she stepped out of every red zone (hits ${r.hits})`);
   assert.ok(r.done && r.friend && Math.hypot(r.friend.x - A.home.x, r.friend.z - A.home.z) < 1e-6, "she stays friendly on the stage");
   assert.deepEqual(r.saved, { castleDone: true, riverClean: true, castleArrived: true });
   assert.ok(r.home, "she walks back from the theatre to the (untied) dock balloon");
@@ -224,6 +228,16 @@ test("losing all hearts (dev &act=2, standing still): back at the theatre entran
   assert.ok(!r.fell);
   assert.equal(r.starts[0].act, 2, "the dev start at Act 2");
   assert.ok(r.depleted === 1 && r.hits >= 3, `3 hits, all hearts lost once (${r.hits}, ${r.depleted})`);
+  assert.deepEqual(r.restart, { act: 1, round: 1, step: "split", figures: 3 });
+  assert.equal(r.starts.length, 2);
+});
+
+test("T164: standing still in Act 1: the posing figures' star bolts take all 3 hearts -> the theatre entrance, full hearts -> Act 1 round 1 again", async () => {
+  const r = await run("still1", { maxTime: 240 });
+  console.log(`# standing still in Act 1: hits ${r.hits}, all hearts lost ${r.depleted}x, restart ${JSON.stringify(r.restart)} after ${r.t.toFixed(1)} s, star events ${r.events.starLand || 0}`);
+  assert.ok(!r.fell);
+  assert.equal(r.starts[0].act, 1);
+  assert.ok(r.depleted === 1 && r.hits >= 3 && r.events.starLand >= 3, `3 star hits, all hearts lost once (${r.hits}, ${r.depleted})`);
   assert.deepEqual(r.restart, { act: 1, round: 1, step: "split", figures: 3 });
   assert.equal(r.starts.length, 2);
 });

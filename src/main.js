@@ -2519,7 +2519,11 @@ async function boot() {
             if (r === "hurt") { R.knock = knock; if (stage.world.groundedAt(pos)) ctrl.vy = PUPP_KNOCK.hop; }
             if (state !== "playing" || r === "depleted") return;
           }
-          else if (ev.type === "split") sfx.whoosh();
+          else if (ev.type === "split" || ev.type === "regroup") sfx.whoosh(); // (T164: regroup = the popped copies come back for a reshuffle)
+          else if (ev.type === "reveal") sfx.crystal(3); // T164: her bow over the real one (follow round)
+          else if (ev.type === "starWindup") sfx.crystal(0); // T164 section 6: a posing figure's wand glows (its red zone shows)
+          else if (ev.type === "star") sfx.whoosh(); // (the star bolt flies)
+          else if (ev.type === "starLand") sfx.puff();
           else if (ev.type === "swap") sfx.puff();
           else if (ev.type === "pose") sfx.crystal(2);
           else if (ev.type === "pop") sfx.poof();

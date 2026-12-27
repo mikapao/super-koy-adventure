@@ -1,0 +1,760 @@
+{
+ "gfx": "high",
+ "shots": {
+  "a1-r1-pose-mirror": "team/reports/T164-shots/a1-r1-pose-mirror.png",
+  "a1c-r1-mirror-crop": "team/reports/T164-shots/a1c-r1-mirror-crop.png",
+  "a1d-r1-mirror-close": "team/reports/T164-shots/a1d-r1-mirror-close.png",
+  "a2-r1-star-windup": "team/reports/T164-shots/a2-r1-star-windup.png",
+  "a3-r1-star-flight": "team/reports/T164-shots/a3-r1-star-flight.png",
+  "a4-wrong-pop": "team/reports/T164-shots/a4-wrong-pop.png",
+  "a5-regroup": "team/reports/T164-shots/a5-regroup.png",
+  "a6-reshuffle": "team/reports/T164-shots/a6-reshuffle.png",
+  "b1-r2-pose-mirror": "team/reports/T164-shots/b1-r2-pose-mirror.png",
+  "c1-r3-reveal-bow": "team/reports/T164-shots/c1-r3-reveal-bow.png",
+  "c2-r3-split": "team/reports/T164-shots/c2-r3-split.png",
+  "c3-r3-pose": "team/reports/T164-shots/c3-r3-pose.png",
+  "c4-r3-reveal-again": "team/reports/T164-shots/c4-r3-reveal-again.png"
+ },
+ "timeline": [
+  {
+   "name": "a1-r1-pose-mirror",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "tell": "mirror",
+   "reshuffles": 0,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "a1d-r1-mirror-close",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "tell": "mirror",
+   "reshuffles": 0,
+   "star": "linger",
+   "starI": 1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": [
+    "star"
+   ]
+  },
+  {
+   "name": "a2-r1-star-windup",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "tell": "mirror",
+   "reshuffles": 0,
+   "star": "fly",
+   "starI": 2,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": [
+    "star"
+   ]
+  },
+  {
+   "name": "a3-r1-star-flight",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "tell": "mirror",
+   "reshuffles": 0,
+   "star": "linger",
+   "starI": 2,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": [
+    "star"
+   ]
+  },
+  {
+   "name": "a4-wrong-pop",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "wrong",
+   "tell": "mirror",
+   "reshuffles": 0,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": false,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 0
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "a5-regroup",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "shuffle",
+   "tell": "mirror",
+   "reshuffles": 1,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "a6-reshuffle",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "shuffle",
+   "tell": "mirror",
+   "reshuffles": 1,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 3.412,
+     "z": 1.376,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 0.588,
+     "z": 3.624,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 3.412,
+     "z": 1.376,
+     "r": 1.05
+    },
+    {
+     "x": 0.588,
+     "z": 3.624,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "b1-r2-pose-mirror",
+   "phase": "act1",
+   "act": 1,
+   "round": 2,
+   "step": "pose",
+   "tell": "mirror",
+   "reshuffles": 0,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": true,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": -4,
+     "z": 2,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "c1-r3-reveal-bow",
+   "phase": "act1",
+   "act": 1,
+   "round": 3,
+   "step": "reveal",
+   "tell": "follow",
+   "reshuffles": 0,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 0,
+     "z": 5.5,
+     "mirror": false
+    },
+    {
+     "shown": false,
+     "x": 4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": -4,
+     "z": 2,
+     "mirror": true
+    },
+    {
+     "shown": false,
+     "x": 0,
+     "z": 0,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 1.05
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    },
+    {
+     "x": 0,
+     "z": 5.5,
+     "r": 0
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "c2-r3-split",
+   "phase": "act1",
+   "act": 1,
+   "round": 3,
+   "step": "split",
+   "tell": "follow",
+   "reshuffles": 0,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": 1.783,
+     "z": 3.024,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": -5,
+     "z": 1.2,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": -1.8,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 5,
+     "z": 1.2,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": 1.783,
+     "z": 3.024,
+     "r": 1.05
+    },
+    {
+     "x": -5,
+     "z": 1.2,
+     "r": 1.05
+    },
+    {
+     "x": -1.8,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 5,
+     "z": 1.2,
+     "r": 1.05
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "c3-r3-pose",
+   "phase": "act1",
+   "act": 1,
+   "round": 3,
+   "step": "pose",
+   "tell": "follow",
+   "reshuffles": 0,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": -1.8,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 1.8,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": -5,
+     "z": 1.2,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 5,
+     "z": 1.2,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": -1.8,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 1.8,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": -5,
+     "z": 1.2,
+     "r": 1.05
+    },
+    {
+     "x": 5,
+     "z": 1.2,
+     "r": 1.05
+    }
+   ],
+   "zones": []
+  },
+  {
+   "name": "c4-r3-reveal-again",
+   "phase": "act1",
+   "act": 1,
+   "round": 3,
+   "step": "reveal",
+   "tell": "follow",
+   "reshuffles": 1,
+   "star": "",
+   "starI": -1,
+   "hearts": 3,
+   "figures": [
+    {
+     "shown": true,
+     "x": -1.8,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 1.8,
+     "z": 3,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": -5,
+     "z": 1.2,
+     "mirror": false
+    },
+    {
+     "shown": true,
+     "x": 5,
+     "z": 1.2,
+     "mirror": false
+    }
+   ],
+   "shadows": [
+    {
+     "x": -1.8,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": 1.8,
+     "z": 3,
+     "r": 1.05
+    },
+    {
+     "x": -5,
+     "z": 1.2,
+     "r": 1.05
+    },
+    {
+     "x": 5,
+     "z": 1.2,
+     "r": 1.05
+    }
+   ],
+   "zones": []
+  }
+ ],
+ "links": 0,
+ "fails": 0
+}
