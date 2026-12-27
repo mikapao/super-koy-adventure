@@ -597,6 +597,7 @@ export function createPuppArena(scene, def, opts = {}) {
     const y = floorY(def, v.x, v.z);
     if (!F.model.root.isEnabled()) F.model.root.setEnabled(true);
     F.model.root.position.set(v.x, y, v.z); F.model.root.rotation.y = v.heading; F.model.root.scaling.set(1, 1, 1);
+    views[0] = Object.assign(views[0] || {}, { x: v.x, y, z: v.z, heading: v.heading, mirror: false }); // (headPoint / the talk bubble read figure 0's view: a later visit has no fight views)
     F.model.applyPose(F.pose);
     for (const m of F.model.meshes) m.renderOverlay = false;
     fillDisc(shPos, 0, v.x, y + 0.02, v.z, SH_RINGS.map((q) => q * SHOW_VIEW.shadowR));
@@ -629,6 +630,7 @@ export function createPuppArena(scene, def, opts = {}) {
       if (typeof opts.friend === "object" && Number.isFinite(opts.friend.x)) { // T163: her friendly spot (update() keeps her waving there)
         friend = { x: opts.friend.x, z: opts.friend.z, heading: Number.isFinite(opts.friend.heading) ? opts.friend.heading : Math.PI };
         shown = true; root.setEnabled(true); // (the seated puppets' blobs stay where the last update drew them)
+        views[0] = Object.assign(views[0] || {}, { x: friend.x, y: floorY(def, friend.x, friend.z), z: friend.z, heading: friend.heading, mirror: false }); // (before her first friendly update)
       }
       for (const m of [zoneMesh, ball, sour, stringMesh, loopMesh, confetti.mesh, trail.mesh]) m.setEnabled(false);
       for (let i = 1; i < 4; i++) figures[i].model.root.setEnabled(false);

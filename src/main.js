@@ -542,7 +542,7 @@ async function boot() {
   let climbCam = false; // T110: this stage's file says "climbCamera": true (rail camera looks up while the path climbs, logic/camera.js)
   let fallFree = false; // T108: this stage's file says "fallCostsHeart": false (falling = back to the last safe spot, hearts unchanged); T131: no stage does any more
   let gemsGot = new Set(); // T80: indices of the gems collected this run
-  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0, castleSpot = null, puppAct = 1 } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
+  async function startStage(id, { fromBlack = false, checkpoint: startCp = -1, endZone = false, skipStory = false, preCollect = false, savedGems = null, savedGemTotal = 0, rawId = false, lastCp = false, wolfRound = 1, spawn = null, banner = null, lightGate = 0, castleSpot = null, puppAct = 1, castleReplay = false } = {}) { // T133: spawn = a hub spawn name ("portal", "t2", "gate3", ...); T135: banner = a short line shown after the fade in; T137e: lightGate = the spoke number whose hub gate lights up (one-time burst) after the fade in
     if (busy) return;
     if (!rawId) id = resolveStageId(progress, id, snowFile); // T98: Snow Mountain = the village until the real map is unlocked (T108 rawId: ?stage=snow and the ?dev panel load stages/snow.json directly)
     busy = true;
@@ -616,8 +616,9 @@ async function boot() {
       stage.dispose = () => { look.dispose(); dispose0(); };
       castleRun = { L: data.castle, look, open: getCastleDoor(progress), seq: null, asking: false, hud: false, talking: false };
       look.setDoor(castleRun.open);
-      const castleDone = getCastleFlag(progress, "castleDone"); // T163: the Magic Show won: the cauldron clean, the balloon untied (else her ribbon ties it)
-      look.setRibbon(!castleDone);
+      const doneSaved = getCastleFlag(progress, "castleDone"); // T163: the Magic Show won: the cauldron clean, the balloon untied (else her ribbon ties it)
+      const castleDone = doneSaved && !castleReplay; // replay (her "again?" question, or dev &cp=arena): the show runs again as the first time (saved flags kept)
+      look.setRibbon(!doneSaved);
       if (castleDone) look.setClean(true);
       applyCastleWorld();
       const q = new URLSearchParams(location.search);
@@ -2117,7 +2118,7 @@ async function boot() {
     if (!C || state !== "playing" || busy || C.seq || C.asking || !stage.world.groundedAt(pos)) return false;
     if (puppRun && puppRun.done && Math.hypot(pos.x - puppRun.friend.x, pos.z - puppRun.friend.z) < PUPP_TALK) { // T163: the friendly Puppupping talks
       gateUi(true, toScreen(puppRun.arena.headPoint(puppHead)), "talk");
-      if (takeInteractPress()) openCastleTalk("candy-castle-puppupping");
+      if (takeInteractPress()) talkPuppFriend();
       return true;
     }
     if (!C.open && nearCastleDoor(C.L, pos)) {
@@ -2199,6 +2200,28 @@ async function boot() {
     talkIdx = -1;
     takeInteractPress(); takeShootPress();
     if (statLog) statLog(`[castle] talk ${id} done`);
+  }
+  // The friendly Puppupping: her talk, then "Mau lihat sulapku lagi?" -> yes = fade -> the castle again at the theatre entrance with the Magic Show
+  // ready to run once more (castleReplay: the saved flags stay; winning again just brings her back as a friend)
+  const REPLAY_ASK = "Mau lihat sulapku lagi?", REPLAY_YES = "Ya, main lagi!";
+  async function talkPuppFriend() {
+    const C = castleRun, at = stage;
+    await openCastleTalk("candy-castle-puppupping");
+    if (!C || castleRun !== C || stage !== at || C.asking || state !== "playing" || busy) return;
+    C.asking = true;
+    let pick = -1;
+    try {
+      let cast = null;
+      try { const sc = await loadStory("candy-castle-puppupping", import.meta.env.BASE_URL); cast = sc && sc.cast && sc.cast.puppupping ? sc.cast : null; } catch (e) { cast = null; }
+      if (cast && stage === at && state === "playing") pick = await story.quiz(({ ask }) => ask({ who: "puppupping", text: REPLAY_ASK, choices: [REPLAY_YES], closeLabel: BALLOON_LATER, cast }));
+    } catch (e) { console.error("[Super Koy] replay question failed", e); pick = -1; }
+    finally { if (castleRun === C) C.asking = false; }
+    takeInteractPress(); takeShootPress();
+    if (statLog) statLog(`[castle] replay: ${pick === 0 ? REPLAY_YES : BALLOON_LATER}`);
+    if (pick === 0 && stage === at && !busy) {
+      setState("paused");
+      startStage(CASTLE_STAGE, { skipStory: true, checkpoint: 1, castleReplay: true });
+    }
   }
   // T163 dev ("Castle done / not done"): the Magic Show won (the river clean, the arrival seen) or not yet (the river polluted again); saved, the
   // castle shows it on its next load, the hub's river at once
@@ -3154,7 +3177,7 @@ async function boot() {
     const cp = query.get("cp") === "arena" ? "arena" : parseCpParam(query.get("cp")); // T127: &cp=arena = the last checkpoint (the boss arena's entrance)
     const wolfRound = Number(query.get("wolfround")) || 1; // T128 dev: &wolfround=3|4 starts the Ice Wolf trial at that round (no boss story)
     const castleCp = direct === CASTLE_STAGE && (query.get("cp") === "door" || query.get("cp") === "arena") ? query.get("cp") : null; // T161 dev: &cp=door / &cp=arena (the stage floor; a restart = checkpoint 2, the entrance)
-    if (castleCp) startStage(direct, { fromBlack: true, checkpoint: castleCp === "arena" ? 1 : 0, castleSpot: castleCp, puppAct: Number(query.get("act")) || 1 }); // (T163: &act=2|3 starts the Magic Show at that act)
+    if (castleCp) startStage(direct, { fromBlack: true, checkpoint: castleCp === "arena" ? 1 : 0, castleSpot: castleCp, puppAct: Number(query.get("act")) || 1, castleReplay: castleCp === "arena" }); // (T163: &act=2|3 starts the Magic Show at that act)
     else if (cp === "arena") startStage(direct, { fromBlack: true, lastCp: true, rawId: direct === "snow", wolfRound });
     else startStage(direct, { fromBlack: true, checkpoint: typeof cp === "number" ? cp : -1, endZone: cp === "end", rawId: direct === "snow", spawn: query.get("spawn") }); // T133: &spawn=<name> in the hub
   }

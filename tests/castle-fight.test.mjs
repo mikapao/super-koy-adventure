@@ -220,7 +220,10 @@ test("main.js wiring: the fight built before the warm-up, the stage trigger, kee
   assert.ok(at("} else if (data.arena) { // T163") < at("const warm = await warmShaders(scene, { shadows: nearShadows, samples });"), "built before the shader warm-up");
   at('import("./actors/boss/puppuppingArena.js"), import("./logic/puppuppingBoss.js")');
   at('if (castleDone) { puppRun.arena.show(); puppRun.arena.finish({ friend: puppRun.friend }); }');
-  at('look.setRibbon(!castleDone);');
+  at('look.setRibbon(!doneSaved);');
+  at('const castleDone = doneSaved && !castleReplay;'); // replay: the friend's question / dev &cp=arena run the show again
+  at('startStage(CASTLE_STAGE, { skipStory: true, checkpoint: 1, castleReplay: true });');
+  at('castleReplay: castleCp === "arena"');
   at('if (castleRun && puppRun && !getCastleFlag(progress, "castleArrived") && !devOpts.skipStory && !castleSpot && startCp <= 0)');
   at('if (await playStory("candy-castle-arrival")) setCastleFlag(progress, "castleArrived", true);');
   at("d < S.r - 0.4 && pos.y > puppRun.def.groundY - 0.06 && stage.world.groundedAt(pos)) { beginPuppFight(); return; }");

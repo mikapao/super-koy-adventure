@@ -260,3 +260,22 @@ test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo 
   arena.dispose();
   engine.dispose();
 });
+
+test("a later visit (castle done): the friendly Puppupping is drawn without a fight first, and her head point (the talk bubble) works at once", async () => {
+  const env = await loadMikoyEnv();
+  const engine = new env.NullEngine(), scene = new env.Scene(engine);
+  const { createPuppArena } = await import("../src/actors/boss/puppuppingArena.js");
+  const { StandardMaterial } = await import("@babylonjs/core/Materials/standardMaterial.js");
+  const mist = new StandardMaterial("matCastleMist2", scene);
+  const castle = { mistMaterial: mist, cauldronTop: { x: 8, y: 1.62, z: 6.9, r: 0.98 }, setClean() {}, clean: () => true };
+  const arena = createPuppArena(scene, DEF, { sparkles: null, castle, seats: json.seats });
+  const fight = createPuppBoss(DEF, mulberry32(3));
+  const friend = { x: DEF.home.x, z: DEF.home.z, heading: Math.PI };
+  arena.show(); arena.finish({ friend });
+  const h0 = arena.headPoint(); // before any update (the talk check may run first in a frame)
+  assert.ok(Number.isFinite(h0.x) && Number.isFinite(h0.y) && Number.isFinite(h0.z), "head point before the first update");
+  for (let i = 0; i < 30; i++) arena.update(DT, fight, { x: 0, y: DEF.groundY, z: DEF.home.z - 2.6 });
+  const h = arena.headPoint();
+  assert.ok(Math.hypot(h.x - friend.x, h.z - friend.z) < 1.2 && h.y > DEF.groundY + 1.2, `head over her spot (${JSON.stringify(h)})`);
+  scene.dispose(); engine.dispose();
+});
