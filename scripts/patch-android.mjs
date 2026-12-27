@@ -33,6 +33,14 @@ for (const name of themes) {
   );
 }
 
+// 2b. No dark mode (owner 2026-12-27): the template's AppTheme.NoActionBar is DayNight, so with the phone in dark mode the app ran
+// with a dark theme (and the WebView may darken the game). Make it a light theme and forbid forced dark in every theme.
+edit(stylesPath, "DayNight theme", /parent="Theme\.AppCompat\.DayNight\.NoActionBar"/, 'parent="Theme.AppCompat.Light.NoActionBar"');
+for (const name of [...themes, "AppTheme"]) {
+  const re = new RegExp(`(<style name="${name.replace(/\./g, "\\.")}"[^>]*>)`);
+  edit(stylesPath, `style ${name} (no dark)`, re, '$1\n        <item name="android:forceDarkAllowed">false</item>');
+}
+
 // 3. Signing with the committed PKCS12 debug keystore
 copyFileSync("signing/debug.p12", "android/app/debug.p12");
 edit(
