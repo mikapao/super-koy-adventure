@@ -250,3 +250,70 @@ test("main.js wiring: the fight built before the warm-up, the stage trigger, kee
   assert.match(dev, /\[\[true, "Castle done"\], \[false, "Castle not done"\]\]/);
   assert.match(dev, /onCastleDone = null \}\)/);
 });
+
+// ---------- T165 (owner 2026-12-30): a gloomier theatre, the clue box before each act ----------
+
+test("T165: the clue scripts candy-castle-act1..3 (narrator lines, no picture shown), the boss story no longer repeats the Act 1 hint", () => {
+  for (const n of [1, 2, 3]) {
+    const { steps, errors } = script(`candy-castle-act${n}`);
+    assert.deepEqual(errors, [], `act ${n}`);
+    const says = steps.filter((s) => s.type === "say");
+    assert.ok(says.length >= 1 && says.length <= 3, `act ${n}: ${says.length} lines`);
+    assert.ok(says.every((s) => s.who === "narrator" && s.text.length <= 140), `act ${n}: narrator lines under 140 characters`);
+    assert.match(says[0].text, new RegExp(`^Babak ${n}:`), `act ${n} names its act`);
+    assert.ok(!steps.some((s) => s.type === "music" || s.type === "wait" || s.type === "shake"), "only lines (talk() shows the say lines over the game)");
+  }
+  assert.match(script("candy-castle-act1").steps.find((s) => s.type === "say").text, /tangan kanan/, "Act 1: the wand in her right hand");
+  assert.ok(!script("candy-castle-boss").steps.some((s) => s.type === "say" && /tangan kanan/.test(s.text)), "the boss story leaves the hint to the Act 1 box");
+});
+
+test("T165: main.js wiring of the clue box (the rules hold while it is open; dev Skip story: none)", () => {
+  const src = read("../src/main.js");
+  const at = (s) => { const i = src.indexOf(s); assert.ok(i >= 0, `main.js: ${s}`); return i; };
+  assert.ok(at("R.PB.setPuppIntro(R.fight, !devOpts.skipStory);") < at("R.PB.startPuppBoss(R.fight, R.startAct);"), "the clue hold is set before the start");
+  at('else if (ev.type === "actIntro") openPuppClue(ev.act);');
+  at("async function openPuppClue(act) {");
+  at("if (devOpts.skipStory) { R.PB.closePuppIntro(R.fight); return; }");
+  at("R.clue = act; talkIdx = 9000;"); // Koy stands still, no shots, the pause menu shut
+  at("loadStory(`candy-castle-act${act}`, import.meta.env.BASE_URL)");
+  at("await story.talk(script);");
+  at("R.PB.closePuppIntro(R.fight);\n    if (statLog) statLog(`[pupp] clue box act ${act} closed`);");
+});
+
+test("T165: the theatre's house lights dimmed (vertex colours of the hall only); the stage floor, the spotlights, the hallway and the outside keep theirs", async () => {
+  const kit = await import("../src/world/dessert/kit.js");
+  const G = await import("../src/world/dessert/castleGeo.js");
+  kit.TRACE.on = true;
+  let g;
+  try { g = G.castleGeometry(json.castle); } finally { kit.TRACE.on = false; }
+  // the colour of each triangle by part (flat-shaded kit geos: every triangle its own 3 vertices)
+  const byPart = (geo) => {
+    const m = new Map();
+    geo.trace.forEach((part, k) => { if (!m.has(part)) m.set(part, new Set()); for (let v = 0; v < 3; v++) { const i = (k * 3 + v) * 4; m.get(part).add(geo.colors.slice(i, i + 3).map((x) => x.toFixed(4)).join(",")); } });
+    return m;
+  };
+  const pal = new Set(Object.values(kit.PALETTE).map((c) => c.map((x) => x.toFixed(4)).join(",")));
+  const tinted = (k) => new Set(Object.values(kit.PALETTE).map((c) => c.map((x, j) => (x * k[j]).toFixed(4)).join(",")));
+  const only = (set, allowed, what) => { for (const c of set) assert.ok(allowed.has(c), `${what}: colour ${c}`); };
+  const T = G.THEATRE_GLOOM, fin = byPart(g.floorIn), inn = byPart(g.inner);
+  for (const k of Object.values(T)) {
+    const lum = 0.299 * k[0] + 0.587 * k[1] + 0.114 * k[2];
+    assert.ok(lum > 0.55 && lum < 1, `a gloom factor keeps it readable (${k})`);
+    assert.ok(k[2] >= k[0] && k[2] >= k[1], `cooler / more purple (${k})`);
+  }
+  const room = 0.299 * T.room[0] + 0.587 * T.room[1] + 0.114 * T.room[2];
+  assert.ok(room >= 0.6 && room <= 0.7, `the room about 30-40% less light (${room.toFixed(3)})`);
+  only(fin.get("stage"), pal, "the stage floor (its own colours: the zones and the shadow read on it)");
+  only(fin.get("hallFloor"), tinted(T.floor), "the hall's floor");
+  only(fin.get("stageRing"), tinted(T.ring), "the stage's step ring");
+  for (const p of ["hallWall", "ceiling", "truss", "proscenium", "seatRow", "chair"]) only(inn.get(p), tinted(T.room), p);
+  only(inn.get("curtain"), tinted(T.curtain), "the curtain");
+  for (const p of ["cauldron", "trunk"]) only(inn.get(p), tinted(T.props), p);
+  for (const p of ["hallwayWall", "vault", "rib"]) only(inn.get(p), pal, `the hallway (${p})`);
+  for (const p of ["hallwayFloor", "carpet"]) only(fin.get(p), pal, `the hallway floor (${p})`);
+  const out = byPart(g.out); for (const [p, set] of out) only(set, pal, `the outside (${p})`);
+  const glow = byPart(g.glow);
+  only(glow.get("spotLens"), pal, "the spotlight lenses stay bright");
+  only(glow.get("chandelierGlow"), tinted(T.lamps), "the chandelier dimmed");
+  only(glow.get("window"), tinted(T.lamps), "the hall's windows dimmed");
+});

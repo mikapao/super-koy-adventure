@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PUPP, DEFAULT_PUPP_ARENA as DEF, createPuppBoss, startPuppBoss, restartPuppBoss, resetPuppBoss, updatePuppBoss, damagePuppBoss,
-  puppBar, puppRealFigure,
+  puppBar, puppRealFigure, setPuppIntro, closePuppIntro, puppIntroOpen,
 } from "../src/logic/puppuppingBoss.js";
 
 const DT = 1 / 60;
@@ -59,16 +59,30 @@ const lengths = (l) => {
 
 // T164: guess = an rng: Act 1 shoots a random posed figure (a player who cannot tell them apart); every wrong pick reshuffles.
 // T164 section 6: act1Think = s it watches the pose before it shoots in Act 1 (a patient player sees the star bolts and dodges them).
-function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt = (x) => x.phase === "defeated", guess = null, act1Think = null } = {}) {
+// T165: readClue = s the player reads an open clue box before it taps it shut (closePuppIntro); while a box is open it stands still and
+// log.heldMoves counts any change of the fight (it must stay 0).
+function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt = (x) => x.phase === "defeated", guess = null, act1Think = null, readClue = null } = {}) {
   const feet = at(STAND.x, STAND.z);
-  const log = { time: 0, hits: [], events: [], results: [], bars: [], maxZones: 0, both: 0, actAt: [] };
-  let shotCd = 0, seen = 0, key = "";
+  const log = { time: 0, hits: [], events: [], results: [], bars: [], maxZones: 0, both: 0, actAt: [], clues: [], heldMoves: 0, heldTime: 0 };
+  let shotCd = 0, seen = 0, key = "", clueT = 0;
   const moveTo = (x, z) => {
     const dx = x - feet.x, dz = z - feet.z, d = Math.hypot(dx, dz), s = Math.min(d, WALK * DT);
     if (d > 1e-9) { feet.x += (dx / d) * s; feet.z += (dz / d) * s; }
   };
   let lastS = 0;
   for (let i = 0; i < limit && !stopAt(b); i++) {
+    if (puppIntroOpen(b)) { // T165: the clue box: the player reads, the fight holds still
+      if (readClue === null) throw new Error("a clue box opened: pass readClue");
+      const snap = JSON.stringify([b.phase, b.act, b.round, b.step, b.t, b.time, b.her, b.figures.map((f) => [f.x, f.z, f.shown]), b.zones]);
+      const ev = step(b, feet);
+      log.time += DT; log.heldTime += DT; clueT += DT;
+      log.events.push(...ev);
+      for (const e of ev) if (e.type === "actIntro") log.clues.push({ act: e.act, t: log.time });
+      if (ev.some((e) => e.type !== "actIntro") || snap !== JSON.stringify([b.phase, b.act, b.round, b.step, b.t, b.time, b.her, b.figures.map((f) => [f.x, f.z, f.shown]), b.zones])) log.heldMoves++;
+      log.bars.push(puppBar(b));
+      if (clueT >= readClue) { closePuppIntro(b); clueT = 0; }
+      continue;
+    }
     // what the player is looking at: a change restarts the reaction time
     const k = `${b.phase}/${b.step}/${b.ball.active ? b.ball.dir : "-"}`;
     if (k !== key || (b.ball.active && b.ball.s < lastS)) { key = k; seen = 0; }
@@ -97,6 +111,7 @@ function playBot(b, { shotEvery = 0.5, think = 0.6, limit = 60 * 60 * 15, stopAt
       log.events.push(e);
       if (e.type === "hit") log.hits.push(e);
       if (e.type === "actStart") log.actAt.push(log.time);
+      if (e.type === "actIntro") log.clues.push({ act: e.act, t: log.time });
     }
     log.maxZones = Math.max(log.maxZones, b.zones.length);
     if (b.ball.active && b.sour.active) log.both++;
@@ -1037,4 +1052,115 @@ test("long frames are cut to 0.1 s; NaN / negative dt and bad feet are safe", ()
   assert.equal(damagePuppBoss(b, {}), "ignored");
   assert.equal(damagePuppBoss(b, { kind: "figure", i: 99 }), "ignored");
   assert.equal(damagePuppBoss(b, { kind: "puppet", p: 9, string: 0 }), "ignored");
+});
+
+// ---------- T165: the faster star bolts, the clue box before each act ----------
+
+test("T165 star bolts: a quick zap (flight about 0.5 s on a low arc), the 1 s wind-up kept; the red zone shows from the wind-up's start", () => {
+  assert.equal(PUPP.starWindup, 1.0, "the wind-up (the fair warning) is kept");
+  assert.ok(PUPP.starFlight >= 0.45 && PUPP.starFlight <= 0.55, `flight ${PUPP.starFlight} s (was 1.3)`);
+  assert.ok(PUPP.starArc >= 0.5 && PUPP.starArc <= 0.7, `arc ${PUPP.starArc} m (was 1.4)`);
+  const b = fresh(2);
+  toPose(b);
+  until(b, (x) => x.star.active, at(1, -3));
+  assert.equal(b.star.phase, "windup");
+  assert.ok(b.zones.length === 1 && b.zones[0].source === "star" && b.zones[0].warn > 0, "the zone shows at once");
+  let wind = 0, fly = 0, maxY = -Infinity;
+  const g = DEF.groundY, y0 = g + PUPP.handY;
+  while (b.star.phase === "windup") { step(b, at(1, -3)); wind += DT; assert.equal(b.zones.length, 1, "the zone stays all through the wind-up"); }
+  assert.equal(b.star.phase, "fly");
+  while (b.star.phase === "fly") { maxY = Math.max(maxY, b.star.y); step(b, at(1, -3)); fly += DT; }
+  assert.equal(b.star.phase, "linger");
+  assert.ok(Math.abs(wind - PUPP.starWindup) < 2 * DT, `wind-up ${wind.toFixed(3)} s`);
+  assert.ok(Math.abs(fly - PUPP.starFlight) < 2 * DT, `wand -> floor ${fly.toFixed(3)} s`);
+  assert.ok(maxY < y0 + PUPP.starArc + 1e-9 && maxY > y0, `a low arc: top ${(maxY - g).toFixed(2)} m over the floor`);
+});
+
+test("T165 clue hold: setPuppIntro on -> startPuppBoss opens the Act 1 clue (actIntro) and nothing moves until closePuppIntro; then a short lead-in; then Act 1", () => {
+  const b = fresh();
+  setPuppIntro(b, true);
+  startPuppBoss(b);
+  assert.equal(b.phase, "pause");
+  assert.deepEqual(b.next, { act: 1, round: 1 });
+  assert.ok(puppIntroOpen(b));
+  assert.equal(puppBar(b), 0);
+  let ev = step(b, at(0, -3));
+  assert.deepEqual(types(ev), ["actIntro"]);
+  assert.equal(ev[0].act, 1);
+  const her = JSON.stringify(b.her);
+  for (let i = 0; i < 60 * 60; i++) assert.deepEqual(step(b, at(0, -3)), [], "a minute with the box open: no events"); // (however long she reads)
+  assert.equal(b.phase, "pause");
+  assert.equal(b.time, 0, "the fight's clock stands still");
+  assert.equal(JSON.stringify(b.her), her);
+  assert.ok(b.figures.every((f) => !f.target.alive) && b.zones.length === 0 && !b.star.active);
+  assert.equal(damagePuppBoss(b, b.figures[0].target), "ignored", "no shot counts");
+  assert.equal(closePuppIntro(b), true);
+  assert.equal(closePuppIntro(b), false, "only once");
+  assert.ok(!puppIntroOpen(b));
+  ev = [];
+  let t = 0;
+  while (b.phase === "pause") { ev.push(...step(b, at(0, -3))); t += DT; }
+  assert.ok(Math.abs(t - PUPP.introLead) < 2 * DT, `the lead-in ${t.toFixed(2)} s`);
+  assert.deepEqual(types(ev).slice(0, 4), ["actIntroDone", "actStart", "roundStart", "split"]);
+  assert.equal(b.phase, "act1");
+  assert.equal(b.round, 1);
+});
+
+test("T165 clue hold: before Act 2 and Act 3 (after a short calm pause), on a restart (Act 1 again) and on the dev start at Act 2 / 3; the good bot taps each box shut and wins with 0 hits", () => {
+  const b = fresh();
+  setPuppIntro(b, true);
+  startPuppBoss(b);
+  const log = playBot(b, { readClue: 3 });
+  assert.equal(b.phase, "defeated");
+  assert.deepEqual(log.hits, []);
+  assert.deepEqual(log.clues.map((c) => c.act), [1, 2, 3], "one clue box before each act");
+  assert.equal(log.heldMoves, 0, "nothing moved while a box was open");
+  assert.ok(Math.abs(log.heldTime - 3 * 3) < 4 * DT, `held ${log.heldTime.toFixed(2)} s`);
+  assert.deepEqual(log.events.filter((e) => e.type === "roundStart").map((e) => [e.act, e.round]), [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1]]);
+  for (let i = 1; i < log.bars.length; i++) assert.ok(log.bars[i] >= log.bars[i - 1] - 1e-12, "bar never falls");
+  // the box opens PUPP.introWait s after an act's last round, the act begins PUPP.introLead s after it closed
+  const acts = log.events.filter((e) => e.type === "actDone" || e.type === "actIntro");
+  assert.deepEqual(acts.map((e) => e.type + (e.act || "")), ["actIntro1", "actDone1", "actIntro2", "actDone2", "actIntro3", "actDone3"]);
+  const intro2 = log.clues[1].t, start2 = log.actAt[1];
+  assert.ok(Math.abs(start2 - intro2 - 3 - PUPP.introLead) < 3 * DT, `Act 2 starts ${(start2 - intro2).toFixed(2)} s after its box opened (read 3 s + lead-in)`);
+  console.log(`  puppupping fight, good bot with the clue boxes (3 s each): ${lengths(log)}`);
+  // a restart (all hearts lost) in any act: the Act 1 box again
+  for (const act of [1, 2, 3]) {
+    const c = fresh(act + 20);
+    setPuppIntro(c, true);
+    startPuppBoss(c);
+    playBot(c, { readClue: 0.5, stopAt: (x) => x.phase === `act${act}` && x.t > 0.5 });
+    restartPuppBoss(c);
+    assert.ok(c.phase === "pause" && puppIntroOpen(c) && c.next.act === 1 && c.zones.length === 0 && !c.ball.active && !c.star.active);
+    assert.deepEqual(types(step(c, at(0, -3))), ["restart", "actIntro"]);
+  }
+  // reset (the wiring after all hearts lost) clears a box; a new start opens it again
+  const r = fresh();
+  setPuppIntro(r, true);
+  startPuppBoss(r);
+  resetPuppBoss(r);
+  assert.ok(!puppIntroOpen(r) && r.phase === "idle");
+  // the dev start at Act 2 / 3: that act's box
+  for (const act of [2, 3]) {
+    const c = fresh();
+    setPuppIntro(c, true);
+    startPuppBoss(c, act);
+    const ev = step(c, at(0, -3));
+    assert.deepEqual(ev.map((e) => [e.type, e.act]), [["actIntro", act]]);
+    closePuppIntro(c);
+    until(c, (x) => x.phase === `act${act}`, at(0, -3));
+    assert.equal(c.round, 1);
+  }
+});
+
+test("T165 clue hold off (the default, dev Skip story): no boxes, the fight runs straight through as before", () => {
+  const b = fresh();
+  startPuppBoss(b);
+  assert.equal(b.phase, "act1");
+  assert.equal(puppIntroOpen(b), false);
+  const log = playBot(b);
+  assert.equal(b.phase, "defeated");
+  assert.equal(count(log.events, "actIntro"), 0);
+  setPuppIntro(b, false);
+  assert.equal(closePuppIntro(b), false);
 });

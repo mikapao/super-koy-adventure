@@ -1,0 +1,35 @@
+OK   dev &cp=arena: the fight runs
+OK   reached: round 1 pose
+shot team/reports/T165-shots/after/w1-room-from-seats.png
+lum w1 {"wallL":{"lum":128.1,"r":142.4,"b":179.5},"wallR":{"lum":128.3,"r":149.8,"b":173.3},"ceiling":{"lum":63.2,"r":84.1,"b":51.9},"seats":{"lum":144.4,"r":161.2,"b":151},"stage":{"lum":230.4,"r":251.3,"b":207.3}}
+shot team/reports/T165-shots/after/w2-seats-from-stage.png
+lum w2 {"seats":{"lum":174.8,"r":196.9,"b":161.6},"wallL":{"lum":126.7,"r":132.9,"b":174.6},"ceiling":{"lum":95.8,"r":117,"b":86.3},"stageFloor":{"lum":197.3,"r":230.9,"b":174.6}}
+shot team/reports/T165-shots/after/a1-r1-pose.png
+lum a1 {"left":{"lum":131.6,"r":141.6,"b":179},"right":{"lum":133.3,"r":154.5,"b":174.2},"floor":{"lum":245,"r":255,"b":224}}
+crop team/reports/T165-shots/after/a1c-r1-mirror-crop.png
+OK   reached: star wind-up
+OK   a star red zone round Koy during the wind-up
+shot team/reports/T165-shots/after/a2-r1-star-windup.png
+OK   reached: star in flight
+shot team/reports/T165-shots/after/a3-r1-star-flight.png
+OK   reached: star landed
+OK   reached: a second bolt landed
+bolts [{"windup":1.2,"flight":0.35,"shownFrames":4,"frames":4},{"windup":1.16,"flight":0.58,"shownFrames":3,"frames":3},{"windup":1,"flight":0.51,"shownFrames":4,"frames":4},{"windup":1.02,"flight":0.54,"shownFrames":5,"frames":5}]
+OK   the bolt mesh is shown in every frame of its flight
+OK   reached: pose (no bolt)
+OK   the real one shot: dizzy
+OK   reached: round 2 pose
+OK   reached: round 3 pose
+shot team/reports/T165-shots/after/a4-r3-pose.png
+OK   reached: act 2 moon ball
+shot team/reports/T165-shots/after/b1-act2-moon-ball.png
+OK   reached: act 2 sour ball
+shot team/reports/T165-shots/after/b2-act2-sour-ball.png
+OK   reached: act 3 strings
+shot team/reports/T165-shots/after/c1-act3-strings.png
+OK   reached: act 3 stomp zone
+shot team/reports/T165-shots/after/c2-act3-stomp.png
+OK   reached: defeated
+OK   shader links in the fight after the warm-up: 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

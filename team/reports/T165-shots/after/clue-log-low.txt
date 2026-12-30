@@ -1,0 +1,35 @@
+OK   the castle loaded
+boss story: 21 Enter presses
+OK   reached: the Act 1 clue box
+box 1: before {"phase":"pause","act":1,"round":0,"step":"","time":0,"her":"{\"x\":0,\"y\":0.28,\"z\":5.5,\"heading\":3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}","zones":0,"clue":1,"introOpen":true,"hearts":3,"talk":9000,"box":true} koy {"x":0,"z":-4.5}; after 3 s {"phase":"pause","act":1,"round":0,"step":"","time":0,"her":"{\"x\":0,\"y\":0.28,\"z\":5.5,\"heading\":3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}","zones":0,"clue":1,"introOpen":true,"hearts":3,"talk":9000,"box":true} koy {"x":0,"z":-4.5}
+OK   Act 1 box: the fight holds (phase pause, clock 0 -> 0)
+OK   Act 1 box: Koy stands still with the stick pushed ({"x":0,"z":-4.5} -> {"x":0,"z":-4.5})
+OK   Act 1 box: the dialog box is on (talkIndex 9000, box true)
+shot team/reports/T165-shots/after/d1-clue-act1-low.png
+OK   Act 1 box closed after 3 Enter presses
+OK   Act 1 began 0.6 s (real time) after the box closed
+OK   reached: Act 1 round 1 pose
+OK   reached: round 1 pose
+OK   reached: round 2 pose
+OK   reached: round 3 pose
+Act 1 done (pause clock 0.11 s)
+OK   reached: the Act 2 clue box
+box 2: before {"phase":"pause","act":1,"round":3,"step":"","time":2.075,"her":"{\"x\":1.8,\"y\":0.28,\"z\":3,\"heading\":-2.90604767286893,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}","zones":0,"clue":2,"introOpen":true,"hearts":3,"talk":9000,"box":true} koy {"x":0,"z":-4.5}; after 3 s {"phase":"pause","act":1,"round":3,"step":"","time":2.075,"her":"{\"x\":1.8,\"y\":0.28,\"z\":3,\"heading\":-2.90604767286893,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}","zones":0,"clue":2,"introOpen":true,"hearts":3,"talk":9000,"box":true} koy {"x":0,"z":-4.5}
+OK   Act 2 box: the fight holds (phase pause, clock 2.075 -> 2.075)
+OK   Act 2 box: Koy stands still with the stick pushed ({"x":0,"z":-4.5} -> {"x":0,"z":-4.5})
+OK   Act 2 box: the dialog box is on (talkIndex 9000, box true)
+shot team/reports/T165-shots/after/d2-clue-act2-low.png
+OK   Act 2 box closed after 3 Enter presses
+OK   Act 2 began 0.9 s (real time) after the box closed
+OK   reached: the Act 3 clue box
+box 3: before {"phase":"pause","act":2,"round":3,"step":"","time":2.0878,"her":"{\"x\":0,\"y\":0.68,\"z\":4,\"heading\":-3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}","zones":0,"clue":3,"introOpen":true,"hearts":3,"talk":9000,"box":true} koy {"x":0,"z":-4.5}; after 3 s {"phase":"pause","act":2,"round":3,"step":"","time":2.0878,"her":"{\"x\":0,\"y\":0.68,\"z\":4,\"heading\":-3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}","zones":0,"clue":3,"introOpen":true,"hearts":3,"talk":9000,"box":true} koy {"x":0,"z":-4.5}
+OK   Act 3 box: the fight holds (phase pause, clock 2.0878 -> 2.0878)
+OK   Act 3 box: Koy stands still with the stick pushed ({"x":0,"z":-4.5} -> {"x":0,"z":-4.5})
+OK   Act 3 box: the dialog box is on (talkIndex 9000, box true)
+shot team/reports/T165-shots/after/d3-clue-act3-low.png
+OK   Act 3 box closed after 3 Enter presses
+OK   Act 3 began 0.9 s (real time) after the box closed
+shot team/reports/T165-shots/after/d4-act3-after-box-low.png
+OK   shader links from the Act 1 box to Act 3 (boxes, acts 1-2, the gloomy theatre): 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

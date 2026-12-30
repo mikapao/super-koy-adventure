@@ -22,6 +22,11 @@
 //     act3 "show" | "tangled" | "dizzy". In "pause" b.act / b.round are the round just finished, b.next the one to come.
 // Only telegraphed attacks hurt Mikoy (a red zone always shows first: b.zones); the module reports "hit" events, hearts live outside.
 // All hearts lost: restartPuppBoss -> Act 1 round 1, everything reset (owner 2026-12-26).
+// T165 (owner 2026-12-30) the clue hold: with setPuppIntro(b, true) (the wiring: on unless dev Skip story) every act begins with a clue box:
+//   startPuppBoss / restartPuppBoss (Act 1, or the dev start act) and the pause after an act's last round (after PUPP.introWait s) open it:
+//   b.phase "pause" with b.intro = { act, open: true }, the event actIntro {act}. While it is open updatePuppBoss holds: nothing moves, the
+//   fight's clock stands still, no shot counts (nothing is a target in a pause). closePuppIntro(b) (the player tapped the box shut; event
+//   actIntroDone {act}) -> PUPP.introLead s -> the act's first round. At the fight's start the pause has b.round 0 (no round finished yet).
 // Directions: heading 0 = +z, PI/2 = +x (as everywhere in the game).
 //
 // The arena def (the stage file's arena entry, T161; DEFAULT_PUPP_ARENA is a 16 m round stage). All points are world x / z:
@@ -40,7 +45,9 @@ export const PUPP = {
   acts: 3,
   roundsPerAct: [3, 3, 1],  // Act 3 is one long round
   roundPause: 3.0,          // s between rounds
-  actPause: 5.0,            // s between acts
+  actPause: 5.0,            // s between acts (without the T165 clue hold)
+  introWait: 2.0,           // T165: s of calm after an act's last round before the next act's clue box opens (with the clue hold)
+  introLead: 1.5,           // T165: s from the clue box closing to the act's first round
   dizzyHits: 5,             // body hits while dizzy (no time limit)
   turnSpeed: 3.0,           // rad/s her / the figures turn to face Mikoy
   bodyRadius: 0.55,         // m, her body shot target
@@ -59,8 +66,8 @@ export const PUPP = {
   // after the other; each: a wand glow wind-up, a fixed red zone where she stood at its start, a slow bolt, the landing (feet in + low = hit)
   starFirst: 1.6,           // s after the pose before the first wind-up
   starWindup: 1.0,          // s of wand glow (the red zone shows from its start)
-  starFlight: 1.3,          // s the star bolt flies (the zone's warning grows on)
-  starArc: 1.4,             // m arc height over the straight line
+  starFlight: 0.5,          // s the star bolt flies (the zone's warning grows on); T165 (owner 2026-12-30): 1.3 -> 0.5, a quick zap
+  starArc: 0.6,             // m arc height over the straight line (T165: 1.4 -> 0.6, lower and flatter)
   starRadius: 1.7,          // m, the red zone (sour-ball size)
   starLinger: 0.4,          // s the zone stays after the landing (no more hits)
   starGap: 0.8,             // s between the two shots of a pair (after the first landed)
@@ -173,6 +180,8 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     dizzyHits: 0,
     pending: [],        // events made by damagePuppBoss, handed out by the next updatePuppBoss
     hand: null,         // T163: setPuppHand (the drawn wand point) or null
+    introOn: false,     // T165: the clue hold (setPuppIntro)
+    intro: null,        // T165: { act, open, t } while an act's clue box is open (open) or its lead-in runs (!open, t s since it closed)
     // her: pose = the base pose ("idle" | "bow" (T164: the Act 1 reveal) | "shuffle" | "pose" | "float" | "throw" | "pullStrings" | "tangled" |
     //   "dizzy" | "friendly"),
     //   anim = a short extra ("" | "laugh" | "bat") for animT s
@@ -283,6 +292,7 @@ function resetAll(b) {
   b.lastSour = false;
   b.throwTimer = 0;
   b.stompTimer = 0;
+  b.intro = null;
   const h = b.her;
   h.x = b.def.home.x; h.z = b.def.home.z; h.y = b.def.groundY; h.heading = Math.PI; h.pose = "idle"; h.anim = ""; h.animT = 0;
 }
@@ -296,6 +306,7 @@ function beginRound(b, act, round, events) {
   b.round = round;
   b.time = 0;
   b.next = null;
+  b.intro = null;
   b.dizzyHits = 0;
   clearBall(b);
   clearSour(b);
@@ -343,12 +354,34 @@ function beginRound(b, act, round, events) {
   }
 }
 
-/** Start the fight: idle -> Act 1 round 1. `act` (2 | 3, dev only: the T163 `&act=`) starts at that act's first round. */
+// T165: a pause before act `act` with its clue box open (the fight's start, a restart; the pause after an act opens it in updatePuppBoss).
+function openIntro(b, act, events) { b.intro = { act, open: true, t: 0 }; events.push({ type: "actIntro", act }); }
+function introPause(b, act, events) {
+  b.phase = "pause"; b.act = act; b.round = 0; b.next = { act, round: 1 }; b.time = 0;
+  setStep(b, "");
+  openIntro(b, act, events);
+}
+
+/** T165: the clue hold on / off (off by default: the tests, ?puppdemo; the wiring turns it on unless dev Skip story). */
+export function setPuppIntro(b, on) { b.introOn = on === true; }
+/** T165: the player closed the act's clue box: the act begins after PUPP.introLead s. False when no box is open. */
+export function closePuppIntro(b) {
+  if (!b.intro || !b.intro.open) return false;
+  b.intro.open = false; b.intro.t = 0;
+  b.pending.push({ type: "actIntroDone", act: b.intro.act });
+  return true;
+}
+/** T165: is an act's clue box open (the fight holds)? */
+export function puppIntroOpen(b) { return !!(b.intro && b.intro.open); }
+
+/** Start the fight: idle -> Act 1 round 1. `act` (2 | 3, dev only: the T163 `&act=`) starts at that act's first round. T165: with the clue
+ *  hold, a pause with that act's clue box open first. */
 export function startPuppBoss(b, act = 1) {
   if (b.phase !== "idle") return;
   resetAll(b);
   const a = act === 2 || act === 3 ? act : 1;
-  beginRound(b, a, 1, b.pending);
+  if (b.introOn) introPause(b, a, b.pending);
+  else beginRound(b, a, 1, b.pending);
   sync(b);
 }
 
@@ -357,7 +390,8 @@ export function restartPuppBoss(b) {
   if (b.phase === "idle" || b.phase === "defeated") return;
   resetAll(b);
   b.pending.push({ type: "restart" });
-  beginRound(b, 1, 1, b.pending);
+  if (b.introOn) introPause(b, 1, b.pending); // T165: the Act 1 clue box again
+  else beginRound(b, 1, 1, b.pending);
   sync(b);
 }
 
@@ -850,6 +884,7 @@ function sync(b) {
  * @param {number} playerRadius (kept for the API shape: zones hit when her feet centre is inside, as the wolf breath)
  * @returns {Array<object>} events:
  *   fight: actStart {act}, roundStart {act, round}, roundDone {act, round}, actDone {act}, restart, dizzy {act, round},
+ *     T165 (the clue hold): actIntro {act} (open the act's clue box; the fight holds until closePuppIntro), actIntroDone {act},
  *     bodyHit {hits, need}, defeated, hit {source: "ball"|"sour"|"stomp"|"star"} (-1 heart, hearts live outside)
  *   Act 1: split {figures}, shuffle {swaps, again}, swap {fa, fb, sa, sb} (figure / slot indices), pose {again}, pop {i, x, z} (confetti),
  *     giggle {i}, copiesVanish; T164: reveal {i, x, z, again} (her bow in a follow round: before the split, again = before a reshuffle),
@@ -865,6 +900,7 @@ export function updatePuppBoss(b, dt, feet, playerRadius) {
   if (b.phase === "idle") return events;
   dt = finite(dt) && dt > 0 ? Math.min(dt, MAX_DT) : 0;
   if (dt === 0) return events;
+  if (b.intro && b.intro.open) return events; // T165: an act's clue box is open: the fight holds (nothing moves, the clock stands still)
   if (b.phase === "defeated") { // freed puppets still walk on to their seats (puppetSeated), nothing else happens
     if (b.puppets.some((pu) => pu.state === "toSeat")) { walkPuppets(b, dt, events); sync(b); }
     return events;
@@ -879,8 +915,13 @@ export function updatePuppBoss(b, dt, feet, playerRadius) {
       const wantY = b.def.groundY + b.def.float.y, dy = wantY - h.y, m = PUPP.riseSpeed * dt;
       h.y = Math.abs(dy) <= m ? wantY : h.y + Math.sign(dy) * m;
     }
-    const wait = b.next && b.next.round === 1 ? PUPP.actPause : PUPP.roundPause;
-    if (b.time >= wait) beginRound(b, b.next.act, b.next.round, events);
+    if (b.introOn && b.next && b.next.round === 1) { // T165: before an act: a short calm pause, the clue box (held above), the lead-in
+      if (b.intro) { b.intro.t += dt; if (b.intro.t >= PUPP.introLead) beginRound(b, b.next.act, 1, events); }
+      else if (b.time >= PUPP.introWait) openIntro(b, b.next.act, events);
+    } else {
+      const wait = b.next && b.next.round === 1 ? PUPP.actPause : PUPP.roundPause;
+      if (b.time >= wait) beginRound(b, b.next.act, b.next.round, events);
+    }
   } else if (b.phase === "act1") updateAct1(b, dt, f, events);
   else if (b.phase === "act2") updateAct2(b, dt, f, events);
   else if (b.phase === "act3") updateAct3(b, dt, f, events);

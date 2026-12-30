@@ -10,6 +10,7 @@
 # ---- T163: before the Magic Show (the fight). Pictures dessert-castle-boss01..02. ----
 # The pictures are PLACEHOLDERS (game shots); the owner's key art replaces them with the same names. The dialog is a DRAFT by the team.
 # It plays the first time the fight starts in every stage load (when Koy steps onto the theatre's round stage). The boss music starts here.
+# T165: the hint line (the wand in her right hand, follow her) moved to the Act 1 clue box, candy-castle-act1.txt.
 
 [scene dessert-castle-boss01]
 [music castle-boss]
@@ -20,6 +21,5 @@ mikha: Aku datang untuk menghentikan sihirmu, Magic Puppupping!
 
 [scene dessert-castle-boss02]
 puppupping: Hihihi! Kalau begitu, ikutlah bermain! Tebak, mana aku yang asli?
-narrator: Lihat baik-baik: yang asli selalu memegang tongkatnya di tangan kanan. Kalau sihirnya makin sulit, ikuti dia dengan matamu!
 mikha: Aku tidak akan tertipu! Ayo mulai!
 [wait 1]

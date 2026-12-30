@@ -1,0 +1,195 @@
+{
+ "gfx": "low",
+ "shots": {
+  "d1-clue-act1": "team/reports/T165-shots/after/d1-clue-act1-low.png",
+  "d2-clue-act2": "team/reports/T165-shots/after/d2-clue-act2-low.png",
+  "d3-clue-act3": "team/reports/T165-shots/after/d3-clue-act3-low.png",
+  "d4-act3-after-box": "team/reports/T165-shots/after/d4-act3-after-box-low.png"
+ },
+ "boxes": [
+  {
+   "act": 1,
+   "presses": 3,
+   "s0": {
+    "phase": "pause",
+    "act": 1,
+    "round": 0,
+    "step": "",
+    "time": 0,
+    "her": "{\"x\":0,\"y\":0.28,\"z\":5.5,\"heading\":3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}",
+    "zones": 0,
+    "clue": 1,
+    "introOpen": true,
+    "hearts": 3,
+    "talk": 9000,
+    "box": true
+   },
+   "s1": {
+    "phase": "pause",
+    "act": 1,
+    "round": 0,
+    "step": "",
+    "time": 0,
+    "her": "{\"x\":0,\"y\":0.28,\"z\":5.5,\"heading\":3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}",
+    "zones": 0,
+    "clue": 1,
+    "introOpen": true,
+    "hearts": 3,
+    "talk": 9000,
+    "box": true
+   },
+   "k0": {
+    "x": 0,
+    "z": -4.5
+   },
+   "k1": {
+    "x": 0,
+    "z": -4.5
+   }
+  },
+  {
+   "act": 2,
+   "presses": 3,
+   "s0": {
+    "phase": "pause",
+    "act": 1,
+    "round": 3,
+    "step": "",
+    "time": 2.075,
+    "her": "{\"x\":1.8,\"y\":0.28,\"z\":3,\"heading\":-2.90604767286893,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}",
+    "zones": 0,
+    "clue": 2,
+    "introOpen": true,
+    "hearts": 3,
+    "talk": 9000,
+    "box": true
+   },
+   "s1": {
+    "phase": "pause",
+    "act": 1,
+    "round": 3,
+    "step": "",
+    "time": 2.075,
+    "her": "{\"x\":1.8,\"y\":0.28,\"z\":3,\"heading\":-2.90604767286893,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}",
+    "zones": 0,
+    "clue": 2,
+    "introOpen": true,
+    "hearts": 3,
+    "talk": 9000,
+    "box": true
+   },
+   "k0": {
+    "x": 0,
+    "z": -4.5
+   },
+   "k1": {
+    "x": 0,
+    "z": -4.5
+   }
+  },
+  {
+   "act": 3,
+   "presses": 3,
+   "s0": {
+    "phase": "pause",
+    "act": 2,
+    "round": 3,
+    "step": "",
+    "time": 2.0878,
+    "her": "{\"x\":0,\"y\":0.68,\"z\":4,\"heading\":-3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}",
+    "zones": 0,
+    "clue": 3,
+    "introOpen": true,
+    "hearts": 3,
+    "talk": 9000,
+    "box": true
+   },
+   "s1": {
+    "phase": "pause",
+    "act": 2,
+    "round": 3,
+    "step": "",
+    "time": 2.0878,
+    "her": "{\"x\":0,\"y\":0.68,\"z\":4,\"heading\":-3.141592653589793,\"pose\":\"idle\",\"anim\":\"\",\"animT\":0}",
+    "zones": 0,
+    "clue": 3,
+    "introOpen": true,
+    "hearts": 3,
+    "talk": 9000,
+    "box": true
+   },
+   "k0": {
+    "x": 0,
+    "z": -4.5
+   },
+   "k1": {
+    "x": 0,
+    "z": -4.5
+   }
+  }
+ ],
+ "links": 0,
+ "log": [
+  "log: [pupp] clue box act 2 closed",
+  "log: [pupp] actIntroDone act 2 t=87.93",
+  "log: [pupp] actStart act 2 t=89.43",
+  "log: [pupp] roundStart act 2 round 1 t=89.43",
+  "log: [pupp] throwWindup t=91.48",
+  "log: [pupp] throw moon t=92.53",
+  "log: [pupp] return t=94.12",
+  "log: [pupp] ballHitsHer t=94.67",
+  "log: [pupp] dizzy act 2 round 1 t=94.67",
+  "log: [pupp] bodyHit t=94.77",
+  "log: [pupp] bodyHit t=95.20",
+  "log: [pupp] bodyHit t=95.63",
+  "log: [pupp] bodyHit t=96.07",
+  "log: [pupp] bodyHit t=96.50",
+  "log: [pupp] roundDone act 2 round 1 t=96.50",
+  "log: [pupp] roundStart act 2 round 2 t=99.41",
+  "log: [pupp] throwWindup t=101.69",
+  "log: [pupp] throw sour t=102.43",
+  "log: [pupp] sourLand t=104.46",
+  "log: [pupp] hit sour t=104.46",
+  "log: [pupp] throwWindup t=107.59",
+  "log: [pupp] throw moon t=108.68",
+  "log: [pupp] return t=110.23",
+  "log: [pupp] bat t=110.85",
+  "log: [pupp] return t=111.94",
+  "log: [pupp] ballHitsHer t=112.65",
+  "log: [pupp] dizzy act 2 round 2 t=112.65",
+  "log: [pupp] bodyHit t=112.67",
+  "log: [pupp] bodyHit t=113.20",
+  "log: [pupp] bodyHit t=113.63",
+  "log: [pupp] bodyHit t=114.03",
+  "log: [pupp] bodyHit t=114.34",
+  "log: [pupp] roundDone act 2 round 2 t=114.34",
+  "log: [pupp] roundStart act 2 round 3 t=117.39",
+  "log: [pupp] throwWindup t=119.56",
+  "log: [pupp] throw sour t=120.51",
+  "log: [pupp] sourLand t=122.61",
+  "log: [pupp] hit sour t=122.61",
+  "log: [pupp] throwWindup t=125.75",
+  "log: [pupp] throw moon t=126.77",
+  "log: [pupp] return t=128.23",
+  "log: [pupp] bat t=128.67",
+  "log: [pupp] return t=129.82",
+  "log: [pupp] bat t=130.33",
+  "log: [pupp] return t=131.43",
+  "log: [pupp] ballHitsHer t=131.85",
+  "log: [pupp] dizzy act 2 round 3 t=131.85",
+  "log: [pupp] bodyHit t=132.05",
+  "log: [pupp] bodyHit t=132.47",
+  "log: [pupp] bodyHit t=132.69",
+  "log: [pupp] bodyHit t=133.17",
+  "log: [pupp] bodyHit t=133.68",
+  "log: [pupp] roundDone act 2 round 3 t=133.68",
+  "log: [pupp] actDone act 2 t=133.68",
+  "log: [pupp] actIntro act 3 t=135.51",
+  "log: [pupp] clue box act 3 open",
+  "log: [pupp] clue box act 3 closed",
+  "log: [pupp] actIntroDone act 3 t=141.18",
+  "log: [pupp] actStart act 3 t=142.75",
+  "log: [pupp] roundStart act 3 round 1 t=142.75"
+ ],
+ "fails": 0
+}

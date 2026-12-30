@@ -1,0 +1,15 @@
+# Story script. Plain text: edit, save, then refresh the game. See public/story/README.md.
+#   [scene forest_scene01]   show a picture (from public/keyarts/, made with scripts/story-art.py)
+#   mikha: Hello!            one dialog box (who must be in cast.txt)
+#   narrator: Once upon a time...   a line with no name tag, in italics (built in, not in cast.txt)
+#   [music castle-boss]      play public/audio/story/castle-boss.mp3 (until the owner adds it, the forest boss music plays)
+#   [wait 2]                 pause 2 seconds      [shake]  small screen shake
+#   # ...                    a note that nobody sees
+# Keep each dialog line under 140 characters.
+
+# ---- T165: the clue for Act 2 of the Magic Show (the fight). A DRAFT by the team: the owner may rewrite the lines. ----
+# It opens in the gold dialog box over the game (the fight stops) every time Act 2 begins; a tap / Enter / pad goes on.
+# Only the dialog lines are shown: the game stays on screen. The [scene] line below only keeps the script checker (npm test) happy; no picture shows.
+[scene forest_scene01]
+narrator: Babak 2: Kembalikan bolanya! Tembak bola bulan supaya terbang kembali ke Magic Puppupping.
+narrator: Bola hijau yang asam tidak bisa ditembak. Jauhi lingkaran merahnya!

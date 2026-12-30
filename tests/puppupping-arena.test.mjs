@@ -240,7 +240,7 @@ test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo 
       }
       const bones = (f) => f.skeleton.bones.map((bn) => { const q = bn.rotationQuaternion || bn.rotation; return [q.x, q.y, q.z].map((v) => +v.toFixed(5)).join(","); }).join("|");
       const ref = bones(arena.figures[0]);
-      if (!(b.star.active && b.star.phase === "fly")) for (let k = 1; k < 4; k++) if (inf.figures[k].shown) assert.equal(bones(arena.figures[k]), ref, "copies in step with her"); // (but a shooter's wand flick, T164)
+      if (!(b.star.active && (b.star.phase === "fly" || b.star.phase === "linger"))) for (let k = 1; k < 4; k++) if (inf.figures[k].shown) assert.equal(bones(arena.figures[k]), ref, "copies in step with her"); // (but a shooter's wand flick, T164; T165: the 0.5 s bolt lands before the flick has let go: the linger too)
       poseChecks++;
     }
     if (b.phase === "act3" && b.step === "show" && b.t > 0.1) assert.ok(inf.shadows.slice(1).some((s) => s.r > 1), "puppets have blobs");

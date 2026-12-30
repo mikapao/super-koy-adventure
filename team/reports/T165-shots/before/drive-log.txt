@@ -1,0 +1,35 @@
+OK   dev &cp=arena: the fight runs
+OK   reached: round 1 pose
+shot team/reports/T165-shots/before/w1-room-from-seats.png
+lum w1 {"wallL":{"lum":184,"r":201.4,"b":218.3},"wallR":{"lum":186.6,"r":213.5,"b":212.3},"ceiling":{"lum":90.3,"r":119.4,"b":62.7},"seats":{"lum":215.4,"r":236.9,"b":188.6},"stage":{"lum":228.4,"r":251.3,"b":204.7}}
+shot team/reports/T165-shots/before/w2-seats-from-stage.png
+lum w2 {"seats":{"lum":213.2,"r":236.5,"b":183.2},"wallL":{"lum":179.3,"r":187,"b":210.1},"ceiling":{"lum":126,"r":155.3,"b":99.7},"stageFloor":{"lum":217.3,"r":237.5,"b":198.2}}
+shot team/reports/T165-shots/before/a1-r1-pose.png
+lum a1 {"left":{"lum":190.1,"r":200.3,"b":217.8},"right":{"lum":191.8,"r":214.8,"b":212.2},"floor":{"lum":245,"r":255,"b":224}}
+crop team/reports/T165-shots/before/a1c-r1-mirror-crop.png
+OK   reached: star wind-up
+OK   a star red zone round Koy during the wind-up
+shot team/reports/T165-shots/before/a2-r1-star-windup.png
+OK   reached: star in flight
+shot team/reports/T165-shots/before/a3-r1-star-flight.png
+OK   reached: star landed
+OK   reached: a second bolt landed
+bolts [{"windup":1.38,"flight":1.55,"shownFrames":9,"frames":9},{"windup":0.9,"flight":1.69,"shownFrames":12,"frames":12},{"windup":1.04,"flight":1.33,"shownFrames":10,"frames":10}]
+OK   the bolt mesh is shown in every frame of its flight
+OK   reached: pose (no bolt)
+OK   the real one shot: dizzy
+OK   reached: round 2 pose
+OK   reached: round 3 pose
+shot team/reports/T165-shots/before/a4-r3-pose.png
+OK   reached: act 2 moon ball
+shot team/reports/T165-shots/before/b1-act2-moon-ball.png
+OK   reached: act 2 sour ball
+shot team/reports/T165-shots/before/b2-act2-sour-ball.png
+OK   reached: act 3 strings
+shot team/reports/T165-shots/before/c1-act3-strings.png
+OK   reached: act 3 stomp zone
+shot team/reports/T165-shots/before/c2-act3-stomp.png
+OK   reached: defeated
+OK   shader links in the fight after the warm-up: 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

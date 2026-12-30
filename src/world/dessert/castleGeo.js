@@ -25,6 +25,8 @@
 //   bubbleGeometry(L, t)           the polluted liquid's bubbles at time t (one buffer, refilled every frame by castle.js)
 //   castleSmokePlan(L), fillCastleSmoke(plan, t, right, up, out, low)   the purple-green smoke rising past the castle walls (camera-facing
 //                                  quads, mistTex.js sprites; decoration)
+//   THEATRE_GLOOM                  T165 (owner 2026-12-30): the theatre's house lights dimmed: the vertex colour factors on the hall's room
+//                                  (walls, ceiling, seats, the curtain, the hall's lamps); the round stage and the spotlights keep their colours
 //   testMarkGeometry()             (shots only) a red warning ring and a dark round shadow, unit size, flat on y = 0
 //   balloonRibbonGeometry(plan)    T163: Magic Puppupping's magic ribbon tying the moored balloon (castlePlan.js castleBalloon): two bands
 //                                  round the basket, four wraps over its rim, a big bow at the back (drawn self-lit, matCastleGlow)
@@ -36,6 +38,25 @@ import { keyholeSpots, pierAt, pierLength, seatPlaces, seatRows } from "./castle
 import { puffGeometry, floorHeight, rng, noise2 } from "../sky/skyGeo.js";
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
+/**
+ * T165 (owner 2026-12-30: "make the puppet theater slightly more gloomy"): the theatre with its house lights dimmed. Factors (r, g, b) on the
+ * vertex colours of the hall only (the dock, the pier, the door and the hallway keep theirs): the walls / ceiling / proscenium / seats about
+ * 35% less light and a little purple, the hall floor the same, the curtain behind the show a little less (it frames the figures), the hall's
+ * sconces / windows / chandelier dimmer; the round stage (and its step ring, nearly), the spotlight lenses and cones, the candy fire unchanged,
+ * so the stage is the bright island. Vertex colours only: the same materials and shaders (nothing compiles), no runtime cost.
+ */
+export const THEATRE_GLOOM = {
+  room: [0.66, 0.62, 0.8],     // walls, pilasters, the ceiling and its beams, the truss, the proscenium, the seat rows and chairs
+  floor: [0.68, 0.64, 0.8],    // the hall's floor tiles round the stage
+  ring: [0.9, 0.88, 0.95],     // the stage's step ring (nearly the stage's own light)
+  curtain: [0.76, 0.72, 0.84], // the curtain and its valance (behind the figures)
+  props: [0.74, 0.7, 0.84],    // the cauldron's pot and the magic-show trunk beside the stage
+  lamps: [0.8, 0.76, 0.88],    // the hall's sconces, candy-glass windows and the chandelier (self-lit)
+};
+// multiply the vertex colours of g from float index `from` up to `to` (rgb; alpha kept)
+function tintColours(g, from, to, k) {
+  for (let i = from; i < to; i += 4) { g.colors[i] *= k[0]; g.colors[i + 1] *= k[1]; g.colors[i + 2] *= k[2]; }
+}
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -395,16 +416,19 @@ function buildHallway(L, { floorIn, inner, glow }) {
 
 function buildHall(L, { floorIn, inner, glow, beams }) {
   const A = L.hall, s = L.slab, t = A.wall, sk = 0.5, St = L.stage, Ct = L.curtain;
+  const G = THEATRE_GLOOM, f0 = floorIn.colors.length, i0 = inner.colors.length, l0 = glow.colors.length; // (T165: where the hall starts)
   // ---- the floor tiles and the stage ----
   floorIn.part = "hallFloor";
   tiles(floorIn, A.x0, A.x1, A.z0, A.z1, 0, 2, "frost", "wafer");
+  tintColours(floorIn, f0, floorIn.colors.length, G.floor);
   floorIn.part = "stageRing";
-  const nS = 64, rR = St.r + St.ring;
+  const f1 = floorIn.colors.length, nS = 64, rR = St.r + St.ring;
   frustum(floorIn, St.x, St.z, rR, rR, 0, St.step, nS, "waferL", { alt: ["waferL", "toasted"] });
   for (let k = 0; k < nS; k++) {
     const a0 = (k / nS) * TAU, a1 = ((k + 1) / nS) * TAU, P = (r, a, y) => [St.x + Math.cos(a) * r, y, St.z + Math.sin(a) * r];
     quad(floorIn, P(St.r, a0, St.step), P(rR, a0, St.step), P(rR, a1, St.step), P(St.r, a1, St.step), "waffle", UP);
   }
+  tintColours(floorIn, f1, floorIn.colors.length, G.ring);
   floorIn.part = "stage";
   frustum(floorIn, St.x, St.z, St.r, St.r, St.step, 2 * St.step, nS, "lemon");
   for (let k = 0; k < nS; k++) {
@@ -453,6 +477,7 @@ function buildHall(L, { floorIn, inner, glow, beams }) {
   { const cz = -10.2, cy = 9.6; stick(inner, [0, A.h - 0.45, cz], [0, cy + 0.5, cz], 0.08, "lampY"); torus(inner, 0, cy, cz, 1.6, 0.12, 16, 6, "lampY");
     for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; ball(glow, Math.cos(a) * 1.6, cy + 0.28, cz + Math.sin(a) * 1.6, 0.22, 6, k % 2 ? "lampP" : "lampY"); }
     ball(glow, 0, cy - 0.35, cz, 0.42, 8, "lampY"); stick(inner, [0, cy + 0.5, cz], [0, cy - 0.05, cz], 0.08, "lampY"); }
+  tintColours(glow, l0, glow.colors.length, G.lamps); // (T165: the sconces, the windows, the chandelier; the spotlight lenses below stay bright)
   // the spotlight truss across the hall (on the side walls' pilaster line) and 4 fixtures pointing at the stage, their cones
   inner.part = "truss";
   const tz = -5.0, ty = 11.0; // (under the ceiling beam at z -5: its hangers reach up to it)
@@ -485,6 +510,7 @@ function buildHall(L, { floorIn, inner, glow, beams }) {
   for (const sd of [-1, 1]) bx(inner, sd < 0 ? -Ct.half - 0.5 : Ct.half, sd < 0 ? -Ct.half : Ct.half + 0.5, 0, ch + 0.5, zc - 0.22, zc, "lampY", { top: "lampY" }); // the gold frame (proud of the wall: inside the wall's collider guard)
   bx(inner, -Ct.half - 0.5, Ct.half + 0.5, ch, ch + 0.5, zc - 0.22, zc, "lampY", { top: "lampY", bottom: true });
   for (let k = 0; k < 9; k++) { const x = -Ct.half + 1.1 + k * ((2 * Ct.half - 2.2) / 8); ball(inner, x, ch + 0.25, zc - 0.3, 0.16, 6, k % 2 ? "lampP" : "lampC"); }
+  const i1 = inner.colors.length;
   inner.part = "curtain"; // pleats (folds 0.5 m wide, 0.22 m deep) in cherry / syrup, a gold fringe at the foot, a scalloped valance on top
   const nP = Math.round((2 * Ct.half) / 0.5), zF = zc + 0.04, zB = zc + 0.26;
   for (let k = 0; k < nP; k++) {
@@ -502,6 +528,7 @@ function buildHall(L, { floorIn, inner, glow, beams }) {
     tri(inner, [x0, ch - 0.9, z + 0.02], [x1, ch - 0.9, z + 0.02], [xm, ch - 1.55, z + 0.02], "straw", [0, 0, 1]);
     quad(inner, [x0, ch - 0.9, z + 0.02], [x1, ch - 0.9, z + 0.02], [x1, ch, z + 0.02], [x0, ch, z + 0.02], "straw", [0, 0, 1]);
   }
+  const i2 = inner.colors.length;
   // ---- the seats: raked rows (each a step higher), candy chairs facing the stage; the 3 giant places in the front row stay free ----
   inner.part = "seatRow";
   const S = L.seats, rows = seatRows(L);
@@ -517,6 +544,7 @@ function buildHall(L, { floorIn, inner, glow, beams }) {
     bx(inner, x - 0.38, x + 0.38, y + 0.36, y + 0.48, z - 0.2, z + 0.4, "straw", { top: "straw", bottom: true });
     bx(inner, x - 0.38, x + 0.38, y + 0.36, y + 1.02, z - 0.34, z - 0.2, "mag", { top: "magB" });
   }
+  const i3 = inner.colors.length;
   // ---- the sour-candy cauldron's pot (its liquid: cauldronLiquid) and the magic-show trunk ----
   inner.part = "cauldron";
   const C = L.cauldron, rim = cauldronRim(L);
@@ -532,6 +560,11 @@ function buildHall(L, { floorIn, inner, glow, beams }) {
   frustum(inner, B.x, B.z, 0.75, 0.75, B.h * 0.55, B.h * 0.55 + 0.08, 12, "licorice", { top: "licorice" }); // a top hat on the trunk
   frustum(inner, B.x, B.z, 0.45, 0.48, B.h * 0.55 + 0.08, B.h, 12, "licorice", { top: "licorice" });
   frustum(inner, B.x, B.z, 0.49, 0.49, B.h * 0.55 + 0.12, B.h * 0.55 + 0.3, 12, "pepR");
+  // T165: the house lights dimmed (the room, the curtain, the seats, the props; the stage floor untouched above)
+  tintColours(inner, i0, i1, G.room);
+  tintColours(inner, i1, i2, G.curtain);
+  tintColours(inner, i2, i3, G.room);
+  tintColours(inner, i3, inner.colors.length, G.props);
 }
 // one quad of a see-through cone: corners a0 a1 (near, alpha aNear) and b1 b0 (far, alpha aFar), both faces (the material draws both sides)
 function beamQuad(g, a0, a1, b1, b0, rgb, aNear, aFar) {

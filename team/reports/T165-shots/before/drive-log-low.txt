@@ -1,0 +1,35 @@
+OK   dev &cp=arena: the fight runs
+OK   reached: round 1 pose
+shot team/reports/T165-shots/before/w1-room-from-seats-low.png
+lum w1 {"wallL":{"lum":184,"r":201.4,"b":218.3},"wallR":{"lum":186.6,"r":213.5,"b":212.3},"ceiling":{"lum":90.4,"r":119.4,"b":62.7},"seats":{"lum":215.3,"r":236.8,"b":188.5},"stage":{"lum":232.7,"r":250.4,"b":210.4}}
+shot team/reports/T165-shots/before/w2-seats-from-stage-low.png
+lum w2 {"seats":{"lum":214.2,"r":236.6,"b":183.7},"wallL":{"lum":179.3,"r":187.1,"b":210.1},"ceiling":{"lum":126,"r":155.3,"b":99.7},"stageFloor":{"lum":218.1,"r":238,"b":198.6}}
+shot team/reports/T165-shots/before/a1-r1-pose-low.png
+lum a1 {"left":{"lum":190.2,"r":200.4,"b":217.8},"right":{"lum":191.8,"r":214.9,"b":212.2},"floor":{"lum":245,"r":255,"b":224}}
+crop team/reports/T165-shots/before/a1c-r1-mirror-crop-low.png
+OK   reached: star wind-up
+OK   a star red zone round Koy during the wind-up
+shot team/reports/T165-shots/before/a2-r1-star-windup-low.png
+OK   reached: star in flight
+shot team/reports/T165-shots/before/a3-r1-star-flight-low.png
+OK   reached: star landed
+OK   reached: a second bolt landed
+bolts [{"windup":1.11,"flight":1.73,"shownFrames":12,"frames":12},{"windup":1.26,"flight":1.32,"shownFrames":12,"frames":12},{"windup":1.12,"flight":1.3,"shownFrames":10,"frames":10}]
+OK   the bolt mesh is shown in every frame of its flight
+OK   reached: pose (no bolt)
+OK   the real one shot: dizzy
+OK   reached: round 2 pose
+OK   reached: round 3 pose
+shot team/reports/T165-shots/before/a4-r3-pose-low.png
+OK   reached: act 2 moon ball
+shot team/reports/T165-shots/before/b1-act2-moon-ball-low.png
+OK   reached: act 2 sour ball
+shot team/reports/T165-shots/before/b2-act2-sour-ball-low.png
+OK   reached: act 3 strings
+shot team/reports/T165-shots/before/c1-act3-strings-low.png
+OK   reached: act 3 stomp zone
+shot team/reports/T165-shots/before/c2-act3-stomp-low.png
+OK   reached: defeated
+OK   shader links in the fight after the warm-up: 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

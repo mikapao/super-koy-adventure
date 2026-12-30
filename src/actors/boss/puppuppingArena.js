@@ -62,6 +62,7 @@ export const ARENA_LOOK = {
   steam: 10, gold: [1.0, 0.86, 0.5], lilac: [0.86, 0.72, 1.0],
   loops: [[0.3, 0.6, 0.18], [0.48, 0.66, -0.22], [0.68, 0.76, 0.12]], // tangled: [height over her feet, radius, tilt]
   head: [0, 1.45, 0], bar: [0, 1.85, 0],                              // local to head_pivot: the dizzy stars, the progress bar
+  crowdGloom: [0.74, 0.7, 0.86],                                      // T165: the audience's vertex colours (the house lights dimmed)
 };
 const CONFETTI = [[1, 0.55, 0.75], [1, 0.88, 0.35], [0.5, 0.95, 0.8], [0.75, 0.6, 1], [1, 1, 1], [0.55, 0.8, 1]];
 const SOUR_BITS = [[0.55, 0.9, 0.25], [0.75, 1, 0.35], [0.4, 0.7, 0.2]];
@@ -285,8 +286,9 @@ export function createPuppArena(scene, def, opts = {}) {
   // ---- the audience (always shown with the theatre: not under root) ----
   const crowdNode = new TransformNode("pupp-audience", scene);
   const crowdSrc = PUPPET_KINDS.map((kind) => {
-    const gq = crowdGeometry(kind), m = new Mesh("pupp-audience-" + kind, scene), vd = new VertexData();
-    vd.positions = gq.positions; vd.normals = gq.normals; vd.colors = gq.colors; vd.indices = gq.indices;
+    const gq = crowdGeometry(kind), m = new Mesh("pupp-audience-" + kind, scene), vd = new VertexData(), dim = A.crowdGloom;
+    const cols = gq.colors.map((v, k) => (k % 4 === 3 ? v : v * dim[k % 4])); // (T165: the house lights dimmed over the audience)
+    vd.positions = gq.positions; vd.normals = gq.normals; vd.colors = cols; vd.indices = gq.indices;
     vd.applyToMesh(m); m.material = candyMat; m.isPickable = false; m.parent = crowdNode; m.setEnabled(false);
     meshes.push(m);
     return { m, tris: gq.tris };

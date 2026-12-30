@@ -635,6 +635,7 @@ async function boot() {
           PB, def: A, fight, arena: createPuppArena(scene, A, { sparkles, castle: look, seats: Array.isArray(data.seats) ? data.seats : [] }), targets: new Set(fight.targets),
           storyDone: false, starting: false, end: 0, done: castleDone, lost: false, cam: null, baseFov: cam.fov, knock: { x: 0, z: 0, t: 0 },
           startAct: puppAct === 2 || puppAct === 3 ? puppAct : 1, lock: null, zonesPrev: [], friend: { x: A.home.x, z: A.home.z, heading: Math.PI }, hand: { x: 0, y: 0, z: 0 },
+          clue: 0, // T165: the act whose clue box is open (0 none)
         };
         if (castleDone) { puppRun.arena.show(); puppRun.arena.finish({ friend: puppRun.friend }); } // later visits: she is a friend, waving on the stage
         applyCastleWorld(); // (+ her friendly collider)
@@ -962,7 +963,7 @@ async function boot() {
       wolfDemo: () => wolfDemo, // T127: { layout, fight, arena, bot, freeze, drive } (?wolfdemo)
       wolf: () => wolfRun, // T128: the real trial ({ fight, arena, layout, done, end, cam, lock, ... })
       pupp: () => puppRun, // T163: the real Magic Show ({ PB, fight, arena, done, end, cam, lock, ... })
-      puppInfo: () => (puppRun ? { phase: puppRun.fight.phase, act: puppRun.fight.act, round: puppRun.fight.round, step: puppRun.fight.step, done: puppRun.done, end: +puppRun.end.toFixed(2), starting: puppRun.starting, lost: puppRun.lost, storyDone: puppRun.storyDone, hearts: health.hearts, fighting: puppFighting(), cam: puppRun.cam ? { ...puppRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), fov: +(cam.fov * 180 / Math.PI).toFixed(1), lock: puppRun.lock ? { kind: puppRun.lock.kind, i: puppRun.lock.i, p: puppRun.lock.p, string: puppRun.lock.string } : null, bar: +puppRun.PB.puppBar(puppRun.fight).toFixed(3), zones: puppRun.fight.zones.map((z) => ({ ...z })), hand: puppRun.fight.hand ? { ...puppRun.fight.hand } : null, arena: puppRun.arena.info(), castleDone: getCastleFlag(progress, "castleDone"), castleArrived: getCastleFlag(progress, "castleArrived"), castleHome: getCastleFlag(progress, "castleHome"), riverClean: getDessertRiverClean(progress), ribbon: castleRun ? castleRun.look.ribbon() : null, talking: castleRun ? castleRun.talking : false, bossMusic: castleMusic.info(), stageMusic: music.info(), checkpoint, busy } : null),
+      puppInfo: () => (puppRun ? { phase: puppRun.fight.phase, act: puppRun.fight.act, round: puppRun.fight.round, step: puppRun.fight.step, done: puppRun.done, end: +puppRun.end.toFixed(2), starting: puppRun.starting, lost: puppRun.lost, storyDone: puppRun.storyDone, hearts: health.hearts, fighting: puppFighting(), cam: puppRun.cam ? { ...puppRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), fov: +(cam.fov * 180 / Math.PI).toFixed(1), lock: puppRun.lock ? { kind: puppRun.lock.kind, i: puppRun.lock.i, p: puppRun.lock.p, string: puppRun.lock.string } : null, bar: +puppRun.PB.puppBar(puppRun.fight).toFixed(3), clue: puppRun.clue, introOpen: puppRun.PB.puppIntroOpen(puppRun.fight), zones: puppRun.fight.zones.map((z) => ({ ...z })), hand: puppRun.fight.hand ? { ...puppRun.fight.hand } : null, arena: puppRun.arena.info(), castleDone: getCastleFlag(progress, "castleDone"), castleArrived: getCastleFlag(progress, "castleArrived"), castleHome: getCastleFlag(progress, "castleHome"), riverClean: getDessertRiverClean(progress), ribbon: castleRun ? castleRun.look.ribbon() : null, talking: castleRun ? castleRun.talking : false, bossMusic: castleMusic.info(), stageMusic: music.info(), checkpoint, busy } : null),
       wolfInfo: () => (wolfRun ? { phase: wolfRun.fight.phase, round: wolfRun.fight.round, state: wolfRun.fight.wolf.state, done: wolfRun.done, end: wolfRun.end, starting: wolfRun.starting, hearts: health.hearts, cam: wolfRun.cam ? { ...wolfRun.cam } : null, camYaw: Math.atan2(camLook.x - cam.position.x, camLook.z - cam.position.z), lock: wolfRun.lock ? wolfRun.lock.wolf : null, lamps: wolfRun.fight.lamps.map((l) => (l.lit ? 1 : 0)).join(""), melt: wolfRun.fight.melt, bar: wolfRun.WB.wolfBar(wolfRun.fight), bossMusic: wolfMusic.info(), stageMusic: music.info(), busy } : null),
       setBotInput: (fn) => { botInput = fn || null; }, // T128 drives: fn(input) -> input (the stick / buttons of a bot, through the real game)
       camera: () => ({ x: cam.position.x, y: cam.position.y, z: cam.position.z, lx: camLook.x, ly: camLook.y, lz: camLook.z }),
@@ -2492,6 +2493,7 @@ async function boot() {
       busy = false;
     }
     if (!stage || puppRun !== R) return;
+    R.PB.setPuppIntro(R.fight, !devOpts.skipStory); // T165: a clue box before each act (dev Skip story: none, straight through as before)
     R.PB.startPuppBoss(R.fight, R.startAct);
     if (statLog) statLog(`[pupp] fight start (story ${hasStory ? "played" : "skipped"}, act ${R.startAct})`);
     R.startAct = 1; // (a restart is always Act 1)
@@ -2563,6 +2565,7 @@ async function boot() {
           else if (ev.type === "puppetSeated") sfx.checkpoint();
           else if (ev.type === "tangled") sfx.crystalDone();
           else if (ev.type === "actStart" && ev.act > 1) sfx.checkpoint();
+          else if (ev.type === "actIntro") openPuppClue(ev.act); // T165: the act's clue box (the rules hold until it closes)
           else if (ev.type === "defeated" && R.end <= 0) { R.end = PUPP_END; sfx.clear(); }
         }
       }
@@ -2570,6 +2573,28 @@ async function boot() {
     }
     R.arena.update(dt, b, feet);
     if (R.end > 0) { R.end -= dt; if (R.end <= 0) { R.end = 0; endPuppFight(); } }
+  }
+  // T165 (owner 2026-12-30): the clue box before each act: public/story/candy-castle-act<N>.txt (narrator lines, owner-editable) in the gold
+  // dialog box over the live game (story.talk: the game view stays, tap / Enter / pad goes on). Meanwhile the rules hold (logic/puppuppingBoss.js
+  // the clue hold: nothing moves, no attack can be in flight: the acts begin after it), Koy stands still and cannot shoot (talkIdx), the pause
+  // menu stays shut, the music plays on. Closed (or a missing / empty script, or dev Skip story): closePuppIntro -> a 1.5 s lead-in -> the act.
+  async function openPuppClue(act) {
+    const R = puppRun;
+    if (!R || R.clue) return;
+    if (devOpts.skipStory) { R.PB.closePuppIntro(R.fight); return; }
+    R.clue = act; talkIdx = 9000;
+    gateUi(false);
+    takeShootPress();
+    if (statLog) statLog(`[pupp] clue box act ${act} open`);
+    try {
+      const script = await loadStory(`candy-castle-act${act}`, import.meta.env.BASE_URL);
+      if (script && (script.steps.some((st) => st.type === "say") || script.errors.length)) await story.talk(script);
+    } catch (e) { console.error("[Super Koy] clue box failed", e); }
+    if (puppRun !== R) return; // (the stage changed meanwhile: its reset cleared talkIdx)
+    R.clue = 0; talkIdx = -1;
+    takeInteractPress(); takeShootPress();
+    R.PB.closePuppIntro(R.fight);
+    if (statLog) statLog(`[pupp] clue box act ${act} closed`);
   }
   // The knock-back of a hit: out of the red zone that hit her (its middle -> her), else away from Puppupping.
   function puppKnock(source) {

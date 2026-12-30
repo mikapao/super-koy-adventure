@@ -1,0 +1,35 @@
+OK   dev &cp=arena: the fight runs
+OK   reached: round 1 pose
+shot team/reports/T165-shots/after/w1-room-from-seats-low.png
+lum w1 {"wallL":{"lum":128.1,"r":142.4,"b":179.5},"wallR":{"lum":128.3,"r":149.8,"b":173.3},"ceiling":{"lum":63.2,"r":84.1,"b":51.9},"seats":{"lum":144.4,"r":161.3,"b":151.1},"stage":{"lum":228.9,"r":250.4,"b":205.8}}
+shot team/reports/T165-shots/after/w2-seats-from-stage-low.png
+lum w2 {"seats":{"lum":179.5,"r":196.4,"b":168.2},"wallL":{"lum":126.7,"r":132.9,"b":174.6},"ceiling":{"lum":95.8,"r":117,"b":86.3},"stageFloor":{"lum":224.3,"r":240.3,"b":203.9}}
+shot team/reports/T165-shots/after/a1-r1-pose-low.png
+lum a1 {"left":{"lum":132.2,"r":142.4,"b":178.9},"right":{"lum":134,"r":155.3,"b":174.4},"floor":{"lum":225.1,"r":255,"b":198.5}}
+crop team/reports/T165-shots/after/a1c-r1-mirror-crop-low.png
+OK   reached: star wind-up
+OK   a star red zone round Koy during the wind-up
+shot team/reports/T165-shots/after/a2-r1-star-windup-low.png
+OK   reached: star in flight
+shot team/reports/T165-shots/after/a3-r1-star-flight-low.png
+OK   reached: star landed
+OK   reached: a second bolt landed
+bolts [{"windup":2.03,"flight":1.32,"shownFrames":4,"frames":4},{"windup":3.21,"flight":1.76,"shownFrames":3,"frames":3},{"windup":2.68,"flight":0.88,"shownFrames":5,"frames":5},{"windup":2.7,"flight":0.74,"shownFrames":3,"frames":3},{"windup":1.91,"flight":1.06,"shownFrames":2,"frames":2}]
+OK   the bolt mesh is shown in every frame of its flight
+OK   reached: pose (no bolt)
+OK   the real one shot: dizzy
+OK   reached: round 2 pose
+OK   reached: round 3 pose
+shot team/reports/T165-shots/after/a4-r3-pose-low.png
+OK   reached: act 2 moon ball
+shot team/reports/T165-shots/after/b1-act2-moon-ball-low.png
+OK   reached: act 2 sour ball
+shot team/reports/T165-shots/after/b2-act2-sour-ball-low.png
+OK   reached: act 3 strings
+shot team/reports/T165-shots/after/c1-act3-strings-low.png
+OK   reached: act 3 stomp zone
+shot team/reports/T165-shots/after/c2-act3-stomp-low.png
+OK   reached: defeated
+OK   shader links in the fight after the warm-up: 0
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

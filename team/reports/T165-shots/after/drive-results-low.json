@@ -1,0 +1,220 @@
+{
+ "gfx": "low",
+ "shots": {
+  "w1-room-from-seats": "team/reports/T165-shots/after/w1-room-from-seats-low.png",
+  "w2-seats-from-stage": "team/reports/T165-shots/after/w2-seats-from-stage-low.png",
+  "a1-r1-pose": "team/reports/T165-shots/after/a1-r1-pose-low.png",
+  "a1c-r1-mirror-crop": "team/reports/T165-shots/after/a1c-r1-mirror-crop-low.png",
+  "a2-r1-star-windup": "team/reports/T165-shots/after/a2-r1-star-windup-low.png",
+  "a3-r1-star-flight": "team/reports/T165-shots/after/a3-r1-star-flight-low.png",
+  "a4-r3-pose": "team/reports/T165-shots/after/a4-r3-pose-low.png",
+  "b1-act2-moon-ball": "team/reports/T165-shots/after/b1-act2-moon-ball-low.png",
+  "b2-act2-sour-ball": "team/reports/T165-shots/after/b2-act2-sour-ball-low.png",
+  "c1-act3-strings": "team/reports/T165-shots/after/c1-act3-strings-low.png",
+  "c2-act3-stomp": "team/reports/T165-shots/after/c2-act3-stomp-low.png"
+ },
+ "timeline": [
+  {
+   "name": "w1-room-from-seats",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "star": "windup",
+   "zones": [
+    "star"
+   ]
+  },
+  {
+   "name": "w2-seats-from-stage",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "star": "fly",
+   "zones": [
+    "star"
+   ]
+  },
+  {
+   "name": "a1-r1-pose",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "star": "",
+   "zones": []
+  },
+  {
+   "name": "a2-r1-star-windup",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "star": "",
+   "zones": []
+  },
+  {
+   "name": "a3-r1-star-flight",
+   "phase": "act1",
+   "act": 1,
+   "round": 1,
+   "step": "pose",
+   "star": "",
+   "zones": []
+  },
+  {
+   "name": "a4-r3-pose",
+   "phase": "act1",
+   "act": 1,
+   "round": 3,
+   "step": "pose",
+   "star": "",
+   "zones": []
+  },
+  {
+   "name": "b1-act2-moon-ball",
+   "phase": "act2",
+   "act": 2,
+   "round": 1,
+   "step": "ball",
+   "star": "",
+   "zones": [
+    "ball"
+   ]
+  },
+  {
+   "name": "b2-act2-sour-ball",
+   "phase": "act2",
+   "act": 2,
+   "round": 2,
+   "step": "sour",
+   "star": "",
+   "zones": [
+    "sour"
+   ]
+  },
+  {
+   "name": "c1-act3-strings",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "star": "",
+   "zones": [
+    "stomp"
+   ]
+  },
+  {
+   "name": "c2-act3-stomp",
+   "phase": "act3",
+   "act": 3,
+   "round": 1,
+   "step": "show",
+   "star": "",
+   "zones": [
+    "stomp"
+   ]
+  }
+ ],
+ "lum-w1": {
+  "wallL": {
+   "lum": 128.1,
+   "r": 142.4,
+   "b": 179.5
+  },
+  "wallR": {
+   "lum": 128.3,
+   "r": 149.8,
+   "b": 173.3
+  },
+  "ceiling": {
+   "lum": 63.2,
+   "r": 84.1,
+   "b": 51.9
+  },
+  "seats": {
+   "lum": 144.4,
+   "r": 161.3,
+   "b": 151.1
+  },
+  "stage": {
+   "lum": 228.9,
+   "r": 250.4,
+   "b": 205.8
+  }
+ },
+ "lum-w2": {
+  "seats": {
+   "lum": 179.5,
+   "r": 196.4,
+   "b": 168.2
+  },
+  "wallL": {
+   "lum": 126.7,
+   "r": 132.9,
+   "b": 174.6
+  },
+  "ceiling": {
+   "lum": 95.8,
+   "r": 117,
+   "b": 86.3
+  },
+  "stageFloor": {
+   "lum": 224.3,
+   "r": 240.3,
+   "b": 203.9
+  }
+ },
+ "lum-a1": {
+  "left": {
+   "lum": 132.2,
+   "r": 142.4,
+   "b": 178.9
+  },
+  "right": {
+   "lum": 134,
+   "r": 155.3,
+   "b": 174.4
+  },
+  "floor": {
+   "lum": 225.1,
+   "r": 255,
+   "b": 198.5
+  }
+ },
+ "bolts": [
+  {
+   "windup": 2.03,
+   "flight": 1.32,
+   "shownFrames": 4,
+   "frames": 4
+  },
+  {
+   "windup": 3.21,
+   "flight": 1.76,
+   "shownFrames": 3,
+   "frames": 3
+  },
+  {
+   "windup": 2.68,
+   "flight": 0.88,
+   "shownFrames": 5,
+   "frames": 5
+  },
+  {
+   "windup": 2.7,
+   "flight": 0.74,
+   "shownFrames": 3,
+   "frames": 3
+  },
+  {
+   "windup": 1.91,
+   "flight": 1.06,
+   "shownFrames": 2,
+   "frames": 2
+  }
+ ],
+ "links": 0,
+ "fails": 0
+}

@@ -10,6 +10,8 @@
 // full hearts, the show idle; she walks onto the stage again -> Act 1 round 1 (no story).
 // T164: the "win" bot watches each Act 1 pose 6 s (poseWait) so the posing figures' star bolts fly at her and she steps out of every red zone;
 // run "still1": she stands still in Act 1: the star bolts take all 3 hearts -> the entrance -> Act 1 round 1 again.
+// T165: the clue box before each act (main.js without dev Skip story: setPuppIntro on): the player reads it CLUE_READ s (standing still, no
+// shots) and taps it shut (closePuppIntro); while it is open nothing in the fight may move (out.heldMoves).
 // Run: npm run test:stages
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +22,7 @@ import { createLoop } from "../../src/core/loop.js";
 import { closestOnRail } from "../../src/logic/rail.js";
 import { createHealth, hit, refill, grantInvuln } from "../../src/logic/health.js";
 import { castleDoorPieces, castleBalloon, atCastleBalloon } from "../../src/world/dessert/castlePlan.js";
-import { PUPP, createPuppBoss, startPuppBoss, updatePuppBoss, damagePuppBoss, resetPuppBoss, puppBar, setPuppHand } from "../../src/logic/puppuppingBoss.js";
+import { PUPP, createPuppBoss, startPuppBoss, updatePuppBoss, damagePuppBoss, resetPuppBoss, puppBar, setPuppHand, setPuppIntro, closePuppIntro, puppIntroOpen } from "../../src/logic/puppuppingBoss.js";
 import { wolfCameraInit, stepPuppCamera, puppCameraSpec, PUPP_CAMERA } from "../../src/logic/camera.js";
 import { createProgress, getCastleFlag, setCastleFlag, getDessertRiverClean, setDessertRiverClean } from "../../src/logic/progress.js";
 import { loadMikoyEnv } from "../babylon-node.mjs";
@@ -29,6 +31,7 @@ const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8")
 const cfg = read("../../src/config.json"), json = read("../../public/stages/candy-castle.json"), L = json.castle, A = json.arena;
 const P = cfg.player, DT = 1 / 60, ASPECT = 844 / 390;
 const KNOCK = { speed: 5.5, hop: 4.0, time: 0.35 }, END = 3.0, SOLID = 0.85; // main.js PUPP_KNOCK, PUPP_END, PUPP_SOLID
+const CLUE_READ = 2.5; // T165: s the player reads a clue box before the tap
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const memStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
@@ -57,6 +60,7 @@ async function run(mode, { maxTime = 900 } = {}) {
   const railAt = (t) => { t = Math.max(0, Math.min(cum[cum.length - 1], t)); let i = 1; while (i < RAIL.length - 1 && cum[i] < t) i++; const a = RAIL[i - 1], b = RAIL[i], f = Math.max(0, Math.min(1, (t - cum[i - 1]) / (cum[i] - cum[i - 1] || 1))); return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f }; };
   const progress = createProgress(memStore());
   const b = createPuppBoss(A), bot = createPuppDemoBot(b, { poseWait: 6 });
+  setPuppIntro(b, true); // T165 (main.js beginPuppFight: on unless dev Skip story)
   const still = mode === "still" || mode === "still1";
   const health = createHealth(), ctrl = createController(cfg), loop = createLoop();
   const friend = { x: A.home.x, z: A.home.z, heading: Math.PI }, balloon = castleBalloon(L);
@@ -72,11 +76,12 @@ async function run(mode, { maxTime = 900 } = {}) {
   const cp2 = json.checkpoints[1];
   const start = still ? { x: A.stage.x, y: A.groundY, z: A.stage.z - 4.5 } : { x: json.spawn.x, y: json.spawn.y, z: json.spawn.z };
   const pos = { x: start.x, y: start.y + 0.05, z: start.z };
-  const out = { hits: 0, depleted: 0, starts: [], acts: new Set(), maxR: 0, outside: 0, maxCamRate: 0, camOut: 0, figSamples: 0, figOnScreen: 0, herSamples: 0, herOnScreen: 0, barMax: 0, barDrops: 0, fightTime: 0, t: 0, tied: null, home: false, fell: false, events: {}, restart: null, wandStarts: 0, throws: 0 };
+  const out = { hits: 0, depleted: 0, starts: [], acts: new Set(), maxR: 0, outside: 0, maxCamRate: 0, camOut: 0, figSamples: 0, figOnScreen: 0, herSamples: 0, herOnScreen: 0, barMax: 0, barDrops: 0, fightTime: 0, t: 0, tied: null, home: false, fell: false, events: {}, restart: null, wandStarts: 0, throws: 0, clues: [], heldMoves: 0, heldTime: 0 };
   // the arrival (main.js: the scene plays at the first dock visit, then the saved flag; her ribbon ties the balloon until the show is won)
   if (mode === "win") { setCastleFlag(progress, "castleArrived", true); out.tied = !getCastleFlag(progress, "castleDone"); }
   let t = 0, starting = false, endT = 0, fightT0 = 0, prevYaw = null, knock = { x: 0, z: 0, t: 0 }, zonesPrev = [], lastBar = 0, startAct = mode === "still" ? 2 : 1, back = false;
-  let cam = wolfCameraInit(0), camPos = null, camLook = null;
+  let cam = wolfCameraInit(0), camPos = null, camLook = null, clueT = 0, heldSnap = "";
+  const snapFight = () => JSON.stringify([b.phase, b.act, b.round, b.step, b.t, b.time, b.her, b.zones, b.ball.active, b.star.active]);
   const fighting = () => !done && ["act1", "act2", "act3", "pause", "defeated"].includes(b.phase);
   while (t < maxTime) {
     // ---- the stick: where she wants to go (camera-relative, as main.js physicsStep) ----
@@ -88,6 +93,12 @@ async function run(mode, { maxTime = 900 } = {}) {
     } else if (b.phase === "idle") {
       if (still && out.depleted === 0) want = null;
       else { const c = closestOnRail(RAIL, pos); want = railAt(c.t + 1.2); } // the rail: down the aisle and onto the stage
+    } else if (puppIntroOpen(b)) { // T165: the clue box is open: Koy stands still (main.js talkIdx), the player reads, then taps
+      want = null;
+      if (clueT === 0) heldSnap = snapFight();
+      else if (snapFight() !== heldSnap) out.heldMoves++;
+      clueT += DT; out.heldTime += DT;
+      if (clueT >= CLUE_READ) { closePuppIntro(b); clueT = 0; }
     } else if (mode === "win") { const r = bot.step(DT, { x: pos.x, y: pos.y, z: pos.z }); want = r.feet; shots = r.shots; }
     let mx = 0, mz = 0;
     if (want) { const dx = want.x - pos.x, dz = want.z - pos.z, d = Math.hypot(dx, dz); if (d > 0.05) { const m = Math.min(1, d / (P.walkSpeed * DT * 2)); mx = (dx / d) * m; mz = (dz / d) * m; } }
@@ -113,7 +124,6 @@ async function run(mode, { maxTime = 900 } = {}) {
           startPuppBoss(b, startAct); startAct = 1; arena.show(); starting = false;
           out.starts.push({ t, act: b.act, round: b.round, phase: b.phase, x: pos.x, z: pos.z });
           if (out.starts.length === 1) fightT0 = t;
-          if (out.depleted > 0 && !out.restart) out.restart = { act: b.act, round: b.round, step: b.step, figures: b.nFigures };
         }
       }
     });
@@ -124,6 +134,8 @@ async function run(mode, { maxTime = 900 } = {}) {
       for (const tg of shots) damagePuppBoss(b, tg);
       for (const ev of updatePuppBoss(b, DT, pos, P.radius)) {
         out.events[ev.type] = (out.events[ev.type] || 0) + 1;
+        if (ev.type === "actIntro") out.clues.push({ act: ev.act, t: +t.toFixed(2), afterLoss: out.depleted });
+        if (ev.type === "roundStart" && out.depleted > 0 && !out.restart) out.restart = { act: b.act, round: b.round, step: b.step, figures: b.nFigures };
         if (ev.type === "throw") { out.throws++; if (b.hand && (ev.kind === "sour" ? b.sour : b.ball).fx === b.hand.x) out.wandStarts++; }
         if (ev.type === "hit") {
           const r = hit(health, t);
@@ -217,6 +229,9 @@ test("the Magic Show: arrival -> the walk to the theatre -> the bot wins acts 1-
   assert.ok(r.fightTime > 100 && r.fightTime < 420, `fight ${r.fightTime.toFixed(1)} s`);
   assert.equal(r.depleted, 0, "the bot never loses all hearts");
   assert.ok((r.events.starLand || 0) >= 3 && r.hits === 0, `T164: the Act 1 star bolts flew (${r.events.starLand}) and she stepped out of every red zone (hits ${r.hits})`);
+  assert.deepEqual(r.clues.map((c) => c.act), [1, 2, 3], `T165: a clue box before each act (${JSON.stringify(r.clues)})`);
+  assert.equal(r.heldMoves, 0, "T165: nothing in the fight moved while a clue box was open");
+  assert.ok(Math.abs(r.heldTime - 3 * CLUE_READ) < 0.1, `T165: the boxes held the fight ${r.heldTime.toFixed(2)} s`);
   assert.ok(r.done && r.friend && Math.hypot(r.friend.x - A.home.x, r.friend.z - A.home.z) < 1e-6, "she stays friendly on the stage");
   assert.deepEqual(r.saved, { castleDone: true, riverClean: true, castleArrived: true });
   assert.ok(r.home, "she walks back from the theatre to the (untied) dock balloon");
@@ -230,6 +245,7 @@ test("losing all hearts (dev &act=2, standing still): back at the theatre entran
   assert.ok(r.depleted === 1 && r.hits >= 3, `3 hits, all hearts lost once (${r.hits}, ${r.depleted})`);
   assert.deepEqual(r.restart, { act: 1, round: 1, step: "split", figures: 3 });
   assert.equal(r.starts.length, 2);
+  assert.deepEqual(r.clues.map((c) => [c.act, c.afterLoss]), [[2, 0], [1, 1]], "T165: the Act 2 box at the dev start, the Act 1 box after the restart");
 });
 
 test("T164: standing still in Act 1: the posing figures' star bolts take all 3 hearts -> the theatre entrance, full hearts -> Act 1 round 1 again", async () => {
@@ -240,4 +256,5 @@ test("T164: standing still in Act 1: the posing figures' star bolts take all 3 h
   assert.ok(r.depleted === 1 && r.hits >= 3 && r.events.starLand >= 3, `3 star hits, all hearts lost once (${r.hits}, ${r.depleted})`);
   assert.deepEqual(r.restart, { act: 1, round: 1, step: "split", figures: 3 });
   assert.equal(r.starts.length, 2);
+  assert.deepEqual(r.clues.map((c) => [c.act, c.afterLoss]), [[1, 0], [1, 1]], "T165: the Act 1 box at the start and again after the restart");
 });

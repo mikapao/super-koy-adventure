@@ -367,3 +367,4 @@
 | 2026-12-26 16:26 | after T162 commit; T163 held for the reset (5h at 18:00Z) | 69% | 36% |
 | 2026-12-26 18:04 | T163 delegation (after the reset) | 0% | 36% |
 | 2026-12-27 00:41 | T164 delegation | 2% | 39% |
+| 2026-12-30 04:32 | T165 delegation (gloom, faster star bolts, act clues) | 9% | 51% |
