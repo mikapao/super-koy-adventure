@@ -1,0 +1,32 @@
+OK   dev &cp=arena&act=3: the fight runs
+OK   reached: act 3 show
+OK   his bolt wind-up
+OK   one red zone (his bolt) round Koy, he keeps pulling the strings ({"phase":"act3","step":"show","t":7.3,"star":"windup","stomp":"","zones":["star"],"walking":3,"pose":"pullStrings","anim":""})
+OK   the bolt drawn at his wand, the strings drawn (windup, 0, strings true)
+shot team/reports/T167-shots/c1-act3-bolt-windup-low.png {"phase":"act3","step":"show","t":7.3,"star":"windup","stomp":"","zones":["star"],"walking":3,"pose":"pullStrings","anim":""}
+shot team/reports/T167-shots/c1c-act3-bolt-windup-close-low.png {"phase":"act3","step":"show","t":7.42,"star":"windup","stomp":"","zones":["star"],"walking":3,"pose":"pullStrings","anim":""}
+OK   a frame with his bolt mid-flight: {"t":0.101,"shown":true,"ball":{"x":-0.75,"y":1.69,"z":3.21},"zone":{"x":-0.77,"z":-3.77},"anim":""}
+shot team/reports/T167-shots/c2-act3-bolt-midflight-low.png {"phase":"act3","step":"show","t":7.68,"star":"fly","stomp":"","zones":["star"],"walking":3,"pose":"pullStrings","anim":""}
+OK   reached: no stomp now
+free puppet 0: ["hit","hit","cut","hit","hit","cut"]
+OK   reached: no stomp now
+free puppet 1: ["hit","hit","cut","hit","hit","cut"]
+OK   reached: the last puppet's stomp
+shot team/reports/T167-shots/c3-act3-last-puppet-stomp-low.png {"phase":"act3","step":"show","t":19.67,"star":"","stomp":"recover","zones":["stomp"],"walking":1,"pose":"pullStrings","anim":""}
+act 3 clock {"starts":[{"k":"stomp","t":3.86,"walking":3},{"k":"bolt","t":6.92,"walking":3},{"k":"stomp","t":12.27,"walking":2},{"k":"bolt","t":17.24,"walking":1},{"k":"stomp","t":19.78,"walking":1},{"k":"bolt","t":23.64,"walking":1},{"k":"stomp","t":26.24,"walking":1},{"k":"bolt","t":30.13,"walking":1},{"k":"stomp","t":32.75,"walking":1},{"k":"bolt","t":36.66,"walking":1}],"speed":{"1":1.2,"2":1,"3":0.8},"bolts":[{"windup":2.17,"flight":0.86},{"windup":0.98,"flight":0.51},{"windup":1.07,"flight":0.56},{"windup":1.08,"flight":0.54}],"twoZones":false,"overlap":false}
+OK   walk speed per count walking {"1":1.2,"2":1,"3":0.8}
+OK   never two zones, never a stomp and a bolt at once
+OK   bolts and last-puppet stomps seen
+OK   reached: no stomp now
+free puppet 2: ["hit","hit","cut","hit","hit","cut"]
+OK   the last freed: tangled, no zone, his bolt stopped
+OK   reached: dizzy
+OK   reached: defeated
+OK   shader links in Act 3 after the warm-up (bolts, the fast stomps, the defeat): 0
+OK   no exceptions / errors (0)
+OK   the castle loaded
+boss story: 0 Enter presses
+OK   reached: the Act 3 clue box
+OK   the third line shows: "Magic Puppupping juga menembakkan bintang. Lihat lingkaran merah dan menghindar!▼"
+shot team/reports/T167-shots/d1-clue-act3-bolt-line-low.png {"phase":"pause","step":"","t":0,"star":"","stomp":"","zones":[],"walking":3,"pose":"idle","anim":""}
+ALL CHECKS PASSED

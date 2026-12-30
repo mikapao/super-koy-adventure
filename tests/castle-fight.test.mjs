@@ -388,3 +388,12 @@ test("T166: main.js wiring: the escape right after the defeat (controls locked, 
   at("const a = !puppFighting() || R.lost || R.escape ? null : hide");
   assert.ok(!/PUPP_END|PUPP_TALK/.test(src), "no happy-show timer, no friend talk range");
 });
+
+// ---------- T167 (owner 2026-12-30): Act 3 a little harder ----------
+
+test("T167: the Act 3 clue box also warns of his star bolts (the third line)", () => {
+  const says = script("candy-castle-act3").steps.filter((s) => s.type === "say");
+  assert.equal(says.length, 3);
+  assert.equal(says[2].text, "Magic Puppupping juga menembakkan bintang. Lihat lingkaran merah dan menghindar!");
+  assert.ok(says[2].who === "narrator" && says[2].text.length <= 140);
+});

@@ -85,6 +85,17 @@ moored at the castle dock in the castle stage.
 - Each puppet has 2 glowing strings, 3 shots each *(default)*. A puppet with both strings cut sits down in the audience and
   cheers for Koy.
 - When all 3 are free, the loose strings snap back and tangle Puppupping: the last dizzy -> the final shots -> the end.
+- **Owner change 2026-12-30 (T167): a little harder.** It gets harder as puppets are freed, and he shoots too:
+  - the pace goes by the puppets still walking (3 / 2 / 1): walk speed about 0.8 / 1.0 / 1.2 m/s, stomp gap about 4.5 / 3.5 /
+    2.6 s; the stomp wind-up (red zone) stays 1.6 s, the first stomp as before;
+  - while he pulls the strings at his home spot he now and then shoots the Act 1 star bolt at Koy (the same wand glow, a red zone
+    fixed where Koy stood, the quick flight, -1 heart): the first about 5 s into the act, then about 7 / 5.5 / 4.5 s between
+    bolts by the same count; the strings stay attached and shootable while he shoots;
+  - fair: one attack at a time (a bolt never winds up during a stomp and back; the one that is due waits until the other ends
+    + about 0.6 s), so only one red zone at a time; nothing while he is tangled or dizzy; a calm of about 1.5 s after a puppet
+    is freed;
+  - the Act 3 clue box gets the line "Magic Puppupping juga menembakkan bintang. Lihat lingkaran merah dan menghindar!".
+  - Not picked: swaying strings, shock-wave stomps.
 
 ### 2.6 Model notes
 - Puppupping is T158 (`src/actors/boss/puppupping.js`, 3,291 tris, 2.15 m). Act 1's copies = 3-4 more of her (instances or

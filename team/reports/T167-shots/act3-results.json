@@ -1,0 +1,91 @@
+{
+ "gfx": "high",
+ "shots": {
+  "c1-act3-bolt-windup": "team/reports/T167-shots/c1-act3-bolt-windup.png",
+  "c1c-act3-bolt-windup-close": "team/reports/T167-shots/c1c-act3-bolt-windup-close.png",
+  "c2-act3-bolt-midflight": "team/reports/T167-shots/c2-act3-bolt-midflight.png",
+  "c3-act3-last-puppet-stomp": "team/reports/T167-shots/c3-act3-last-puppet-stomp.png",
+  "d1-clue-act3-bolt-line": "team/reports/T167-shots/d1-clue-act3-bolt-line.png"
+ },
+ "a3": {
+  "starts": [
+   {
+    "k": "stomp",
+    "t": 3.54,
+    "walking": 3
+   },
+   {
+    "k": "bolt",
+    "t": 6.7,
+    "walking": 3
+   },
+   {
+    "k": "stomp",
+    "t": 11.98,
+    "walking": 2
+   },
+   {
+    "k": "bolt",
+    "t": 17.1,
+    "walking": 1
+   },
+   {
+    "k": "stomp",
+    "t": 19.87,
+    "walking": 1
+   },
+   {
+    "k": "bolt",
+    "t": 23.73,
+    "walking": 1
+   },
+   {
+    "k": "stomp",
+    "t": 26.42,
+    "walking": 1
+   },
+   {
+    "k": "bolt",
+    "t": 30.31,
+    "walking": 1
+   },
+   {
+    "k": "stomp",
+    "t": 33.02,
+    "walking": 1
+   },
+   {
+    "k": "bolt",
+    "t": 36.99,
+    "walking": 1
+   }
+  ],
+  "speed": {
+   "1": 1.2,
+   "2": 1,
+   "3": 0.8
+  },
+  "bolts": [
+   {
+    "windup": 2.24,
+    "flight": 0.78
+   },
+   {
+    "windup": 0.96,
+    "flight": 0.74
+   },
+   {
+    "windup": 1.1,
+    "flight": 0.52
+   },
+   {
+    "windup": 1.13,
+    "flight": 0.54
+   }
+  ],
+  "twoZones": false,
+  "overlap": false
+ },
+ "links": 0,
+ "fails": 0
+}

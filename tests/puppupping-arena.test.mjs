@@ -107,6 +107,25 @@ test("T164 section 6: starView follows the rules' bolt (wind-up at the shooter, 
   assert.ok(windup > 0 && fly > 0 && bat > 0, JSON.stringify({ windup, fly, bat }));
 });
 
+test("T167: his Act 3 star bolt: starView on (shooter 0, at his spot), he flicks the wand as it flies (figureViews), the strings stay attached", () => {
+  const b = createPuppBoss(DEF, mulberry32(8));
+  startPuppBoss(b, 3);
+  const feet = { x: 1, y: DEF.groundY, z: DEF.stage.z - 4 };
+  let windup = 0, fly = 0, bat = 0;
+  for (let i = 0; i < 60 * 30; i++) {
+    updatePuppBoss(b, DT, feet, 0.35);
+    const v = starView(b), fv = figureViews(b), sv = stringViews(b);
+    if (!v.on) continue;
+    assert.equal(v.i, 0, "he shoots");
+    assert.ok(sv.every((s) => s.attached), "all strings still attached (and shootable)");
+    assert.equal(fv[0].pose, "pullStrings", "he keeps pulling the strings");
+    if (v.phase === "windup") { windup++; assert.ok(Math.hypot(v.x - b.her.x, v.z - b.her.z) < 1e-9); }
+    else { fly++; if (fv[0].anim === "bat") bat++; }
+    assert.ok(fv.slice(1).every((f) => !f.show), "no copies in Act 3");
+  }
+  assert.ok(windup > 0 && fly > 0 && bat > 0, JSON.stringify({ windup, fly, bat }));
+});
+
 test("zones map 1:1 from b.zones: radius kept, the inner disc grows with the warning, the pulse in range", () => {
   const b = createPuppBoss(DEF, mulberry32(5));
   const sources = new Set();
@@ -121,7 +140,7 @@ test("zones map 1:1 from b.zones: radius kept, the inner disc grows with the war
       assert.ok(v.alpha >= 0.55 && v.alpha <= 1);
     });
   });
-  assert.deepEqual([...sources].sort(), ["ball", "sour", "stomp"]);
+  assert.deepEqual([...sources].sort(), ["ball", "sour", "star", "stomp"]); // (T167: his Act 3 star bolt)
   const lo = zoneViews({ zones: [{ source: "stomp", x: 0, z: 0, r: 2, warn: 0.3 }] })[0], hi = zoneViews({ zones: [{ source: "stomp", x: 0, z: 0, r: 2, warn: 1 }] })[0];
   assert.ok(lo.fill < hi.fill && Math.abs(hi.fill - 2) < 1e-9, "a full warning fills the zone");
 });
@@ -201,7 +220,7 @@ test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo 
   const b = createPuppBoss(DEF, mulberry32(9));
   arena.show();
   let feet = { x: 0, y: DEF.groundY, z: -4.5 };
-  const seen = { zones: false, ball: false, bright: false, sour: false, strings: false, tangle: false, stars: false, confetti: false, puppets: false, copies: false, starWindup: false, starFly: false };
+  const seen = { zones: false, ball: false, bright: false, sour: false, strings: false, tangle: false, stars: false, confetti: false, puppets: false, copies: false, starWindup: false, starFly: false, starAct3: false };
   let poseChecks = 0, maxTris = 0;
   const bot = createPuppDemoBot(b, { poseWait: 7 }); // (T164: it watches each pose 7 s: the star bolts fly, it dodges them)
   startPuppBoss(b);
@@ -215,8 +234,9 @@ test("puppuppingArena: builds hidden (audience + steam out), draws a whole demo 
     const inf = arena.info();
     if (inf.star) { // T164 section 6: the bolt = the moon-ball mesh, at the shooter's wand while it winds up, then flying
       seen.starWindup ||= inf.star === "windup"; seen.starFly ||= inf.star === "fly";
-      assert.ok(inf.ball && b.phase === "act1" && b.step === "pose" && b.zones.length === 1 && b.zones[0].source === "star");
-      const bp = scene.getMeshByName("pupp-moon-ball").position, f = b.figures[inf.starShooter];
+      assert.ok(inf.ball && ((b.phase === "act1" && b.step === "pose") || (b.phase === "act3" && b.step === "show")) && b.zones.length === 1 && b.zones[0].source === "star"); // (T167: his Act 3 bolt too)
+      seen.starAct3 ||= b.phase === "act3";
+      const bp = scene.getMeshByName("pupp-moon-ball").position, f = b.phase === "act3" ? b.her : b.figures[inf.starShooter];
       if (inf.star === "windup") assert.ok(Math.hypot(bp.x - f.x, bp.z - f.z) < 1.2 && bp.y > DEF.groundY + 0.6, "on the shooter's wand");
     }
     seen.zones ||= inf.zones; seen.ball ||= inf.ball; seen.bright ||= inf.ballLook === "bright"; seen.sour ||= inf.sour; seen.strings ||= inf.strings;

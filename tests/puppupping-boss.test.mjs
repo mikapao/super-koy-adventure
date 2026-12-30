@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PUPP, DEFAULT_PUPP_ARENA as DEF, createPuppBoss, startPuppBoss, restartPuppBoss, resetPuppBoss, updatePuppBoss, damagePuppBoss,
-  puppBar, puppRealFigure, setPuppIntro, closePuppIntro, puppIntroOpen,
+  puppBar, puppRealFigure, setPuppIntro, closePuppIntro, puppIntroOpen, puppPace,
 } from "../src/logic/puppuppingBoss.js";
 
 const DT = 1 / 60;
@@ -277,7 +277,7 @@ test("standing still, never shooting: Acts 2 and 3 keep going calmly, every hit 
     startPuppBoss(b, act);
     assert.equal(b.phase, `act${act}`);
     const feet = at(STAND.x, STAND.z);
-    const age = { ball: 0, sour: 0, stomp: 0 };
+    const age = { ball: 0, sour: 0, stomp: 0, star: 0 }; // (T167: his Act 3 star bolt)
     let hits = 0, attacks = 0, maxZones = 0;
     for (let i = 0; i < 60 * 60 * 5; i++) { // 5 minutes
       const before = new Set(b.zones.map((z) => z.source));
@@ -286,10 +286,10 @@ test("standing still, never shooting: Acts 2 and 3 keep going calmly, every hit 
         if (e.type === "hit") {
           hits++;
           assert.ok(before.has(e.source), "a red zone showed before the hit");
-          const min = e.source === "stomp" ? PUPP.stompWindup : e.source === "sour" ? PUPP.sourFlight : 1.0;
+          const min = e.source === "stomp" ? PUPP.stompWindup : e.source === "sour" ? PUPP.sourFlight : e.source === "star" ? PUPP.starWindup + PUPP.starFlight : 1.0;
           assert.ok(age[e.source] >= min - 2 * DT, `${e.source} zone shown for ${age[e.source].toFixed(2)} s`);
         }
-        if (e.type === "throw" || e.type === "stompWindup") attacks++;
+        if (e.type === "throw" || e.type === "stompWindup" || e.type === "starWindup") attacks++;
       }
       for (const s of Object.keys(age)) age[s] = b.zones.some((z) => z.source === s) ? age[s] + DT : 0;
       maxZones = Math.max(maxZones, b.zones.length);
@@ -867,7 +867,7 @@ test("Act 3: puppets walk slowly round the stage; a stomp shows its red zone fir
     const p0 = { x: b.puppets[0].x, z: b.puppets[0].z };
     let ev = until(b, (x) => x.stomp.active, at(0, -3));
     assert.ok(Math.hypot(b.puppets[2].x - DEF.puppets[2].x, b.puppets[2].z - DEF.puppets[2].z) > 0.5, "they walked");
-    assert.ok(Math.hypot(b.puppets[0].x - p0.x, b.puppets[0].z - p0.z) <= PUPP.puppetSpeed * b.time + 1e-6, "slowly");
+    assert.ok(Math.hypot(b.puppets[0].x - p0.x, b.puppets[0].z - p0.z) <= PUPP.puppetSpeed[0] * b.time + 1e-6, "slowly"); // (T167: the 3-walking pace)
     const w = ev.find((e) => e.type === "stompWindup");
     const st = b.stomp, pu = b.puppets[st.p];
     assert.equal(w.p, st.p);
@@ -900,7 +900,7 @@ test("Act 3: only one stomp wind-up at a time; freeing the stomping puppet cance
   const ev = step(b, at(0, -3));
   assert.ok(types(ev).includes("stompCancel"));
   assert.equal(count(ev, "stomp"), 0);
-  assert.ok(b.stompTimer > PUPP.stompEvery - 0.1, "the next stomp comes after the usual wait");
+  assert.ok(b.stompTimer > PUPP.stompEvery[1] - 0.1, "the next stomp comes after the usual wait (T167: the 2-walking pace)");
 });
 
 test("Act 3: all three freed -> the strings tangle her -> dizzy -> 5 hits -> defeated", () => {
@@ -1163,4 +1163,206 @@ test("T165 clue hold off (the default, dev Skip story): no boxes, the fight runs
   assert.equal(count(log.events, "actIntro"), 0);
   setPuppIntro(b, false);
   assert.equal(closePuppIntro(b), false);
+});
+
+// ---------- T167: Act 3 ramps up as puppets are freed, and he shoots star bolts ----------
+
+// Act 3 from its start (no clue hold), feet = a point or a function of b; each(b, events, t) every frame (t = s since the act began).
+function act3Run(b, secs, feet, each = () => {}) {
+  let t = 0;
+  for (let i = 0; i < Math.round(secs * 60); i++) {
+    const ev = step(b, typeof feet === "function" ? feet(b) : feet);
+    t += DT;
+    each(b, ev, t);
+  }
+  return t;
+}
+const freePuppet = (b, p) => { for (let s = 0; s < PUPP.strings; s++) for (let i = 0; i < PUPP.stringShots; i++) damagePuppBoss(b, b.puppets[p].strings[s].target); };
+// a player who steps out of every red zone (as playBot) and never shoots
+function dodger(b, feet) {
+  return () => {
+    const danger = b.zones.find((z) => Math.hypot(feet.x - z.x, feet.z - z.z) < z.r + 0.6);
+    let to = STAND;
+    if (danger) {
+      let dx = feet.x - danger.x, dz = feet.z - danger.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { dx = 1; dz = 0; d = 1; }
+      to = clampStage(danger.x + (dx / d) * (danger.r + 1.3), danger.z + (dz / d) * (danger.r + 1.3));
+    } else if (b.zones.length) to = feet;
+    const dx = to.x - feet.x, dz = to.z - feet.z, d = Math.hypot(dx, dz), s = Math.min(d, WALK * DT);
+    if (d > 1e-9) { feet.x += (dx / d) * s; feet.z += (dz / d) * s; }
+    return feet;
+  };
+}
+
+// T167: the Act 3 attack clock. Every new stomp / bolt must start when it is due (its own gap after its last one ended, by the count walking
+// then; the first ones at stompFirst / boltFirst), but never before the other one ended + attackGap, nor inside the calm after a freed
+// puppet: start = max(due, other end + attackGap, freed + freeCalm). Returns the starts { kind, t, want } and the bolt gaps.
+function scheduleRun(b, secs, feet, { freeAt = [] } = {}) {
+  const last = { stomp: null, bolt: null }, due = { stomp: PUPP.stompFirst, bolt: PUPP.boltFirst }, starts = [];
+  let calmUntil = -Infinity, prevStomp = false, prevBolt = false, maxZones = 0, overlap = 0;
+  const todo = freeAt.slice();
+  act3Run(b, secs, feet, (x, ev, t) => {
+    for (const e of ev) {
+      if (e.type === "stompWindup" || e.type === "starWindup") {
+        const kind = e.type === "stompWindup" ? "stomp" : "bolt", other = kind === "stomp" ? "bolt" : "stomp";
+        starts.push({ kind, t, want: Math.max(due[kind], last[other] === null ? -Infinity : last[other] + PUPP.attackGap, calmUntil), walking: x.puppets.filter((q) => !q.freed).length });
+      }
+    }
+    if (x.stomp.active && x.star.active) overlap++;
+    maxZones = Math.max(maxZones, x.zones.length);
+    const n = x.puppets.filter((q) => q.freed).length;
+    if (prevStomp && !x.stomp.active) { last.stomp = t; due.stomp = t + PUPP.stompEvery[n]; }
+    if (prevBolt && !x.star.active) { last.bolt = t; due.bolt = t + PUPP.boltEvery[n]; }
+    prevStomp = x.stomp.active; prevBolt = x.star.active;
+    if (todo.length && t >= todo[0].t && !x.stomp.active) { // free a puppet (never the stomping one here: no cancel)
+      const f = todo.shift();
+      freePuppet(x, f.p);
+      calmUntil = t + PUPP.freeCalm;
+      const n2 = x.puppets.filter((q) => q.freed).length;
+      due.stomp = Math.min(due.stomp, t + PUPP.stompEvery[n2]);
+      if (!x.star.active) due.bolt = Math.min(due.bolt, t + PUPP.boltEvery[n2]);
+      starts.push({ kind: "freed", t, walking: 3 - n2 });
+    }
+  });
+  return { starts, maxZones, overlap };
+}
+
+test("T167 ramp: walk speed and stomp gap per count still walking (3 / 2 / 1); the stomp wind-up and the first stomp unchanged", () => {
+  assert.deepEqual(PUPP.puppetSpeed, [0.8, 1.0, 1.2]);
+  assert.deepEqual(PUPP.stompEvery, [4.5, 3.5, 2.6]);
+  assert.equal(PUPP.stompWindup, 1.6, "the red zone warning is never shorter");
+  assert.equal(PUPP.stompFirst, 3.5);
+  const b = fresh();
+  startPuppBoss(b, 3);
+  const feet = dodger(b, at(STAND.x, STAND.z));
+  for (const freed of [0, 1, 2]) {
+    if (freed > 0) freePuppet(b, freed - 1);
+    assert.equal(puppPace(b, PUPP.stompEvery), PUPP.stompEvery[freed]);
+    assert.equal(puppPace(b, PUPP.puppetSpeed), PUPP.puppetSpeed[freed]);
+    assert.equal(puppPace(b, PUPP.boltEvery), PUPP.boltEvery[freed]);
+    const pu = b.puppets[2], speeds = [];
+    let prev = { state: pu.state, angle: pu.angle }, stompT = 0, wind = 0;
+    act3Run(b, 30, feet, (x) => {
+      if (prev.state === "walk" && pu.state === "walk") speeds.push((Math.abs(Math.atan2(Math.sin(pu.angle - prev.angle), Math.cos(pu.angle - prev.angle))) * pu.ringR) / DT);
+      prev = { state: pu.state, angle: pu.angle };
+      if (x.stomp.state === "windup") wind = Math.max(wind, x.stomp.t);
+      if (x.stomp.active) stompT += DT;
+    });
+    const mean = speeds.reduce((n, v) => n + v, 0) / speeds.length;
+    assert.ok(Math.abs(mean - PUPP.puppetSpeed[freed]) < 1e-6, `${3 - freed} walking: ${mean.toFixed(3)} m/s`);
+    assert.ok(wind >= PUPP.stompWindup - 2 * DT, "the full stomp wind-up at every pace");
+    console.log(`  T167 Act 3, ${3 - freed} walking: ${mean.toFixed(2)} m/s`);
+  }
+  // the stomp gaps: a fresh act, both timers checked on the clock (scheduleRun), puppets freed at 20 s and 40 s
+  const c = fresh(2);
+  startPuppBoss(c, 3);
+  const r = scheduleRun(c, 60, dodger(c, at(STAND.x, STAND.z)), { freeAt: [{ t: 20, p: 0 }, { t: 40, p: 1 }] });
+  const st = r.starts.filter((s) => s.kind === "stomp");
+  assert.ok(Math.abs(st[0].t - PUPP.stompFirst) < 2 * DT, `the first stomp at ${st[0].t.toFixed(2)} s, as before`);
+  for (const s of st) assert.ok(Math.abs(s.t - s.want) < 2 * DT, `stomp at ${s.t.toFixed(2)} s, due ${s.want.toFixed(2)} s (${s.walking} walking)`);
+  for (const w of [3, 2, 1]) assert.ok(st.filter((s) => s.walking === w).length >= 2, `${w} walking: stomps ${st.filter((s) => s.walking === w).length}`);
+  console.log(`  T167 Act 3 clock: ${r.starts.map((s) => `${s.kind}${s.kind === "freed" ? "" : ""} ${s.t.toFixed(2)}`).join(", ")}`);
+});
+
+test("T167 his star bolts in Act 3: the first about 5 s in (after a stomp that runs then + attackGap), then 7 / 5.5 / 4.5 s between bolts by the count walking; one at a time; the Act 1 bolt (zone fixed at Koy, quick flight, hit source star)", () => {
+  assert.equal(PUPP.boltFirst, 5.0);
+  assert.deepEqual(PUPP.boltEvery, [7.0, 5.5, 4.5]);
+  const b = fresh(3);
+  startPuppBoss(b, 3);
+  const r = scheduleRun(b, 70, dodger(b, at(STAND.x, STAND.z)), { freeAt: [{ t: 22, p: 1 }, { t: 45, p: 2 }] });
+  const bolts = r.starts.filter((s) => s.kind === "bolt");
+  // the first: due at boltFirst; the first stomp (3.5 s + 1.6 + 0.7) still runs then, so it waits until that ends + attackGap
+  const firstWant = Math.max(PUPP.boltFirst, PUPP.stompFirst + PUPP.stompWindup + PUPP.stompRecover + PUPP.attackGap);
+  assert.ok(Math.abs(bolts[0].t - firstWant) < 3 * DT, `the first bolt at ${bolts[0].t.toFixed(2)} s (${firstWant.toFixed(2)})`);
+  assert.ok(bolts[0].t < 7, "about 5 s into the act");
+  for (const s of bolts) assert.ok(Math.abs(s.t - s.want) < 2 * DT, `bolt at ${s.t.toFixed(2)} s, due ${s.want.toFixed(2)} s (${s.walking} walking)`);
+  for (const w of [3, 2, 1]) assert.ok(bolts.filter((s) => s.walking === w).length >= 2, `${w} walking: bolts ${bolts.filter((s) => s.walking === w).length}`);
+  assert.equal(r.overlap, 0, "never a stomp and a bolt at once");
+  assert.ok(r.maxZones <= 1, "never two red zones");
+  // the bolt itself: from his wand spot, the zone fixed where Koy stood at the wind-up, the T165 timing; standing in it = one star hit
+  const c = fresh(4);
+  startPuppBoss(c, 3);
+  const koy = at(1.5, -3);
+  until(c, (x) => x.star.active, koy, 60 * 20);
+  assert.equal(c.star.phase, "windup");
+  assert.equal(c.star.i, 0, "he shoots (figure 0)");
+  assert.ok(Math.abs(c.star.fx - c.her.x) < 1e-9 && Math.abs(c.star.fz - c.her.z) < 1e-9 && c.her.pose === "pullStrings", "at his home spot, still pulling the strings");
+  assert.deepEqual(c.zones.map((z) => [z.source, +z.x.toFixed(6), +z.z.toFixed(6), z.r]), [["star", 1.5, -3, PUPP.starRadius]]);
+  assert.ok(c.puppets.every((pu) => pu.strings.every((s) => s.target.alive)), "the strings stay shootable during his shot");
+  let wind = 0, fly = 0;
+  const ev = [];
+  while (c.star.phase === "windup") { ev.push(...step(c, koy)); wind += DT; }
+  while (c.star.phase === "fly") { ev.push(...step(c, koy)); fly += DT; }
+  assert.ok(Math.abs(wind - PUPP.starWindup) < 2 * DT && Math.abs(fly - PUPP.starFlight) < 2 * DT, `wind-up ${wind.toFixed(2)} s, flight ${fly.toFixed(2)} s`);
+  assert.deepEqual(ev.filter((e) => ["star", "starLand", "hit"].includes(e.type)).map((e) => e.type + (e.source ? ":" + e.source : "")), ["star", "starLand", "hit:star"]);
+  // a step out of the zone dodges it
+  const d = fresh(4);
+  startPuppBoss(d, 3);
+  until(d, (x) => x.star.active, koy, 60 * 20);
+  const ev2 = until(d, (x) => x.star.phase === "linger", at(1.5 + PUPP.starRadius + 0.3, -3));
+  assert.equal(count(ev2, "hit"), 0);
+});
+
+test("T167: never two red zones, never a stomp and a bolt at once, each attack waits for the other + attackGap (still player, dodger, good bot)", () => {
+  for (const seed of [1, 5, 9]) {
+    const b = fresh(seed);
+    startPuppBoss(b, 3);
+    const r = scheduleRun(b, 300, at(STAND.x, STAND.z));
+    assert.ok(r.maxZones <= 1 && r.overlap === 0);
+    for (const s of r.starts) assert.ok(s.t >= s.want - 2 * DT, `${s.kind} at ${s.t.toFixed(2)} s not before ${s.want.toFixed(2)} s`);
+    assert.ok(r.starts.filter((s) => s.kind === "bolt").length > 20 && r.starts.filter((s) => s.kind === "stomp").length > 20);
+    const c = fresh(seed);
+    startPuppBoss(c, 3);
+    const r2 = scheduleRun(c, 120, dodger(c, at(STAND.x, STAND.z)), { freeAt: [{ t: 30, p: 0 }, { t: 70, p: 2 }] });
+    assert.ok(r2.maxZones <= 1 && r2.overlap === 0);
+    for (const s of r2.starts) if (s.want !== undefined) assert.ok(Math.abs(s.t - s.want) < 2 * DT, `${s.kind} at ${s.t.toFixed(2)} s, due ${s.want.toFixed(2)} s`);
+  }
+  const g = fresh(6);
+  startPuppBoss(g, 3);
+  const log = playBot(g);
+  assert.equal(g.phase, "defeated");
+  assert.ok(log.maxZones <= 1);
+  assert.deepEqual(log.hits, []);
+});
+
+test("T167: no stomp or bolt while he is tangled or dizzy; freeing the last puppet stops his bolt at once", () => {
+  const b = fresh();
+  startPuppBoss(b, 3);
+  freePuppet(b, 0); freePuppet(b, 1);
+  until(b, (x) => x.star.active && x.star.phase === "windup", at(STAND.x, STAND.z), 60 * 30);
+  freePuppet(b, 2);
+  assert.equal(b.step, "tangled");
+  assert.equal(b.star.active, false, "his bolt stops");
+  assert.equal(b.zones.length, 0);
+  const ev = [];
+  act3Run(b, 40, at(STAND.x, STAND.z), (x, e) => { ev.push(...e); assert.equal(x.zones.length, 0, `no zone while ${x.step}`); });
+  assert.equal(b.step, "dizzy", "dizzy and left alone (no body hits)");
+  assert.equal(count(ev, "starWindup") + count(ev, "stompWindup") + count(ev, "hit"), 0);
+  // the same with a stomp winding up at the last free
+  const c = fresh(2);
+  startPuppBoss(c, 3);
+  until(c, (x) => x.stomp.active, at(STAND.x, STAND.z));
+  for (let p = 0; p < 3; p++) freePuppet(c, p);
+  assert.ok(c.step === "tangled" && !c.stomp.active && !c.star.active && c.zones.length === 0);
+});
+
+test("T167: a calm of freeCalm s after a freed puppet: an overdue stomp or bolt waits for it", () => {
+  assert.ok(PUPP.freeCalm >= 1.2 && PUPP.freeCalm <= 1.8);
+  // the first stomp is due at 3.5 s: free a puppet just before -> it comes freeCalm s after the free
+  const b = fresh();
+  startPuppBoss(b, 3);
+  act3Run(b, 3.3, at(STAND.x, STAND.z));
+  assert.equal(b.stomp.active, false);
+  freePuppet(b, 0);
+  let firstAttack = null;
+  act3Run(b, 5, at(STAND.x, STAND.z), (x, ev, t) => { for (const e of ev) if ((e.type === "stompWindup" || e.type === "starWindup") && firstAttack === null) firstAttack = t; });
+  assert.ok(Math.abs(firstAttack - PUPP.freeCalm) < 2 * DT, `the next attack ${firstAttack.toFixed(2)} s after the free`);
+  // frees during play (a dodging player): no attack starts inside a calm, and the clock rule holds (scheduleRun)
+  const e = fresh(7);
+  startPuppBoss(e, 3);
+  const r = scheduleRun(e, 40, dodger(e, at(STAND.x, STAND.z)), { freeAt: [{ t: 9, p: 0 }, { t: 18, p: 1 }] });
+  const frees2 = r.starts.filter((s) => s.kind === "freed");
+  assert.equal(frees2.length, 2);
+  for (const f of frees2) for (const s of r.starts) if (s.kind !== "freed") assert.ok(!(s.t > f.t && s.t < f.t + PUPP.freeCalm - DT), `${s.kind} at ${s.t.toFixed(2)} s inside the calm after ${f.t.toFixed(2)} s`);
+  for (const s of r.starts) if (s.kind !== "freed") assert.ok(Math.abs(s.t - s.want) < 2 * DT, `${s.kind} at ${s.t.toFixed(2)} s, due ${s.want.toFixed(2)} s`);
 });

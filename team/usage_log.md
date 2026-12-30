@@ -369,3 +369,4 @@
 | 2026-12-27 00:41 | T164 delegation | 2% | 39% |
 | 2026-12-30 04:32 | T165 delegation (gloom, faster star bolts, act clues) | 9% | 51% |
 | 2026-12-30 05:08 | T166 delegation (villain escape, no friend) | 28% | 54% |
+| 2026-12-30 05:47 | T167 delegation (Act 3 ramp + his star bolts) | 55% | 57% |

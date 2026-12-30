@@ -1,0 +1,34 @@
+# before (HEAD a43f0e9)
+good       {"time":13.7,"tmin":13.7,"tmax":13.7,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":1,"stars":0,"maxZ":1,"won":true}
+calm       {"time":25,"tmin":25,"tmax":25,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":3,"stars":0,"maxZ":1,"won":true}
+slow       {"time":36.5,"tmin":36.5,"tmax":36.5,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":4,"stars":0,"maxZ":1,"won":true}
+late       {"time":15.4,"tmin":15.4,"tmax":15.4,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":2,"stars":0,"maxZ":1,"won":true}
+nododge    {"time":15.4,"tmin":15.4,"tmax":15.4,"hits":1,"hitsMax":1,"lose3":"0/20","stomps":2,"stars":0,"maxZ":1,"won":true}
+slownodge  {"time":36.5,"tmin":36.5,"tmax":36.5,"hits":2,"hitsMax":2,"lose3":"0/20","stomps":4,"stars":0,"maxZ":1,"won":true}
+good*      {"time":15.8,"tmin":15.8,"tmax":15.8,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":2,"stars":0,"maxZ":1,"won":true}
+calm*      {"time":27.2,"tmin":27.2,"tmax":27.2,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":3,"stars":0,"maxZ":1,"won":true}
+slow*      {"time":39.1,"tmin":39.1,"tmax":39.1,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":4,"stars":0,"maxZ":1,"won":true}
+late*      {"time":27.1,"tmin":27.1,"tmax":27.1,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":3,"stars":0,"maxZ":1,"won":true}
+child*     {"time":51.4,"tmin":51.4,"tmax":51.4,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":6,"stars":0,"maxZ":1,"won":true}
+child-late* {"time":50.2,"tmin":50.2,"tmax":50.2,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":6,"stars":0,"maxZ":1,"won":true}
+child-nododge {"time":47,"tmin":47,"tmax":47,"hits":3,"hitsMax":3,"lose3":"20/20","stomps":5,"stars":0,"maxZ":1,"won":true}
+careless50 {"time":16.6,"tmin":15.4,"tmax":17.4,"hits":0.3,"hitsMax":1,"lose3":"0/20","stomps":2,"stars":0,"maxZ":1,"won":true}
+child-careless50 {"time":49.6,"tmin":47,"tmax":51.4,"hits":1.65,"hitsMax":3,"lose3":"2/20","stomps":5.9,"stars":0,"maxZ":1,"won":true}
+child-careless25 {"time":50.7,"tmin":48.6,"tmax":51.4,"hits":0.9,"hitsMax":2,"lose3":"0/20","stomps":6,"stars":0,"maxZ":1,"won":true}
+# after (T167)
+good       {"time":13.7,"tmin":13.7,"tmax":13.7,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":1,"stars":1,"maxZ":1,"won":true}
+calm       {"time":25,"tmin":25,"tmax":25,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":3,"stars":2,"maxZ":1,"won":true}
+slow       {"time":36.5,"tmin":36.5,"tmax":36.5,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":5,"stars":3,"maxZ":1,"won":true}
+late       {"time":15.4,"tmin":15.4,"tmax":15.4,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":2,"stars":1,"maxZ":1,"won":true}
+nododge    {"time":15.4,"tmin":15.4,"tmax":15.4,"hits":2,"hitsMax":2,"lose3":"0/20","stomps":2,"stars":1,"maxZ":1,"won":true}
+slownodge  {"time":36.5,"tmin":36.5,"tmax":36.5,"hits":5,"hitsMax":5,"lose3":"20/20","stomps":5,"stars":3,"maxZ":1,"won":true}
+good*      {"time":16.5,"tmin":16.5,"tmax":16.5,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":2,"stars":1,"maxZ":1,"won":true}
+calm*      {"time":32.3,"tmin":32.3,"tmax":32.3,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":4,"stars":3,"maxZ":1,"won":true}
+slow*      {"time":47.3,"tmin":47.3,"tmax":47.3,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":6,"stars":4,"maxZ":1,"won":true}
+late*      {"time":29.3,"tmin":29.3,"tmax":29.3,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":4,"stars":3,"maxZ":1,"won":true}
+child*     {"time":64.1,"tmin":64.1,"tmax":64.1,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":7,"stars":7,"maxZ":1,"won":true}
+child-late* {"time":55,"tmin":55,"tmax":55,"hits":0,"hitsMax":0,"lose3":"0/20","stomps":6,"stars":5,"maxZ":1,"won":true}
+child-nododge {"time":47,"tmin":47,"tmax":47,"hits":7,"hitsMax":7,"lose3":"20/20","stomps":5,"stars":5,"maxZ":1,"won":true}
+careless50 {"time":17.3,"tmin":15.4,"tmax":19.7,"hits":1.35,"hitsMax":2,"lose3":"0/20","stomps":2,"stars":1.2,"maxZ":1,"won":true}
+child-careless50 {"time":53,"tmin":47.4,"tmax":58.6,"hits":4.2,"hitsMax":6,"lose3":"17/20","stomps":5.9,"stars":5.3,"maxZ":1,"won":true}
+child-careless25 {"time":56.6,"tmin":52.1,"tmax":61.3,"hits":2.45,"hitsMax":5,"lose3":"9/20","stomps":6.3,"stars":5.8,"maxZ":1,"won":true}

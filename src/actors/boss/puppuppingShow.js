@@ -7,6 +7,7 @@
 //   revealBow(b)             0..1: how far she is bowed now (the follow round's reveal)
 //   starView(b)              T164 section 6: the posing figures' star bolt now: { on, phase "windup" | "fly", i (the shooter), k (0..1 of the
 //                            phase), x, y, z (the rules' bolt point) } (the shooter "bats" it off its wand as it flies: figureViews anim)
+//                            T167: also his Act 3 bolt (i = 0: him, at his string-pulling spot)
 //   shadowViews(b, out)      the soft dark blobs on the floor: [her (smaller / lighter while she floats), puppet 0..2, copy 1..3 (T164)]
 //   zoneViews(b, time)       every red warning zone: { source, x, z, r, warn, fill (radius of the growing inner disc), alpha (the pulse) }
 //   stringViews(b)           the 6 puppet strings: { p, k, left, frac, bright, fray, attached, cut }
@@ -48,7 +49,7 @@ export function revealBow(b) {
 /** T164 section 6: the star bolt (drawn at the shooter's wand while it winds up, then on its arc). */
 export function starView(b, out = { on: false, phase: "", i: -1, k: 0, x: 0, y: 0, z: 0 }) {
   const s = b.star;
-  out.on = !!s && b.phase === "act1" && s.active && (s.phase === "windup" || s.phase === "fly");
+  out.on = !!s && (b.phase === "act1" || b.phase === "act3") && s.active && (s.phase === "windup" || s.phase === "fly"); // (T167: his Act 3 bolt too)
   out.phase = out.on ? s.phase : ""; out.i = out.on ? s.i : -1;
   out.k = !out.on ? 0 : Math.min(1, s.t / (s.phase === "windup" ? PUPP.starWindup : PUPP.starFlight));
   out.x = s ? s.x : 0; out.y = s ? s.y : 0; out.z = s ? s.z : 0;
@@ -71,7 +72,7 @@ export function figureViews(b, out = []) {
     }
     v.shadow = v.show; // T164: every shown figure casts the same floor shadow (no shadow tell)
     const st = b.star; // T164 section 6: the shooter flicks its wand as the bolt leaves (any figure may shoot: no tell)
-    if (st && b.phase === "act1" && st.active && st.phase === "fly" && st.i === i && st.t < PUPP.batTime && !v.anim) v.anim = "bat";
+    if (st && (b.phase === "act1" || (b.phase === "act3" && i === 0)) && st.active && st.phase === "fly" && st.i === i && st.t < PUPP.batTime && !v.anim) v.anim = "bat"; // (T167: he flicks it in Act 3, the strings stay on his paws)
   }
   return out;
 }

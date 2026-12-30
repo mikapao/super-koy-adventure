@@ -16,7 +16,12 @@
 //                               From rally 2 a sour ball now and then (lobbed onto a fixed red zone; shots bounce off). One ball at a time.
 //   Act 3 "The puppet show"     1 round. 3 puppets walk round the stage, one stomps near Mikoy now and then (red zone first). Each puppet
 //                               has 2 strings x 3 shots; both cut = freed (it walks to its audience seat). All 3 freed: tangled -> dizzy
-//                               -> 5 body hits -> defeated.
+//                               -> 5 body hits -> defeated. T167 (owner 2026-12-30): it ramps up as puppets are freed (walk speed and stomp
+//                               gap per count still walking: PUPP.puppetSpeed / stompEvery are lists [3 walking, 2, 1]), and he shoots the
+//                               Act 1 star bolt (the same b.star: wind-up glow, fixed zone, quick flight, landing; source "star") from his
+//                               home spot now and then (PUPP.boltFirst, boltEvery per count). Fair: one attack at a time (a stomp never
+//                               starts while a bolt runs and back; the one that is due waits until the other ends + PUPP.attackGap), so one
+//                               red zone at a time; a calm of PUPP.freeCalm after a freed puppet; nothing while tangled / dizzy.
 //   b.phase: "idle" | "act1" | "act2" | "act3" | "pause" | "defeated"
 //   b.step (inside an act): act1 "reveal" | "split" | "shuffle" | "pose" | "wrong" | "regroup" | "dizzy"; act2 "wait" | "windup" | "ball" | "sour" | "dizzy";
 //     act3 "show" | "tangled" | "dizzy". In "pause" b.act / b.round are the round just finished, b.next the one to come.
@@ -107,7 +112,8 @@ export const PUPP = {
   sourRadius: 1.7,          // m, the sour ball's red zone
   sourLinger: 0.6,          // s the zone stays after landing (no more hits)
   // Act 3
-  puppetSpeed: 0.8,         // m/s walking round the stage
+  // T167 (owner 2026-12-30): the pace ramps up as puppets are freed: [3 still walking, 2, 1] (the start is as before)
+  puppetSpeed: [0.8, 1.0, 1.2], // m/s walking round the stage, per count still walking
   puppetRadius: 1.0,        // m (for the wiring: solid / push)
   puppetHeight: 2.6,        // m, the strings start here
   strings: 2,               // per puppet
@@ -116,13 +122,18 @@ export const PUPP = {
   stringLen: 1.6,           // m of string that is a shot target (from the puppet's top up)
   stringRadius: 0.35,       // m
   stompFirst: 3.5,          // s before the first stomp
-  stompEvery: 4.5,          // s between stomps (after one ends)
-  stompWindup: 1.6,         // s of red zone warning
+  stompEvery: [4.5, 3.5, 2.6], // s between stomps (after one ends), per count still walking (T167)
+  stompWindup: 1.6,         // s of red zone warning (T167: kept for every count: the warning is never shorter)
   stompRecover: 0.7,        // s after the stomp before it walks on
   stompReach: 3.5,          // m from the puppet: the zone is at Mikoy if she is this close, else this far toward her
   stompRadius: 1.8,         // m
   seatSpeed: 2.0,           // m/s a freed puppet walks to its seat
   tangleTime: 1.6,          // s tangled before dizzy
+  // T167: his star bolt in Act 3 (the Act 1 bolt: starWindup, starFlight, starArc, starRadius, starLinger), shot from his home spot
+  boltFirst: 5.0,           // s into the act before the first bolt is due
+  boltEvery: [7.0, 5.5, 4.5], // s between bolts (after one ends), per count still walking
+  attackGap: 0.6,           // s: an attack that is due while the other runs waits until that one ends + this
+  freeCalm: 1.5,            // s of calm (no new stomp or bolt) after a puppet is freed
 };
 
 const MAX_DT = 0.1; // a long frame is cut to this (s)
@@ -213,6 +224,7 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     puppets: [],
     stomp: { active: false, p: -1, x: 0, z: 0, r: PUPP.stompRadius, warn: 0, t: 0, state: "" },
     stompTimer: 0,
+    quiet: 0,           // T167: s before a new Act 3 attack may start (attackGap after one ends, freeCalm after a freed puppet)
     stringShots: 0,     // string shots landed this act (for the bar)
     zones: [],          // every red warning zone now: { source: "ball"|"sour"|"stomp"|"star" (T164), x, z, r, warn } (never more than one)
     // Shot targets: created once, identity kept for the whole fight. Each has x, y (bottom), z, radius, height, alive.
@@ -292,6 +304,7 @@ function resetAll(b) {
   b.lastSour = false;
   b.throwTimer = 0;
   b.stompTimer = 0;
+  b.quiet = 0;
   b.intro = null;
   const h = b.her;
   h.x = b.def.home.x; h.z = b.def.home.z; h.y = b.def.groundY; h.heading = Math.PI; h.pose = "idle"; h.anim = ""; h.animT = 0;
@@ -350,6 +363,8 @@ function beginRound(b, act, round, events) {
     resetPuppets(b);
     h.x = def.home.x; h.z = def.home.z; h.y = g; h.pose = "pullStrings";
     b.stompTimer = PUPP.stompFirst;
+    b.starTimer = PUPP.boltFirst; // T167: his first star bolt
+    b.quiet = 0;
     setStep(b, "show");
   }
 }
@@ -579,22 +594,31 @@ function pickShooters(b) {
   while (out.length < Math.min(PUPP.starPerPair, pool.length)) out.push(pool.splice(Math.min(pool.length - 1, Math.floor(b.rng() * pool.length)), 1)[0]);
   return out;
 }
-function starFrom(b, i) { const fg = b.figures[i]; return { x: fg.x, y: b.def.groundY + PUPP.handY, z: fg.z }; }
+// (T167: in Act 3 the shooter is him, figure 0, at his string-pulling spot)
+function starFrom(b, i) { const fg = b.phase === "act3" ? b.her : b.figures[i]; return { x: fg.x, y: b.def.groundY + PUPP.handY, z: fg.z }; }
 function updateStar(b, dt, f, events) {
-  const s = b.star, z = s.zone, g = b.def.groundY;
-  if (!s.active) {
+  if (!b.star.active) {
     b.starTimer -= dt;
     if (b.starTimer > 0) return;
     if (!b.starQueue.length) b.starQueue = pickShooters(b);
     const i = b.starQueue.shift();
     if (i === undefined) { b.starTimer = PUPP.starPairGap; return; }
-    const at = clampToStage(b, f.x, f.z, 1.0), from = starFrom(b, i);
-    s.active = true; s.phase = "windup"; s.i = i; s.t = 0;
-    s.fx = from.x; s.fy = from.y; s.fz = from.z; s.x = from.x; s.y = from.y; s.z = from.z;
-    z.x = at.x; z.z = at.z; z.r = PUPP.starRadius; z.warn = 0.3;
-    events.push({ type: "starWindup", i, x: at.x, z: at.z });
+    beginBolt(b, i, f, events);
     return;
   }
+  if (stepBolt(b, dt, f, events)) b.starTimer = b.starQueue.length ? PUPP.starGap : PUPP.starPairGap;
+}
+// one star bolt (Act 1 and T167 Act 3): the wind-up at shooter i, the red zone fixed where Mikoy stands now
+function beginBolt(b, i, f, events) {
+  const s = b.star, z = s.zone, at = clampToStage(b, f.x, f.z, 1.0), from = starFrom(b, i);
+  s.active = true; s.phase = "windup"; s.i = i; s.t = 0;
+  s.fx = from.x; s.fy = from.y; s.fz = from.z; s.x = from.x; s.y = from.y; s.z = from.z;
+  z.x = at.x; z.z = at.z; z.r = PUPP.starRadius; z.warn = 0.3;
+  events.push({ type: "starWindup", i, x: at.x, z: at.z });
+}
+// wind-up -> flight -> landing (the hit check) -> linger; true when the bolt is over (its zone gone)
+function stepBolt(b, dt, f, events) {
+  const s = b.star, z = s.zone, g = b.def.groundY;
   s.t += dt;
   if (s.phase === "windup") {
     const from = starFrom(b, s.i); // (she turns while winding up: the bolt leaves her as she stands)
@@ -613,8 +637,9 @@ function updateStar(b, dt, f, events) {
     }
   } else if (s.t >= PUPP.starLinger) {
     s.active = false; s.phase = ""; s.i = -1; z.warn = 0;
-    b.starTimer = b.starQueue.length ? PUPP.starGap : PUPP.starPairGap;
+    return true;
   }
+  return false;
 }
 
 // ---------- Act 2 ----------
@@ -772,11 +797,11 @@ function stompZone(b, pu, f) {
 }
 
 function walkPuppets(b, dt, events) {
-  const S = b.def.stage;
+  const S = b.def.stage, speed = puppPace(b, PUPP.puppetSpeed); // (T167: faster as puppets are freed)
   for (const pu of b.puppets) {
     pu.t += dt;
     if (pu.state === "walk") {
-      pu.angle = wrapAngle(pu.angle + (PUPP.puppetSpeed * dt) / Math.max(1, pu.ringR));
+      pu.angle = wrapAngle(pu.angle + (speed * dt) / Math.max(1, pu.ringR));
       pu.x = S.x + Math.sin(pu.angle) * pu.ringR;
       pu.z = S.z + Math.cos(pu.angle) * pu.ringR;
       pu.heading = wrapAngle(pu.angle + Math.PI / 2);
@@ -791,12 +816,47 @@ function walkPuppets(b, dt, events) {
   }
 }
 
+/** T167: an Act 3 pace value from a per-count list [3 still walking, 2, 1] (by the puppets freed so far). */
+export function puppPace(b, list) {
+  if (!Array.isArray(list)) return list;
+  const freed = b.puppets.reduce((n, pu) => n + (pu.freed ? 1 : 0), 0);
+  return list[Math.max(0, Math.min(list.length - 1, freed))];
+}
+
+function startStomp(b, f, events) {
+  // the walking puppet nearest Mikoy stomps near her
+  const st = b.stomp;
+  let best = null, bd = Infinity;
+  if (finite(f.x) && finite(f.z)) {
+    for (const pu of b.puppets) {
+      if (pu.state !== "walk") continue;
+      const d = Math.hypot(f.x - pu.x, f.z - pu.z);
+      if (d < bd) { bd = d; best = pu; }
+    }
+  }
+  if (best) {
+    const at = stompZone(b, best, f);
+    st.active = true; st.p = best.p; st.x = at.x; st.z = at.z; st.r = PUPP.stompRadius; st.warn = 0.3; st.t = 0; st.state = "windup";
+    best.state = "stompWindup"; best.t = 0;
+    if (at.x !== best.x || at.z !== best.z) best.heading = Math.atan2(at.x - best.x, at.z - best.z);
+    events.push({ type: "stompWindup", p: best.p, x: at.x, z: at.z });
+  } else b.stompTimer = puppPace(b, PUPP.stompEvery);
+}
+
 function updateAct3(b, dt, f, events) {
   b.t += dt;
   const st = b.stomp, h = b.her;
   turnToward(h, f.x, f.z, PUPP.turnSpeed * dt);
   walkPuppets(b, dt, events);
   if (b.step === "show") {
+    // T167: the timers run on while the other attack runs (a due one waits); b.quiet = the calm before any new attack
+    b.quiet = Math.max(0, b.quiet - dt);
+    if (!st.active) b.stompTimer -= dt;
+    if (!b.star.active) b.starTimer -= dt;
+    if (b.star.active && stepBolt(b, dt, f, events)) { // his star bolt (T167)
+      b.starTimer = puppPace(b, PUPP.boltEvery);
+      b.quiet = Math.max(b.quiet, PUPP.attackGap);
+    }
     if (st.active) {
       st.t += dt;
       const pu = b.puppets[st.p];
@@ -813,27 +873,17 @@ function updateAct3(b, dt, f, events) {
         }
       } else if (st.t >= PUPP.stompRecover) {
         clearStomp(b);
-        b.stompTimer = PUPP.stompEvery;
+        b.stompTimer = puppPace(b, PUPP.stompEvery);
+        b.quiet = Math.max(b.quiet, PUPP.attackGap);
       }
-    } else {
-      b.stompTimer -= dt;
-      if (b.stompTimer <= 0) {
-        // the walking puppet nearest Mikoy stomps near her
-        let best = null, bd = Infinity;
-        if (finite(f.x) && finite(f.z)) {
-          for (const pu of b.puppets) {
-            if (pu.state !== "walk") continue;
-            const d = Math.hypot(f.x - pu.x, f.z - pu.z);
-            if (d < bd) { bd = d; best = pu; }
-          }
-        }
-        if (best) {
-          const at = stompZone(b, best, f);
-          st.active = true; st.p = best.p; st.x = at.x; st.z = at.z; st.r = PUPP.stompRadius; st.warn = 0.3; st.t = 0; st.state = "windup";
-          best.state = "stompWindup"; best.t = 0;
-          if (at.x !== best.x || at.z !== best.z) best.heading = Math.atan2(at.x - best.x, at.z - best.z);
-          events.push({ type: "stompWindup", p: best.p, x: at.x, z: at.z });
-        } else b.stompTimer = PUPP.stompEvery;
+    }
+    // a new attack only when none runs and the calm is over (so one red zone at a time); the more overdue goes first (a tie: the stomp)
+    if (!st.active && !b.star.active && b.quiet <= 0) {
+      const stompDue = b.stompTimer <= 0, boltDue = b.starTimer <= 0;
+      if (stompDue && (!boltDue || b.stompTimer <= b.starTimer)) startStomp(b, f, events);
+      else if (boltDue) {
+        if (finite(f.x) && finite(f.z)) beginBolt(b, 0, f, events);
+        else b.starTimer = puppPace(b, PUPP.boltEvery);
       }
     }
   } else if (b.step === "tangled") {
@@ -894,6 +944,7 @@ function sync(b) {
  *     (it reached Mikoy), ballLand {x, z} (missed), sourLand {x, z}, bounce
  *   Act 3: stompWindup {p, x, z}, stomp {p, x, z}, stompCancel {p}, stringHit {p, string, left}, stringCut {p, string},
  *     puppetFreed {p}, puppetSeated {p} (also after "defeated", while a freed puppet still walks to its seat), tangled
+ *     T167: his star bolt: starWindup {i: 0, x, z}, star {i: 0, x, z}, starLand {i: 0, x, z} (the Act 1 events; hit {source: "star"})
  */
 export function updatePuppBoss(b, dt, feet, playerRadius) {
   const events = b.pending.splice(0);
@@ -986,11 +1037,18 @@ export function damagePuppBoss(b, target) {
       ev.push({ type: "stringCut", p: pu.p, string: target.string });
       out = "cut";
       if (pu.strings.every((s) => s.left <= 0)) {
-        if (b.stomp.active && b.stomp.p === pu.p) { ev.push({ type: "stompCancel", p: pu.p }); clearStomp(b); b.stompTimer = PUPP.stompEvery; }
+        const cancel = b.stomp.active && b.stomp.p === pu.p;
+        if (cancel) { ev.push({ type: "stompCancel", p: pu.p }); clearStomp(b); }
         pu.freed = true; pu.state = "toSeat"; pu.t = 0;
         ev.push({ type: "puppetFreed", p: pu.p });
+        // T167: the pace steps up (the waits never get longer than the new gap), after a short calm
+        const se = puppPace(b, PUPP.stompEvery), be = puppPace(b, PUPP.boltEvery);
+        b.stompTimer = cancel ? se : Math.min(b.stompTimer, se);
+        b.starTimer = Math.min(b.starTimer, be);
+        b.quiet = Math.max(b.quiet, PUPP.freeCalm);
         if (b.puppets.every((q) => q.freed)) {
           if (b.stomp.active) { ev.push({ type: "stompCancel", p: b.stomp.p }); clearStomp(b); }
+          clearStar(b); // (T167: his bolt stops too)
           setStep(b, "tangled");
           b.her.pose = "tangled";
           ev.push({ type: "tangled" });

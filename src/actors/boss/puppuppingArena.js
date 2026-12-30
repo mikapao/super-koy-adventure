@@ -12,6 +12,7 @@
 //   * red warning zones (b.zones): a pulsing red disc with a bright rim and an inner disc growing with the warning;
 //   * T164 section 6: the posing figures' star bolt = the moon-ball mesh (glow material, its bright white colours) growing at the shooter's
 //     wand while it winds up, then flying its arc with the trail to the red zone; a gold burst where it lands (no new mesh or material);
+//     T167: the same bolt from his wand in Act 3 (he keeps pulling the strings; a wand flick as it leaves);
 //   * the moon ball (lavender glow, a little trail; it leaves from her wand, flies back brighter when shot); the sour ball (green, bumpy,
 //     wobbly; a "bonk" spark when shot, a splat when it lands);
 //   * 3 big candy puppets (the T149 dessert walkers gummy / cupcake / candycorn scaled to PUPP.puppetHeight) with a marionette bob, the stomp
@@ -504,7 +505,7 @@ export function createPuppArena(scene, def, opts = {}) {
       if (q.dir === "out") { sparkle(q.x, q.y, q.z, 22); burst(q.x, q.y, q.z, 16, { palette: LAV_BITS, spread: 2.2, up: 2.4 }); bodyFlash = A.flash * 1.5; }
       else { sparkle(q.x, q.y, q.z, 10); burst(q.x, q.y, q.z, 6, { palette: LAV_BITS, spread: 1.4, up: 1.6 }); }
     }
-    // T164 section 6: the posing figures' star bolt (the same mesh; never at the same time as a moon ball: Act 1 only)
+    // T164 section 6: the posing figures' star bolt (the same mesh; never at the same time as a moon ball: Act 1, and T167 his Act 3 bolt)
     starView(b, starV);
     if (starV.on) {
       figWand(starV.i, SW);
