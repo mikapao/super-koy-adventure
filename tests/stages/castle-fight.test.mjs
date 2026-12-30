@@ -1,11 +1,13 @@
 // T163: full bot runs of Magic Puppupping's Magic Show on the real castle stage (public/stages/candy-castle.json), wired like src/main.js:
-// the collision world (the stage pieces + the checkpoint totems + the open keyhole door + the friendly Puppupping's disc once she is a friend),
+// the collision world (the stage pieces + the checkpoint totems + the open keyhole door; T166: no friend collider any more),
 // the real controller on a fixed 60 Hz step, the soft keep-in ring on the round stage, the stage trigger (stepping onto the raised floor), hearts
 // (logic/health.js) with the knock-back push, the fight camera (logic/camera.js stepPuppCamera: the stick is camera-relative, as in main.js,
 // with the game's smoothing) and the arena (NullEngine: its drawn wand = where the balls leave, setPuppHand).
 // Run "win": the arrival (castleArrived saved, the balloon tied: it does not fly), the walk from the dock over the pier and through the hallway
 // to the theatre, onto the stage -> the fight -> the T162 demo bot (its brain steers the stick; its shots hit at once) wins all 3 acts ->
-// the happy show (PUPP_END) -> the friend on the stage, castleDone + riverClean saved -> the walk back to the dock balloon (now untied).
+// T166 (owner 2026-12-30): the escape scene (logic/puppuppingEscape.js on the game clock: Koy's stick locked, the arena drawing the views; the
+// fades as main.js) -> the empty stage, castleDone + riverClean saved -> Koy walks to the replay star in the stage's middle (in range, on the
+// floor) -> the walk back to the dock balloon (now untied).
 // Run "still": dev &act=2, she stands still on the stage: the moon balls take all 3 hearts -> back at the theatre entrance (checkpoint 2) with
 // full hearts, the show idle; she walks onto the stage again -> Act 1 round 1 (no story).
 // T164: the "win" bot watches each Act 1 pose 6 s (poseWait) so the posing figures' star bolts fly at her and she steps out of every red zone;
@@ -21,7 +23,8 @@ import { createController, step } from "../../src/logic/controller.js";
 import { createLoop } from "../../src/core/loop.js";
 import { closestOnRail } from "../../src/logic/rail.js";
 import { createHealth, hit, refill, grantInvuln } from "../../src/logic/health.js";
-import { castleDoorPieces, castleBalloon, atCastleBalloon } from "../../src/world/dessert/castlePlan.js";
+import { castleDoorPieces, castleBalloon, atCastleBalloon, castleSpireTop, castleReplaySpot, nearCastleReplay } from "../../src/world/dessert/castlePlan.js";
+import { ESCAPE, escapeInsideAt, escapeOutsideAt, escapeEvents } from "../../src/logic/puppuppingEscape.js";
 import { PUPP, createPuppBoss, startPuppBoss, updatePuppBoss, damagePuppBoss, resetPuppBoss, puppBar, setPuppHand, setPuppIntro, closePuppIntro, puppIntroOpen } from "../../src/logic/puppuppingBoss.js";
 import { wolfCameraInit, stepPuppCamera, puppCameraSpec, PUPP_CAMERA } from "../../src/logic/camera.js";
 import { createProgress, getCastleFlag, setCastleFlag, getDessertRiverClean, setDessertRiverClean } from "../../src/logic/progress.js";
@@ -30,7 +33,7 @@ import { loadMikoyEnv } from "../babylon-node.mjs";
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cfg = read("../../src/config.json"), json = read("../../public/stages/candy-castle.json"), L = json.castle, A = json.arena;
 const P = cfg.player, DT = 1 / 60, ASPECT = 844 / 390;
-const KNOCK = { speed: 5.5, hop: 4.0, time: 0.35 }, END = 3.0, SOLID = 0.85; // main.js PUPP_KNOCK, PUPP_END, PUPP_SOLID
+const KNOCK = { speed: 5.5, hop: 4.0, time: 0.35 }, SOLID = 0.85; // main.js PUPP_KNOCK, PUPP_SOLID
 const CLUE_READ = 2.5; // T165: s the player reads a clue box before the tap
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const memStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
@@ -63,33 +66,32 @@ async function run(mode, { maxTime = 900 } = {}) {
   setPuppIntro(b, true); // T165 (main.js beginPuppFight: on unless dev Skip story)
   const still = mode === "still" || mode === "still1";
   const health = createHealth(), ctrl = createController(cfg), loop = createLoop();
-  const friend = { x: A.home.x, z: A.home.z, heading: Math.PI }, balloon = castleBalloon(L);
-  let done = false, world = null, worldKey = "";
-  const rebuild = () => {
-    const k = done ? "friend" : "fight";
-    if (k === worldKey) return;
-    worldKey = k;
-    const extra = done ? [{ type: "disc", x: friend.x, y: A.groundY + 1.1, z: friend.z, r: 0.55, h: 2.2, barrier: true }] : [];
-    world = createWorld({ player: P, pieces: json.pieces.concat(totems, castleDoorPieces(L, true), extra), movers: [] });
-  };
+  const balloon = castleBalloon(L), replay = castleReplaySpot(L);
+  let done = false, world = null;
+  const rebuild = () => { world = createWorld({ player: P, pieces: json.pieces.concat(totems, castleDoorPieces(L, true)), movers: [] }); }; // (T166: the same world after the show: no friend)
   rebuild();
   const cp2 = json.checkpoints[1];
   const start = still ? { x: A.stage.x, y: A.groundY, z: A.stage.z - 4.5 } : { x: json.spawn.x, y: json.spawn.y, z: json.spawn.z };
   const pos = { x: start.x, y: start.y + 0.05, z: start.z };
-  const out = { hits: 0, depleted: 0, starts: [], acts: new Set(), maxR: 0, outside: 0, maxCamRate: 0, camOut: 0, figSamples: 0, figOnScreen: 0, herSamples: 0, herOnScreen: 0, barMax: 0, barDrops: 0, fightTime: 0, t: 0, tied: null, home: false, fell: false, events: {}, restart: null, wandStarts: 0, throws: 0, clues: [], heldMoves: 0, heldTime: 0 };
+  const out = { escape: null, replayReached: false, hits: 0, depleted: 0, starts: [], acts: new Set(), maxR: 0, outside: 0, maxCamRate: 0, camOut: 0, figSamples: 0, figOnScreen: 0, herSamples: 0, herOnScreen: 0, barMax: 0, barDrops: 0, fightTime: 0, t: 0, tied: null, home: false, fell: false, events: {}, restart: null, wandStarts: 0, throws: 0, clues: [], heldMoves: 0, heldTime: 0 };
   // the arrival (main.js: the scene plays at the first dock visit, then the saved flag; her ribbon ties the balloon until the show is won)
   if (mode === "win") { setCastleFlag(progress, "castleArrived", true); out.tied = !getCastleFlag(progress, "castleDone"); }
-  let t = 0, starting = false, endT = 0, fightT0 = 0, prevYaw = null, knock = { x: 0, z: 0, t: 0 }, zonesPrev = [], lastBar = 0, startAct = mode === "still" ? 2 : 1, back = false;
+  let t = 0, starting = false, esc = null, fightT0 = 0, prevYaw = null, knock = { x: 0, z: 0, t: 0 }, zonesPrev = [], lastBar = 0, startAct = mode === "still" ? 2 : 1, back = false;
   let cam = wolfCameraInit(0), camPos = null, camLook = null, clueT = 0, heldSnap = "";
   const snapFight = () => JSON.stringify([b.phase, b.act, b.round, b.step, b.t, b.time, b.her, b.zones, b.ball.active, b.star.active]);
   const fighting = () => !done && ["act1", "act2", "act3", "pause", "defeated"].includes(b.phase);
   while (t < maxTime) {
     // ---- the stick: where she wants to go (camera-relative, as main.js physicsStep) ----
     let want = null, shots = [];
-    if (done) { // back to the balloon: the rail backwards, then into the basket
+    if (done && !out.replayReached) { // T166: first to the replay star in the stage's middle (it must be reachable: no collider there)
+      if (nearCastleReplay(L, { x: pos.x, y: pos.y, z: pos.z }) && world.groundedAt(pos) && Math.hypot(pos.x - replay.x, pos.z - replay.z) < 0.6) out.replayReached = true;
+      want = { x: replay.x, z: replay.z };
+    } else if (done) { // back to the balloon: the rail backwards, then into the basket
       if (atCastleBalloon(balloon, pos) && world.groundedAt(pos)) { out.home = true; break; }
       const c = closestOnRail(RAIL, pos);
       want = c.t < 3 ? { x: balloon.x, z: balloon.z } : railAt(c.t - 1.2);
+    } else if (esc) { // T166: the escape scene: Koy's controls are locked (main.js talkIdx)
+      want = null;
     } else if (b.phase === "idle") {
       if (still && out.depleted === 0) want = null;
       else { const c = closestOnRail(RAIL, pos); want = railAt(c.t + 1.2); } // the rail: down the aisle and onto the stage
@@ -154,16 +156,34 @@ async function run(mode, { maxTime = 900 } = {}) {
             break;
           }
         }
-        if (ev.type === "defeated") { endT = END; out.fightTime = t - fightT0; }
+        if (ev.type === "defeated") { // main.js startPuppEscape
+          out.fightTime = t - fightT0;
+          esc = { part: "inside", t: 0, fade: 0, ctx: { her: { x: b.her.x, z: b.her.z, heading: b.her.heading }, koy: { x: pos.x, z: pos.z }, groundY: A.groundY, ceiling: L.hall.h, bounds: PUPP_CAMERA.bounds, from: null }, top: castleSpireTop(L), koy0: { x: pos.x, z: pos.z }, events: [], herMaxY: 0, outsideMaxY: 0, time: 0 };
+        }
       }
       zonesPrev = b.zones.map((z) => ({ ...z }));
     }
+    if (esc) { // main.js updatePuppEscape: the timeline on the game clock (the fades: ESCAPE.fade s each way between the parts)
+      esc.time += DT;
+      if (esc.part === "fade") { esc.fade += DT; if (esc.fade >= 2 * ESCAPE.fade) { esc.part = "outside"; esc.t = 0; } }
+      else {
+        const t0 = esc.t; esc.t += DT;
+        const c = esc.part === "inside" ? esc.ctx : { top: esc.top };
+        const v = esc.part === "inside" ? escapeInsideAt(esc.t, c) : escapeOutsideAt(esc.t, c);
+        arena.escape(v);
+        for (const e of escapeEvents(esc.part, t0, esc.t, c)) esc.events.push(`${esc.part}:${e.type}`);
+        if (v.her.show) { if (esc.part === "inside") esc.herMaxY = Math.max(esc.herMaxY, v.her.y); else esc.outsideMaxY = Math.max(esc.outsideMaxY, v.her.y); }
+        if (v.done && esc.part === "inside") esc.part = "fade";
+        else if (v.done) { // main.js endPuppFight: the outro, then the empty stage, saved
+          out.escape = { time: esc.time, events: esc.events, herMaxY: esc.herMaxY, outsideMaxY: esc.outsideMaxY, koyMoved: Math.hypot(pos.x - esc.koy0.x, pos.z - esc.koy0.z), figures: arena.info().figures[0].shown };
+          esc = null; done = true; arena.finish();
+          setCastleFlag(progress, "castleDone", true); setDessertRiverClean(progress, true); rebuild();
+          pos.x = A.stage.x; pos.y = A.groundY + 0.05; pos.z = A.stage.z - 4.5; ctrl.vx = ctrl.vy = ctrl.vz = 0;
+          out.afterInfo = arena.info();
+        }
+      }
+    }
     arena.update(DT, b, pos);
-    if (endT > 0) { endT -= DT; if (endT <= 0) { // main.js endPuppFight: the outro, then the friend on the stage, saved
-      done = true; arena.finish({ friend });
-      setCastleFlag(progress, "castleDone", true); setDessertRiverClean(progress, true); rebuild();
-      pos.x = friend.x; pos.y = A.groundY + 0.05; pos.z = friend.z - 2.6; ctrl.vx = ctrl.vy = ctrl.vz = 0;
-    } }
     // ---- checks while the show runs ----
     if (fighting()) {
       out.acts.add(b.act);
@@ -203,12 +223,12 @@ async function run(mode, { maxTime = 900 } = {}) {
   }
   out.t = t; out.phase = b.phase; out.done = done;
   out.saved = { castleDone: getCastleFlag(progress, "castleDone"), riverClean: getDessertRiverClean(progress), castleArrived: getCastleFlag(progress, "castleArrived") };
-  out.friend = arena.info().friend;
+
   arena.dispose(); engine.dispose();
   return out;
 }
 
-test("the Magic Show: arrival -> the walk to the theatre -> the bot wins acts 1-3 (keep-in, camera, hearts) -> the friend -> the walk to the untied balloon", async () => {
+test("the Magic Show: arrival -> the walk to the theatre -> the bot wins acts 1-3 (keep-in, camera, hearts) -> the escape -> the replay star -> the walk to the untied balloon", async () => {
   const r = await run("win");
   console.log(`# castle fight bot: fight ${r.fightTime.toFixed(1)} s game time (${(r.fightTime / 60).toFixed(1)} min), at the balloon after ${r.t.toFixed(1)} s, hits ${r.hits}, all hearts lost ${r.depleted}x, acts ${[...r.acts].join(",")}, max r ${r.maxR.toFixed(2)} m, camera max ${r.maxCamRate.toFixed(2)} rad/s, camera out of the hall ${r.camOut}, Act 1 figures all on screen ${r.figOnScreen}/${r.figSamples}, her (feet to over her head) + Koy's feet on screen (acts 2-3) ${r.herOnScreen}/${r.herSamples}, balls from the wand ${r.wandStarts}/${r.throws}`);
   console.log(`# events: ${JSON.stringify(r.events)}`);
@@ -232,7 +252,14 @@ test("the Magic Show: arrival -> the walk to the theatre -> the bot wins acts 1-
   assert.deepEqual(r.clues.map((c) => c.act), [1, 2, 3], `T165: a clue box before each act (${JSON.stringify(r.clues)})`);
   assert.equal(r.heldMoves, 0, "T165: nothing in the fight moved while a clue box was open");
   assert.ok(Math.abs(r.heldTime - 3 * CLUE_READ) < 0.1, `T165: the boxes held the fight ${r.heldTime.toFixed(2)} s`);
-  assert.ok(r.done && r.friend && Math.hypot(r.friend.x - A.home.x, r.friend.z - A.home.z) < 1e-6, "she stays friendly on the stage");
+  console.log(`# escape: ${r.escape && r.escape.time.toFixed(2)} s (${r.escape && r.escape.events.join(", ")}), Koy moved ${r.escape && r.escape.koyMoved.toFixed(3)} m`);
+  assert.ok(r.escape, "T166: the escape scene played");
+  assert.deepEqual(r.escape.events, ["inside:shake", "inside:giggle", "inside:rise", "inside:giggle", "inside:zoom", "inside:poof", "inside:end", "outside:pop", "outside:giggle", "outside:away", "outside:twinkle", "outside:end"]);
+  assert.ok(r.escape.time > 9 && r.escape.time < 13, `about 10 s in all (${r.escape.time.toFixed(2)})`);
+  assert.ok(r.escape.koyMoved < 0.05, `Koy's controls locked during the escape (moved ${r.escape.koyMoved} m)`);
+  assert.ok(r.escape.herMaxY > L.hall.h - 1.5 && r.escape.outsideMaxY > L.hall.h + 20, "up through the ceiling, then high over the castle");
+  assert.ok(r.done && r.afterInfo && r.afterInfo.finished && !r.afterInfo.figures.some((f) => f.shown) && !r.afterInfo.tangle && !r.afterInfo.strings, "T166: the stage is empty afterwards (no friend, no strings)");
+  assert.ok(r.replayReached, "T166: Koy walks onto the replay star in the stage's middle (in range, on the floor)");
   assert.deepEqual(r.saved, { castleDone: true, riverClean: true, castleArrived: true });
   assert.ok(r.home, "she walks back from the theatre to the (untied) dock balloon");
 });

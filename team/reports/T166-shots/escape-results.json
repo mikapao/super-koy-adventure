@@ -1,0 +1,339 @@
+{
+ "gfx": "high",
+ "skip": false,
+ "shots": {
+  "e1-wrapped": "team/reports/T166-shots/e1-wrapped.png",
+  "e2-strings-off-laugh": "team/reports/T166-shots/e2-strings-off-laugh.png",
+  "e3-theatre-takeoff": "team/reports/T166-shots/e3-theatre-takeoff.png",
+  "e4-zoom-up": "team/reports/T166-shots/e4-zoom-up.png",
+  "e5-poof-ceiling": "team/reports/T166-shots/e5-poof-ceiling.png",
+  "f1-outside-laugh": "team/reports/T166-shots/f1-outside-laugh.png",
+  "f2-outside-flight": "team/reports/T166-shots/f2-outside-flight.png",
+  "f3-outside-far": "team/reports/T166-shots/f3-outside-far.png",
+  "f4-twinkle": "team/reports/T166-shots/f4-twinkle.png",
+  "g0-outro": "team/reports/T166-shots/g0-outro.png",
+  "g1-empty-stage-replay-star": "team/reports/T166-shots/g1-empty-stage-replay-star.png",
+  "g2-replay-prompt": "team/reports/T166-shots/g2-replay-prompt.png",
+  "g3-replay-question": "team/reports/T166-shots/g3-replay-question.png",
+  "h1-later-visit-empty-stage": "team/reports/T166-shots/h1-later-visit-empty-stage.png",
+  "h2-replay-reloaded": "team/reports/T166-shots/h2-replay-reloaded.png"
+ },
+ "escapeSamples": [
+  {
+   "name": "e1-wrapped",
+   "esc": {
+    "part": "inside",
+    "t": 0.6,
+    "total": 1.896,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 0.28,
+   "scale": 1,
+   "tangle": true,
+   "twinkle": false,
+   "cam": {
+    "x": 0.8629880211191476,
+    "y": 2.9708206649444646,
+    "z": -6.484564902219503,
+    "lx": -0.0700822759894269,
+    "ly": 1.5637174930278466,
+    "lz": 4.647269490440398
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "e2-strings-off-laugh",
+   "esc": {
+    "part": "inside",
+    "t": 1.2,
+    "total": 3.705,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 0.28,
+   "scale": 1,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 1.291563849218573,
+    "y": 2.4800000000000004,
+    "z": -5.643242922210379,
+    "lx": 0,
+    "ly": 1.58,
+    "lz": 5.5
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "e3-theatre-takeoff",
+   "esc": {
+    "part": "inside",
+    "t": 2.95,
+    "total": 6.681,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 2.28,
+   "scale": 1,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 1.291563849218573,
+    "y": 3.386351939754605,
+    "z": -5.643242922210379,
+    "lx": 0,
+    "ly": 3.584702469075552,
+    "lz": 5.5
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "e4-zoom-up",
+   "esc": {
+    "part": "inside",
+    "t": 3.75,
+    "total": 8.679,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 7.03,
+   "scale": 1,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 1.291563849218573,
+    "y": 4.7436993905312566,
+    "z": -5.643242922210379,
+    "lx": 0,
+    "ly": 8.332151028710996,
+    "lz": 5.5
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "e5-poof-ceiling",
+   "esc": {
+    "part": "inside",
+    "t": 4.05,
+    "total": 10.116,
+    "skip": false
+   },
+   "fig0": false,
+   "y": 10.79,
+   "scale": 1,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 1.291563849218573,
+    "y": 4.880000000000001,
+    "z": -5.643242922210379,
+    "lx": 0,
+    "ly": 12.2,
+    "lz": 5.5
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "f1-outside-laugh",
+   "esc": {
+    "part": "outside",
+    "t": 1.25,
+    "total": 13.183,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 44.23,
+   "scale": 2,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 0.32675,
+    "y": 28.200000000000003,
+    "z": -43.54255,
+    "lx": 0,
+    "ly": 33.410239596875,
+    "lz": -5
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "f2-outside-flight",
+   "esc": {
+    "part": "outside",
+    "t": 2.7,
+    "total": 15.534,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 52.06,
+   "scale": 2,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 0.676,
+    "y": 28.200000000000003,
+    "z": -43.0536,
+    "lx": 1.3194383330583792,
+    "ly": 35.5491052339595,
+    "lz": -4.503878639210159
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "f3-outside-far",
+   "esc": {
+    "part": "outside",
+    "t": 3.6,
+    "total": 17.382,
+    "skip": false
+   },
+   "fig0": true,
+   "y": 75.15,
+   "scale": 2,
+   "tangle": false,
+   "twinkle": false,
+   "cam": {
+    "x": 0.9041499999761582,
+    "y": 28.200000000000003,
+    "z": -42.73419000003338,
+    "lx": 18.654374682545164,
+    "ly": 46.93047279229672,
+    "lz": 3.803274816833584
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  },
+  {
+   "name": "f4-twinkle",
+   "esc": {
+    "part": "outside",
+    "t": 4.85,
+    "total": 19.499,
+    "skip": false
+   },
+   "fig0": false,
+   "y": 94.58,
+   "scale": 2,
+   "tangle": false,
+   "twinkle": true,
+   "cam": {
+    "x": 1.214024999976158,
+    "y": 28.200000000000003,
+    "z": -42.30036500003338,
+    "lx": 45,
+    "ly": 60.995,
+    "lz": 17.5
+   },
+   "cauldron": {
+    "clean": false,
+    "polluted": true,
+    "cleanShown": false,
+    "bubbles": true
+   }
+  }
+ ],
+ "links": 0,
+ "log": [
+  "log: [pupp] fight start (story skipped, act 3)",
+  "log: [pupp] actIntro act 3 t=0.58",
+  "log: [pupp] clue box act 3 open",
+  "log: [pupp] clue box act 3 closed",
+  "log: [pupp] actIntroDone act 3 t=2.27",
+  "log: [pupp] actStart act 3 t=3.56",
+  "log: [pupp] roundStart act 3 round 1 t=3.56",
+  "log: [pupp] stringHit t=3.78",
+  "log: [pupp] stringHit t=4.11",
+  "log: [pupp] stringCut t=4.48",
+  "log: [pupp] stringHit t=4.88",
+  "log: [pupp] stringHit t=5.22",
+  "log: [pupp] stringCut t=5.68",
+  "log: [pupp] puppetFreed t=5.68",
+  "log: [pupp] stringHit t=6.08",
+  "log: [pupp] stringHit t=6.49",
+  "log: [pupp] stringCut t=6.89",
+  "log: [pupp] stompWindup t=7.03",
+  "log: [pupp] stringHit t=7.35",
+  "log: [pupp] stringHit t=7.80",
+  "log: [pupp] stringCut t=8.13",
+  "log: [pupp] puppetFreed t=8.13",
+  "log: [pupp] stringHit t=8.53",
+  "log: [pupp] stomp t=8.66",
+  "log: [pupp] hit stomp t=8.66",
+  "log: [pupp] stringHit t=8.87",
+  "log: [pupp] stringCut t=9.38",
+  "log: [pupp] stringHit t=9.76",
+  "log: [pupp] stringHit t=9.97",
+  "log: [pupp] stringCut t=10.42",
+  "log: [pupp] puppetFreed t=10.42",
+  "log: [pupp] tangled t=10.42",
+  "log: [pupp] dizzy act 3 round 1 t=11.97",
+  "log: [pupp] bodyHit t=12.10",
+  "log: [pupp] bodyHit t=12.53",
+  "log: [pupp] bodyHit t=13.00",
+  "log: [pupp] puppetSeated t=13.00",
+  "log: [pupp] bodyHit t=13.37",
+  "log: [pupp] bodyHit t=13.73",
+  "log: [pupp] roundDone act 3 round 1 t=13.73",
+  "log: [pupp] actDone act 3 t=13.73",
+  "log: [pupp] defeated t=13.73",
+  "log: [pupp] escape: he shakes off the strings (t=13.73)",
+  "log: [pupp] puppetSeated t=15.24",
+  "log: [pupp] escape inside shake (t=0.87)",
+  "log: [pupp] escape inside giggle (t=1.08)",
+  "log: [pupp] puppetSeated t=16.92",
+  "log: [pupp] escape inside rise (t=2.41)",
+  "log: [pupp] escape inside giggle (t=2.51)",
+  "log: [pupp] escape inside zoom (t=3.37)",
+  "log: [pupp] escape inside end (t=4.95)",
+  "log: [pupp] escape outside pop (t=0.64)",
+  "log: [pupp] escape outside giggle (t=0.78)",
+  "log: [pupp] escape outside away (t=1.84)",
+  "log: [pupp] escape outside twinkle (t=4.61)",
+  "log: [pupp] escape outside end (t=5.42)",
+  "log: [pupp] escape done (20.07 s): he flew away",
+  "log: [pupp] end scenes done (played): he flew away, the stage is empty (replay star), the cauldron is clean, the balloon is untied",
+  "log: [castle] replay: Nanti dulu",
+  "log: [castle] replay: Ya, main lagi!"
+ ],
+ "fails": 0
+}

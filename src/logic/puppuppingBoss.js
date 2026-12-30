@@ -183,7 +183,7 @@ export function createPuppBoss(def = DEFAULT_PUPP_ARENA, rng = Math.random) {
     introOn: false,     // T165: the clue hold (setPuppIntro)
     intro: null,        // T165: { act, open, t } while an act's clue box is open (open) or its lead-in runs (!open, t s since it closed)
     // her: pose = the base pose ("idle" | "bow" (T164: the Act 1 reveal) | "shuffle" | "pose" | "float" | "throw" | "pullStrings" | "tangled" |
-    //   "dizzy" | "friendly"),
+    //   "dizzy"; T166: at the defeat he stays "tangled": the escape scene, logic/puppuppingEscape.js, shakes the strings off; no "friendly"),
     //   anim = a short extra ("" | "laugh" | "bat") for animT s
     her: { x: def.home.x, y: g, z: def.home.z, heading: Math.PI, pose: "idle", anim: "", animT: 0 },
     // Act 1
@@ -420,7 +420,7 @@ function endRound(b, events) {
   if (last && b.act >= PUPP.acts) {
     b.phase = "defeated";
     setStep(b, "");
-    b.her.pose = "friendly"; b.her.anim = ""; b.her.animT = 0;
+    b.her.pose = "tangled"; b.her.anim = ""; b.her.animT = 0; // (T166: still wrapped in the strings; he escapes next: no friend)
     events.push({ type: "defeated" });
     return;
   }

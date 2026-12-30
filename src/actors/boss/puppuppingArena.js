@@ -3,7 +3,7 @@
 // warm-up) and the fight pieces start hidden (show() when the fight starts):
 //   * 4 Puppupping figures (T158 model, createPuppupping: 2 materials shared, never cloned), each posed by its own T160 poser fed the same
 //     state, so the copies move in step; figure 0 is her (b.her), 1-3 the Act 1 copies; popped copies burst into confetti, the copies vanish
-//     when the real one is found; Act 2 she floats (her y), Act 3 she pulls at home, friendly after the defeat;
+//     when the real one is found; Act 2 she floats (her y), Act 3 she pulls at home, still wrapped in the strings at the defeat;
 //   * T164 (owner 2026-12-27, replaces the shadow tell): every shown figure stands in the same soft dark round blob; the "mirror" rounds draw
 //     the copies as mirror images of her (a negative x scale on the copy's root: the wand in the other hand, the bangs lock on the other side;
 //     Babylon flips the face culling for a negative world determinant, so no face turns inside out, and no shader changes); in the "follow"
@@ -23,10 +23,13 @@
 // Render rules (T48 / T49): every material is made once here (never cloned) with the light plugin at creation (seeThrough); all meshes exist
 // before warmShaders; visibility switches and vertex rewrites never change a shader.
 //
-// createPuppArena(scene, def, { sparkles, castle, seats }) -> { root, figures, update(dt, fight, feet), show(), setVisible(on), finish(opts),
-//   setClean(on), flash(kind), barAnchor(out), headPoint(out), wandPoint(out), info(), counts(), dispose() }
-//   T163: finish({ friend: { x, z, heading } }) keeps her (figure 0 only) waving on that spot, turning toward Koy; with the rules' b.hand set
-//   (setPuppHand: the balls leave from the drawn wand) the balls are drawn where the rules have them (no wand blend).
+// createPuppArena(scene, def, { sparkles, castle, seats }) -> { root, figures, update(dt, fight, feet), show(), setVisible(on), finish(),
+//   setClean(on), flash(kind), barAnchor(out), headPoint(out), wandPoint(out), escape(view), escapeFx(event), info(), counts(), dispose() }
+//   T163: with the rules' b.hand set (setPuppHand: the balls leave from the drawn wand) the balls are drawn where the rules have them.
+//   T166 (owner 2026-12-30: he stays a villain, no friend; replaces T163's friendly Puppupping on the stage): escape(view) draws the escape
+//   scene instead of the fight (logic/puppuppingEscape.js views: only him, shaking off the strings, rising, zooming up, then outside over the
+//   spire and away; his sparkle trail; the last twinkle = one more small mesh on the glow material); escapeFx(event) = the bursts of its
+//   moments (shake, zoom, poof, pop, twinkle); escape(null) leaves it. finish() hides every fight piece (the stage is empty afterwards).
 //   def = the stage file's arena entry (T159 def); castle = castle.js look (steam material + anchor, setClean), seats = the audience places
 //   (stage file "seats": { x, y (seat top), z }); fight = a T159 fight object; feet = Koy's feet. Shot targets: the fight's own (b.targets).
 // createPuppDemoBot(fight) (puppuppingShow.js, re-exported): the ?puppdemo scripted player.
@@ -235,15 +238,15 @@ export function createPuppArena(scene, def, opts = {}) {
   };
   const trailPts = Array.from({ length: A.trail }, () => ({ x: 0, y: 0, z: 0, age: 9 }));
   let trailNext = 0, trailClock = 0;
-  const updateTrail = (dt, on, x, y, z) => {
+  const updateTrail = (dt, on, x, y, z, size = 1) => { // (T166: size = the escape's bigger trail outside)
     trailClock += dt;
-    if (on && trailClock > 0.035) { trailClock = 0; Object.assign(trailPts[trailNext], { x, y, z, age: 0 }); trailNext = (trailNext + 1) % A.trail; }
+    if (on && trailClock > 0.035) { trailClock = 0; Object.assign(trailPts[trailNext], { x, y, z, age: 0, size }); trailNext = (trailNext + 1) % A.trail; }
     let any = false;
     trailPts.forEach((p, i) => {
       p.age += dt;
       const k = Math.max(0, 1 - p.age / 0.42);
       if (k > 0) any = true;
-      writeBit(trail.pos, i, { x: p.x, y: p.y, z: p.z, s: 0.2 * k, a: p.age * 9 + i, b: i * 0.7, flat: 1 }, k > 0 ? 1 : 0);
+      writeBit(trail.pos, i, { x: p.x, y: p.y, z: p.z, s: 0.2 * k * (p.size || 1), a: p.age * 9 + i, b: i * 0.7, flat: 1 }, k > 0 ? 1 : 0);
     });
     if (any || trail.mesh.isEnabled()) trail.mesh.updateVerticesData(VertexBuffer.PositionKind, trail.pos);
     if (trail.mesh.isEnabled() !== any) trail.mesh.setEnabled(any);
@@ -346,8 +349,27 @@ export function createPuppArena(scene, def, opts = {}) {
   const stars = createDizzyStars(scene, sparkles);
   for (const m of stars.meshes) m.parent = root;
 
+  // ---- T166: the escape's last twinkle (a flat 4-point star, two layers, always facing the camera; the glow material, like the confetti) ----
+  const twinkle = (() => {
+    const P = [0, 0, 0], C = [1, 1, 1, 1], I = [];
+    const layer = (R, r, rot, tip) => {
+      const c0 = P.length / 3 - 1;
+      for (let i = 0; i < 8; i++) { const a = rot + (i * Math.PI) / 4, q = i % 2 ? r : R; P.push(Math.sin(a) * q, Math.cos(a) * q, 0); C.push(...(i % 2 ? [1, 0.97, 0.86, 1] : tip)); }
+      for (let i = 0; i < 8; i++) I.push(0, c0 + 1 + i, c0 + 1 + ((i + 1) % 8));
+    };
+    layer(1, 0.16, 0, [1, 0.88, 0.45, 1]);
+    layer(0.55, 0.12, Math.PI / 4, [1, 0.75, 0.9, 1]);
+    const m = new Mesh("pupp-escape-twinkle", scene), vd = new VertexData();
+    vd.positions = P; vd.colors = C; vd.indices = I; vd.normals = P.map((_, i) => (i % 3 === 2 ? -1 : 0));
+    vd.applyToMesh(m);
+    m.material = glowMat; m.isPickable = false; m.parent = root; m.billboardMode = TransformNode.BILLBOARDMODE_ALL; m.alwaysSelectAsActiveMesh = true;
+    m.setEnabled(false); meshes.push(m);
+    return m;
+  })();
+
   // ---- state ----
   let shown = false, finished = false, time = 0, bodyFlash = 0, sourBonk = 0, cheerKick = 0, bowPeak = false;
+  let esc = null; // T166: the escape scene's view (logic/puppuppingEscape.js), set every frame by main.js while it plays
   const prev = { figShown: [false, false, false, false], herX: null, herZ: null, ball: { active: false, dir: "in", x: 0, y: 0, z: 0 }, sour: { active: false, landed: false, x: 0, y: 0, z: 0 },
     pstate: ["", "", ""], step: "", phase: "idle", hits: 0, revealT: 0 };
   const P3 = { x: 0, y: 0, z: 0 }, W3 = { x: 0, y: 0, z: 0 };
@@ -377,7 +399,7 @@ export function createPuppArena(scene, def, opts = {}) {
       const w = Math.abs(Math.sin(time * (3 + 2.5 * cheer) + c.ph));
       c.inst.position.y = c.y + 0.12 * cheer * w; c.inst.rotation.z = (0.05 + 0.08 * cheer) * Math.sin(time * 1.7 + c.ph);
     }
-    if (finished && friend) updateFriend(dt, feet); // T163: the friendly Puppupping stays on the stage after the end scenes
+    if (esc && shown && !finished) { drawEscape(dt, b); updateConfetti(dt); return; } // T166: the escape scene (he alone)
     if (!shown || finished) { updateConfetti(dt); return; }
     const phase = b.phase, her = b.her;
     // --- the figures ---
@@ -420,7 +442,7 @@ export function createPuppArena(scene, def, opts = {}) {
     // dizzy stars, the tangle
     headWorld(A.head, P3);
     stars.update(dt, inAct(b) && b.step === "dizzy", P3);
-    const tangled = phase === "act3" && (b.step === "tangled" || b.step === "dizzy");
+    const tangled = (phase === "act3" && (b.step === "tangled" || b.step === "dizzy")) || phase === "defeated"; // (T166: still wrapped at the end)
     if (tangled && wrapT < 0) { wrapT = 0; sparkle(her.x, her.y + 1, her.z, 14); }
     if (!tangled && wrapT >= 0) { wrapT = -1; sparkle(her.x, her.y + 0.7, her.z, 12); burst(her.x, her.y + 0.6, her.z, 10, { palette: [A.gold, [1, 1, 1]] }); }
     if (loopMesh.isEnabled() !== tangled) loopMesh.setEnabled(tangled);
@@ -525,22 +547,7 @@ export function createPuppArena(scene, def, opts = {}) {
     } else if (prev.sour.active) burst(prev.sour.x, prev.sour.y + 0.1, prev.sour.z, 10, { palette: SOUR_BITS, spread: 1.4, up: 1.4 });
     if (sour.isEnabled() !== sourOn) sour.setEnabled(sourOn);
     prev.sour.active = sourOn; prev.sour.landed = sourOn && So.landed;
-    // --- the puppets ---
-    b.puppets.forEach((pu, p) => {
-      const V = puppets[p], on = puppetShown(b, pu);
-      if (on && !V.shown) { V.pop = 0; sparkle(pu.x, g0 + 1.5, pu.z, 14); }
-      V.shown = on;
-      if (V.node.isEnabled() !== on) V.node.setEnabled(on);
-      const ps = prev.pstate[p];
-      if (on && ps === "stompWindup" && pu.state === "stompRecover") { const st = b.stomp; sparkle(pu.x, g0 + 0.3, pu.z, 10); if (st.p === p) { sparkle(st.x, g0 + 0.3, st.z, 12); burst(st.x, g0 + 0.2, st.z, 6, { spread: 2.4, up: 1.2 }); } }
-      if (on && ps === "toSeat" && pu.state === "seated") { const fy = floorY(def, pu.x, pu.z); sparkle(pu.x, fy + 2.4, pu.z, 14); burst(pu.x, fy + 2.2, pu.z, 12); cheerKick = 2.5; }
-      prev.pstate[p] = pu.state;
-      if (!on) return;
-      V.pop = Math.min(1, V.pop + dt / A.popIn);
-      const mo = puppetMotion(pu, time, b), s = 0.3 + 0.7 * (1 - (1 - V.pop) * (1 - V.pop));
-      V.node.position.set(pu.x, floorY(def, pu.x, pu.z) + mo.lift, pu.z); V.node.rotation.y = pu.heading;
-      V.scaleNode.scaling.set(mo.sx * s, mo.sy * s, mo.sx * s); V.scaleNode.rotation.set(mo.tiltX, 0, mo.tiltZ);
-    });
+    drawPuppets(dt, b);
     // --- the strings: from each puppet's top (as drawn) to her paws ---
     const strings = stringViews(b), stringsOn = phase === "act3";
     let anyString = false;
@@ -586,27 +593,92 @@ export function createPuppArena(scene, def, opts = {}) {
     prev.step = b.step; prev.phase = phase;
   }
 
-  // T163: finish({ friend: { x, z, heading } }): figure 0 alone, waving ("friendly"), on her spot; she turns gently toward Koy when Koy is
-  // near (within 7 m); her floor blob follows (the copies / puppets' blobs as they were: freed puppets keep sitting in their seats).
-  let friend = null;
-  function updateFriend(dt, feet) {
-    const F = figures[0], v = friend;
-    if (feet && Number.isFinite(feet.x) && Math.hypot(feet.x - v.x, feet.z - v.z) < 7 && Math.hypot(feet.x - v.x, feet.z - v.z) > 0.3) {
-      const want = Math.atan2(feet.x - v.x, feet.z - v.z), d = Math.atan2(Math.sin(want - v.heading), Math.cos(want - v.heading)), m = 2.2 * dt;
-      v.heading += Math.max(-m, Math.min(m, d));
+  // --- the puppets (T166: also while the escape plays: freed ones walk on to their seats and cheer) ---
+  function drawPuppets(dt, b) {
+    b.puppets.forEach((pu, p) => {
+      const V = puppets[p], on = puppetShown(b, pu);
+      if (on && !V.shown) { V.pop = 0; sparkle(pu.x, g0 + 1.5, pu.z, 14); }
+      V.shown = on;
+      if (V.node.isEnabled() !== on) V.node.setEnabled(on);
+      const ps = prev.pstate[p];
+      if (on && ps === "stompWindup" && pu.state === "stompRecover") { const st = b.stomp; sparkle(pu.x, g0 + 0.3, pu.z, 10); if (st.p === p) { sparkle(st.x, g0 + 0.3, st.z, 12); burst(st.x, g0 + 0.2, st.z, 6, { spread: 2.4, up: 1.2 }); } }
+      if (on && ps === "toSeat" && pu.state === "seated") { const fy = floorY(def, pu.x, pu.z); sparkle(pu.x, fy + 2.4, pu.z, 14); burst(pu.x, fy + 2.2, pu.z, 12); cheerKick = 2.5; }
+      prev.pstate[p] = pu.state;
+      if (!on) return;
+      V.pop = Math.min(1, V.pop + dt / A.popIn);
+      const mo = puppetMotion(pu, time, b), s = 0.3 + 0.7 * (1 - (1 - V.pop) * (1 - V.pop));
+      V.node.position.set(pu.x, floorY(def, pu.x, pu.z) + mo.lift, pu.z); V.node.rotation.y = pu.heading;
+      V.scaleNode.scaling.set(mo.sx * s, mo.sy * s, mo.sx * s); V.scaleNode.rotation.set(mo.tiltX, 0, mo.tiltZ);
+    });
+  }
+
+  // T166: the escape scene (logic/puppuppingEscape.js view): only him, as the view says; the loose strings fly off him (tangle 1 -> 0); his
+  // floor blob shrinks as he rises; the sparkle trail behind him; the last twinkle. The copies, zones, balls, strings and dizzy stars are off.
+  const ESC_GOLD = [A.gold, [1, 1, 1], [1, 0.8, 0.95]];
+  function drawEscape(dt, b) {
+    const v = esc.her || esc, F = figures[0];
+    for (let i = 1; i < 4; i++) if (figures[i].model.root.isEnabled()) figures[i].model.root.setEnabled(false);
+    for (const m of [zoneMesh, ball, sour, stringMesh]) if (m.isEnabled()) m.setEnabled(false);
+    stars.update(dt, false, P3);
+    views[0] = Object.assign(views[0] || {}, { x: v.x, y: v.y, z: v.z, heading: v.heading, mirror: false });
+    if (v.show) {
+      F.pose = F.poser.step(dt, v.pose, v.anim || "", time);
+      if (!F.model.root.isEnabled()) F.model.root.setEnabled(true);
+      const sc = Number.isFinite(v.scale) ? v.scale : 1;
+      F.model.root.position.set(v.x, v.y, v.z); F.model.root.rotation.y = v.heading; F.model.root.scaling.set(sc, sc, sc);
+      F.model.applyPose(F.pose);
+      for (const m of F.model.meshes) m.renderOverlay = false;
+    } else if (F.model.root.isEnabled()) F.model.root.setEnabled(false);
+    // the loose strings: wrapped round him at 1, flying off (wider and higher) toward 0
+    const k = v.show ? v.tangle || 0 : 0, wrapped = k > 0.02;
+    if (loopMesh.isEnabled() !== wrapped) loopMesh.setEnabled(wrapped);
+    if (wrapped) {
+      let v0 = 0;
+      A.loops.forEach(([y, r, tilt], li) => {
+        const R = r * (1 + 3.5 * (1 - k)), Y = y + 1.4 * (1 - k), spin = (1 - k) * 7 + li + time * 0.5, wob = 0.05 * Math.sin(time * 14 + li);
+        for (let j = 0; j < LOOP_N; j++) {
+          const a = (j / LOOP_N) * Math.PI * 2 + spin, lx = Math.cos(a) * (R + wob), lz = Math.sin(a) * (R + wob), ly = Y + Math.sin(a) * tilt * R * 0.6;
+          toWorld([lx, ly, lz], loopPts[j]);
+        }
+        v0 = fillTube(loopPos, v0, loopPts, A.loopR, true);
+      });
+      loopMesh.updateVerticesData(VertexBuffer.PositionKind, loopPos);
     }
-    F.pose = F.poser.step(dt, "friendly", "", time);
-    const y = floorY(def, v.x, v.z);
-    if (!F.model.root.isEnabled()) F.model.root.setEnabled(true);
-    F.model.root.position.set(v.x, y, v.z); F.model.root.rotation.y = v.heading; F.model.root.scaling.set(1, 1, 1);
-    views[0] = Object.assign(views[0] || {}, { x: v.x, y, z: v.z, heading: v.heading, mirror: false }); // (headPoint / the talk bubble read figure 0's view: a later visit has no fight views)
-    F.model.applyPose(F.pose);
-    for (const m of F.model.meshes) m.renderOverlay = false;
-    fillDisc(shPos, 0, v.x, y + 0.02, v.z, SH_RINGS.map((q) => q * SHOW_VIEW.shadowR));
-    colourDisc(shCols, 0, [0.1, 0.05, 0.14], [SHOW_VIEW.shadowA, SHOW_VIEW.shadowA, SHOW_VIEW.shadowA * 0.72, 0]);
+    // the floor blobs: his (shrinking as he rises, gone up high / outside), the puppets' as in the fight, no copies
+    const up = Math.min(1, Math.max(0, (v.y - g0) / 3)), r0 = v.show && v.y < g0 + 8 ? SHOW_VIEW.shadowR * (1 - 0.55 * up) : 0, a0 = SHOW_VIEW.shadowA * (1 - 0.7 * up);
+    fillDisc(shPos, 0, v.x, floorY(def, v.x, v.z) + 0.02, v.z, SH_RINGS.map((q) => q * r0));
+    colourDisc(shCols, 0, [0.1, 0.05, 0.14], [a0, a0, a0 * 0.72, 0]);
+    const sv = shadowViews(b, shadowList);
+    for (let i = 1; i < SH_N; i++) {
+      const s2 = sv[i], on = i <= 3 && s2.on && puppets[i - 1].shown;
+      fillDisc(shPos, i * shN, on ? s2.x : 0, on ? floorY(def, s2.x, s2.z) + 0.02 : g0, on ? s2.z : 0, SH_RINGS.map((q) => (on ? q * s2.r : 0)));
+      colourDisc(shCols, i * shN, [0.1, 0.05, 0.14], [s2.a, s2.a, s2.a * 0.72, 0]);
+    }
     shadowMesh.updateVerticesData(VertexBuffer.PositionKind, shPos);
     shadowMesh.updateVerticesData(VertexBuffer.ColorKind, shCols);
-    if (sparkles && Math.floor(time * 0.8) !== Math.floor((time - dt) * 0.8)) sparkle(v.x, y + 2.3, v.z, 3);
+    drawPuppets(dt, b);
+    // the sparkle trail behind him (bigger bits outside), a twinkle over him now and then
+    const sc = Number.isFinite(v.scale) ? v.scale : 1;
+    updateTrail(dt, !!v.trail && v.show, v.x, v.y + 1.0 * sc, v.z, v.trailSize || 1);
+    if (v.show && v.trail && sparkles && Math.floor(time * 12) !== Math.floor((time - dt) * 12)) sparkle(v.x, v.y + 1.0 * sc, v.z, 2);
+    const T = esc.twinkle;
+    const tw = !!T && T.on && T.k > 0.001;
+    if (twinkle.isEnabled() !== tw) twinkle.setEnabled(tw);
+    if (tw) { // its size grows with its distance to the camera (it reads as a little star however far he got)
+      const cam = scene.activeCamera, d = cam ? Math.hypot(cam.position.x - T.x, cam.position.y - T.y, cam.position.z - T.z) : 30;
+      twinkle.position.set(T.x, T.y, T.z); twinkle.scaling.setAll(Math.max(0.6, d * 0.07) * T.k); twinkle.rotation.z = time * 2.5;
+    }
+  }
+  /** T166: the escape's moments (logic/puppuppingEscape.js escapeEvents): the bursts where he is then. */
+  function escapeFx(e) {
+    if (!e) return;
+    const x = e.x, y = e.y, z = e.z, out = e.part === "outside";
+    if (e.type === "shake") { burst(x, y + 1.0, z, 34, { palette: ESC_GOLD, spread: 2.6, up: 3.4, size: 0.1, life: 1.8 }); sparkle(x, y + 1.2, z, 16); sparkle(x, y + 0.5, z, 10); cheerKick = 3; }
+    else if (e.type === "rise") sparkle(x, y + 0.3, z, 10);
+    else if (e.type === "zoom") { sparkle(x, y + 0.8, z, 12); burst(x, y + 0.6, z, 12, { palette: LAV_BITS, spread: 1.6, up: 1.2 }); }
+    else if (e.type === "poof") { burst(x, y - 0.4, z, 60, { spread: 4.2, up: 1.4, size: 0.2, life: 2.4 }); sparkle(x, y - 0.3, z, 24); }
+    else if (e.type === "pop" && out) burst(x, y + 1.6, z, 46, { spread: 7, up: 6, size: 0.38, life: 2.0 });
+    else if (e.type === "twinkle") burst(x, y, z, 30, { palette: ESC_GOLD, spread: 14, up: 8, size: 1.1, life: 1.6 });
   }
 
   function setClean(on) {
@@ -624,23 +696,16 @@ export function createPuppArena(scene, def, opts = {}) {
       sparkle(def.home.x, g0 + 2, def.home.z, 16);
     },
     /** Hide / show the fight pieces (the audience and the steam stay). */
-    setVisible(on) { root.setEnabled(!!on && shown && (!finished || !!friend)); }, // (T163: the friendly Puppupping stays)
-    /** After the end scenes: the fight pieces go (T163 may keep her friendly with opts.friend: only figure 0 stays). */
-    finish(opts = {}) {
-      finished = true;
-      if (!opts.friend) { root.setEnabled(false); return; }
-      if (typeof opts.friend === "object" && Number.isFinite(opts.friend.x)) { // T163: her friendly spot (update() keeps her waving there)
-        friend = { x: opts.friend.x, z: opts.friend.z, heading: Number.isFinite(opts.friend.heading) ? opts.friend.heading : Math.PI };
-        shown = true; root.setEnabled(true); // (the seated puppets' blobs stay where the last update drew them)
-        views[0] = Object.assign(views[0] || {}, { x: friend.x, y: floorY(def, friend.x, friend.z), z: friend.z, heading: friend.heading, mirror: false }); // (before her first friendly update)
-      }
-      for (const m of [zoneMesh, ball, sour, stringMesh, loopMesh, confetti.mesh, trail.mesh]) m.setEnabled(false);
-      for (let i = 1; i < 4; i++) figures[i].model.root.setEnabled(false);
-      for (let i = 4; i < SH_N; i++) fillDisc(shPos, i * shN, 0, g0, 0, SH_RINGS.map(() => 0)); // (T164: no copy blobs left behind)
-      shadowMesh.updateVerticesData(VertexBuffer.PositionKind, shPos);
-      for (const V of puppets) V.node.setEnabled(V.shown);
+    setVisible(on) { root.setEnabled(!!on && shown && !finished); },
+    /** After the end scenes: every fight piece goes (T166: he flew away, the stage is empty; no friend). */
+    finish() {
+      finished = true; esc = null;
+      root.setEnabled(false);
       stars.update(0, false, P3);
     },
+    /** T166: the escape scene: view = a logic/puppuppingEscape.js view ({ her, twinkle }) drawn by update() instead of the fight; null = off. */
+    escape(view) { esc = view && typeof view === "object" ? view : null; },
+    escapeFx,
     /** "body" = a soft white flash on her; "sour" = the sour ball's bonk (a shot bounced off it). */
     flash(kind = "body") {
       if (kind === "sour") { sourBonk = 0.25; const s = sour.position; sparkle(s.x, s.y, s.z, 8); burst(s.x, s.y, s.z, 5, { palette: SOUR_BITS, spread: 1.6, up: 1.8 }); }
@@ -653,7 +718,7 @@ export function createPuppArena(scene, def, opts = {}) {
     info() {
       const sh = Array.from({ length: SH_N }, (_, i) => i).map((i) => ({ x: +shPos[i * shN * 3].toFixed(3), z: +shPos[i * shN * 3 + 2].toFixed(3), r: +(Math.hypot(shPos[(i * shN + 1 + 2 * DISC_N) * 3] - shPos[i * shN * 3], shPos[(i * shN + 1 + 2 * DISC_N) * 3 + 2] - shPos[i * shN * 3 + 2])).toFixed(3) }));
       return {
-        shown, finished, clean, cleanK: +cleanK.toFixed(2), friend: friend ? { x: friend.x, z: friend.z, heading: +friend.heading.toFixed(3) } : null,
+        shown, finished, clean, cleanK: +cleanK.toFixed(2), escape: !!esc, twinkle: twinkle.isEnabled(), // T166 (no friend any more)
         figures: figures.map((f, i) => ({ shown: f.model.root.isEnabled(), x: +f.model.root.position.x.toFixed(3), z: +f.model.root.position.z.toFixed(3), mirror: f.model.root.scaling.x < 0 })),
         star: starV.on ? starV.phase : "", starShooter: starV.on ? starV.i : -1, // T164 section 6
         shadows: sh, zones: zoneMesh.isEnabled(), ball: ball.isEnabled(), ballLook, sour: sour.isEnabled(), strings: stringMesh.isEnabled(),

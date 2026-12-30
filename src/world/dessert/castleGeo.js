@@ -34,7 +34,7 @@ import { BALLOON } from "./hubPlan.js";
 import { newGeo, tri, quad, box, frustum, lathe, ball, stick, caneStick, extrude, torus, col, UP, DOWN, PALETTE } from "./kit.js";
 import { MIST_TEX } from "./mistTex.js";
 import { GATE_SMOKE } from "./riverMist.js";
-import { keyholeSpots, pierAt, pierLength, seatPlaces, seatRows } from "./castlePlan.js";
+import { keyholeSpots, pierAt, pierLength, seatPlaces, seatRows, SPIRE } from "./castlePlan.js";
 import { puffGeometry, floorHeight, rng, noise2 } from "../sky/skyGeo.js";
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
@@ -80,7 +80,7 @@ function swirlRoof(g, x, z, r, y0, h, cols, flag = "magB") {
   for (let i = 0; i <= rings; i++) pr.push([r * (1 - i / rings), y0 + (h * i) / rings]);
   lathe(g, x, z, pr, n, null, { colour: (i, k) => cols[(i + k) % 2] });
   ball(g, x, y0 + h + 0.3, z, Math.max(0.35, r * 0.08), 6, "lemon");
-  stick(g, [x, y0 + h + 0.3, z], [x, y0 + h + 3.2, z], 0.16, "stick");
+  stick(g, [x, y0 + h + 0.3, z], [x, y0 + h + SPIRE.stick, z], 0.16, "stick");
   tri(g, [x, y0 + h + 3.1, z], [x, y0 + h + 1.9, z], [x + 1.9, y0 + h + 2.5, z], flag, [0, 0, -1]);
   tri(g, [x, y0 + h + 3.1, z], [x, y0 + h + 1.9, z], [x + 1.9, y0 + h + 2.5, z], flag, [0, 0, 1]);
 }
@@ -216,8 +216,8 @@ function buildOutside(L, { out, floorOut, glazeOut, glow, cloud }) {
     bx(out, sd < 0 ? -kx - 0.06 : kx, sd < 0 ? -kx : kx + 0.06, y, y + 2.4, z - 0.6, z + 0.6, "licorice");
   }
   // the keep's roof drum and the big swirl spire over the theatre (it stands on the ceiling slab's top: castle.js draws that in matCastleInner)
-  frustum(out, 0, (kz0 + kz1) / 2, 8.2, 7.8, L.hall.h + 0.5, L.hall.h + 7, 14, "mag", { alt: ["mag", "lavB"] });
-  swirlRoof(out, 0, (kz0 + kz1) / 2, 9.6, L.hall.h + 7, 19, ["lav", "mint"]);
+  frustum(out, 0, (kz0 + kz1) / 2, 8.2, 7.8, L.hall.h + 0.5, L.hall.h + SPIRE.drum, 14, "mag", { alt: ["mag", "lavB"] });
+  swirlRoof(out, 0, (kz0 + kz1) / 2, SPIRE.r, L.hall.h + SPIRE.drum, SPIRE.h, ["lav", "mint"]); // (T166: castlePlan.js castleSpireTop = its tip)
   for (const [x, z, h] of [[-kx, kz0, 25], [kx, kz0, 26], [-kx, kz1, 24], [kx, kz1, 27]]) tower(out, x, z, 3.4, -s, h, "mag", ["mint", "magB"], 11, Math.atan2(x, z - (kz0 + kz1) / 2));
   for (const sd of [-1, 1]) tower(out, sd * 12.6, zf, 3.0, -s, 19, "lavB", ["magB", "mint"], 10, Math.PI); // the gate towers, either side of the front wall
   // ---- the forecourt: tiles, the balustrade on three sides (its posts inside the wall colliders), corner lamps ----
@@ -718,4 +718,33 @@ export function balloonRibbonGeometry(plan) {
   ball(g, c[0] + u[0] * 0.04, c[1], c[2] + u[2] * 0.04, 0.08, 6, "magB");
   g.tris = g.indices.length / 3;
   return g;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// T166 (owner 2026-12-30): the replay mark on the empty stage after the Magic Show (Magic Puppupping flew away; the interact point there asks
+// "Main pertunjukan sulap lagi?"): a gold star inlaid in the middle of the stage floor (a low 5-point star, 3 cm proud, nothing to trip on) and
+// a small star floating over it (drawn self-lit, matCastleGlow; castle.js spins and bobs it). floor: world space; star: local to its centre.
+export const REPLAY_MARK = { r: 1.05, ri: 0.45, rise: 0.03, ring: [1.25, 1.4], star: { r: 0.42, ri: 0.18, t: 0.12, y: 1.35 } };
+function starPoints(cx, cz, R, r, y, rot = 0) { // a 5-point star outline in the x-z plane (counter-clockwise seen from above)
+  const P = [];
+  for (let i = 0; i < 10; i++) { const a = rot + (i * Math.PI) / 5, q = i % 2 ? r : R; P.push([cx + Math.sin(a) * q, y, cz + Math.cos(a) * q]); }
+  return P.reverse();
+}
+export function replayMarkGeometry(spot) {
+  const M = REPLAY_MARK, floor = newGeo({}), star = newGeo({});
+  floor.part = "replayMark"; star.part = "replayStar";
+  const y = spot.y + 0.002;
+  extrude(floor, starPoints(spot.x, spot.z, M.r, M.ri, y), [0, M.rise, 0], "lampY", { side: "lemon" });
+  // a thin gold ring round it (flat, on the floor)
+  const n = 32;
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n) * TAU, a1 = ((k + 1) / n) * TAU, P = (a, r) => [spot.x + Math.sin(a) * r, y + 0.01, spot.z + Math.cos(a) * r];
+    quad(floor, P(a0, M.ring[0]), P(a1, M.ring[0]), P(a1, M.ring[1]), P(a0, M.ring[1]), "lemon", UP);
+  }
+  // the floating star: standing upright (in the x-y plane), t thick (local: its centre at the origin)
+  const S = M.star, pts = [];
+  for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = i % 2 ? S.ri : S.r; pts.push([Math.sin(a) * q, Math.cos(a) * q, -S.t / 2]); }
+  extrude(star, pts.reverse(), [0, 0, S.t], "lampY", { side: "lemon" });
+  floor.tris = floor.indices.length / 3; star.tris = star.indices.length / 3;
+  return { floor, star };
 }

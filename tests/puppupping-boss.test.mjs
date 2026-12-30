@@ -155,7 +155,7 @@ test("good player bot wins the whole fight with 0 hits; acts / rounds in order; 
   assert.equal(b.round, 1);
   const log = playBot(b);
   assert.equal(b.phase, "defeated");
-  assert.equal(b.her.pose, "friendly");
+  assert.equal(b.her.pose, "tangled", "T166: still wrapped at the defeat (he escapes next, no friendly wave)");
   assert.deepEqual(log.hits, [], "a careful player is never hit");
   const ev = log.events;
   assert.deepEqual(ev.filter((e) => e.type === "roundStart").map((e) => [e.act, e.round]),

@@ -59,6 +59,8 @@ moored at the castle dock in the castle stage.
   replay).
 - After the last act: fade to black -> owner key art (`candy-castle-outro.txt`): she becomes a friend, like the bear and the
   wolf. Draft reason: nobody ever came to her magic shows, she wanted the town to notice her.
+  **Owner change 2026-12-30 (T166): replaced.** Magic Puppupping (he) stays a villain: no friendship, no apology. He escapes
+  and flies away (section 3).
 
 ### 2.3 Act 1: Which one is real?
 - She splits into copies that shuffle round the stage (slow, readable moves), then stop and pose.
@@ -88,12 +90,23 @@ moored at the castle dock in the castle stage.
 - Puppupping is T158 (`src/actors/boss/puppupping.js`, 3,291 tris, 2.15 m). Act 1's copies = 3-4 more of her (instances or
   extra meshes sharing her material; about 13,000 tris for 4, fine). The copies move in step, which helps the trick.
 - Poses needed: float idle, laugh, wave, throw, bat back, dizzy, pull strings, tangled, friendly. New `puppuppingPose.js`.
+  (T166: "friendly" is no longer used in the game; the escape uses tangled, idle + laugh, float.)
 - Never clone materials; every new material (moon ball, sour ball, strings, confetti, cauldron steam) gets the light plugin at
   creation and is warmed before play: 0 shader compiles in play.
 
-## 3. After the fight (owner 2026-12-26: walk to the balloon)
-- Outro key art -> back to play in the theatre; the cauldron is clean, the friendly Puppupping waves; Koy walks back out to
-  the dock.
+## 3. After the fight (owner 2026-12-26: walk to the balloon; owner change 2026-12-30: he escapes, no friend)
+- **Owner change 2026-12-30 (T166):** "no friendship dialog with Magic Puppupping, as he is a villain. After the fight, the
+  scene shows that he escapes and flies away outside." This replaces the friendly Puppupping on the stage and his talk.
+- **Escape scene** (in game, `src/logic/puppuppingEscape.js` timeline, about 4.9 s + 0.9 s fade + 5.4 s): in the theatre
+  Koy's controls lock and the camera eases to him; he shakes off the tangled strings (sparkles), laughs, floats up and zooms
+  through the ceiling with a poof (the cauldron turns pink). Fade. Outside, the castle's spire from the sky: he pops out over
+  its tip, laughs, flies away across the sky getting small, a last twinkle. A tap may skip it after 1 s.
+- Outro key art (`candy-castle-outro.txt`: he flew off, his trick is broken, the cauldron turns sweet pink, the river is
+  clean, Koy is happy the town is safe) -> back to play in the theatre: the stage is empty, the cauldron is clean; Koy walks
+  back out to the dock.
+- **Replay** (the owner replays the fight): a glowing gold star in the middle of the empty stage (after the fight and on later
+  visits) = an interact point: "Main pertunjukan sulap lagi?" (Ya, main lagi! / Nanti dulu) -> the castle reloads at the
+  theatre entrance with the fight from Act 1 (saved flags kept).
 - Interact at the dock balloon: it flies Koy home (fade) -> the hub with the clean river and a banner
   ("Sungai cokelat bersih lagi!"); the residents' talks change to thank-you lines.
 
@@ -111,7 +124,8 @@ moored at the castle dock in the castle stage.
 1. All hearts lost: **restart from Act 1**.
 2. Arena: **indoor theatre hall**.
 3. Act 1 tell: **shadow only**.
-4. Ending: **walk to the balloon** and fly home to the clean hub.
+4. Ending: **walk to the balloon** and fly home to the clean hub. (2026-12-30, T166: he escapes and flies away first; no
+   friend.)
 
 ### Owner change 2026-12-27: Act 1 harder (T164; replaces answer 3)
 - **Tell: mirror copies** instead of the shadow. The copies are mirror images of her (the moon wand in the other hand, her one

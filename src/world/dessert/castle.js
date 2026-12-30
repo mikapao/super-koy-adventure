@@ -29,8 +29,8 @@ import { mistImage } from "./mistTex.js";
 import { keyGeometry } from "./keyGeo.js";
 import { buildBalloon } from "./balloon.js";
 import { skyDomeGeometry } from "../sky/skyGeo.js";
-import { castleGeometry, doorLeafGeometry, plaqueGlowGeometry, cauldronLiquid, bubbleGeometry, castleSmokePlan, castleSmokeBuffers, fillCastleSmoke, testMarkGeometry, cauldronRim, balloonRibbonGeometry } from "./castleGeo.js";
-import { keyholeSpots, keyFlight, leafYaw, castleBalloon } from "./castlePlan.js";
+import { castleGeometry, doorLeafGeometry, plaqueGlowGeometry, cauldronLiquid, bubbleGeometry, castleSmokePlan, castleSmokeBuffers, fillCastleSmoke, testMarkGeometry, cauldronRim, balloonRibbonGeometry, replayMarkGeometry, REPLAY_MARK } from "./castleGeo.js";
+import { keyholeSpots, keyFlight, leafYaw, castleBalloon, castleReplaySpot } from "./castlePlan.js";
 
 export const CASTLE_LOOK = { keyScale: 0.8, cloudDrift: 0.003, sway: 1 }; // (the keys a little smaller than the spokes' 1.25: each fits its plaque)
 
@@ -53,7 +53,8 @@ function meshOf(scene, name, g, material, { uvs = false, frozen = true, updatabl
  *   testMarks = also build the shot tools' red zone and round shadow (hidden until setTestMarks).
  * look: { update(dt, { camera }), setDoor(open (bool) | { keys, glow, open } (doorSeqAt) , from (Koy's chest)), setClean(on), clean(),
  *   setLow(on), setTestMarks(spec | null), balloon (balloon.js api), balloonPlan, info(), tris, dispose(), setRibbon(on) / ribbon() (T163),
- *   mistMaterial (T162: matCastleMist, for the fight's cauldron steam), cauldronTop { x, y, z, r } (T162: the steam's anchor, the rim) }
+ *   mistMaterial (T162: matCastleMist, for the fight's cauldron steam), cauldronTop { x, y, z, r } (T162: the steam's anchor, the rim),
+ *   setReplayMark(on) / replayMark() (T166: the glowing star on the empty stage after the Magic Show: the replay point) }
  */
 export function buildCastleLook(scene, json, { low = false, testMarks = false } = {}) {
   const L = json.castle, materials = [], textures = [], meshes = [];
@@ -145,6 +146,12 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
   const ribbonGeo = balloonRibbonGeometry(bPlan), ribbon = meshOf(scene, "castle-balloon-ribbon", ribbonGeo, glowMat);
   ribbon.setEnabled(false);
   meshes.push(ribbon);
+  // T166: the replay mark on the empty stage after the Magic Show (a gold star in the floor + a small star floating over it): self-lit, hidden
+  const rSpot = castleReplaySpot(L), rGeo = replayMarkGeometry(rSpot);
+  const replayFloor = meshOf(scene, "castle-replay-mark", rGeo.floor, glowMat), replayStar = meshOf(scene, "castle-replay-star", rGeo.star, glowMat, { frozen: false });
+  replayStar.position.set(rSpot.x, rSpot.y + REPLAY_MARK.star.y, rSpot.z);
+  for (const m of [replayFloor, replayStar]) m.setEnabled(false);
+  meshes.push(replayFloor, replayStar);
 
   // ---- (?stats) the shot tools' test marks: a red warning zone, a dark round shadow ----
   let marks = null;
@@ -194,6 +201,7 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
     const u = (clock * CASTLE_LOOK.cloudDrift) % 1;
     cloudTex.uOffset = u < 1e-4 ? 1e-4 : u;
     balloon.update(clock, CASTLE_LOOK.sway);
+    if (replayStar.isEnabled(false)) { replayStar.rotation.y = clock * 1.6; replayStar.position.y = rSpot.y + REPLAY_MARK.star.y + 0.12 * Math.sin(clock * 2.2); } // (T166: it spins and bobs)
     if (!clean) {
       const g = bubbleGeometry(L, clock);
       bubbles.updateVerticesData(VertexBuffer.PositionKind, g.positions, false, false);
@@ -207,7 +215,7 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
     smoke.updateVerticesData(VertexBuffer.PositionKind, sBuf.positions, false, false);
     smoke.updateVerticesData(VertexBuffer.ColorKind, sBuf.colors, false, false);
   }
-  const tris = G.tris + balloon.tris + bub0.indices.length / 3 + sPlan.tris + 2 * 34 * 4 + ribbonGeo.tris; // (T163: + the ribbon)
+  const tris = G.tris + balloon.tris + bub0.indices.length / 3 + sPlan.tris + 2 * 34 * 4 + ribbonGeo.tris + rGeo.floor.tris + rGeo.star.tris; // (T163: + the ribbon; T166: + the replay mark)
   return {
     tris, plan: G, balloon, balloonPlan: bPlan, holes,
     mistMaterial: mistMat, // T162: the fight's cauldron steam uses the same smoke material (no new shader)
@@ -217,6 +225,9 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
     /** T163: the magic ribbon round the moored balloon's basket (tied = shown). */
     setRibbon(on) { ribbon.setEnabled(on === true); },
     ribbon: () => ribbon.isEnabled(false),
+    /** T166: the replay mark on the empty stage (shown once the Magic Show is won: he flew away). */
+    setReplayMark(on) { replayFloor.setEnabled(on === true); replayStar.setEnabled(on === true); },
+    replayMark: () => replayFloor.isEnabled(false),
     clean: () => clean,
     setLow(on) { lowNow = !!on; },
     /** (shots) spec = { zone: { x, z, r } | null, dark: { x, z, r } | null } on the stage floor, or null (both hidden). */
@@ -235,7 +246,7 @@ export function buildCastleLook(scene, json, { low = false, testMarks = false } 
         tris, materials: materials.map((m) => m.name).concat(balloon.material.name), meshes: meshes.length,
         door: { ...doorState, keysShown: keys.filter((k) => k.m.isEnabled(false)).length, ringsLit: rings.filter((m) => m.isEnabled(false)).length, leafY: hinges.map((h) => +h.node.rotation.y.toFixed(3)) },
         cauldron: { clean, polluted: polluted.isEnabled(false), cleanShown: cleanM.isEnabled(false), bubbles: bubbles.isEnabled(false) },
-        smoke: { tris: sPlan.tris, low: lowNow }, balloon: balloon.info(), marks: !!marks, ribbon: ribbon.isEnabled(false),
+        smoke: { tris: sPlan.tris, low: lowNow }, balloon: balloon.info(), marks: !!marks, ribbon: ribbon.isEnabled(false), replayMark: replayFloor.isEnabled(false),
       };
     },
     dispose() {

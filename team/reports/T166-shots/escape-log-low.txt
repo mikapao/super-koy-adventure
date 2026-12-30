@@ -1,0 +1,56 @@
+OK   the castle loaded
+OK   reached: the Act 3 clue box
+OK   reached: Act 3 runs
+OK   reached: the defeat -> the escape
+OK   the escape starts in the theatre, the controls locked (talkIdx 9000)
+OK   the boss bar hides (hideBossBar)
+OK   a tap / Enter at 0.319 s does not skip
+shot team/reports/T166-shots/e1-wrapped-low.png
+  e1-wrapped: {"esc":{"part":"inside","t":0.6,"total":1.852,"skip":false},"fig0":true,"y":0.28,"scale":1,"tangle":true,"twinkle":false,"cam":{"x":0.8475151824053757,"y":3.0167004558537354,"z":-6.581313365884348,"lx":-0.0760047617870307,"ly":1.562255461889564,"lz":4.5500411891235695},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/e2-strings-off-laugh-low.png
+  e2-strings-off-laugh: {"esc":{"part":"inside","t":1.2,"total":3.655,"skip":false},"fig0":true,"y":0.28,"scale":1,"tangle":false,"twinkle":false,"cam":{"x":1.3146622943433446,"y":2.4800000000000004,"z":-5.640541416458713,"lx":0,"ly":1.58,"lz":5.5},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/e3-theatre-takeoff-low.png
+  e3-theatre-takeoff: {"esc":{"part":"inside","t":2.95,"total":6.588,"skip":false},"fig0":true,"y":2.24,"scale":1,"tangle":false,"twinkle":false,"cam":{"x":1.3146622943433446,"y":3.3540596323730476,"z":-5.640541416458713,"lx":0,"ly":3.5385109934156382,"lz":5.5},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/e4-zoom-up-low.png
+  e4-zoom-up: {"esc":{"part":"inside","t":3.75,"total":8.5,"skip":false},"fig0":true,"y":8.55,"scale":1,"tangle":false,"twinkle":false,"cam":{"x":1.3146622943433446,"y":4.815845445659069,"z":-5.640541416458713,"lx":0,"ly":9.846088237338599,"lz":5.5},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/e5-poof-ceiling-low.png
+  e5-poof-ceiling: {"esc":{"part":"inside","t":4.05,"total":9.756,"skip":false},"fig0":false,"y":10.72,"scale":1,"tangle":false,"twinkle":false,"cam":{"x":1.3146622943433446,"y":4.880000000000001,"z":-5.640541416458713,"lx":0,"ly":12.2,"lz":5.5},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/f1-outside-laugh-low.png
+  f1-outside-laugh: {"esc":{"part":"outside","t":1.25,"total":12.867,"skip":false},"fig0":true,"y":44.17,"scale":2,"tangle":false,"twinkle":false,"cam":{"x":0.3140500000119209,"y":28.200000000000003,"z":-43.56032999998331,"lx":0,"ly":33.29524467205155,"lz":-5},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/f2-outside-flight-low.png
+  f2-outside-flight: {"esc":{"part":"outside","t":2.7,"total":15.167,"skip":false},"fig0":true,"y":52.08,"scale":2,"tangle":false,"twinkle":false,"cam":{"x":0.6763249999880792,"y":28.200000000000003,"z":-43.05314500001669,"lx":1.3271260994784986,"ly":35.55667285505843,"lz":-4.500715325691197},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/f3-outside-far-low.png
+  f3-outside-far: {"esc":{"part":"outside","t":3.6,"total":16.859,"skip":false},"fig0":true,"y":76.14,"scale":2,"tangle":false,"twinkle":false,"cam":{"x":0.9124499999880791,"y":28.200000000000003,"z":-42.72257000001669,"lx":19.765233626828905,"ly":47.55893253950727,"lz":4.366003449434789},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+shot team/reports/T166-shots/f4-twinkle-low.png
+  f4-twinkle: {"esc":{"part":"outside","t":4.85,"total":18.966,"skip":false},"fig0":false,"y":94.6,"scale":2,"tangle":false,"twinkle":true,"cam":{"x":1.2140749999880789,"y":28.200000000000003,"z":-42.30029500001669,"lx":45,"ly":60.995,"lz":17.5},"cauldron":{"clean":false,"polluted":true,"cleanShown":false,"bubbles":true}}
+OK   Koy did not move during the escape with the stick pushed ({"x":-0.7482099786992847,"y":0.27999999999999997,"z":-3.8406649638685395} -> {"x":-0.7482099786992847,"y":0.27999999999999997,"z":-3.8406649638685395})
+OK   he rises off the stage
+OK   gone through the ceiling
+OK   zooming up; outside: flying high over the castle
+OK   the last twinkle
+OK   the theatre camera under the ceiling
+shot team/reports/T166-shots/g0-outro-low.png
+outro: 17 Enter presses
+OK   back to play: done, controls back, castleDone + riverClean saved ({"done":true,"talkIdx":-1,"castleDone":true,"river":true})
+OK   an empty stage: no figure, no strings
+OK   the replay star is on
+OK   the cauldron is clean
+OK   shader links from the Act 3 start through the escape and the outro to the empty stage: 0
+shot team/reports/T166-shots/g1-empty-stage-replay-star-low.png
+OK   no talk prompt where he stood ({"shown":false,"talk":false})
+OK   the replay prompt at the star ({"shown":true,"talk":false})
+shot team/reports/T166-shots/g2-replay-prompt-low.png
+OK   the replay question (narrator, no name tag): {"on":true,"asking":true,"narrator":true,"text":"Main pertunjukan sulap lagi?","name":"","choices":["Ya, main lagi!","Nanti dulu"]}
+shot team/reports/T166-shots/g3-replay-question-low.png
+OK   Nanti dulu: back to play
+OK   later visit: the castle loaded
+OK   later visit: an empty stage with the replay star ({"done":true,"mark":true,"shown":false})
+OK   later visit: the cauldron clean, the balloon untied
+shot team/reports/T166-shots/h1-later-visit-empty-stage-low.png
+OK   later visit: the replay prompt ({"shown":true,"talk":false})
+OK   later visit: the replay question
+OK   Ya, main lagi!: the castle reloads with the Magic Show ready
+OK   the replay: he is back for the fight, castleDone kept, no star ({"done":false,"castleDone":true,"mark":false,"cp":1})
+shot team/reports/T166-shots/h2-replay-reloaded-low.png
+OK   no exceptions / errors (0)
+ALL CHECKS PASSED

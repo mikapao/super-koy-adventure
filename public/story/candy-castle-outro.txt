@@ -9,23 +9,24 @@
 
 # ---- T163: after the Magic Show (the fight is won). Pictures dessert-castle-outro01..03. ----
 # The pictures are PLACEHOLDERS (game shots); the owner's key art replaces them with the same names. The dialog is a DRAFT by the team.
-# Draft reason (design, owner may change): nobody ever came to her magic shows; she wanted the town to notice her.
-# After it: back in the theatre, the cauldron is clean, Magic Puppupping waves as a friend; Koy walks back to the balloon to fly home.
+# T166 (owner 2026-12-30): Magic Puppupping stays a villain. No friendship, no apology: in the game scene just before this he shook off the
+# strings, laughed and flew out of the castle top, away across the sky. This story: he flew off, his trick is broken, the poison cauldron
+# turns sweet pink without his magic, the river is clean, Koy is happy the town is safe. (He may leave one light, cheeky line.)
+# After it: back in the theatre, the stage is empty (a glowing star = "play the magic show again?"), the cauldron is clean; Koy walks back
+# to the balloon to fly home.
 
 [scene dessert-castle-outro01]
-narrator: Benang-benang ajaib melilit Magic Puppupping. Tongkat bulan sabitnya jatuh ke lantai panggung.
-puppupping: Aduh, aduh... Kamu menang, Super Koy.
-mikha: Kenapa kamu meracuni sungai cokelat, Magic Puppupping?
+narrator: Magic Puppupping melepaskan diri dari benang-benang ajaib dan terbang keluar dari puncak istana.
+puppupping: Hihihi! Kali ini kamu menang, Super Koy. Lain kali aku akan kembali dengan sulap yang lebih hebat!
+mikha: Hei, jangan kabur! ...Yah, dia sudah terbang jauh sekali.
 [wait 1]
 
 [scene dessert-castle-outro02]
-puppupping: Aku hanya ingin orang-orang datang ke pertunjukanku. Tapi tidak ada yang pernah datang...
-puppupping: Kalau sungainya beracun, aku kira semua orang akan melihat sihirku.
-mikha: Sihirmu hebat sekali! Pasti semua orang mau menonton, kalau kamu mengundang mereka dengan baik.
+narrator: Tanpa sihir Magic Puppupping, kuali racun berubah menjadi merah muda. Uap manis naik ke langit.
+mikha: Triknya sudah rusak! Sekarang racunnya tidak bisa mengotori sungai lagi.
 [wait 1]
 
 [scene dessert-castle-outro03]
-narrator: Kuali racun berubah menjadi merah muda. Uap manis naik ke langit, dan sungai cokelat jernih kembali.
-puppupping: Maafkan aku. Mulai sekarang, aku akan membuat sulap yang membuat semua orang tersenyum!
-mikha: Hore! Kita berteman, ya! Ayo pulang ke Kota Permen dengan balon!
+narrator: Sungai cokelat mengalir jernih dan harum lagi. Kota Permen aman.
+mikha: Hore! Semua orang di Kota Permen pasti senang. Ayo pulang dengan balon!
 [wait 1]

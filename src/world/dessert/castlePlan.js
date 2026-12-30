@@ -251,6 +251,23 @@ export function castleArena(L) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
+// T166 (owner 2026-12-30: Magic Puppupping stays a villain and escapes): the big swirl spire over the theatre (castleGeo.js draws it with these
+// numbers) and its tip, where he pops out and flies away in the escape scene (logic/puppuppingEscape.js); the replay point on the empty stage
+export const SPIRE = { drum: 7, h: 19, r: 9.6, stick: 3.2 }; // the roof drum's height over the ceiling, the swirl cone's height / radius, the pennant stick
+export function castleSpireTop(L) {
+  return { x: 0, y: r3(L.hall.h + SPIRE.drum + SPIRE.h + SPIRE.stick), z: r3((L.hall.z0 - L.hall.wall + L.hall.z1 + L.hall.wall) / 2) };
+}
+/** The replay point after the Magic Show (the stage's middle, its glowing star mark): { x, y (the stage floor), z, r (the interact range) }. */
+export function castleReplaySpot(L) {
+  return { x: L.stage.x, y: r3(2 * L.stage.step), z: L.stage.z, r: 1.8 };
+}
+/** Is she at the replay point (on the stage floor, within its range)? */
+export function nearCastleReplay(L, feet) {
+  const s = castleReplaySpot(L);
+  return !!feet && Math.hypot(feet.x - s.x, feet.z - s.z) <= s.r && Math.abs(feet.y - s.y) < 0.6;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
 // the rail (the camera, the checkpoint totems, the gem order): dock -> pier -> forecourt -> door -> hallway -> entrance -> the right aisle ->
 // the stage's front -> its middle
 export function castleRail(L) {

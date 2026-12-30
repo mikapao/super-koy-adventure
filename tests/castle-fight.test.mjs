@@ -3,13 +3,15 @@
 //   - progress: dessert.castleArrived / castleDone / castleHome (saved only when true, kept over a reload, a fresh Dessert Town clears them);
 //   - the residents' thank-you talks: dessertTalkRoute(..., castleDone) -> `<script>-thanks` with the normal talk as the fallback; a -thanks
 //     file for each of the 13 residents (parses with the cast, the type's speaker, 1-3 short lines);
-//   - the stories: candy-castle-arrival (pictures arrival01-03), -boss (boss01-02, [music castle-boss]), -outro (outro01-03), the talks
-//     candy-castle-puppupping / -tied; the placeholder pictures (+ their -1920 copies);
+//   - the stories: candy-castle-arrival (pictures arrival01-03), -boss (boss01-02, [music castle-boss]), -outro (outro01-03), the talk
+//     candy-castle-tied; the placeholder pictures (+ their -1920 copies); T166: no friend talk (candy-castle-puppupping is gone), the outro
+//     and the thank-you lines without friendship or an apology;
 //   - the fight camera (logic/camera.js stepPuppCamera): behind her, the auto heading within yawLimit of north, the view within viewLimit,
 //     inside the hall's bounds, the turn rate capped, a hand turn eases back;
 //   - the rules' hook setPuppHand (logic/puppuppingBoss.js): balls leave / come back to the given point, null = the old default;
-//   - the arena hooks in NullEngine (finish({ friend }), setVisible, the balls drawn where the rules have them with b.hand);
-//   - the castle look's ribbon (setRibbon; no new material) and its geometry;
+//   - the arena hooks in NullEngine (T166: escape(view) draws only him, the strings fly off, the twinkle; finish() empties the stage;
+//     setVisible; the balls drawn where the rules have them with b.hand);
+//   - the castle look's ribbon (setRibbon; no new material) and its geometry; T166: the replay mark (setReplayMark, matCastleGlow);
 //   - the main.js / devpanel.js wiring (source checks).
 // Run: node --test tests/castle-fight.test.mjs
 import { test } from "node:test";
@@ -83,19 +85,18 @@ test("the 13 residents' -thanks scripts: parse with the cast, the type's speaker
   }
 });
 
-test("the castle stories: arrival (01-03), boss (01-02 + the castle boss music), outro (01-03); Puppupping's talk and the tied balloon's line", () => {
+test("the castle stories: arrival (01-03), boss (01-02 + the castle boss music), outro (01-03); the tied balloon's line", () => {
   const pics = (name) => script(name).steps.filter((s) => s.type === "scene").map((s) => s.name);
   assert.deepEqual(pics("candy-castle-arrival"), ["dessert-castle-arrival01", "dessert-castle-arrival02", "dessert-castle-arrival03"]);
   assert.deepEqual(pics("candy-castle-boss"), ["dessert-castle-boss01", "dessert-castle-boss02"]);
   assert.deepEqual(pics("candy-castle-outro"), ["dessert-castle-outro01", "dessert-castle-outro02", "dessert-castle-outro03"]);
   assert.ok(script("candy-castle-boss").steps.some((s) => s.type === "music" && s.name === "castle-boss"), "[music castle-boss]");
-  for (const name of ["candy-castle-arrival", "candy-castle-boss", "candy-castle-outro", "candy-castle-puppupping", "candy-castle-tied"]) {
+  for (const name of ["candy-castle-arrival", "candy-castle-boss", "candy-castle-outro", "candy-castle-tied"]) {
     const { steps, errors } = script(name);
     assert.deepEqual(errors, [], name);
     assert.ok(steps.some((s) => s.type === "say"), name);
   }
   assert.ok(script("candy-castle-arrival").steps.some((s) => s.who === "puppupping"), "Puppupping speaks (cast key puppupping)");
-  assert.ok(script("candy-castle-puppupping").steps.filter((s) => s.type === "say").every((s) => s.who === "puppupping"));
   for (const n of ["arrival01", "arrival02", "arrival03", "boss01", "boss02", "outro01", "outro02", "outro03"]) for (const f of [`dessert-castle-${n}.jpeg`, `dessert-castle-${n}-1920.jpg`]) assert.ok(existsSync(new URL(`../public/keyarts/${f}`, import.meta.url)), f);
 });
 
@@ -159,11 +160,14 @@ test("setPuppHand: the moon / sour balls leave from (and come back to) the given
   setPuppHand(c, { x: NaN, y: 0, z: 0 }); assert.equal(c.hand, null, "a bad point = no hook");
 });
 
-test("NullEngine: the arena keeps the friendly Puppupping (finish({ friend })), she turns to Koy, setVisible keeps her; balls drawn where the rules have them", async () => {
+test("NullEngine: T166 the escape (only him, as the view says; the strings fly off; the twinkle), finish() empties the stage; balls drawn where the rules have them", async () => {
   const env = await loadMikoyEnv();
   const { createPuppArena } = await import("../src/actors/boss/puppuppingArena.js");
+  const ES = await import("../src/logic/puppuppingEscape.js");
+  const { castleSpireTop } = await import("../src/world/dessert/castlePlan.js");
   const scene = new env.Scene(new env.NullEngine());
   const arena = createPuppArena(scene, A, { sparkles: { burst() {} }, seats: json.seats });
+  const mats0 = arena.info().materials.slice();
   const b = createPuppBoss(A, () => 0.3);
   startPuppBoss(b, 2);
   arena.show();
@@ -177,19 +181,38 @@ test("NullEngine: the arena keeps the friendly Puppupping (finish({ friend })), 
   }
   const ballMesh = scene.getMeshByName("pupp-moon-ball");
   assert.ok(ballMesh.isEnabled() && Math.hypot(ballMesh.position.x - b.ball.x, ballMesh.position.y - b.ball.y, ballMesh.position.z - b.ball.z) < 1e-6, "with b.hand: the ball drawn at the rules' position");
-  // the end: only her, friendly on her spot
-  const friend = { x: A.home.x, z: A.home.z, heading: Math.PI };
-  arena.finish({ friend });
-  const near = { x: 2.5, y: A.groundY, z: 2.5 };
-  for (let k = 0; k < 120; k++) arena.update(1 / 60, b, near);
-  const inf = arena.info(), root = arena.figures[0].root;
-  assert.ok(inf.finished && inf.friend && inf.figures[0].shown && !inf.figures.slice(1).some((f) => f.shown), "only figure 0");
-  assert.ok(Math.hypot(root.position.x - friend.x, root.position.z - friend.z) < 1e-9, "on her friendly spot");
-  const want = Math.atan2(near.x - friend.x, near.z - friend.z);
-  assert.ok(Math.abs(wrap(inf.friend.heading - want)) < 0.05, `she turns toward Koy (${inf.friend.heading} vs ${want})`);
-  assert.ok(!inf.zones && !inf.ball && !inf.sour && !inf.strings && !inf.tangle && !inf.stars, "no fight pieces");
+  // the escape: the view drives figure 0 alone; nothing of the fight shows
+  const ctx = { her: { x: A.home.x, z: A.home.z, heading: Math.PI }, koy: { x: 0, z: -4 }, groundY: A.groundY, ceiling: json.castle.hall.h, bounds: { x0: -15, x1: 15, z0: -21, z1: 8.6 }, from: null };
+  const root = arena.figures[0].root;
+  let v = ES.escapeInsideAt(0.2, ctx);
+  arena.escape(v); arena.update(1 / 60, b, feet);
+  let inf = arena.info();
+  assert.ok(inf.escape && inf.figures[0].shown && !inf.figures.slice(1).some((f) => f.shown), "only him");
+  assert.ok(inf.tangle && !inf.zones && !inf.ball && !inf.sour && !inf.strings && !inf.stars, "still wrapped (the loops), no fight pieces");
+  assert.ok(Math.hypot(root.position.x - v.her.x, root.position.y - v.her.y, root.position.z - v.her.z) < 1e-9, "on the view's spot");
+  v = ES.escapeInsideAt(2.0, ctx); arena.escape(v); arena.update(1 / 60, b, feet);
+  assert.equal(arena.info().tangle, false, "the strings are off");
+  v = ES.escapeInsideAt(3.0, ctx); arena.escape(v); arena.update(1 / 60, b, feet);
+  assert.ok(root.position.y > A.groundY + 1, "he floats up");
+  v = ES.escapeInsideAt(4.5, ctx); arena.escape(v); arena.update(1 / 60, b, feet);
+  assert.equal(arena.info().figures[0].shown, false, "gone through the ceiling");
+  const top = castleSpireTop(json.castle);
+  v = ES.escapeOutsideAt(2.5, { top }); arena.escape(v); arena.update(1 / 60, b, feet);
+  assert.ok(arena.info().figures[0].shown && Math.abs(root.scaling.x - v.her.scale) < 1e-9 && root.position.y > top.y, "outside: over the spire, drawn bigger");
+  v = ES.escapeOutsideAt(ES.ESCAPE.outside.twinkle + 0.2, { top }); arena.escape(v); arena.update(1 / 60, b, feet);
+  inf = arena.info();
+  assert.ok(inf.twinkle && !inf.figures[0].shown, "the last twinkle");
+  const tw = scene.getMeshByName("pupp-escape-twinkle");
+  assert.equal(tw.material.name, "pupp-show-glow", "the twinkle on the show's glow material");
+  for (const type of ["shake", "rise", "zoom", "poof", "pop", "twinkle", "giggle", "away", "end"]) arena.escapeFx({ type, part: type === "pop" || type === "twinkle" ? "outside" : "inside", x: 0, y: 3, z: 0 });
+  assert.deepEqual(arena.info().materials, mats0, "no new material");
+  // the end: the stage is empty
+  arena.finish();
+  inf = arena.info();
+  assert.ok(inf.finished && !inf.escape && !arena.root.isEnabled(), "finish() hides every fight piece");
   arena.setVisible(true);
-  assert.ok(arena.root.isEnabled(), "setVisible(true) keeps her (friend mode)");
+  assert.equal(arena.root.isEnabled(), false, "setVisible(true) does not bring him back after the end");
+  assert.ok(!("friend" in inf), "no friend any more");
   arena.dispose();
 });
 
@@ -210,6 +233,13 @@ test("the castle look's ribbon: tied = shown (setRibbon), self-lit on matCastleG
   look.setRibbon(true); assert.equal(look.ribbon(), true); assert.equal(look.info().ribbon, true);
   assert.equal(scene.getMeshByName("castle-balloon-ribbon").material.name, "matCastleGlow");
   look.setRibbon(false); assert.equal(look.ribbon(), false);
+  // T166: the replay mark (the empty stage's glowing star): hidden until set, self-lit on matCastleGlow, in the stage's middle
+  assert.equal(look.replayMark(), false, "built hidden");
+  look.setReplayMark(true); assert.equal(look.replayMark(), true); assert.equal(look.info().replayMark, true);
+  for (const n of ["castle-replay-mark", "castle-replay-star"]) { const m = scene.getMeshByName(n); assert.equal(m.material.name, "matCastleGlow"); assert.ok(m.isEnabled(false)); }
+  const st = scene.getMeshByName("castle-replay-star");
+  assert.ok(Math.hypot(st.position.x - A.stage.x, st.position.z - A.stage.z) < 1e-9 && st.position.y > A.groundY + 1, "the floating star over the stage's middle");
+  look.update(0.5, {}); look.setReplayMark(false); assert.equal(look.replayMark(), false);
   assert.deepEqual(look.info().materials, ["matCastleSky", "matCastleOpaque", "matCastleInner", "matCastleGlaze", "matCastleGlow", "matCastleCloud", "matCastleMist", "matCastleBeam", "matDessertCotton"], "no new material");
   look.dispose();
 });
@@ -219,9 +249,9 @@ test("main.js wiring: the fight built before the warm-up, the stage trigger, kee
   const at = (s) => { const i = src.indexOf(s); assert.ok(i >= 0, `main.js: ${s}`); return i; };
   assert.ok(at("} else if (data.arena) { // T163") < at("const warm = await warmShaders(scene, { shadows: nearShadows, samples });"), "built before the shader warm-up");
   at('import("./actors/boss/puppuppingArena.js"), import("./logic/puppuppingBoss.js")');
-  at('if (castleDone) { puppRun.arena.show(); puppRun.arena.finish({ friend: puppRun.friend }); }');
+  at("look.setReplayMark(castleDone);"); // T166: later visits: an empty stage with the replay star (no friend)
   at('look.setRibbon(!doneSaved);');
-  at('const castleDone = doneSaved && !castleReplay;'); // replay: the friend's question / dev &cp=arena run the show again
+  at('const castleDone = doneSaved && !castleReplay;'); // replay: the replay point's question / dev &cp=arena run the show again
   at('startStage(CASTLE_STAGE, { skipStory: true, checkpoint: 1, castleReplay: true });');
   at('castleReplay: castleCp === "arena"');
   at('if (castleRun && puppRun && !getCastleFlag(progress, "castleArrived") && !devOpts.skipStory && !castleSpot && startCp <= 0)');
@@ -239,7 +269,7 @@ test("main.js wiring: the fight built before the warm-up, the stage trigger, kee
   at('loadStory("candy-castle-outro", import.meta.env.BASE_URL)');
   at('setCastleFlag(progress, "castleDone", true);');
   at("setDessertRiverClean(progress, true);");
-  at('openCastleTalk("candy-castle-puppupping")');
+  assert.ok(!src.includes("candy-castle-puppupping") && !src.includes("talkPuppFriend") && !src.includes("puppFriend") && !/finish\(\{ friend: (?:R|puppRun)\.friend/.test(src), "T166: no friend talk, no friend collider");
   at('if (puppRun && !puppRun.done) openCastleTalk("candy-castle-tied"); else askCastleBalloon();');
   at('const RIVER_BANNER = "Sungai cokelat bersih lagi!";');
   at('if (stage.kind === "hub" && getCastleFlag(progress, "castleDone") && !getCastleFlag(progress, "castleHome")) { banner = banner || RIVER_BANNER; setCastleFlag(progress, "castleHome", true); }');
@@ -316,4 +346,45 @@ test("T165: the theatre's house lights dimmed (vertex colours of the hall only);
   only(glow.get("spotLens"), pal, "the spotlight lenses stay bright");
   only(glow.get("chandelierGlow"), tinted(T.lamps), "the chandelier dimmed");
   only(glow.get("window"), tinted(T.lamps), "the hall's windows dimmed");
+});
+
+// ---------- T166 (owner 2026-12-30): Magic Puppupping stays a villain: he escapes and flies away, no friend talk ----------
+
+test("T166: the outro and the thank-you lines: no friendship, no apology; he flew away, the cauldron turns pink, the river is clean; the friend talk file is gone", () => {
+  assert.equal(existsSync(new URL("../public/story/candy-castle-puppupping.txt", import.meta.url)), false, "candy-castle-puppupping.txt deleted");
+  const friendly = /\b(teman\w*|berteman|sahabat|maaf\w*|minta maaf)\b/i;
+  const out = script("candy-castle-outro"), says = out.steps.filter((s) => s.type === "say");
+  assert.deepEqual(out.errors, []);
+  for (const s of says) { assert.ok(!friendly.test(s.text), `outro: ${s.text}`); assert.ok(s.text.length <= 140); }
+  const all = says.map((s) => s.text).join(" ");
+  assert.match(all, /terbang/, "he flew off");
+  assert.match(all, /merah muda/, "the cauldron turns pink");
+  assert.match(all, /sungai cokelat/i, "the river");
+  assert.ok(says.some((s) => s.who === "mikha") && says.some((s) => s.who === "puppupping"), "Koy speaks, he leaves a cheeky line");
+  for (const id of RESIDENTS) for (const s of script(`candy-${id}-thanks`).steps.filter((x) => x.type === "say")) assert.ok(!friendly.test(s.text), `${id}: ${s.text}`);
+  assert.match(script("candy-guard-3-thanks").steps.find((s) => s.type === "say").text, /terbang/, "guard-3: he flew away");
+});
+
+test("T166: main.js wiring: the escape right after the defeat (controls locked, the camera from the timeline, a skip only after 1 s), then the outro; the empty stage's replay point", () => {
+  const src = read("../src/main.js");
+  const at = (s) => { const i = src.indexOf(s); assert.ok(i >= 0, `main.js: ${s}`); return i; };
+  at('import("./logic/puppuppingEscape.js")');
+  at('else if (ev.type === "defeated" && !R.escape) { sfx.clear(); startPuppEscape(); }');
+  at("talkIdx = 9000; // Koy stands still, cannot shoot, the pause menu stays shut");
+  at("if (puppRun && puppRun.escape) { updateEscapeCamera(); return; }");
+  assert.ok(at("if (puppRun && puppRun.escape) { updateEscapeCamera(); return; }") < at("if (puppRun && puppFighting()) { updatePuppCamera(dt); return; }"), "the escape camera wins over the fight camera");
+  at("!puppRun.ES.canSkipEscape(E.total)) return false;");
+  at("ES.escapeInsideAt(E.t, ctx) : ES.escapeOutsideAt(E.t, ctx)");
+  at("R.arena.escapeFx(ev);");
+  at('else if (ev.type === "poof") { sfx.poof(); R.arena.setClean(true); }');
+  at("await fader.fadeOut(ES.ESCAPE.fade * 1000);");
+  at("R.arena.finish(); // he flew away: the stage is empty");
+  at("castleRun.look.setReplayMark(true);");
+  at('setCastleFlag(progress, "castleDone", true);');
+  at("if (puppRun && puppRun.done && nearCastleReplay(C.L, pos)) {");
+  at('const REPLAY_ASK = "Main pertunjukan sulap lagi?", REPLAY_YES = "Ya, main lagi!";');
+  at('ask({ who: "narrator", text: REPLAY_ASK, choices: [REPLAY_YES], closeLabel: BALLOON_LATER, cast: NARRATOR_ASK })');
+  at("startStage(CASTLE_STAGE, { skipStory: true, checkpoint: 1, castleReplay: true });");
+  at("const a = !puppFighting() || R.lost || R.escape ? null : hide");
+  assert.ok(!/PUPP_END|PUPP_TALK/.test(src), "no happy-show timer, no friend talk range");
 });
