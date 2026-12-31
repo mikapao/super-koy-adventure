@@ -316,6 +316,17 @@ export function resetDessert(p) {
   save(p);
   return had;
 }
+/** Owner 2026-12-31 (Stages panel "Hub - 5 spokes cleared"): Dessert Town as if all 5 spokes were just finished: a fresh Dessert Town save
+ *  (resetDessert: river polluted, no sky / castle progress, no saved checkpoint here), then all 5 keys + spokes done and the story at step 4
+ *  (the intro and the baker / guard / elder scenes seen), so the gold star is over the elder and her talk plays the balloon scene (-> step 5). */
+export function setDessertSpokesCleared(p) {
+  resetDessert(p);
+  const d = dessertOf(p);
+  for (let i = 0; i < DESSERT_KEYS; i++) { d.keys[i] = true; d.done[i] = true; }
+  d.story = DESSERT_CHAIN_DONE;
+  d.introSeen = true;
+  save(p);
+}
 
 // ---- T152: the Dessert Town story chain ----
 // The owner's 7 intro pictures are split over 4 scenes: picture 01 on the first hub visit (candy-intro, step 0 -> 1), 02-03 when Mikoy talks

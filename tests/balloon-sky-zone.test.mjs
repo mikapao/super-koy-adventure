@@ -376,7 +376,8 @@ test("music: candy-sky plays audio/candy/sky.mp3, else the Dessert Town track (t
 
 test("Stages panel: Dessert Town -> Where has Sky flight (candy-sky from its start) just before Castle (T161), which ends the list", () => {
   const g = stageEntries({ isUnlocked: () => true, hasSnowMap: () => true }).find((x) => x.id === "candy");
-  const e = g.entries[g.entries.length - 2], last = g.entries[g.entries.length - 1];
+  const list = g.entries.filter((x) => x.kind !== "spokes"); // (2026-12-31: "Hub - 5 spokes cleared" comes after the stages)
+  const e = list[list.length - 2], last = list[list.length - 1];
   assert.deepEqual([e.label, e.kind, e.stage], ["Sky flight", "play", "candy-sky"]);
   assert.deepEqual([last.label, last.kind, last.stage], ["Castle", "play", "candy-castle"], "T161: the castle ends the list");
   assert.deepEqual(SKY_FLIGHT, { id: "candy-sky", name: "Sky flight" });

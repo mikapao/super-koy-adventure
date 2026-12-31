@@ -18,7 +18,9 @@ export const STAGE_INFO = [
 //   Snow Mountain:  Village, then (only once the real snow map is ready, T98) Start, Checkpoint 1..n
 //   Dessert Town:   "Dessert Town - start fresh" (T147 onPlayFresh), Hub, the 5 spokes by name (each from its start), "Sky flight" (T156: the
 //                   balloon zone candy-sky from its start, with the instructions), "Castle" (T161: candy-castle from its dock); no checkpoints
-// Entry: { value, label, kind: "play" | "at" | "fresh", stage, index? } (kind "at" = onPlayAt(stage, index)).
+//                   Owner 2026-12-31: "Hub - 5 spokes cleared" last (kind "spokes", onPlaySpokesDone: all 5 spokes done, story at the elder's
+//                   balloon talk)
+// Entry: { value, label, kind: "play" | "at" | "fresh" | "spokes", stage, index? } (kind "at" = onPlayAt(stage, index)).
 export function stageEntries({ isUnlocked, hasSnowMap = () => false, counts = {} }) {
   const play = (stage, label) => ({ value: `play:${stage}`, label, kind: "play", stage });
   const groups = [];
@@ -35,6 +37,7 @@ export function stageEntries({ isUnlocked, hasSnowMap = () => false, counts = {}
       for (const sp of SPOKES) entries.push(play(sp.id, sp.name));
       entries.push(play(SKY_FLIGHT.id, SKY_FLIGHT.name)); // T156
       entries.push(play(CASTLE_ENTRY.id, CASTLE_ENTRY.name)); // T161
+      entries.push({ value: "spokes:candy", label: "Hub - 5 spokes cleared", kind: "spokes", stage: "candy" }); // owner 2026-12-31: only the elder's balloon talk left
     } else if (s.id === "snow") {
       entries.push(play("village", "Village"));
       if (hasSnowMap()) startAndCps("snow");
@@ -65,7 +68,7 @@ export function defaultEntry(groups, cont = null) {
 // Keyboard / gamepad: the dropdown, Play and Back take focus in turn (createMenu); up / down on the dropdown change the entry.
 // T66: getContinue() returns the saved checkpoint { stage, index } or null; when there is one a big gold Continue button
 // (with a small place line) shows above Start. onDev (only given on ?dev) adds a small gold Dev button top-right.
-export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFresh = null, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null, hasSnowMap = () => false }) {
+export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFresh = null, onPlaySpokesDone = null, getCheckpointCount = async () => 0, base = "/", getContinue = () => null, onContinue = () => {}, onDev = null, hasSnowMap = () => false }) {
   const screen = el("div", "screen title");
   const art = el("img", "keyart");
   art.alt = "";
@@ -152,6 +155,7 @@ export function createTitle({ isUnlocked, onPlay, onPlayAt = () => {}, onPlayFre
     const e = f.e;
     if (e.kind === "at") onPlayAt(e.stage, e.index);
     else if (e.kind === "fresh" && onPlayFresh) onPlayFresh(e.stage); // T147
+    else if (e.kind === "spokes" && onPlaySpokesDone) onPlaySpokesDone(e.stage); // owner 2026-12-31
     else onPlay(e.stage);
   });
 

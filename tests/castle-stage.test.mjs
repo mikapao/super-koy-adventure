@@ -192,7 +192,8 @@ test("progress: dessert.castleDoor (saved only when true; a fresh Dessert Town s
 });
 
 test("Stages panel: Dessert Town -> Where ends with Castle (after Sky flight); a castle checkpoint picks it", () => {
-  const g = stageEntries({ isUnlocked: () => true, hasSnowMap: () => true }).find((x) => x.id === "candy");
+  const g0 = stageEntries({ isUnlocked: () => true, hasSnowMap: () => true }).find((x) => x.id === "candy");
+  const g = { ...g0, entries: g0.entries.filter((e) => e.kind !== "spokes") }; // (2026-12-31: "Hub - 5 spokes cleared" comes after the stages)
   const labels = g.entries.map((e) => e.label);
   assert.deepEqual(labels.slice(-2), ["Sky flight", "Castle"]);
   assert.deepEqual(CASTLE_ENTRY, { id: "candy-castle", name: "Castle" });

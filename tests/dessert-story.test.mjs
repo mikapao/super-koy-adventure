@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import {
   STORAGE_KEY, createProgress, collectKey, markSpokeDone, setAllSpokesDone, markDessertIntroSeen, dessertIntroSeen, resetDessert, getDessertDone,
-  getDessertStory, setDessertStory, dessertStoryNpc, dessertTalkRoute, DESSERT_SCENES, DESSERT_SPOKE_TALK, DESSERT_STORY_MAX,
+  getDessertStory, setDessertStory, setDessertSpokesCleared, dessertStoryNpc, dessertTalkRoute, DESSERT_SCENES, DESSERT_SPOKE_TALK, DESSERT_STORY_MAX,
 } from "../src/logic/progress.js";
 import { introWanted } from "../src/logic/dessertKeys.js";
 import { parseCast, parseScript } from "../src/logic/story.js";
@@ -281,4 +281,23 @@ test("dev panel: a \"Dessert story\" row with Step 0..5 buttons calling onDesser
   const root2 = fakeDom();
   createDevPanel({ options: {}, onOptions() {}, loadInfo: async () => ({ checkpoints: 0 }), onGo: () => true, onUnlockAll() {}, onReset() {}, getFps: () => 60, onClose() {} }).open();
   assert.ok(!root2.all().some((e) => e.tag === "h3" && e.text() === "Dessert story"), "no row without the callback");
+});
+
+test("owner 2026-12-31: setDessertSpokesCleared = all 5 spokes done + keys, story at step 4 with the elder's star (the balloon talk next), the rest fresh", () => {
+  const st = fakeStorage();
+  const p = createProgress(st);
+  setDessertStory(p, 5); p.dessert.riverClean = true; p.dessert.skyDone = true; p.checkpoint = { stage: "candy-s2", index: 1 };
+  setDessertSpokesCleared(p);
+  assert.deepEqual(getDessertDone(p), [true, true, true, true, true]);
+  assert.deepEqual(p.dessert.keys, [true, true, true, true, true]);
+  assert.equal(getDessertStory(p), 4);
+  assert.equal(dessertIntroSeen(p), true);
+  assert.equal(dessertStoryNpc(getDessertStory(p), getDessertDone(p)), "elder", "the gold star is over the elder");
+  assert.deepEqual(dessertTalkRoute(getDessertStory(p), "elder", "candy-elder", getDessertDone(p)), { kind: "scene", script: "candy-story-balloon", next: 5 }, "the elder's talk plays the balloon scene");
+  assert.equal(p.dessert.riverClean, false, "river polluted again");
+  assert.equal(p.dessert.skyDone, false);
+  assert.equal(p.checkpoint, null, "the Dessert Town checkpoint is gone");
+  const back = createProgress(st);
+  assert.equal(getDessertStory(back), 4, "saved");
+  assert.deepEqual(getDessertDone(back), [true, true, true, true, true]);
 });
